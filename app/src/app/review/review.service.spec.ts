@@ -94,11 +94,17 @@ describe('ReviewService', () => {
       await vi.waitFor(() => expect([...ids()]).toEqual(['n1']));
     });
 
-    it('does not take areas, side notes or bookmarks, and a saved word with the same text stays a separate item', async () => {
+    it('rejects an area with no rectangle and keeps a saved word separate from a highlight', async () => {
       expect(await service.addAnnotation({ ...hl, id: 'x', type: 'area', text: undefined })).toBeUndefined();
       await service.addAnnotation({ ...hl, id: 'h2', text: { ...anchor, quote: 'serendipity' } });
       await service.add(input);
       expect(await db.review.count()).toBe(2);
+    });
+
+    it('adds a rectangle as an area highlight for review', async () => {
+      const area = { x: 0.1, y: 0.2, w: 0.5, h: 0.3 };
+      const entry = await service.addAnnotation({ ...hl, id: 'area', type: 'area', text: undefined, rect: area });
+      expect(entry?.item).toMatchObject({ area, kind: 'highlight', page: hl.page, annotationId: 'area' });
     });
 
     it('editing a highlight\u2019s text keeps its kind', async () => {

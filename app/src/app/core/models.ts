@@ -167,7 +167,9 @@ export interface ReviewItem extends SyncMeta {
   page: number;
   context: string; // the sentence it was selected in; '' when unknown
   note?: string;
-  /** The highlight or note this item was made from (kinds 'highlight' and 'note'). */
+  /** Optional page crop for a saved area highlight. Coordinates are relative to the page. */
+  area?: Rect;
+  /** The annotation this item was made from. */
   annotationId?: ID;
   srs: ReviewSrs;
   createdAt: number;

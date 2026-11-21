@@ -338,7 +338,7 @@ describe('LibraryPage', () => {
     try {
       await create();
       const stats = () => el.querySelector('[data-testid="welcome-stats"]')!;
-      await waitFor(() => stats().textContent!.includes('read today'));
+      await waitFor(() => stats().textContent!.includes('1 h 30 min read today'));
       expect(stats().getAttribute('aria-live')).toBeNull();
       vi.advanceTimersByTime(3000);
       fixture.detectChanges();

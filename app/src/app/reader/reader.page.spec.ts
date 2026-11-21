@@ -454,6 +454,7 @@ describe('ReaderPage', () => {
       expect(area()!.getAttribute('aria-pressed')).toBe('false');
       expect(el.querySelector('iqra-selection-toolbar [role="toolbar"]')).not.toBeNull();
       expect(el.querySelector('iqra-selection-toolbar button.copy')).toBeNull();
+      expect(el.querySelector('[data-testid="area-to-review"]')).not.toBeNull();
       el.querySelector<HTMLButtonElement>(`button[aria-label="${COPY.annotations.colors.blue}"]`)!.click();
       await vi.waitFor(async () => expect(await stored()).toHaveLength(1));
       expect((await stored())[0]).toMatchObject({ type: 'area', page: 7, color: 'blue', rect: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } });

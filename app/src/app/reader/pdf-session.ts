@@ -1,6 +1,6 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfjs, pdfjsAssetOptions } from '../books/import/pdf-meta';
-import { toReadingOrder, type DirectionChoice } from './arabic-text';
+import { repairArabicPdfRuns, toReadingOrder, type DirectionChoice } from './arabic-text';
 import { signal } from '@angular/core';
 import { applyReadingOrder, tagSpans, textLayerSource, type PdfTextContent } from './text-layer';
 import { pageTextOf, type TextItem } from './text';
@@ -342,8 +342,8 @@ export class PdfSession implements PageRenderer {
       p.cleanup();
     }
     // Marked-content markers are dropped: the layer is a flat run of spans, and only text items carry a string.
-    const items = content.items.filter((i): i is typeof i & TextItem => 'str' in i) as unknown as TextItem[];
-    return { items, styles: content.styles as PdfTextContent['styles'], lang: content.lang };
+    const items = content.items.filter((i): i is typeof i & TextItem => 'str' in i) as PdfTextContent['items'];
+    return { items: repairArabicPdfRuns(items), styles: content.styles as PdfTextContent['styles'], lang: content.lang };
   }
 
   async pageText(page: number): Promise<string> {

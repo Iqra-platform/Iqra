@@ -128,7 +128,7 @@ export class NoteSheetComponent {
   /** Highlights and notes (with their text) can be added to Review. */
   protected readonly canReview = computed(() => {
     const a = this.annotation();
-    return !!a && (a.type === 'highlight' || a.type === 'note') && !!a.text;
+    return !!a && (a.type === 'area' ? !!a.rect : (a.type === 'highlight' || a.type === 'note') && !!a.text);
   });
   protected readonly inReview = computed(() => {
     const a = this.annotation();

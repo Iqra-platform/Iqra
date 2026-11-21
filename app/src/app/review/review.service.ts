@@ -84,23 +84,27 @@ export class ReviewService {
 
   /**
    * Adds a highlight or note to Review, linked to the annotation. One annotation is one item: adding it again
-   * changes nothing and reports `existed`. Areas, side notes, summaries and bookmarks have no text and cannot be added.
+   * changes nothing and reports whether it existed. Areas keep their page rectangle for a PDF preview.
    */
   async addAnnotation(a: Annotation): Promise<{ item: ReviewItem; existed: boolean } | undefined> {
-    if ((a.type !== 'highlight' && a.type !== 'note') || !a.text) return undefined;
+    const area = a.type === 'area' ? a.rect : undefined;
+    const textAnchor = a.type === 'highlight' || a.type === 'note' ? a.text : undefined;
+    const page = a.page ?? textAnchor?.page;
+    if ((!area && !textAnchor) || page === undefined) return undefined;
     const same = (await this.db.review.where('bookId').equals(a.bookId).toArray()).find((r) => !r.deleted && r.annotationId === a.id);
     if (same) return { item: same, existed: true };
     const now = this.clock.now();
-    const text = normalizeSelection(a.text.quote);
-    const note = a.type === 'note' ? (a.body ?? '').trim() : '';
+    const text = normalizeSelection(textAnchor?.quote ?? '');
+    const note = a.type === 'note' || area ? (a.body ?? '').trim() : '';
     const item = await this.repo.put<ReviewItem>('review', {
       id: newId(),
       text,
       translation: '',
-      kind: a.type,
+      kind: a.type === 'note' ? 'note' : 'highlight',
+      ...(area ? { area } : {}),
       sourceLang: detectLang(text),
       bookId: a.bookId,
-      page: a.page ?? a.text.page,
+      page,
       context: '',
       ...(note ? { note } : {}),
       annotationId: a.id,

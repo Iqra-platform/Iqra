@@ -202,7 +202,7 @@ describe('NotesPage', () => {
     await waitFor(() => rows().length === 3);
 
     el.querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
-    await waitFor(() => el.querySelectorAll('[data-testid="book-option"]').length === 3);
+    await waitFor(() => el.querySelectorAll('[data-testid="book-option"]').length === 4);
     const opt = (t: string) => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="book-option"]')].find((o) => o.textContent!.includes(t))!;
     opt('Origin').click();
     opt('Loose').click();

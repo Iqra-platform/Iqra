@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.2.0
+
+- Keep desktop PDF drag selections on text and improve Arabic extraction for older embedded fonts.
+- Open readable text in Review's editor, recover linked quotes from the PDF, and practise selected page areas.
+- Dismiss translation with an outside click or Escape and preload Review for faster tab navigation.
+- Align Library card metadata, add a visible book details button, and reuse the searchable book picker in Notes.
+- Handle Android Back within the app, use the device's text-to-speech engine, and remove the default touch flash on buttons.
+
 ## 1.1.2
 
 - Remove misencoded stretch glyphs from selected Arabic PDF text in notes, Review, translation, and copy.

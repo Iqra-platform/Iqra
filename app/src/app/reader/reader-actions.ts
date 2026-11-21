@@ -235,9 +235,17 @@ export class ReaderActions {
     this.pendingArea.set({ kind: 'area', page: e.page, rect: e.rect, anchor });
   }
 
-  private async saveArea(area: PendingArea, color: HighlightColor, openNote: boolean): Promise<void> {
+  private savingArea = false;
+
+  async reviewArea(): Promise<void> {
+    const area = this.pendingArea();
+    if (area) await this.saveArea(area, 'yellow', false, true);
+  }
+
+  private async saveArea(area: PendingArea, color: HighlightColor, openNote: boolean, review = false): Promise<void> {
     const book = this.ctx.book();
-    if (!book) return;
+    if (!book || this.savingArea) return;
+    this.savingArea = true;
     try {
       const created = await this.annotationService.create({ bookId: book.id, type: 'area', page: area.page, rect: area.rect, color });
       this.pendingArea.set(null);
@@ -245,12 +253,20 @@ export class ReaderActions {
       if (openNote) {
         this.undoStack.push(cmd);
         this.noteTarget.set(created);
+      } else if (review) {
+        this.undoStack.push(cmd);
+        await this.addToReview(created);
       } else {
-        this.toast.show(COPY.annotations.highlightSaved, { undo: recordCommand(this.undoStack, cmd) });
+        this.toast.show(COPY.annotations.highlightSaved, {
+          undo: recordCommand(this.undoStack, cmd),
+          extra: { label: COPY.annotations.addToReview, run: () => void this.addToReview(created) },
+        });
       }
     } catch (err) {
       console.warn('Could not save the area', err);
       this.toast.show(COPY.annotations.saveFailed);
+    } finally {
+      this.savingArea = false;
     }
   }
 
@@ -344,7 +360,7 @@ export class ReaderActions {
     const sel = this.selection.pending();
     if (!sel || !canSpeak()) return;
     const done = () => this.listening.set(false);
-    if (speak(normalizeArabicForms(sel.quote), detectLang(sel.quote), done)) this.listening.set(true);
+    if (speak(normalizeArabicForms(sel.quote), detectLang(sel.quote), done, () => this.toast.show("Could not play this selection. Try a shorter passage or check your device voices."))) this.listening.set(true);
   }
 
   async copySelection(): Promise<void> {

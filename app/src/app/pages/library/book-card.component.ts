@@ -39,47 +39,53 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
   selector: 'iqra-book-card',
   imports: [BookCoverComponent],
   template: `
-    <button
-      type="button"
-      class="book"
-      (click)="onClick($event)"
-      (pointerdown)="onPointerDown($event)"
-      (pointermove)="onPointerMove($event)"
-      (pointerup)="cancelPress()"
-      (pointerleave)="cancelPress()"
-      (pointercancel)="cancelPress()"
-      (contextmenu)="onContextMenu($event)"
-    >
-      <span class="cover">
-        <iqra-book-cover [book]="view().book" />
-        @if (view().uploading !== null) {
-          <svg class="ring" width="22" height="22" viewBox="0 0 22 22" role="img" [attr.aria-label]="uploadLabel()">
-            <circle class="ring-track" cx="11" cy="11" r="8" />
-            <circle
-              class="ring-arc"
-              cx="11"
-              cy="11"
-              r="8"
-              [attr.stroke-dasharray]="ringLength"
-              [attr.stroke-dashoffset]="ringOffset()"
-            />
-          </svg>
-        } @else if (!view().downloaded) {
-          <span class="cloud" role="img" [attr.aria-label]="notDownloaded" [innerHTML]="cloudIcon"></span>
+    <div class="tile">
+      <button
+        type="button"
+        class="book"
+        (click)="onClick($event)"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="cancelPress()"
+        (pointerleave)="cancelPress()"
+        (pointercancel)="cancelPress()"
+        (contextmenu)="onContextMenu($event)"
+      >
+        <span class="cover">
+          <iqra-book-cover [book]="view().book" />
+          @if (view().uploading !== null) {
+            <svg class="ring" width="22" height="22" viewBox="0 0 22 22" role="img" [attr.aria-label]="uploadLabel()">
+              <circle class="ring-track" cx="11" cy="11" r="8" />
+              <circle
+                class="ring-arc"
+                cx="11"
+                cy="11"
+                r="8"
+                [attr.stroke-dasharray]="ringLength"
+                [attr.stroke-dashoffset]="ringOffset()"
+              />
+            </svg>
+          } @else if (!view().downloaded) {
+            <span class="cloud" role="img" [attr.aria-label]="notDownloaded" [innerHTML]="cloudIcon"></span>
+          }
+        </span>
+        <span class="bt" dir="auto" [title]="view().book.title">{{ view().book.title }}</span>
+        <span class="cat">
+          @if (view().category; as cat) {
+            <i class="dot" aria-hidden="true" [style.background]="'var(--cat-' + cat.hue + ')'"></i>
+            <span class="cn" dir="auto">{{ cat.name }}</span>
+          } @else {
+            <span aria-hidden="true">-</span><span class="sr-only">Uncategorized</span>
+          }
+        </span>
+        <span class="bs">{{ line() }}</span>
+        @if (showBar()) {
+          <span class="bar" aria-hidden="true"><i [style.width.%]="barPercent()"></i></span>
         }
-      </span>
-      <span class="bt" dir="auto" [title]="view().book.title">{{ view().book.title }}</span>
-      <span class="bs">{{ line() }}</span>
-      <span class="cat">
-        @if (view().category; as cat) {
-          <i class="dot" aria-hidden="true" [style.background]="'var(--cat-' + cat.hue + ')'"></i>
-          <span class="cn" dir="auto">{{ cat.name }}</span>
-        }
-      </span>
-      @if (showBar()) {
-        <span class="bar" aria-hidden="true"><i [style.width.%]="barPercent()"></i></span>
-      }
-    </button>
+      </button>
+      <button type="button" class="details" [attr.aria-label]="'Book details: ' + view().book.title"
+        aria-haspopup="dialog" (click)="openDetails()" [innerHTML]="moreIcon"></button>
+    </div>
   `,
   styles: `
     :host { display: block; }
@@ -94,6 +100,14 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
       -webkit-touch-callout: none;
       user-select: none;
     }
+    .tile { position: relative; }
+    .details {
+      position: absolute; inset-block-start: 4px; inset-inline-start: 4px;
+      display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+      color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+      border-radius: 50%; box-shadow: 0 1px 3px #0002;
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .book:focus-visible { border-radius: 8px; }
     .cover { position: relative; display: block; }
     .cloud, .ring {
@@ -158,6 +172,7 @@ export class BookCardComponent {
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly cloudIcon: SafeHtml = this.sanitizer.bypassSecurityTrustHtml(icon('cloud', 14));
+  protected readonly moreIcon = this.sanitizer.bypassSecurityTrustHtml(icon('more', 20));
   protected readonly notDownloaded = COPY.library.notDownloaded;
 
   private pressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -187,6 +202,10 @@ export class BookCardComponent {
 
   protected ringOffset(): number {
     return RING_LENGTH * (1 - (this.view().uploading ?? 0));
+  }
+
+  protected openDetails(): void {
+    this.details.open(this.view().book.id);
   }
 
   protected onClick(e: MouseEvent): void {

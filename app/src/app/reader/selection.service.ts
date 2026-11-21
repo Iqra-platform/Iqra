@@ -93,6 +93,7 @@ export class SelectionService implements OnDestroy {
   private opts: Opts | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private token = 0;
+  private mouseDragging = false;
   private readonly listener = () => this.onChange();
 
   attach(opts: Opts): void {
@@ -101,7 +102,21 @@ export class SelectionService implements OnDestroy {
     document.addEventListener('selectionchange', this.listener);
   }
 
+  beginMouseDrag(): void {
+    this.mouseDragging = true;
+    clearTimeout(this.timer);
+    this.token++;
+    this._pending.set(null);
+    this._active.set(true);
+  }
+
+  endMouseDrag(): void {
+    this.mouseDragging = false;
+    this.onChange(true);
+  }
+
   clear(): void {
+    this.mouseDragging = false;
     clearTimeout(this.timer);
     this.token++;
     window.getSelection()?.removeAllRanges();
@@ -115,7 +130,8 @@ export class SelectionService implements OnDestroy {
     this.token++;
   }
 
-  private onChange(): void {
+  private onChange(immediate = false): void {
+    if (this.mouseDragging) return;
     const sel = window.getSelection();
     const live = !!sel && !sel.isCollapsed && sel.rangeCount > 0;
     const range = live ? sel.getRangeAt(0) : null;
@@ -128,7 +144,8 @@ export class SelectionService implements OnDestroy {
       this._pending.set(null);
       return;
     }
-    this.timer = setTimeout(() => void this.publish(range, token), DEBOUNCE_MS);
+    if (immediate) void this.publish(range, token);
+    else this.timer = setTimeout(() => void this.publish(range, token), DEBOUNCE_MS);
   }
 
   private async publish(range: Range, token: number): Promise<void> {

@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, computed, effect, inject } from '@angular/core';
+import { Component, DOCUMENT, HostListener, afterNextRender, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -7,6 +7,7 @@ import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
 import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
+import { loadReviewPage } from './app.routes';
 import { SettingsService } from './core/settings.service';
 import { COPY } from './ui/copy';
 import { icon, IconName } from './ui/icons';
@@ -41,6 +42,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
 })
 export class App {
   private readonly router = inject(Router);
+  private readonly history = inject(NavHistory);
   private readonly sanitizer = inject(DomSanitizer);
   /** Items due now, shown as a badge on the Review tab. */
   protected readonly due = inject(ReviewService).dueCount();
@@ -51,10 +53,15 @@ export class App {
     effect(() => { root.dataset['theme'] = settings.settings().appTheme ?? 'system'; });
     // Hover and focus labels for every icon-only button, from one place.
     inject(TooltipService).install();
-    // Counts the app's navigations from the first one, so back arrows know whether there is a page to go back to.
-    inject(NavHistory);
+    // Warm the lazy Review route once the main screen is available.
+    afterNextRender(() => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(this.preloadReview, { timeout: 1200 });
+      else setTimeout(this.preloadReview, 0);
+    });
   }
 
+  protected readonly reviewLoading = computed(() => this.router.currentNavigation()?.extractedUrl.toString() === '/review');
+  protected readonly preloadReview = () => { void loadReviewPage().catch(() => undefined); };
   protected readonly tabs: readonly Tab[] = [
     { path: '/profile', label: COPY.nav.profile, icon: 'user' },
     { path: '/library', label: COPY.nav.library, icon: 'library' },
@@ -72,6 +79,15 @@ export class App {
   );
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
+
+  @HostListener('window:iqra-back', ['$event'])
+  protected onNativeBack(event: Event): void {
+    const route = this.router.url;
+    const fallback = route.startsWith('/profile/downloads') ? '/profile' : '/library';
+    if (!this.history.canGoBack() && /^\/(library|welcome)(?:[/?#]|$)/.test(route)) return;
+    event.preventDefault();
+    this.history.back(fallback);
+  }
 
   protected dueLabel(n: number): string {
     return `${n} due today`;

@@ -17,6 +17,8 @@ import type { Annotation, Rect } from '../core/models';
 import { COPY } from '../ui/copy';
 import { AreaToolDirective } from './area-tool.directive';
 import { HighlightLayerComponent } from './highlight-layer.component';
+import { MouseSelectionDirective } from './mouse-selection.directive';
+import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
 import { selectedLayerText } from './text-layer';
 import type { PageRenderer } from './pdf-session';
@@ -34,7 +36,7 @@ const FILTERS: Record<PageTheme, string> = {
 
 @Component({
   selector: 'iqra-page-view',
-  imports: [HighlightLayerComponent, AreaToolDirective],
+  imports: [HighlightLayerComponent, AreaToolDirective, MouseSelectionDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -51,6 +53,7 @@ const FILTERS: Record<PageTheme, string> = {
       <iqra-highlight-layer [annotations]="annotations()" [flashId]="flashId()" />
       <div
         #textLayer
+        iqraMouseSelection
         class="text-layer"
         [class.inert]="!interactive() || areaTool()"
         [attr.data-page]="page()"
@@ -80,8 +83,8 @@ const FILTERS: Record<PageTheme, string> = {
       color: transparent;
       /* Each span carries pdf.js's own dir; the layer itself must not force a direction on Arabic text. */
       unicode-bidi: plaintext;
-      user-select: text;
-      -webkit-user-select: text;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .text-layer.inert { pointer-events: none; }
     .text-layer ::ng-deep span, .text-layer ::ng-deep br {
@@ -90,6 +93,7 @@ const FILTERS: Record<PageTheme, string> = {
       font-size: calc(var(--font-height, 0px) * var(--total-scale-factor, 1));
       transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1));
     }
+    .text-layer ::ng-deep span[data-item] { user-select: text; -webkit-user-select: text; }
     .text-layer ::ng-deep .markedContent { display: contents; }
     .text-layer ::ng-deep ::selection { background: var(--sel); color: transparent; }
     .shimmer::after {
@@ -281,7 +285,7 @@ export class PageViewComponent implements OnDestroy {
     const pending = this.selection?.pending();
     const text = pending && pending.page === this.page() ? pending.quote : selectedLayerText(layer, range);
     if (text === '') return;
-    e.clipboardData.setData('text/plain', text);
+    e.clipboardData.setData('text/plain', normalizeArabicForms(text));
     e.preventDefault();
   }
 

@@ -7,6 +7,7 @@ import { Repo } from '../core/repo';
 import { icon } from '../ui/icons';
 import { cardFor, isWholeCard, type Grade } from './review-logic';
 import { REVIEW_COPY } from './review-copy';
+import { ReviewAreaComponent } from './review-area.component';
 import { ReviewService } from './review.service';
 import { canSpeak, speak } from './translation';
 
@@ -19,6 +20,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
  */
 @Component({
   selector: 'iqra-practice',
+  imports: [ReviewAreaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="practice" aria-label="Practice">
@@ -32,7 +34,11 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
       @if (card(); as k) {
         @if (whole()) {
           <div class="card whole" data-testid="card" data-whole="true">
-            <p class="quote" dir="auto" [attr.lang]="k.sourceLang" data-testid="whole-text">{{ readableQuote(k.text) }}</p>
+            @if (k.area) {
+              <iqra-review-area [item]="k" [auto]="true" />
+            } @else {
+              <p class="quote" dir="auto" [attr.lang]="k.sourceLang" data-testid="whole-text">{{ readableQuote(k.text) }}</p>
+            }
             @if (k.note) {
               <p class="wnote" dir="auto" data-testid="whole-note">{{ k.note }}</p>
             }

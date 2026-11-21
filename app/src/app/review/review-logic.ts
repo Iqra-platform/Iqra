@@ -109,7 +109,7 @@ export interface Card {
 /** The two sides of a word or sentence: the saved text first, then its translation (the natural direction). */
 export function cardFor(item: Pick<ReviewItem, 'text' | 'translation' | 'sourceLang'>): Card {
   const back: ReviewLang = item.sourceLang === 'en' ? 'ar' : 'en';
-  return { front: item.text, back: item.translation, frontLang: item.sourceLang, backLang: back };
+  return { front: normalizeArabicForms(item.text), back: item.translation, frontLang: item.sourceLang, backLang: back };
 }
 
 export interface ReviewFilter {

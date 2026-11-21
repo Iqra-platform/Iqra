@@ -64,7 +64,7 @@ type Phase = 'loading' | 'done' | 'offline' | 'too-long' | 'failed';
         [style.max-height.px]="pos().maxHeight"
         (mousedown)="$event.preventDefault()"
       >
-        <div class="scroll" data-testid="translate-scroll">
+        <div class="scroll" data-testid="translate-scroll" tabindex="0">
         <p class="dir">{{ c.from(lang()) }}</p>
         <div class="line">
           <p class="src" dir="auto" [attr.lang]="lang()" data-testid="source">{{ shown() }}</p>
@@ -117,7 +117,6 @@ type Phase = 'loading' | 'done' | 'offline' | 'too-long' | 'failed';
               <span class="si" aria-hidden="true" [innerHTML]="speakerIcon"></span>{{ c.speak }}
             </button>
           }
-          <button type="button" class="btn ghost" data-testid="close-translate" (click)="closed.emit()">{{ c.close }}</button>
         </div>
       </div>
     }
@@ -128,6 +127,7 @@ type Phase = 'loading' | 'done' | 'offline' | 'too-long' | 'failed';
       position: fixed; z-index: 24; box-sizing: border-box; max-width: calc(100vw - 16px); display: flex; flex-direction: column; overflow: hidden;
       padding: 10px 12px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); box-shadow: var(--shadow);
     }
+    .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
     .actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
     .si { display: inline-grid; vertical-align: middle; margin-inline-end: 4px; }

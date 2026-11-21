@@ -83,9 +83,9 @@ describe('NoteSheetComponent', () => {
     expect(reviews).toBeTruthy();
   });
 
-  it('has no Add to Review for an area', () => {
+  it('offers Add to Review for an area', () => {
     open({ ...REC, type: 'area', text: undefined, rect: { x: 0, y: 0, w: 1, h: 1 } });
-    expect(el.querySelector('[data-testid="add-review"]')).toBeNull();
+    expect(el.querySelector('[data-testid="add-review"]')).not.toBeNull();
   });
 
   it('typing then closing saves the body', async () => {

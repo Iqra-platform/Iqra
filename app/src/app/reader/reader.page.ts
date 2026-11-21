@@ -205,6 +205,7 @@ const FINISH_TOAST_MS = 8000;
               (copy)="actions.copySelection()"
               (translate)="actions.translate()"
               (listen)="actions.listen()"
+              (reviewArea)="actions.reviewArea()"
               [listening]="actions.listening()"
             />
 

@@ -80,6 +80,29 @@ export function normalizeWithMap(s: string): { text: string; map: number[] } {
   return { text, map };
 }
 
+/**
+ * An older PDF font encoding uses base alef-madda for kaf while spelling real
+ * alef-madda with its presentation glyphs. Require evidence from the same font
+ * before changing that code point, and keep the run lengths for saved carets.
+ */
+export function repairArabicPdfRuns<T extends OrderedItem & { fontName?: string }>(items: T[]): T[] {
+  const signatures = new Map<string, number>();
+  for (const { str, fontName } of items) {
+    if (!fontName) continue;
+    let flags = signatures.get(fontName) ?? 0;
+    if (str.includes('\u0467')) flags |= 1;
+    if (/[\uFE81\uFE82]/.test(str)) flags |= 2;
+    if (/\u0622(?=[\uFE8D-\uFEFC\u0467])/.test(str)) flags |= 4;
+    signatures.set(fontName, flags);
+  }
+  if (![...signatures.values()].includes(7)) return items;
+  return items.map((item) => {
+    if (!item.fontName || signatures.get(item.fontName) !== 7) return item;
+    const str = item.str.replace(/\u0622(?=[\uFE8D-\uFEFC\u0467])/g, '\u0643');
+    return str === item.str ? item : { ...item, str };
+  });
+}
+
 /** Convert PDF presentation glyphs to letters that can shape in a new font. */
 export function normalizeArabicForms(text: string): string {
   return text

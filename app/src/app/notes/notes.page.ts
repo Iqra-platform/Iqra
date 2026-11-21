@@ -1,3 +1,4 @@
+import { BookPickerComponent } from '../books/library/book-picker.component';
 import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -17,7 +18,6 @@ import { Repo } from '../core/repo';
 import { categoryHue } from '../stats/heatmap';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
-import { SheetComponent } from '../ui/sheet.component';
 import { NOTES_COPY } from './notes-copy';
 import { relativeTime } from './relative-time';
 
@@ -56,7 +56,7 @@ interface Row {
 /** Every highlight, note, summary and bookmark from all books, newest first, searchable and filterable. */
 @Component({
   selector: 'iqra-notes-page',
-  imports: [TextEditorSheet, SheetComponent],
+  imports: [TextEditorSheet, BookPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -73,17 +73,17 @@ interface Row {
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }}</button>
           }
         </div>
-        <div class="chips" role="group" [attr.aria-label]="nc.categoryGroup" data-testid="category-chips">
-          @if (categories().length > 0) {
+        <iqra-book-picker [books]="allBooks()" [bookIds]="bookIds()" [multiple]="true" (bookIdsChange)="bookIds.set($event)" />
+        @if (categories().length > 0) {
+          <div class="chips" role="group" [attr.aria-label]="nc.categoryGroup" data-testid="category-chips">
             @for (c of categories(); track c.id) {
               <button type="button" class="chip" [class.on]="categoryIds().includes(c.id)" [attr.aria-pressed]="categoryIds().includes(c.id)" (click)="toggleCategory(c.id)">
                 <span class="dot" [style.--dot]="'var(--cat-' + hue(c.order) + ')'"></span><span dir="auto">{{ c.name }}</span>
               </button>
             }
             <button type="button" class="chip" [class.on]="categoryIds().includes(uncategorized)" [attr.aria-pressed]="categoryIds().includes(uncategorized)" (click)="toggleCategory(uncategorized)">{{ nc.uncategorized }}</button>
-          }
-          <button type="button" class="chip books" data-testid="book-picker" aria-haspopup="dialog" [class.on]="bookIds().length > 0" (click)="pickerOpen.set(true)">{{ bookIds().length > 0 ? nc.booksCount(bookIds().length) : nc.books }}</button>
-        </div>
+          </div>
+        }
         @if (selectedBooks().length > 0) {
           <div class="chips" data-testid="book-chips">
             @for (b of selectedBooks(); track b.id) {
@@ -137,21 +137,6 @@ interface Row {
           }
         </ul>
       }
-      <f-sheet [open]="pickerOpen()" [title]="nc.chooseBooks" [tall]="true" (closed)="pickerOpen.set(false)">
-        @if (pickerOpen()) {
-          <ul class="options">
-            @for (b of allBooks(); track b.id) {
-              <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="bookIds().includes(b.id)" (click)="toggleBook(b.id)"><span dir="auto">{{ b.title }}</span></button></li>
-            }
-          </ul>
-          <div class="pick-actions">
-            @if (bookIds().length > 0) {
-              <button type="button" class="act" (click)="bookIds.set([])">{{ nc.clearBooks }}</button>
-            }
-            <button type="button" class="act" (click)="pickerOpen.set(false)">{{ nc.done }}</button>
-          </div>
-        }
-      </f-sheet>
       <iqra-text-editor-sheet
         [annotation]="textTarget()"
         [pageCount]="textBook()?.pageCount ?? 1"
@@ -187,11 +172,6 @@ interface Row {
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .act { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
     .num { margin-inline-start: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-    .options { list-style: none; margin: 0; padding: 0; }
-    .opt { display: block; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: 15px var(--ui); text-align: start; cursor: pointer; }
-    .opt[aria-pressed="true"] { background: var(--surface-2); font-weight: 600; }
-    .opt[aria-pressed="true"]::before { content: '✓ '; }
-    .pick-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; }
     @media (prefers-reduced-motion: no-preference) { .chip { transition: background-color 0.12s; } }
   `,
 })
@@ -230,7 +210,6 @@ export class NotesPage {
   });
   protected readonly categoryIds = signal<string[]>([]);
   protected readonly tags = signal<string[]>([]);
-  protected readonly pickerOpen = signal(false);
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly textTarget = signal<Annotation | null>(null);
   protected readonly textBook = computed(() => (this.bookRecs() ?? []).find((b) => b.id === this.textTarget()?.bookId));

@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { showToolbar } from './toolbar';
 
 const OUTLINE = join(__dirname, 'fixtures', 'outline.pdf');
 const TITLE = 'Outline Book';
@@ -167,7 +169,67 @@ test.describe('review', () => {
     await expect(page.getByTestId('finished')).toBeVisible();
   });
 
-  test('a very long selection keeps Save, Listen and Close on screen', async ({ browser }) => {
+  test('saves a selected rectangle to Review and displays it in practice', async () => {
+    const page = await openBook(context);
+    await showToolbar(page);
+    await page.getByRole('button', { name: 'Highlight an area' }).click();
+    const canvas = page.locator('[data-slot="cur"] canvas');
+    await expect(canvas).toBeVisible();
+    const bounds = (await canvas.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height * 0.25);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * 0.7, bounds.y + bounds.height * 0.45, { steps: 6 });
+    await page.mouse.up();
+    await page.getByTestId('area-to-review').click();
+    await expect(page.getByText('Added to Review')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to library' }).click();
+    await page.getByRole('link', { name: 'Review' }).click();
+    const row = page.getByTestId('review-item');
+    await expect(row).toHaveCount(1);
+    await row.getByRole('button', { name: 'Show selected area' }).click();
+    await expect(row.getByRole('img', { name: 'Saved portion of the PDF page' })).toBeVisible();
+    await page.getByTestId('start-practice').click();
+    await expect(page.getByTestId('card').getByRole('img', { name: 'Saved portion of the PDF page' })).toBeVisible();
+  });
+
+  test('a desktop drag in the gap between lines stays on actual text', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.setTitle('Gap selection');
+    const sheet = pdf.addPage();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    sheet.drawText('The first line has some words to select', { x: 72, y: 700, font, size: 18 });
+    sheet.drawText('The second line also has a few words', { x: 72, y: 660, font, size: 18 });
+    const page = await context.newPage();
+    await page.goto('/library');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'gap-selection.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    await page.getByRole('tab', { name: /To read/ }).click();
+    await page.locator('.book').filter({ hasText: 'Gap selection' }).click();
+    const spans = page.locator('[data-slot="cur"] .text-layer span[data-item]');
+    await expect(spans.nth(1)).toBeVisible();
+    const first = (await spans.nth(0).boundingBox())!;
+    const second = (await spans.nth(1).boundingBox())!;
+    expect(second.y).toBeGreaterThan(first.y + first.height);
+    await page.mouse.move(first.x + 2, first.y + first.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height + (second.y - first.y - first.height) / 3, { steps: 6 });
+    const duringDrag = await page.evaluate(() => {
+      const selection = window.getSelection()!;
+      return {
+        inRun: !!selection.focusNode?.parentElement?.closest('span[data-item]'),
+        count: selection.toString().length,
+        fullCount: document.querySelector('[data-slot="cur"] .text-layer')!.textContent!.length,
+      };
+    });
+    expect(duringDrag.inRun).toBe(true);
+    expect(duringDrag.count).toBeGreaterThan(0);
+    expect(duringDrag.count).toBeLessThan(duringDrag.fullCount);
+    await page.mouse.up();
+    await expect(page.getByRole('toolbar', { name: 'Highlight' })).toBeVisible();
+  });
+
+  test('a very long selection keeps Save and Listen on screen and dismisses on Escape', async ({ browser }) => {
     await mockProviders(context);
     const page = await openBook(context);
     await page.setViewportSize({ width: 390, height: 600 });
@@ -188,14 +250,14 @@ test.describe('review', () => {
     await page.getByRole('toolbar', { name: 'Highlight' }).getByRole('button', { name: 'Translate' }).click();
     const sheet = page.getByRole('dialog', { name: 'Translate' });
     await expect(sheet.getByTestId('translation')).toBeVisible();
-    for (const id of ['save-review', 'close-translate']) {
+    for (const id of ['save-review', 'listen']) {
       const b = (await sheet.getByTestId(id).boundingBox())!;
       expect(b.y).toBeGreaterThanOrEqual(0);
       expect(b.y + b.height).toBeLessThanOrEqual(600);
     }
     const pop = (await sheet.boundingBox())!;
     expect(pop.y + pop.height).toBeLessThanOrEqual(600);
-    await sheet.getByTestId('close-translate').click();
+    await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
   });
 });

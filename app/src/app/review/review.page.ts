@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { quoteOf } from '../annotations/anchor';
+import { DRIVE_ADAPTER } from '../sync/drive-adapter';
+import { openReviewPdf } from './review-pdf';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -9,6 +12,7 @@ import { icon } from '../ui/icons';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
 import { StatsFiltersComponent } from '../stats/filters.component';
+import { ReviewAreaComponent } from './review-area.component';
 import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
 import { REVIEW_CHIPS, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
@@ -19,7 +23,7 @@ import { canSpeak, speak } from './translation';
 /** The language notebook: saved words, phrases and sentences, and flashcard practice. */
 @Component({
   selector: 'iqra-review-page',
-  imports: [PracticeComponent, SheetComponent, StatsFiltersComponent],
+  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -58,7 +62,11 @@ import { canSpeak, speak } from './translation';
           @for (r of rows(); track r.id) {
             <li class="card" data-testid="review-item">
               <div class="main">
-                <p class="text" dir="auto" [attr.lang]="r.sourceLang">{{ displayText(r.text) }}</p>
+                @if (r.area) {
+                  <iqra-review-area [item]="r" />
+                } @else {
+                  <p class="text" dir="auto" [attr.lang]="r.sourceLang">{{ displayText(r.text) }}</p>
+                }
                 @if (!whole(r)) {
                   <p class="tr" dir="auto" [attr.lang]="r.sourceLang === 'en' ? 'ar' : 'en'">{{ r.translation }}</p>
                 }
@@ -75,7 +83,7 @@ import { canSpeak, speak } from './translation';
                 <span class="due" [class.now]="dueIn(r) === 0">{{ l.dueIn(dueIn(r)) }}</span>
               </div>
               <div class="actions">
-                @if (speech) {
+                @if (speech && r.text) {
                   <button type="button" class="act" [attr.aria-label]="'Listen: ' + r.text" (click)="say(r)" [innerHTML]="speakerIcon"></button>
                 }
                 <button type="button" class="act" (click)="edit(r)">{{ l.edit }}</button>
@@ -90,7 +98,14 @@ import { canSpeak, speak } from './translation';
       }
       <f-sheet [open]="editing() !== null" [title]="l.edit" (closed)="editing.set(null)">
         @if (editing(); as r) {
-          <label class="field">{{ l.textLabel }}<textarea #t dir="auto" rows="2" [value]="r.text" (input)="draft.text = t.value"></textarea></label>
+          @if (!r.area) {
+            <label class="field">{{ l.textLabel }}<textarea #t dir="auto" rows="3" [value]="editText()" (input)="editText.set(t.value)"></textarea></label>
+          }
+          @if (r.annotationId && !r.area) {
+            <button type="button" class="act" data-testid="restore-review-text" [disabled]="restoringText()" (click)="restoreText()">
+              {{ restoringText() ? 'Reading the PDF...' : 'Use text from book' }}
+            </button>
+          }
           @if (!whole(r)) {
             <label class="field">{{ l.translationLabel }}<textarea #tr dir="auto" rows="2" [value]="r.translation" (input)="draft.translation = tr.value"></textarea></label>
           }
@@ -155,6 +170,7 @@ export class ReviewPage {
   private readonly files = inject(FilesService);
   private readonly clock = inject(CLOCK);
   private readonly db = inject(DB);
+  private readonly injector = inject(Injector);
   private readonly repo = inject(Repo);
   private readonly bookRecs = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
 
@@ -165,7 +181,9 @@ export class ReviewPage {
   protected readonly bookId = signal<string | null>(null);
   protected readonly practice = signal<ReviewItem[] | null>(null);
   protected readonly editing = signal<ReviewItem | null>(null);
-  protected draft: { text?: string; translation?: string; note?: string } = {};
+  protected readonly editText = signal('');
+  protected readonly restoringText = signal(false);
+  protected draft: { translation?: string; note?: string } = {};
 
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
   /** Books that have saved items, for the filter. */
@@ -204,27 +222,53 @@ export class ReviewPage {
   }
 
   protected say(r: ReviewItem): void {
-    speak(r.text, r.sourceLang);
+    speak(this.displayText(r.text), r.sourceLang);
   }
 
   protected open(book: Book, r: ReviewItem): void {
-    this.files.openBook(book, { page: r.page });
+    this.files.openBook(book, { page: r.page, ...(r.area && r.annotationId ? { a: r.annotationId } : {}) });
   }
 
   protected edit(r: ReviewItem): void {
     this.draft = {};
+    this.editText.set(this.displayText(r.text));
     this.editing.set(r);
+  }
+
+  protected async restoreText(): Promise<void> {
+    const item = this.editing();
+    if (!item?.annotationId || this.restoringText()) return;
+    this.restoringText.set(true);
+    try {
+      const annotation = await this.db.annotations.get(item.annotationId);
+      if (!annotation?.text || annotation.bookId !== item.bookId) throw new Error('Missing quote.');
+      const anchor = annotation.text;
+      const session = await openReviewPdf(this.db, this.injector.get(DRIVE_ADAPTER), item.bookId);
+      try {
+        const quote = normalizeSelection(quoteOf(await session.textItems(anchor.page), anchor.start, anchor.end));
+        // An old caret range must still point at the saved passage. Only the known kaf repair may differ.
+        const equivalent = (s: string) => s.replace(/\u0622/g, '\u0643');
+        if (!quote || equivalent(quote) !== equivalent(normalizeSelection(anchor.quote))) throw new Error('Quote moved.');
+        if (this.editing() === item) this.editText.set(quote);
+      } finally {
+        session.destroy();
+      }
+    } catch {
+      if (this.editing() === item) this.toast.show('Could not recover this quote. You can edit the text directly.');
+    } finally {
+      this.restoringText.set(false);
+    }
   }
 
   protected async saveEdit(): Promise<void> {
     const r = this.editing();
     if (!r) return;
     const d = this.draft;
-    const text = d.text?.trim();
+    const text = this.editText().trim();
     const translation = d.translation?.trim();
     // An emptied text or translation keeps the old value; the item always has both.
     await this.reviews.update(r.id, {
-      ...(text ? { text } : {}),
+      ...(text && text !== r.text ? { text } : {}),
       ...(translation ? { translation } : {}),
       ...(d.note !== undefined ? { note: d.note.trim() } : {}),
     });

@@ -22,7 +22,7 @@ import { ToastService } from './toast.service';
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 82px;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
       z-index: 40;
       display: flex;

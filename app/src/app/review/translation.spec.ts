@@ -11,6 +11,9 @@ import {
   TranslationError,
   TranslationService,
   parseDictionary,
+  canSpeak,
+  speak,
+  stopSpeaking,
   type TranslationProvider,
 } from './translation';
 
@@ -27,6 +30,24 @@ function provider(id: string, behaviour: { available?: boolean; result?: string;
   };
   return p;
 }
+
+it('uses Android speech when Web Speech is unavailable', async () => {
+  const pluginSpeak = vi.fn().mockResolvedValue(undefined);
+  const stop = vi.fn().mockResolvedValue(undefined);
+  const done = vi.fn();
+  vi.stubGlobal('speechSynthesis', undefined);
+  vi.stubGlobal('Capacitor', { Plugins: { ReaderSpeech: { speak: pluginSpeak, stop } } });
+  try {
+    expect(canSpeak()).toBe(true);
+    expect(speak('Arabic selection', 'ar', done)).toBe(true);
+    expect(pluginSpeak).toHaveBeenCalledWith({ text: 'Arabic selection', language: 'ar' });
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+    stopSpeaking();
+    expect(stop).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe('TranslationService', () => {
   let db: IqraDb;

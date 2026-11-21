@@ -20,6 +20,15 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 });
 
+test('Android Back returns from Profile to the previous tab', async ({ page }) => {
+  await page.goto('/library');
+  await page.getByRole('link', { name: 'Profile' }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  const handled = await page.evaluate(() => !window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
+  expect(handled).toBe(true);
+  await expect(page).toHaveURL(/\/library$/);
+});
+
 test('/settings still opens the Profile page', async ({ page }) => {
   await page.goto('/settings');
   await expect(page).toHaveURL(/\/profile$/);
@@ -212,7 +221,7 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
     await b.getByTestId('confirm-restore').click();
     await expect(b.locator('.toast')).toBeVisible();
     await b.getByRole('link', { name: 'Library' }).click();
-    await b.getByRole('tab', { name: /To read/ }).click();
+    await b.getByRole('tab', { name: /^All/ }).click();
     await expect(bookCard(b)).toBeVisible();
   } finally {
     await contextA.close();

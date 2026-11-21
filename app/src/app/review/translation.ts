@@ -197,28 +197,54 @@ export class TranslationService {
   }
 }
 
-/** Reads text aloud with the Web Speech API; false when the browser cannot. */
-export function canSpeak(): boolean {
+interface NativeSpeech {
+  speak(options: { text: string; language: string }): Promise<void>;
+  stop(): Promise<void>;
+}
+
+function nativeSpeech(): NativeSpeech | undefined {
+  return (globalThis as { Capacitor?: { Plugins?: { ReaderSpeech?: NativeSpeech } } })
+    .Capacitor?.Plugins?.ReaderSpeech;
+}
+
+function webSpeechAvailable(): boolean {
   return typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
+}
+
+/** Native Android speech or the browser's Web Speech API. */
+export function canSpeak(): boolean {
+  return !!nativeSpeech() || webSpeechAvailable();
 }
 
 /** Stops whatever is being read aloud. */
 export function stopSpeaking(): void {
-  if (canSpeak()) speechSynthesis.cancel();
+  const native = nativeSpeech();
+  if (native) void native.stop().catch(() => undefined);
+  else if (webSpeechAvailable()) speechSynthesis.cancel();
 }
 
 /** Reads `text` aloud; `onEnd` runs when it finishes, is stopped or fails. */
-export function speak(text: string, lang: ReviewLang, onEnd?: () => void): boolean {
-  if (!canSpeak() || text.trim() === '') return false;
+export function speak(text: string, lang: ReviewLang, onEnd?: () => void, onError?: () => void): boolean {
+  if (text.trim() === '') return false;
   const tag = lang === 'ar' ? 'ar' : 'en-US';
+  const native = nativeSpeech();
+  if (native) {
+    void native.speak({ text, language: tag }).then(onEnd, () => {
+      onEnd?.();
+      onError?.();
+    });
+    return true;
+  }
+  if (!webSpeechAvailable()) return false;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = tag;
   const voice = speechSynthesis.getVoices().find((v) => v.lang === tag) ?? speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
   if (voice) u.voice = voice;
-  if (onEnd) {
-    u.onend = onEnd;
-    u.onerror = onEnd;
-  }
+  if (onEnd) u.onend = onEnd;
+  u.onerror = (event) => {
+    onEnd?.();
+    if (event.error !== 'canceled' && event.error !== 'interrupted') onError?.();
+  };
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
   return true;

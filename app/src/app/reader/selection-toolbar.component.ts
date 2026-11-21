@@ -62,7 +62,9 @@ export function placeToolbar(o: { rect: DOMRect; touch: boolean; vw: number; vh:
           ></button>
         }
         <button type="button" class="note" (click)="note.emit()">{{ copy.note }}</button>
-        @if (!isArea()) {
+        @if (isArea()) {
+          <button type="button" class="area-review" data-testid="area-to-review" (click)="reviewArea.emit()">{{ copy.addToReview }}</button>
+        } @else {
           <button type="button" class="copy" (click)="copy_.emit()">{{ copy.copy }}</button>
           <button type="button" class="tr" data-testid="translate" [attr.aria-label]="translateLabel" (click)="translate.emit()" [innerHTML]="translateIcon"></button>
           @if (canListen) {
@@ -84,7 +86,7 @@ export function placeToolbar(o: { rect: DOMRect; touch: boolean; vw: number; vh:
     .tr:hover, .tr.on { background: var(--accent-soft); }
     .dot::after { content: ''; position: absolute; inset: 6px 5px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
     .note, .copy { padding: 0 4px; min-width: 38px; }
-    .note:hover, .copy:hover { background: var(--accent-soft); }
+    .note:hover, .copy:hover, .area-review:hover { background: var(--accent-soft); }
   `,
 })
 export class SelectionToolbarComponent {
@@ -93,6 +95,7 @@ export class SelectionToolbarComponent {
   readonly note = output<void>();
   readonly translate = output<void>();
   readonly listen = output<void>();
+  readonly reviewArea = output<void>();
   /** True while the selection is being read aloud. */
   readonly listening = input(false);
   /** Named `copy` for the parent's template; the property is `copy_` because `copy` is the copy-strings table. */

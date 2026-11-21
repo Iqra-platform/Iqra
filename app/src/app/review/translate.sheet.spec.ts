@@ -148,7 +148,7 @@ describe('TranslateSheet', () => {
     expect(fixture.componentInstance.target()).toBeNull();
   });
 
-  it('keeps the text in its own scroll area and the actions (Save, Close) outside it', async () => {
+  it('keeps the text in its own scroll area and the save action outside it', async () => {
     fixture.componentInstance.target.set({ text: 'hello '.repeat(400), page: 1, context: '' });
     await settle();
     const scroll = q('[data-testid="translate-scroll"]')!;
@@ -156,9 +156,7 @@ describe('TranslateSheet', () => {
     expect(scroll.contains(q('[data-testid="source"]'))).toBe(true);
     expect(scroll.contains(actions)).toBe(false);
     expect(actions.contains(q('[data-testid="save-review"]'))).toBe(true);
-    q('[data-testid="close-translate"]')!.click();
-    await settle();
-    expect(fixture.componentInstance.target()).toBeNull();
+    expect(q('[data-testid="close-translate"]')).toBeNull();
   });
 
   it('placePopup keeps it inside the viewport and flips above near the bottom', () => {

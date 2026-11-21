@@ -1,6 +1,8 @@
 package io.github.ibrahimdiab1.iqra;
 
 import android.content.Intent;
+import android.os.Bundle;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginHandle;
@@ -13,6 +15,41 @@ import ee.forgr.capacitor.social.login.SocialLoginPlugin;
  * social-login plugin. See the plugin README, "Custom Google API scopes on Android".
  */
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ReaderSpeechPlugin.class);
+        super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            private boolean pending;
+
+            @Override
+            public void handleOnBackPressed() {
+                if (pending) return;
+                if (getBridge() == null) {
+                    useDefaultBack();
+                    return;
+                }
+                pending = true;
+                getBridge().getWebView().evaluateJavascript(
+                    "window.dispatchEvent(new Event('iqra-back', {cancelable: true}))",
+                    result -> {
+                        pending = false;
+                        if (!"false".equals(result)) useDefaultBack();
+                    }
+                );
+            }
+
+            private void useDefaultBack() {
+                setEnabled(false);
+                try {
+                    getOnBackPressedDispatcher().onBackPressed();
+                } finally {
+                    setEnabled(true);
+                }
+            }
+        });
+    }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
