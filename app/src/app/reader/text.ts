@@ -1,4 +1,4 @@
-import { readRtlLine } from './arabic-text';
+import { joinsArabicWord, readRtlLine } from './arabic-text';
 
 export { findMatches, normalizeWithMap } from './arabic-text';
 
@@ -46,9 +46,12 @@ export function snippet(
 /** The page's text: items joined by spaces, or by newlines after an end-of-line item. */
 export function pageTextOf(items: TextItem[]): string {
   let out = '';
+  let previous: TextItem | undefined;
   for (const it of items) {
     if (it.str === '') continue;
-    out += it.str + (it.hasEOL ? '\n' : ' ');
+    if (previous) out += previous.hasEOL ? '\n' : joinsArabicWord(previous, it) ? '' : ' ';
+    out += it.str;
+    previous = it;
   }
   return out
     .replace(/[^\S\n]+/g, ' ')
@@ -94,8 +97,8 @@ function groupLines(items: TextItem[], rtl: boolean, forced: boolean): Line[] {
       ? readRtlLine(g.items, (it) => it.str, xOf)
       : [...g.items].sort((a, b) => (rtl ? xOf(b) - xOf(a) : xOf(a) - xOf(b)));
     const text = ordered
-      .map((it) => it.str)
-      .join(' ')
+      .map((it, i) => (i > 0 && !joinsArabicWord(ordered[i - 1], it) ? ' ' : '') + it.str)
+      .join('')
       .replace(/ {2,}/g, ' ')
       .trim();
     return { y: g.y, text };

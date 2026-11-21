@@ -48,6 +48,18 @@ describe('compareCaret', () => {
 });
 
 describe('quoteOf', () => {
+  it('joins adjacent Arabic glyph runs without removing a real word gap', () => {
+    const items = [
+      { ...A, str: 'كت', width: 10, transform: [12, 0, 0, 12, 130, 700] },
+      { ...A, str: 'اب', width: 10, transform: [12, 0, 0, 12, 120, 700] },
+      { ...A, str: 'جديد', width: 18, transform: [12, 0, 0, 12, 97, 700] },
+    ];
+    const start = { item: 0, offset: 0 };
+    const end = { item: 2, offset: 4 };
+    expect(quoteOf(items, start, end)).toBe('كتاب جديد');
+    expect(locateQuote(items, 'كتاب جديد')).toEqual({ start, end });
+  });
+
   it('joins pieces across two items', () => {
     expect(quoteOf([A, B], { item: 0, offset: 6 }, { item: 1, offset: 6 })).toBe('world second');
   });

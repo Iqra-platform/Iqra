@@ -166,6 +166,10 @@ describe('TranslateSheet', () => {
     expect(a.left).toBeGreaterThanOrEqual(8);
     expect(a.bottom).toBeDefined();
     expect(a.top).toBeUndefined();
+    expect(a.bottom! + a.maxHeight).toBe(732);
+    const crowded = placePopup({ anchor: { left: 20, top: 35, right: 380, bottom: 280 }, vw: 400, vh: 320 });
+    expect(crowded.top).toBe(8);
+    expect(crowded.maxHeight).toBe(304);
     expect(placePopup({ vw: 300, vh: 600 }).width).toBe(284);
   });
 

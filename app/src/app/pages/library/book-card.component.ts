@@ -68,14 +68,14 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
           <span class="cloud" role="img" [attr.aria-label]="notDownloaded" [innerHTML]="cloudIcon"></span>
         }
       </span>
-      <span class="bt" dir="auto">{{ view().book.title }}</span>
+      <span class="bt" dir="auto" [title]="view().book.title">{{ view().book.title }}</span>
       <span class="bs">{{ line() }}</span>
-      @if (view().category; as cat) {
-        <span class="cat">
+      <span class="cat">
+        @if (view().category; as cat) {
           <i class="dot" aria-hidden="true" [style.background]="'var(--cat-' + cat.hue + ')'"></i>
           <span class="cn" dir="auto">{{ cat.name }}</span>
-        </span>
-      }
+        }
+      </span>
       @if (showBar()) {
         <span class="bar" aria-hidden="true"><i [style.width.%]="barPercent()"></i></span>
       }
@@ -120,6 +120,8 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
       font-size: 12px;
       font-weight: 600;
       line-height: 1.25;
+      block-size: 2lh;
+      overflow-wrap: anywhere;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
     }
@@ -130,8 +132,11 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
       color: var(--muted);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .cat { display: flex; align-items: center; gap: 5px; margin-top: 4px; min-width: 0; color: var(--muted); font-size: 11px; }
+    .cat { display: flex; block-size: 1lh; align-items: center; gap: 5px; margin-top: 4px; min-width: 0; color: var(--muted); font-size: 11px; }
     .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
     .cn { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
     .bar {

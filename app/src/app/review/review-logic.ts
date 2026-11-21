@@ -1,5 +1,7 @@
 import type { ReviewItem, ReviewKind, ReviewLang, ReviewSrs } from '../core/models';
 
+import { normalizeArabicForms } from '../reader/arabic-text';
+
 const DAY_MS = 86_400_000;
 const AGAIN_DELAY_MS = 10 * 60_000;
 const MIN_EASE = 1.3;
@@ -12,7 +14,7 @@ export type Grade = 'again' | 'hard' | 'good' | 'easy';
 
 /** Whitespace collapsed to single spaces, ends trimmed. */
 export function normalizeSelection(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return normalizeArabicForms(text).replace(/\s+/g, ' ').trim();
 }
 
 /** Arabic when the Arabic letters outnumber the Latin ones, otherwise English. */

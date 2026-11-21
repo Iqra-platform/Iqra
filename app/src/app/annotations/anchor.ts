@@ -1,4 +1,5 @@
 import type { Annotation, Rect, TextAnchor } from '../core/models';
+import { joinsArabicWord } from '../reader/arabic-text';
 import { isArabicParagraph, type TextItem } from '../reader/text';
 import type { PageSize } from '../reader/pdf-session';
 
@@ -11,17 +12,22 @@ export function compareCaret(a: Caret, b: Caret): number {
 
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** The selected text between two carets: pieces joined by spaces, whitespace collapsed. */
+/** The selected text between two carets, preserving adjacent runs inside Arabic words. */
 export function quoteOf(items: TextItem[], start: Caret, end: Caret): string {
-  const pieces: string[] = [];
+  let quote = '';
+  let previous: TextItem | undefined;
   for (let i = start.item; i <= end.item && i < items.length; i++) {
     const str = items[i].str;
     if (str === '') continue;
     const from = i === start.item ? start.offset : 0;
     const to = i === end.item ? end.offset : str.length;
-    if (to > from) pieces.push(str.slice(from, to));
+    if (to <= from) continue;
+    const item = items[i];
+    if (previous && !joinsArabicWord(previous, item)) quote += ' ';
+    quote += str.slice(from, to);
+    previous = item;
   }
-  return collapse(pieces.join(' '));
+  return collapse(quote);
 }
 
 interface Unit {
@@ -34,10 +40,11 @@ interface Unit {
 function streamOf(items: TextItem[]): Unit[] {
   const units: Unit[] = [];
   let lastWasSpace = true;
+  let previous: TextItem | undefined;
   for (let i = 0; i < items.length; i++) {
     const str = items[i].str;
     if (str === '') continue;
-    if (!lastWasSpace) {
+    if (!lastWasSpace && previous && !joinsArabicWord(previous, items[i])) {
       const at = { item: i, offset: 0 };
       units.push({ ch: ' ', start: at, end: at });
       lastWasSpace = true;
@@ -53,6 +60,7 @@ function streamOf(items: TextItem[]): Unit[] {
       units.push({ ch, start: { item: i, offset: j }, end: { item: i, offset: j + 1 } });
       lastWasSpace = false;
     }
+    previous = items[i];
   }
   return units;
 }

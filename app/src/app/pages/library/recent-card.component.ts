@@ -26,6 +26,8 @@ import { TOP_COPY } from './top-copy';
       font-size: 12.5px;
       font-weight: 600;
       line-height: 1.25;
+      block-size: 2lh;
+      overflow-wrap: anywhere;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
     }

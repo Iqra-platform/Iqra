@@ -8,9 +8,10 @@ import { Repo } from '../core/repo';
 import { icon } from '../ui/icons';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
+import { StatsFiltersComponent } from '../stats/filters.component';
 import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
-import { REVIEW_CHIPS, daysUntilDue, filterItems, isWholeCard, type ReviewChip } from './review-logic';
+import { REVIEW_CHIPS, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
 import { canSpeak, speak } from './translation';
 
@@ -18,7 +19,7 @@ import { canSpeak, speak } from './translation';
 /** The language notebook: saved words, phrases and sentences, and flashcard practice. */
 @Component({
   selector: 'iqra-review-page',
-  imports: [PracticeComponent, SheetComponent],
+  imports: [PracticeComponent, SheetComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -34,10 +35,10 @@ import { canSpeak, speak } from './translation';
         </div>
       } @else {
         <div class="practice-row">
-          <button type="button" class="go" data-testid="start-practice" (click)="startPractice()">
-            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : p.practiceAll }}
+          <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
+            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (bookId() || chips().length ? p.practiceFiltered : p.practiceAll) }}
           </button>
-          @if (due().length === 0) {
+          @if (due().length === 0 && rows().length > 0 && !bookId() && chips().length === 0) {
             <p class="none">{{ e.practiceNone }}</p>
           }
         </div>
@@ -48,15 +49,7 @@ import { canSpeak, speak } from './translation';
           }
         </div>
         @if (books().length > 1) {
-          <label class="book-filter">
-            <span class="sr">{{ l.book }}</span>
-            <select [attr.aria-label]="l.book" (change)="onBook($event)">
-              <option value="" [selected]="bookId() === null">{{ l.allBooks }}</option>
-              @for (b of books(); track b.id) {
-                <option [value]="b.id" [selected]="bookId() === b.id" dir="auto">{{ b.title }}</option>
-              }
-            </select>
-          </label>
+          <iqra-stats-filters [books]="books()" [bookId]="bookId()" (bookChange)="bookId.set($event)" />
         }
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
@@ -65,7 +58,7 @@ import { canSpeak, speak } from './translation';
           @for (r of rows(); track r.id) {
             <li class="card" data-testid="review-item">
               <div class="main">
-                <p class="text" dir="auto" [attr.lang]="r.sourceLang">{{ r.text }}</p>
+                <p class="text" dir="auto" [attr.lang]="r.sourceLang">{{ displayText(r.text) }}</p>
                 @if (!whole(r)) {
                   <p class="tr" dir="auto" [attr.lang]="r.sourceLang === 'en' ? 'ar' : 'en'">{{ r.translation }}</p>
                 }
@@ -120,19 +113,19 @@ import { canSpeak, speak } from './translation';
     .practice-row { display: grid; gap: 8px; margin-bottom: 12px; }
     .none { margin: 0; color: var(--muted); font-size: 13px; }
     .go { min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font: 600 15px var(--ui); cursor: pointer; padding: 0 16px; }
+    .go:disabled { opacity: .55; cursor: default; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chips { margin-bottom: 8px; }
     .chip { min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .book-filter select, .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
-    .book-filter { display: block; margin-bottom: 8px; }
+    .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
     .field { display: grid; gap: 4px; margin-bottom: 10px; color: var(--muted); font: 13px var(--ui); }
     .field textarea { padding: 8px 12px; resize: vertical; }
-    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
     .card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
     .main { display: grid; gap: 2px; }
     .text { margin: 0; font: 600 17px/1.45 var(--book); overflow-wrap: anywhere; }
+    .text:lang(ar), .tr:lang(ar) { font-family: var(--ar); }
     .tr { margin: 0; font: 16px/1.5 var(--book); color: var(--accent); overflow-wrap: anywhere; }
     .ctx { margin: 0; color: var(--muted); font: 13px/1.5 var(--ui); overflow-wrap: anywhere; }
     .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
@@ -153,6 +146,7 @@ export class ReviewPage {
   protected readonly e = REVIEW_COPY.empty;
   protected readonly p = REVIEW_COPY.practice;
   protected readonly kinds = REVIEW_CHIPS;
+  protected readonly displayText = normalizeSelection;
   protected readonly speech = canSpeak();
   protected readonly speakerIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('speaker', 20));
 
@@ -173,7 +167,7 @@ export class ReviewPage {
   protected readonly editing = signal<ReviewItem | null>(null);
   protected draft: { text?: string; translation?: string; note?: string } = {};
 
-  protected readonly due = computed(() => this.all().filter((r) => r.srs.due <= this.clock.now()));
+  protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
   /** Books that have saved items, for the filter. */
   protected readonly books = computed(() => {
     const ids = new Set(this.all().map((r) => r.bookId));
@@ -201,14 +195,11 @@ export class ReviewPage {
     return isWholeCard(r);
   }
 
-  protected onBook(e: Event): void {
-    this.bookId.set((e.target as HTMLSelectElement).value || null);
-  }
-
-  /** Starts a session with what is due, or with every item when nothing is due. */
+  /** Starts with due matches, or all matches when none are due. */
   protected startPractice(): void {
     const due = this.due();
-    const pool = due.length > 0 ? due : this.all();
+    const pool = due.length > 0 ? due : this.rows();
+    if (pool.length === 0) return;
     this.practice.set([...pool].sort((a, b) => a.srs.due - b.srs.due));
   }
 

@@ -84,11 +84,21 @@ describe('ReviewPage', () => {
     chip('All').click();
     await settle();
     expect(chip('Words').getAttribute('aria-pressed')).toBe('false');
-    const select = el().querySelector<HTMLSelectElement>('select')!;
-    select.value = 'b2';
-    select.dispatchEvent(new Event('change'));
+    el().querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
+    await settle();
+    const kalila = [...el().querySelectorAll<HTMLButtonElement>('[data-testid="book-option"]')]
+      .find((option) => option.textContent?.trim() === 'Kalila')!;
+    kalila.click();
     await settle();
     expect(rows()).toHaveLength(2);
+    chip('Sentences').click();
+    await settle();
+    const practice = el().querySelector<HTMLButtonElement>('[data-testid="start-practice"]')!;
+    expect(practice.textContent).toContain('1 due today');
+    practice.click();
+    await settle();
+    expect(el().querySelector('iqra-practice')?.textContent).toContain('break the ice');
+    expect(el().querySelector('iqra-practice')?.textContent).not.toContain('serendipity');
   });
 
   it('lists highlights and notes under their chips, without a translation line', async () => {

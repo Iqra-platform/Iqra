@@ -20,8 +20,6 @@ export const REVIEW_COPY = {
     from: (l: 'en' | 'ar') => (l === 'en' ? 'English to Arabic' : 'Arabic to English'),
   },
   list: {
-    allBooks: 'All books',
-    book: 'Book',
     kinds: { all: 'All', word: 'Words', sentence: 'Sentences', note: 'Notes', highlight: 'Highlights' },
     kindsLabel: 'Show',
     edit: 'Edit',
@@ -47,6 +45,7 @@ export const REVIEW_COPY = {
     start: 'Practice',
     dueBadge: (n: number) => `${n} due today`,
     practiceAll: 'Practise all',
+    practiceFiltered: 'Practise filtered cards',
     flip: 'Show answer',
     fromBook: 'From',
     flipHint: 'Space to flip',

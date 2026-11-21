@@ -11,14 +11,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { hasDetail, occurrenceOf } from '../annotations/anchor';
+import { hasDetail, occurrenceOf, quoteOf } from '../annotations/anchor';
 import type { Annotation } from '../core/models';
 import { COPY } from '../ui/copy';
 import { isReaderKeyIgnored } from './keys';
 import type { PageTheme } from './page-view.component';
 import type { PageRenderer } from './pdf-session';
 import { splitPageRuns, type RunMark } from './reflow-highlights';
-import { buildReflow, hasSelectableText, type Paragraph, type TextItem } from './text';
+import { buildReflow, hasSelectableText, isArabicParagraph, type Paragraph, type TextItem } from './text';
 
 const BASE_FONT_PX = 17;
 
@@ -145,10 +145,12 @@ export class ReflowViewComponent {
     const items = s.kind === 'text' ? s.items : [];
     const marks: RunMark[] = this.pageAnnotations().map((a) => {
       // Where the annotated text sits among the page's occurrences of it, so repeated text is drawn on the right one.
-      const where = occurrenceOf(items, a.text!.quote, a.text!.start);
+      const anchor = a.text!;
+      const quote = isArabicParagraph(anchor.quote) ? quoteOf(items, anchor.start, anchor.end) || anchor.quote : anchor.quote;
+      const where = occurrenceOf(items, quote, anchor.start);
       return {
         id: a.id,
-        quote: a.text!.quote,
+        quote,
         color: a.type === 'highlight' ? a.color : undefined,
         underline: a.type === 'note',
         hasDetail: hasDetail(a),

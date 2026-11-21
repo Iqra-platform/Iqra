@@ -80,6 +80,24 @@ export function normalizeWithMap(s: string): { text: string; map: number[] } {
   return { text, map };
 }
 
+/** Convert PDF presentation glyphs to letters that can shape in a new font. */
+export function normalizeArabicForms(text: string): string {
+  return text.replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]+/g, (forms) => forms.normalize('NFKC'));
+}
+
+/** Arabic words in PDFs can span several adjacent glyph runs on the same baseline. */
+export function joinsArabicWord(previous: OrderedItem, next: OrderedItem): boolean {
+  const last = previous.str.at(-1) ?? '';
+  const first = next.str[0] ?? '';
+  if (previous.hasEOL || !ARABIC_LETTER.test(last) || !ARABIC_LETTER.test(first) ||
+      !/[\p{L}\p{M}]/u.test(last) || !/[\p{L}\p{M}]/u.test(first) ||
+      !upright(previous) || !upright(next)) return false;
+  const em = Math.min(previous.height || Math.abs(previous.transform[3]), next.height || Math.abs(next.transform[3]));
+  const gap = previous.transform[4] - (next.transform[4] + next.width);
+  return em > 0 && Math.abs(previous.transform[5] - next.transform[5]) <= em * 0.2 &&
+    previous.transform[4] >= next.transform[4] && gap >= -em * 0.2 && gap <= em * 0.12;
+}
+
 /** The words of a line in the opposite order. */
 export function reverseWords(s: string): string {
   return s.trim().split(/\s+/).reverse().join(' ');

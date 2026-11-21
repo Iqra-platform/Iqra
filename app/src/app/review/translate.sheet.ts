@@ -23,19 +23,23 @@ export const POPUP_MAX_WIDTH = 320;
 const GAP = 8;
 const EDGE = 8;
 
-/**
- * Where the popup goes: under the selection (or above it when there is no room below), centred on it and kept
- * inside the viewport. Vertical placement is a `top` or a `bottom` so the popup never needs to be measured.
- */
-export function placePopup(o: { anchor?: TranslateTarget['anchor']; vw: number; vh: number }): { left: number; top?: number; bottom?: number; width: number } {
+/** Positions the popup and caps its height to the space available on that side. */
+export function placePopup(o: { anchor?: TranslateTarget['anchor']; vw: number; vh: number }) {
   const width = Math.min(POPUP_MAX_WIDTH, Math.max(0, o.vw - 2 * EDGE));
   const a = o.anchor;
-  if (!a) return { left: Math.max(EDGE, (o.vw - width) / 2), top: Math.round(o.vh / 4), width };
-  const left = Math.min(Math.max((a.left + a.right) / 2 - width / 2, EDGE), Math.max(EDGE, o.vw - width - EDGE));
-  const below = o.vh - a.bottom - GAP - EDGE;
-  const above = a.top - GAP - EDGE;
-  if (below >= 180 || below >= above) return { left, top: a.bottom + GAP, width };
-  return { left, bottom: o.vh - a.top + GAP, width };
+  const center = a ? (a.left + a.right) / 2 : o.vw / 2;
+  const left = Math.min(Math.max(center - width / 2, EDGE), Math.max(EDGE, o.vw - width - EDGE));
+  const top = Math.max(EDGE, (a?.bottom ?? 0) + GAP);
+  const bottom = Math.max(EDGE, o.vh - (a?.top ?? o.vh) + GAP);
+  const below = o.vh - top - EDGE;
+  const above = o.vh - bottom - EDGE;
+
+  if (!a || Math.max(above, below) < 200) {
+    return { left, width, top: EDGE, maxHeight: Math.max(0, o.vh - 2 * EDGE) };
+  }
+  return below >= 200 || below >= above
+    ? { left, width, top, maxHeight: below }
+    : { left, width, bottom, maxHeight: above };
 }
 
 type Phase = 'loading' | 'done' | 'offline' | 'too-long' | 'failed';
@@ -57,6 +61,7 @@ type Phase = 'loading' | 'done' | 'offline' | 'too-long' | 'failed';
         [style.top.px]="pos().top ?? null"
         [style.bottom.px]="pos().bottom ?? null"
         [style.width.px]="pos().width"
+        [style.max-height.px]="pos().maxHeight"
         (mousedown)="$event.preventDefault()"
       >
         <div class="scroll" data-testid="translate-scroll">
@@ -120,7 +125,7 @@ type Phase = 'loading' | 'done' | 'offline' | 'too-long' | 'failed';
   styles: `
     :host { display: contents; }
     .pop {
-      position: fixed; z-index: 24; box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); display: flex; flex-direction: column; overflow: hidden;
+      position: fixed; z-index: 24; box-sizing: border-box; max-width: calc(100vw - 16px); display: flex; flex-direction: column; overflow: hidden;
       padding: 10px 12px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); box-shadow: var(--shadow);
     }
     .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -172,9 +177,17 @@ export class TranslateSheet {
   protected readonly shown = computed(() => normalizeSelection(this.target()?.text ?? ''));
   protected readonly lang = computed(() => detectLang(this.shown()));
   protected readonly other = computed(() => otherLang(this.lang()));
-  protected readonly pos = computed(() =>
-    placePopup({ anchor: this.target()?.anchor, vw: typeof innerWidth === 'number' ? innerWidth : 1024, vh: typeof innerHeight === 'number' ? innerHeight : 768 }),
-  );
+  private readonly viewport = signal(this.viewportSize());
+  protected readonly pos = computed(() => placePopup({ anchor: this.target()?.anchor, ...this.viewport() }));
+
+  private viewportSize() {
+    return { vw: window.innerWidth, vh: window.innerHeight };
+  }
+
+  @HostListener('window:resize')
+  protected onResize(): void {
+    this.viewport.set(this.viewportSize());
+  }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private run$ = 0;
 
