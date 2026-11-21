@@ -1,3 +1,4 @@
+import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import type { ReviewItem } from '../core/models';
@@ -31,7 +32,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
       @if (card(); as k) {
         @if (whole()) {
           <div class="card whole" data-testid="card" data-whole="true">
-            <p class="quote" dir="auto" [attr.lang]="k.sourceLang" data-testid="whole-text">{{ k.text }}</p>
+            <p class="quote" dir="auto" [attr.lang]="k.sourceLang" data-testid="whole-text">{{ readableQuote(k.text) }}</p>
             @if (k.note) {
               <p class="wnote" dir="auto" data-testid="whole-note">{{ k.note }}</p>
             }
@@ -111,6 +112,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
   `,
 })
 export class PracticeComponent {
+  protected readonly readableQuote = normalizeArabicForms;
   readonly cards = input.required<ReviewItem[]>();
   readonly exit = output<void>();
 

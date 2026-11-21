@@ -82,7 +82,10 @@ export function normalizeWithMap(s: string): { text: string; map: number[] } {
 
 /** Convert PDF presentation glyphs to letters that can shape in a new font. */
 export function normalizeArabicForms(text: string): string {
-  return text.replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]+/g, (forms) => forms.normalize('NFKC'));
+  return text
+    .replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]+/g, (forms) => forms.normalize('NFKC'))
+    // Some Arabic PDFs map stretch glyphs to U+0467 in their text layer.
+    .replace(/(?<=\p{Script=Arabic})\u0467+(?=\p{Script=Arabic})/gu, '');
 }
 
 /** Arabic words in PDFs can span several adjacent glyph runs on the same baseline. */

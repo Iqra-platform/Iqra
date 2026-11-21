@@ -1,3 +1,4 @@
+import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -296,7 +297,7 @@ export class NotesPage {
   }
 
   private toRow(a: Annotation, book: Book, now: number): Row {
-    const quote = a.text?.quote ?? '';
+    const quote = normalizeArabicForms(a.text?.quote ?? '');
     const body = (a.body ?? '').trim();
     const text =
       a.type === 'highlight' ? quote || body

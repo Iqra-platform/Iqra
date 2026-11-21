@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeWithMap, readingOrder, reverseWords, toReadingOrder } from './arabic-text';
+import { normalizeArabicForms, normalizeWithMap, readingOrder, reverseWords, toReadingOrder } from './arabic-text';
 import { findMatches, pageTextOf, snippet } from './text';
 
 const norm = (s: string) => normalizeWithMap(s).text;
 /** A text item at x on a baseline, 22 pt tall. */
 const item = (str: string, x: number, y = 500, width = 40) => ({ str, transform: [22, 0, 0, 22, x, y], width, height: 22 });
+
+it('drops mapped stretch glyphs between Arabic letters, preserving Cyrillic text elsewhere', () => {
+  expect(normalizeArabicForms('\u0639\u0646\u0467\u0467\u062f\u0647\u0645')).toBe('\u0639\u0646\u062f\u0647\u0645');
+  expect(normalizeArabicForms('\u0430\u0467\u0431')).toBe('\u0430\u0467\u0431');
+});
 
 describe('normalizeWithMap for Arabic', () => {
   it('turns presentation forms back into base letters (NFKC)', () => {

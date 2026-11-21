@@ -1,3 +1,4 @@
+import { normalizeArabicForms } from '../reader/arabic-text';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,7 +40,7 @@ const SAVE_DEBOUNCE_MS = 400;
       @if (annotation(); as a) {
         @if (a.text?.quote; as quote) {
           <div class="qwrap">
-            <p class="quote" dir="auto" [class.clamp]="!expanded()">{{ quote }}</p>
+            <p class="quote" dir="auto" [class.clamp]="!expanded()">{{ readableQuote(quote) }}</p>
             @if (quote.length > 120) {
               <button type="button" class="more" (click)="expanded.set(!expanded())">
                 {{ expanded() ? copy.showLess : copy.showMore }}
@@ -104,6 +105,7 @@ const SAVE_DEBOUNCE_MS = 400;
   `,
 })
 export class NoteSheetComponent {
+  protected readonly readableQuote = normalizeArabicForms;
   /** The record being edited; null keeps the sheet closed. */
   readonly annotation = input<Annotation | null>(null);
   readonly tagSuggestions = input<string[]>([]);

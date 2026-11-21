@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.2
+
+- Remove misencoded stretch glyphs from selected Arabic PDF text in notes, Review, translation, and copy.
+
 ## 1.1.1
 
 - Align Library card titles, reading status, categories, and progress across each row.

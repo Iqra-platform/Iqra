@@ -5,6 +5,7 @@ import { findSummary } from '../annotations/summary-scope';
 import { newId } from '../core/ids';
 import type { Annotation, Book, Rect, SummaryScope } from '../core/models';
 import { ReadMarkService } from '../progress/read-mark.service';
+import { normalizeArabicForms } from './arabic-text';
 import { contextSentence, detectLang } from '../review/review-logic';
 import type { TranslateTarget } from '../review/translate.sheet';
 import { canSpeak, speak, stopSpeaking } from '../review/translation';
@@ -343,14 +344,14 @@ export class ReaderActions {
     const sel = this.selection.pending();
     if (!sel || !canSpeak()) return;
     const done = () => this.listening.set(false);
-    if (speak(sel.quote, detectLang(sel.quote), done)) this.listening.set(true);
+    if (speak(normalizeArabicForms(sel.quote), detectLang(sel.quote), done)) this.listening.set(true);
   }
 
   async copySelection(): Promise<void> {
     const sel = this.selection.pending();
     if (!sel) return;
     try {
-      await navigator.clipboard.writeText(sel.quote);
+      await navigator.clipboard.writeText(normalizeArabicForms(sel.quote));
       this.toast.show(COPY.annotations.copied);
     } catch (err) {
       console.warn('Could not copy the selection', err);
