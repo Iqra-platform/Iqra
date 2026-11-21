@@ -103,13 +103,13 @@ describe('filterItems', () => {
   const mk = (id: string, o: Partial<ReviewItem>): ReviewItem => ({ id, text: id, translation: '', context: '', kind: 'word', bookId: 'b1', ...o }) as ReviewItem;
   const items = [mk('apple', {}), mk('break the ice', { kind: 'phrase', bookId: 'b2' }), mk('long one', { kind: 'sentence' }), mk('n1', { kind: 'note' }), mk('h1', { kind: 'highlight', bookId: 'b2' })];
   it('shows everything when no chip is on', () => {
-    expect(filterItems(items, { chips: [], bookId: null })).toHaveLength(5);
+    expect(filterItems(items, { chips: [], bookIds: [] })).toHaveLength(5);
   });
   it('combines several chips (any of them) and a book', () => {
-    expect(filterItems(items, { chips: ['sentence'], bookId: null }).map((r) => r.id)).toEqual(['break the ice', 'long one']);
-    expect(filterItems(items, { chips: ['note', 'highlight'], bookId: null }).map((r) => r.id)).toEqual(['n1', 'h1']);
-    expect(filterItems(items, { chips: ['word', 'highlight'], bookId: 'b2' }).map((r) => r.id)).toEqual(['h1']);
-    expect(filterItems(items, { chips: [], bookId: 'b1' })).toHaveLength(3);
+    expect(filterItems(items, { chips: ['sentence'], bookIds: [] }).map((r) => r.id)).toEqual(['break the ice', 'long one']);
+    expect(filterItems(items, { chips: ['note', 'highlight'], bookIds: [] }).map((r) => r.id)).toEqual(['n1', 'h1']);
+    expect(filterItems(items, { chips: ['word', 'highlight'], bookIds: ['b2'] }).map((r) => r.id)).toEqual(['h1']);
+    expect(filterItems(items, { chips: [], bookIds: ['b1'] })).toHaveLength(3);
   });
 });
 

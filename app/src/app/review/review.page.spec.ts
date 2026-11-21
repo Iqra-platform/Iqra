@@ -90,6 +90,8 @@ describe('ReviewPage', () => {
       .find((option) => option.textContent?.trim() === 'Kalila')!;
     kalila.click();
     await settle();
+    el().querySelector<HTMLButtonElement>('iqra-book-picker .done')!.click();
+    await settle();
     expect(rows()).toHaveLength(2);
     chip('Sentences').click();
     await settle();

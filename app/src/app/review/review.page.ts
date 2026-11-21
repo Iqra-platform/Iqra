@@ -11,7 +11,7 @@ import { Repo } from '../core/repo';
 import { icon } from '../ui/icons';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
-import { StatsFiltersComponent } from '../stats/filters.component';
+import { BookPickerComponent } from '../books/library/book-picker.component';
 import { ReviewAreaComponent } from './review-area.component';
 import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
@@ -23,7 +23,7 @@ import { canSpeak, speak } from './translation';
 /** The language notebook: saved words, phrases and sentences, and flashcard practice. */
 @Component({
   selector: 'iqra-review-page',
-  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, StatsFiltersComponent],
+  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -40,9 +40,9 @@ import { canSpeak, speak } from './translation';
       } @else {
         <div class="practice-row">
           <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
-            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (bookId() || chips().length ? p.practiceFiltered : p.practiceAll) }}
+            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (bookIds().length || chips().length ? p.practiceFiltered : p.practiceAll) }}
           </button>
-          @if (due().length === 0 && rows().length > 0 && !bookId() && chips().length === 0) {
+          @if (due().length === 0 && rows().length > 0 && bookIds().length === 0 && chips().length === 0) {
             <p class="none">{{ e.practiceNone }}</p>
           }
         </div>
@@ -52,9 +52,7 @@ import { canSpeak, speak } from './translation';
             <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }}</button>
           }
         </div>
-        @if (books().length > 1) {
-          <iqra-stats-filters [books]="books()" [bookId]="bookId()" (bookChange)="bookId.set($event)" />
-        }
+        <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true" [(bookIds)]="bookIds" />
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
         }
@@ -174,11 +172,13 @@ export class ReviewPage {
   private readonly repo = inject(Repo);
   private readonly bookRecs = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
 
+  protected readonly categories = computed(() => this.categoryRecs() ?? []);
+  private readonly categoryRecs = this.repo.live(() => this.db.categories.filter((c) => !c.deleted).sortBy('order'));
   protected readonly items = this.reviews.items();
   protected readonly all = computed(() => this.items() ?? []);
   /** The chips that are on; empty is All. Several can be on at once. */
   protected readonly chips = signal<ReviewChip[]>([]);
-  protected readonly bookId = signal<string | null>(null);
+  protected readonly bookIds = signal<string[]>([]);
   protected readonly practice = signal<ReviewItem[] | null>(null);
   protected readonly editing = signal<ReviewItem | null>(null);
   protected readonly editText = signal('');
@@ -191,7 +191,7 @@ export class ReviewPage {
     const ids = new Set(this.all().map((r) => r.bookId));
     return (this.bookRecs() ?? []).filter((b) => ids.has(b.id)).sort((a, b) => a.title.localeCompare(b.title));
   });
-  protected readonly rows = computed(() => filterItems(this.all(), { chips: this.chips(), bookId: this.bookId() }));
+  protected readonly rows = computed(() => filterItems(this.all(), { chips: this.chips(), bookIds: this.bookIds() }));
 
   protected titleOf(id: string): string {
     return this.bookOf(id)?.title ?? '';

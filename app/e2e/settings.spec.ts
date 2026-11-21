@@ -38,25 +38,57 @@ test('/settings still opens the Profile page', async ({ page }) => {
 test('Appearance persists an explicit theme and System follows the device', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
-  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+  const theme = (name: string) => page.getByRole('radio', { name, exact: true });
   const root = page.locator('html');
-  await expect(theme).toHaveValue('system');
+  await expect(theme('System')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'dark');
 
-  await theme.selectOption('light');
+  await theme('Light').press('Space');
   await expect(root).toHaveCSS('color-scheme', 'light');
   await page.reload();
-  await expect(theme).toHaveValue('light');
+  await expect(theme('Light')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
 
   await page.emulateMedia({ colorScheme: 'light' });
-  await theme.selectOption('dark');
+  await theme('Dark').press('Space');
   await expect(root).toHaveCSS('color-scheme', 'dark');
-  await theme.selectOption('system');
+  await theme('System').press('Space');
   await expect(root).toHaveAttribute('data-theme', 'system');
   await expect(root).toHaveCSS('color-scheme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveCSS('color-scheme', 'dark');
+});
+
+test('a single touch opens Notes or Review and tapping PDF text dismisses a selection', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await page.goto('/library');
+    await page.getByRole('link', { name: 'Review' }).tap();
+    await expect(page).toHaveURL(/\/review$/);
+    await page.getByRole('link', { name: 'Notes' }).tap();
+    await expect(page).toHaveURL(/\/notes$/);
+    await page.getByRole('link', { name: 'Library' }).tap();
+    await addSample(page);
+    await bookCard(page).locator('button.book').tap();
+    const text = page.locator('[data-slot="cur"] .text-layer span[data-item]').first();
+    await expect(text).toBeVisible();
+    await text.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const popup = page.getByRole('toolbar', { name: 'Highlight' });
+    await expect(popup).toBeVisible();
+    await text.tap();
+    await expect(popup).toBeHidden();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
+  } finally {
+    await context.close();
+  }
 });
 
 test('the full-screen button is hidden on a phone and shown at desktop width', async ({ page }) => {

@@ -172,7 +172,7 @@ describe('NotesPage', () => {
     await waitFor(() => rows().length === 4);
   });
 
-  it('filters by category (multi-select, Uncategorized) and by book, combined', async () => {
+  it('filters picker books by multiple categories and applies the selected books to Notes', async () => {
     await db.categories.bulkPut([
       { id: 'c1', deviceId: 'dev', updatedAt: 1, name: 'Fiqh', order: 0 },
       { id: 'c2', deviceId: 'dev', updatedAt: 1, name: 'History', order: 1 },
@@ -189,25 +189,26 @@ describe('NotesPage', () => {
     ]);
     await create();
     await waitFor(() => rows().length === 3);
-    const cat = (l: string) => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="category-chips"] .chip')].find((c) => c.textContent!.trim() === l)!;
+    const picker = el.querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!;
+    expect(el.querySelector('.category-rail')).toBeNull();
+    picker.click();
+    const options = () => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="book-option"]')];
+    const cat = (label: string) => [...el.querySelectorAll<HTMLButtonElement>('.category-rail .chip')].find((c) => c.textContent!.trim() === label)!;
+    await waitFor(() => options().length === 3);
     cat('Fiqh').click();
-    await waitFor(() => rows().length === 1 && rows()[0].textContent!.includes('one'));
     cat('History').click();
+    await waitFor(() => options().length === 2 && options().some((b) => b.textContent!.includes('Origin')));
+    expect(rows()).toHaveLength(3);
+    const selectAll = [...el.querySelectorAll<HTMLButtonElement>('.select-all')].find((b) => b.textContent?.trim() === 'Select all shown')!;
+    selectAll.click();
     await waitFor(() => rows().length === 2);
-    cat('Fiqh').click();
-    cat('History').click();
+    cat('All books').click();
     cat('Uncategorized').click();
-    await waitFor(() => rows().length === 1 && rows()[0].textContent!.includes('three'));
-    cat('Uncategorized').click();
-    await waitFor(() => rows().length === 3);
-
-    el.querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
-    await waitFor(() => el.querySelectorAll('[data-testid="book-option"]').length === 4);
-    const opt = (t: string) => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="book-option"]')].find((o) => o.textContent!.includes(t))!;
-    opt('Origin').click();
-    opt('Loose').click();
-    await waitFor(() => rows().length === 2);
-    cat('History').click();
+    await waitFor(() => options().length === 1 && options()[0].textContent!.includes('Loose'));
+    el.querySelector<HTMLButtonElement>('.done')!.click();
+    await waitFor(() => !el.querySelector('.category-rail'));
+    expect(picker.textContent?.trim()).toBe('All books');
+    el.querySelector<HTMLButtonElement>('[aria-label="Remove Darwin Letters"]')!.click();
     await waitFor(() => rows().length === 1 && rows()[0].textContent!.includes('two'));
   });
 

@@ -5,17 +5,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AnnotationService } from '../annotations/annotation.service';
-import { booksInScope, searchNotes } from '../annotations/notes-search';
+import { searchNotes } from '../annotations/notes-search';
 import { scopeLabel } from '../annotations/summary-scope';
 import { tagSuggestionsFrom } from '../annotations/tag-input.component';
 import { TextEditorSheet } from '../annotations/text-editor.sheet';
-import { UNCATEGORIZED } from '../books/library/library-query';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import type { Annotation, Book } from '../core/models';
 import { Repo } from '../core/repo';
-import { categoryHue } from '../stats/heatmap';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
 import { NOTES_COPY } from './notes-copy';
@@ -73,24 +71,7 @@ interface Row {
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }}</button>
           }
         </div>
-        <iqra-book-picker [books]="allBooks()" [bookIds]="bookIds()" [multiple]="true" (bookIdsChange)="bookIds.set($event)" />
-        @if (categories().length > 0) {
-          <div class="chips" role="group" [attr.aria-label]="nc.categoryGroup" data-testid="category-chips">
-            @for (c of categories(); track c.id) {
-              <button type="button" class="chip" [class.on]="categoryIds().includes(c.id)" [attr.aria-pressed]="categoryIds().includes(c.id)" (click)="toggleCategory(c.id)">
-                <span class="dot" [style.--dot]="'var(--cat-' + hue(c.order) + ')'"></span><span dir="auto">{{ c.name }}</span>
-              </button>
-            }
-            <button type="button" class="chip" [class.on]="categoryIds().includes(uncategorized)" [attr.aria-pressed]="categoryIds().includes(uncategorized)" (click)="toggleCategory(uncategorized)">{{ nc.uncategorized }}</button>
-          </div>
-        }
-        @if (selectedBooks().length > 0) {
-          <div class="chips" data-testid="book-chips">
-            @for (b of selectedBooks(); track b.id) {
-              <button type="button" class="chip on" dir="auto" [attr.aria-label]="nc.removeBook(b.title)" (click)="toggleBook(b.id)">{{ b.title }} ×</button>
-            }
-          </div>
-        }
+        <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true" [(bookIds)]="bookIds" />
         @if (allTags().length > 0) {
           <div class="chips" role="group" [attr.aria-label]="copy.tags">
             @for (t of allTags(); track t) {
@@ -158,7 +139,6 @@ interface Row {
     .chips.one-line .chip { flex: none; white-space: nowrap; }
     .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; overflow-wrap: anywhere; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dot, var(--accent)); }
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
     .card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
     .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
@@ -180,8 +160,6 @@ export class NotesPage {
   protected readonly nc = NOTES_COPY;
   protected readonly title = COPY.placeholder.notesTitle;
   protected readonly filters = FILTERS;
-  protected readonly uncategorized = UNCATEGORIZED;
-  protected readonly hue = categoryHue;
 
   private readonly service = inject(AnnotationService);
   private readonly files = inject(FilesService);
@@ -208,7 +186,6 @@ export class NotesPage {
     source: this.bookParam,
     computation: (id) => (id ? [id] : []),
   });
-  protected readonly categoryIds = signal<string[]>([]);
   protected readonly tags = signal<string[]>([]);
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly textTarget = signal<Annotation | null>(null);
@@ -216,14 +193,14 @@ export class NotesPage {
 
   protected readonly categories = computed(() => this.categoryRecs() ?? []);
   protected readonly allBooks = computed(() => [...(this.bookRecs() ?? [])].sort((a, b) => a.title.localeCompare(b.title)));
-  protected readonly selectedBooks = computed(() => this.allBooks().filter((b) => this.bookIds().includes(b.id)));
   protected readonly allTags = computed(() => tagSuggestionsFrom(this.anns()));
   /** Annotations of live books that can be listed: the page shows the empty state when there are none. */
   protected readonly total = computed(() => searchNotes(this.anns() ?? [], this.bookRecs() ?? [], { query: '', types: [], tags: [], includeBookmarks: true }).length);
 
   /** Cards for every match, newest first. */
   protected readonly rows = computed<Row[]>(() => {
-    const books = booksInScope(this.bookRecs() ?? [], this.bookIds(), this.categoryIds(), this.categories().map((c) => c.id), UNCATEGORIZED);
+    const picked = this.bookIds();
+    const books = (this.bookRecs() ?? []).filter((b) => picked.length === 0 || picked.includes(b.id));
     const now = this.clock.now();
     const out: Row[] = [];
     for (const g of searchNotes(this.anns() ?? [], books, {
@@ -243,14 +220,6 @@ export class NotesPage {
 
   protected toggleType(f: Filter): void {
     this.types.update((t) => (t.includes(f) ? t.filter((x) => x !== f) : [...t, f]));
-  }
-
-  protected toggleCategory(id: string): void {
-    this.categoryIds.update((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
-  }
-
-  protected toggleBook(id: string): void {
-    this.bookIds.update((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
   }
 
   protected toggleTag(tag: string): void {

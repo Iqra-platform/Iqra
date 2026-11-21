@@ -415,9 +415,13 @@ export class ReaderPage implements OnDestroy {
       root.addEventListener(type, activity, { capture: true, passive: true });
     }
     document.addEventListener('selectionchange', activity);
+    document.addEventListener('pointerdown', this.armSelectionDismissal, true);
+    document.addEventListener('click', this.dismissSelectionOnTap, true);
     this.stopListening = () => {
       for (const type of ['pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll']) root.removeEventListener(type, activity, { capture: true });
       document.removeEventListener('selectionchange', activity);
+      document.removeEventListener('pointerdown', this.armSelectionDismissal, true);
+      document.removeEventListener('click', this.dismissSelectionOnTap, true);
     };
     this.actions.attach({
       state: this.state,
@@ -641,6 +645,27 @@ export class ReaderPage implements OnDestroy {
     this.actions.cancelArea();
     this.menuAt.set({ x: box.left + box.width / 2, y: box.top + box.height / 2, keyboard: true });
   }
+
+  private dismissSelectionAt: number | undefined;
+
+  private readonly armSelectionDismissal = (event: PointerEvent): void => {
+    const target = event.target;
+    this.dismissSelectionAt = event.pointerType === 'touch' && this.selection.active() &&
+      target instanceof Element && !target.closest('iqra-selection-toolbar, iqra-translate-sheet')
+      ? event.timeStamp : undefined;
+  };
+
+  private readonly dismissSelectionOnTap = (event: MouseEvent): void => {
+    const startedAt = this.dismissSelectionAt;
+    this.dismissSelectionAt = undefined;
+    if (startedAt === undefined || event.timeStamp - startedAt > 500) return;
+    this.selection.clear();
+    // A tap that dismisses a selection must not also select the word it landed on.
+    if (event.target instanceof Element && event.target.closest('.text-layer, .reflow-article')) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  };
 
   protected onStagePointerDown(e: PointerEvent): void {
     this.lastPointerType = e.pointerType || 'mouse';

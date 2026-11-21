@@ -115,12 +115,12 @@ export function cardFor(item: Pick<ReviewItem, 'text' | 'translation' | 'sourceL
 export interface ReviewFilter {
   /** Chips that are on; empty means All. */
   chips: readonly ReviewChip[];
-  bookId: string | null;
+  bookIds: readonly string[];
 }
 
-/** Items in the chosen chips (any of them; none means all) and book. */
+/** Items in the chosen chips (any of them; none means all) and selected books. */
 export function filterItems(items: ReviewItem[], f: ReviewFilter): ReviewItem[] {
-  return items.filter((r) => (f.chips.length === 0 || f.chips.includes(chipOf(r))) && (f.bookId === null || r.bookId === f.bookId));
+  return items.filter((r) => (f.chips.length === 0 || f.chips.includes(chipOf(r))) && (f.bookIds.length === 0 || f.bookIds.includes(r.bookId)));
 }
 
 /** Whole days from `now` until the item is due; 0 or less when due. */

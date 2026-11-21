@@ -8,9 +8,9 @@
   <nav class="tabbar" aria-label="Main">
     @for (tab of tabs; track tab.path) {
       <a class="tab" [routerLink]="tab.path"
-        [attr.aria-busy]="tab.path === '/review' && reviewLoading() ? 'true' : null"
-        (pointerdown)="tab.path === '/review' && preloadReview()"
-        (focus)="tab.path === '/review' && preloadReview()" routerLinkActive="active" ariaCurrentWhenActive="page">
+        [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
+        (pointerdown)="preloadTab(tab.path)"
+        (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page">
         <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
         <span>{{ tab.label }}</span>
         @if (tab.path === '/review' && due() > 0) {

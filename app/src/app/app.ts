@@ -1,13 +1,13 @@
 import { Component, DOCUMENT, HostListener, afterNextRender, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DomSanitizer } from '@angular/platform-browser';
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
 import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
-import { loadReviewPage } from './app.routes';
+import { loadNotesPage, loadReviewPage } from './app.routes';
 import { SettingsService } from './core/settings.service';
 import { COPY } from './ui/copy';
 import { icon, IconName } from './ui/icons';
@@ -44,6 +44,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly history = inject(NavHistory);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly tabIcons = new Map<IconName, SafeHtml>();
   /** Items due now, shown as a badge on the Review tab. */
   protected readonly due = inject(ReviewService).dueCount();
 
@@ -53,15 +54,20 @@ export class App {
     effect(() => { root.dataset['theme'] = settings.settings().appTheme ?? 'system'; });
     // Hover and focus labels for every icon-only button, from one place.
     inject(TooltipService).install();
-    // Warm the lazy Review route once the main screen is available.
+    // Warm the lazy reading tabs once the main screen is available.
     afterNextRender(() => {
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(this.preloadReview, { timeout: 1200 });
-      else setTimeout(this.preloadReview, 0);
+      const warm = () => { this.preloadTab('/notes'); this.preloadTab('/review'); };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1200 });
+      else setTimeout(warm, 0);
     });
   }
 
-  protected readonly reviewLoading = computed(() => this.router.currentNavigation()?.extractedUrl.toString() === '/review');
-  protected readonly preloadReview = () => { void loadReviewPage().catch(() => undefined); };
+  protected readonly loadingTab = computed(() => this.router.currentNavigation()?.extractedUrl.toString());
+
+  protected preloadTab(path: string): void {
+    if (path === '/notes') void loadNotesPage().catch(() => undefined);
+    else if (path === '/review') void loadReviewPage().catch(() => undefined);
+  }
   protected readonly tabs: readonly Tab[] = [
     { path: '/profile', label: COPY.nav.profile, icon: 'user' },
     { path: '/library', label: COPY.nav.library, icon: 'library' },
@@ -95,6 +101,11 @@ export class App {
 
   /** Icon markup comes from the static ICON table in icons.ts, so it is safe to trust. */
   protected iconMarkup(name: IconName) {
-    return this.sanitizer.bypassSecurityTrustHtml(icon(name, 22));
+    let markup = this.tabIcons.get(name);
+    if (!markup) {
+      markup = this.sanitizer.bypassSecurityTrustHtml(icon(name, 22));
+      this.tabIcons.set(name, markup);
+    }
+    return markup;
   }
 }

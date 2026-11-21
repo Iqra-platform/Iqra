@@ -70,15 +70,17 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
           }
         </span>
         <span class="bt" dir="auto" [title]="view().book.title">{{ view().book.title }}</span>
-        <span class="cat">
-          @if (view().category; as cat) {
-            <i class="dot" aria-hidden="true" [style.background]="'var(--cat-' + cat.hue + ')'"></i>
-            <span class="cn" dir="auto">{{ cat.name }}</span>
-          } @else {
-            <span aria-hidden="true">-</span><span class="sr-only">Uncategorized</span>
-          }
+        <span class="metadata">
+          <span class="cat">
+            @if (view().category; as cat) {
+              <i class="dot" aria-hidden="true" [style.background]="'var(--cat-' + cat.hue + ')'"></i>
+              <span class="cn" dir="auto">{{ cat.name }}</span>
+            } @else {
+              <span class="cn">Uncategorized</span>
+            }
+          </span>
+          <span class="bs">{{ line() }}</span>
         </span>
-        <span class="bs">{{ line() }}</span>
         @if (showBar()) {
           <span class="bar" aria-hidden="true"><i [style.width.%]="barPercent()"></i></span>
         }
@@ -102,12 +104,12 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     }
     .tile { position: relative; }
     .details {
-      position: absolute; inset-block-start: 4px; inset-inline-start: 4px;
-      display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
-      color: var(--fg); background: var(--surface); border: 1px solid var(--line);
-      border-radius: 50%; box-shadow: 0 1px 3px #0002;
+      position: absolute; inset-block-end: 0; inset-inline-end: 0;
+      display: grid; place-items: end center; width: 40px; height: 44px; padding: 0 0 7px;
+      color: var(--muted); background: transparent; border: 0; border-radius: 8px;
     }
-    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .details:hover, .details:focus-visible { background: var(--surface-2); color: var(--fg); }
+    .metadata { display: block; min-height: 44px; }
     .book:focus-visible { border-radius: 8px; }
     .cover { position: relative; display: block; }
     .cloud, .ring {
@@ -128,20 +130,20 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     .ring-track { stroke: var(--line); }
     .ring-arc { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 200ms linear; }
     .bt {
-      display: -webkit-box;
+      display: block;
       margin-top: 6px;
       overflow: hidden;
       font-size: 12px;
       font-weight: 600;
       line-height: 1.25;
-      block-size: 2lh;
-      overflow-wrap: anywhere;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
+      block-size: 1lh;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     .bt:dir(rtl) { font-family: var(--ar); }
     .bs {
       display: block;
+      padding-inline-end: 40px;
       margin-top: 3px;
       color: var(--muted);
       font-size: 11px;
@@ -172,7 +174,7 @@ export class BookCardComponent {
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly cloudIcon: SafeHtml = this.sanitizer.bypassSecurityTrustHtml(icon('cloud', 14));
-  protected readonly moreIcon = this.sanitizer.bypassSecurityTrustHtml(icon('more', 20));
+  protected readonly moreIcon = this.sanitizer.bypassSecurityTrustHtml(icon('more', 16));
   protected readonly notDownloaded = COPY.library.notDownloaded;
 
   private pressTimer: ReturnType<typeof setTimeout> | undefined;

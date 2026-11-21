@@ -5,28 +5,43 @@ import { SettingsService } from '../core/settings.service';
   selector: 'iqra-appearance-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <label>
-      Theme
-      <select #themeSelect [value]="theme()" (change)="setTheme(themeSelect.value)">
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="system">System</option>
-      </select>
-    </label>
+    <fieldset>
+      <legend>Theme</legend>
+      <div class="options">
+        @for (option of themes; track option.value) {
+          <label class="option" [class.selected]="theme() === option.value">
+            <input type="radio" name="iqra-theme" [value]="option.value" [checked]="theme() === option.value"
+              (change)="setTheme(option.value)" />
+            <span>{{ option.label }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
   `,
   styles: `
-    label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: inherit; }
-    select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+    .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px;
+      background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control); }
+    .option { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px;
+      border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: 14px; cursor: pointer; }
+    .option:hover { color: var(--fg); }
+    .option.selected { color: var(--accent); border-color: var(--accent); background: var(--surface); font-weight: 600; }
+    .option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   `,
 })
 export class AppearanceSection {
   private readonly settings = inject(SettingsService);
   protected readonly theme = computed(() => this.settings.settings().appTheme ?? 'system');
 
-  protected setTheme(value: string): void {
-    if (value === 'light' || value === 'dark' || value === 'system') {
-      void this.settings.update({ appTheme: value });
-    }
+  protected readonly themes = [
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+    { value: 'system', label: 'System' },
+  ] as const;
+
+  protected setTheme(appTheme: 'light' | 'dark' | 'system'): void {
+    void this.settings.update({ appTheme });
   }
 }

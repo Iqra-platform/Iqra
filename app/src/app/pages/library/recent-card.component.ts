@@ -20,16 +20,15 @@ import { TOP_COPY } from './top-copy';
     :host { display: block; }
     .card { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
     .t {
-      display: -webkit-box;
+      display: block;
       margin-top: 7px;
       overflow: hidden;
       font-size: 12.5px;
       font-weight: 600;
       line-height: 1.25;
-      block-size: 2lh;
-      overflow-wrap: anywhere;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
+      block-size: 1lh;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     .t:dir(rtl) { font-family: var(--ar); }
     .p { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }

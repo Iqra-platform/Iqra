@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
-import { foldText } from './library-query';
-import type { Book, ID } from '../../core/models';
+import { UNCATEGORIZED, foldText } from './library-query';
+import type { Book, Category, ID } from '../../core/models';
 import { SheetComponent } from '../../ui/sheet.component';
+import { categoryHue } from '../../stats/heatmap';
 import { STATS_COPY } from '../../stats/stats-copy';
 
 @Component({
@@ -10,10 +11,18 @@ import { STATS_COPY } from '../../stats/stats-copy';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="book-row">
-      <button type="button" class="pick" data-testid="book-picker" aria-haspopup="dialog" [attr.aria-label]="f.book + ': ' + label()" (click)="openPicker()">
+      <button type="button" class="pick" data-testid="book-picker" aria-haspopup="dialog" [attr.aria-expanded]="pickerOpen()" [attr.aria-label]="f.book + ': ' + label()" (click)="openPicker()">
         <span dir="auto" class="nm">{{ label() }}</span>
       </button>
-      @if (bookIds().length > 0) {
+      @if (multiple() && selectedBooks().length > 0) {
+        <div class="book-chips" data-testid="book-chips" role="group" aria-label="Selected books">
+          @for (b of selectedBooks(); track b.id) {
+            <button type="button" class="chip selected" [attr.aria-label]="'Remove ' + b.title" (click)="choose(b.id)">
+              <span class="nm" dir="auto">{{ b.title }}</span><span aria-hidden="true">&times;</span>
+            </button>
+          }
+        </div>
+      } @else if (bookIds().length > 0) {
         <button type="button" class="clear" data-testid="book-clear" [attr.aria-label]="f.clearBook" (click)="clear()">×</button>
       }
     </div>
@@ -32,18 +41,38 @@ import { STATS_COPY } from '../../stats/stats-copy';
           [value]="query()"
           (input)="query.set($any($event.target).value)"
         />
+        @if (multiple() && categories() !== null) {
+          <div class="category-rail" role="group" aria-label="Filter books by category">
+            <button type="button" class="chip" [attr.aria-pressed]="categoryIds().length === 0" (click)="categoryIds.set([])">{{ f.allBooks }}</button>
+            @for (c of categories(); track c.id) {
+              <button type="button" class="chip" [attr.aria-pressed]="categoryIds().includes(c.id)" (click)="toggleCategory(c.id)">
+                <span class="dot" [style.background]="'var(--cat-' + hue(c.order) + ')'"></span>
+                <span dir="auto">{{ c.name }}</span>
+              </button>
+            }
+            @if (hasUncategorized()) {
+              <button type="button" class="chip" [attr.aria-pressed]="categoryIds().includes(uncategorized)" (click)="toggleCategory(uncategorized)">Uncategorized</button>
+            }
+          </div>
+          <div class="batch">
+            <button type="button" class="select-all" [disabled]="bookIds().length === 0" (click)="clear()">Clear selection</button>
+            <button type="button" class="select-all" [disabled]="allShownSelected()" (click)="selectShown()">Select all shown</button>
+          </div>
+        }
         <ul class="options">
-          <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="bookIds().length === 0" (click)="choose(null)">{{ f.allBooks }}</button></li>
+          @if (!multiple() || categories() === null) {
+            <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="bookIds().length === 0" (click)="choose(null)">{{ f.allBooks }}</button></li>
+          }
           @for (b of matches(); track b.id) {
             <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="bookIds().includes(b.id)" (click)="choose(b.id)"><span dir="auto">{{ b.title }}</span></button></li>
           }
         </ul>
-        @if (multiple()) {
-          <button type="button" class="done" (click)="pickerOpen.set(false)">Done</button>
-        }
         @if (matches().length === 0) {
           <p class="none">{{ f.noBookMatches }}</p>
         }
+      }
+      @if (multiple() && pickerOpen()) {
+        <button sheet-foot type="button" class="done" (click)="pickerOpen.set(false)">Done</button>
       }
     </f-sheet>
   `,
@@ -51,7 +80,17 @@ import { STATS_COPY } from '../../stats/stats-copy';
     :host { display: block; margin-bottom: 12px; }
     .nm { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
     .book-row { display: flex; align-items: center; gap: 4px; }
+    .book-chips, .category-rail { display: flex; gap: 6px; overflow-x: auto; padding: 3px; }
+    .book-chips { min-width: 0; scrollbar-width: thin; }
+    .category-rail { margin-bottom: 8px; }
+    .chip { flex: none; display: flex; gap: 6px; align-items: center; min-height: 38px; max-width: 200px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 13px var(--ui); }
+    .chip.selected, .chip[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+    .batch { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+    .select-all { border: 0; background: none; color: var(--accent); padding: 4px 8px; min-height: 44px; font: 600 13px var(--ui); }
+    .select-all:disabled { opacity: .55; cursor: default; }
     .pick { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; max-width: 100%; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 500 13px var(--ui); cursor: pointer; }
+    .book-row:has(.book-chips) .pick { flex-shrink: 0; }
     .pick::after { content: '▾'; margin-inline-start: 8px; color: var(--muted); }
     .clear { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
     .clear:hover { background: var(--surface-2); color: var(--fg); }
@@ -61,32 +100,60 @@ import { STATS_COPY } from '../../stats/stats-copy';
     .opt[aria-pressed='true'] { color: var(--accent); font-weight: 600; }
     .none { margin: 12px 4px; color: var(--muted); font-size: 14px; }
     button:focus-visible, .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .done { margin-top: 10px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); padding: 0 14px; }
+    .done { width: 100%; min-height: 44px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font-weight: 600; }
   `,
 })
 export class BookPickerComponent {
   readonly books = input<readonly Book[]>([]);
   readonly bookIds = model<ID[]>([]);
   readonly multiple = input(false);
+  /** Null keeps the simpler, category-free picker used by Stats. */
+  readonly categories = input<readonly Category[] | null>(null);
 
   protected readonly f = STATS_COPY.filters;
   protected readonly pickerOpen = signal(false);
   protected readonly query = signal('');
+  protected readonly categoryIds = signal<ID[]>([]);
+  protected readonly uncategorized = UNCATEGORIZED;
+  protected readonly hue = categoryHue;
+  private readonly categorySet = computed(() => new Set(this.categories()?.map((c) => c.id)));
+  protected readonly selectedBooks = computed(() => this.books().filter((b) => this.bookIds().includes(b.id)));
+  protected readonly hasUncategorized = computed(() => {
+    const live = this.categorySet();
+    return this.books().some((b) => !b.categoryIds.some((id) => live.has(id)));
+  });
   protected readonly label = computed(() => {
+    if (this.multiple()) return this.f.allBooks;
     const ids = this.bookIds();
-    if (ids.length > 1) return ids.length + ' books selected';
     return this.books().find((b) => b.id === ids[0])?.title ?? this.f.allBooks;
   });
 
   protected readonly matches = computed(() => {
     const q = foldText(this.query().trim());
+    const cats = this.categoryIds();
+    const live = this.categorySet();
     return this.books()
-      .filter((b) => !q || foldText(b.title).includes(q) || foldText(b.author).includes(q))
+      .filter((b) => {
+        const inCategory = cats.length === 0 || b.categoryIds.some((id) => cats.includes(id)) ||
+          (cats.includes(UNCATEGORIZED) && !b.categoryIds.some((id) => live.has(id)));
+        return inCategory && (!q || foldText(b.title).includes(q) || foldText(b.author).includes(q));
+      })
       .sort((a, b) => a.title.localeCompare(b.title));
   });
 
+  protected readonly allShownSelected = computed(() => this.matches().every((b) => this.bookIds().includes(b.id)));
+
+  protected toggleCategory(id: ID): void {
+    this.categoryIds.update((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  }
+
+  protected selectShown(): void {
+    this.bookIds.update((ids) => [...new Set([...ids, ...this.matches().map((b) => b.id)])]);
+  }
+
   protected openPicker(): void {
     this.query.set('');
+    this.categoryIds.set([]);
     this.pickerOpen.set(true);
   }
 

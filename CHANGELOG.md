@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.2.1
+
+- Show one-line Library titles and a subtle bottom-corner details button, and label books without a category.
+- Dismiss reader text selection on an outside tap and keep Notes and Review tab targets stable during navigation.
+- Filter and select books by category inside the shared Notes and Review picker.
+- Replace the theme dropdown with a keyboard-accessible segmented control.
+
 ## 1.2.0
 
 - Keep desktop PDF drag selections on text and improve Arabic extraction for older embedded fonts.
