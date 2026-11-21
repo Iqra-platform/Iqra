@@ -17,7 +17,7 @@ import { CoverCache } from '../../books/cover-cache';
     .img, .placeholder {
       display: block;
       width: 100%;
-      aspect-ratio: 2 / 3;
+      aspect-ratio: var(--book-cover-ratio, 2 / 3);
       border-radius: 4px 8px 8px 4px;
       box-shadow: inset 4px 0 0 color-mix(in srgb, var(--fg) 16%, transparent), 0 3px 10px color-mix(in srgb, var(--fg) 14%, transparent);
     }

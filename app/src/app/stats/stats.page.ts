@@ -68,7 +68,7 @@ const LOAD_TIMEOUT_MS = 8000;
           [categories]="categories()"
           [books]="books()"
           [categoryId]="categoryFilter()"
-          [bookId]="bookFilter()"
+          [bookIds]="selectedBookIds()"
           (categoryChange)="categoryFilter.set($event)"
           (bookChange)="bookFilter.set($event)"
         />
@@ -388,14 +388,17 @@ export class StatsPage {
 
   // ---- filters ----
   protected readonly categoryFilter = signal<ID | null>(null);
-  protected readonly bookFilter = signal<ID | null>(null);
+  protected readonly bookFilter = signal<ID[]>([]);
+  protected readonly selectedBookIds = computed(() => {
+    const live = new Set(this.books().map((book) => book.id));
+    return this.bookFilter().filter((id) => live.has(id));
+  });
   /** The filter with anything that has since been deleted taken off, so a hidden filter can never empty the screen. */
   private readonly filter = computed<HeatFilter>(() => {
     const categoryId = this.categoryFilter();
-    const bookId = this.bookFilter();
     return {
       categoryId: categoryId === UNCATEGORIZED || this.categories().some((c) => c.id === categoryId) ? categoryId : null,
-      bookId: this.books().some((b) => b.id === bookId) ? bookId : null,
+      bookIds: this.selectedBookIds(),
     };
   });
 

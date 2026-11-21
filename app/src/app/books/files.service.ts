@@ -1,5 +1,5 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
-import { Router, type Params } from '@angular/router';
+import { NavigationStart, Router, type Params } from '@angular/router';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import { newId } from '../core/ids';
@@ -34,9 +34,9 @@ export class FilesService {
   /** Book ids with a PDF kept on this device. */
   readonly downloaded: Signal<Set<ID>> = computed(() => new Set(this.downloadedIds() ?? []));
 
-  private readonly progress = signal<Map<ID, number>>(new Map());
-  /** Download progress as a 0..1 fraction, for books being downloaded now. */
-  readonly downloadProgress: Signal<Map<ID, number>> = this.progress.asReadonly();
+  private readonly progress = signal<Map<ID, number | undefined>>(new Map());
+  /** Active downloads, with undefined while the byte total is unknown. */
+  readonly downloadProgress: Signal<Map<ID, number | undefined>> = this.progress.asReadonly();
 
   /** Books with an operation in flight. A second call for the same book while one runs is a no-op. */
   private readonly downloading = new Set<ID>();
@@ -53,18 +53,29 @@ export class FilesService {
 
   /** Query params for the reader, held while the open sheet decides how to open that book. */
   private openParams: Params | undefined;
+  private openRequest = 0;
+
+  constructor() {
+    this.router.events.subscribe((event) => {
+      if (event instanceof NavigationStart) this.closeOpenSheet();
+    });
+  }
 
   /**
    * Opens a downloaded book, or asks how to open one that is not on this device.
    * `params` (for example a page and an annotation) go to the reader whichever way it opens.
    */
   openBook(b: Book, params?: Params): void {
+    const request = ++this.openRequest;
+    this.openSheet.set(null);
     this.openParams = params;
-    void this.resolveOpen(b);
+    void this.resolveOpen(b, request);
   }
 
-  private async resolveOpen(b: Book): Promise<void> {
-    if (await this.db.pdfFiles.get(b.id)) {
+  private async resolveOpen(b: Book, request: number): Promise<void> {
+    const file = await this.db.pdfFiles.get(b.id);
+    if (request !== this.openRequest) return;
+    if (file) {
       this.navigateToBook(b.id);
       return;
     }
@@ -81,12 +92,13 @@ export class FilesService {
    */
   async download(b: Book, opts: { open?: boolean } = {}): Promise<void> {
     if (this.downloading.has(b.id)) return;
+    const request = this.openRequest;
     this.downloading.add(b.id);
-    this.setProgress(b.id, 0);
+    this.setProgress(b.id, undefined);
     try {
       // Waits for Wi-Fi when the owner turned off mobile data. A failed load of the check never blocks.
       if (await import('../core/network-gate').then((g) => g.blockedOnMobile(this.toast, false), () => false)) return;
-      const blob = await this.drive.downloadBlob(b.driveFileId, (fraction) => this.setProgress(b.id, fraction));
+      const blob = await this.drive.downloadBlob(b.driveFileId, (fraction) => this.setProgress(b.id, fraction), undefined, b.sizeBytes);
       await this.db.pdfFiles.put({ bookId: b.id, blob, sizeBytes: blob.size, savedAt: this.clock.now() });
     } catch {
       this.toast.show(COPY.open.failed);
@@ -95,15 +107,19 @@ export class FilesService {
       this.downloading.delete(b.id);
       this.setProgress(b.id, null);
     }
-    if (opts.open === false) return;
+    if (opts.open === false || request !== this.openRequest) {
+      this.toast.show(COPY.open.downloaded(b.title));
+      return;
+    }
     this.openSheet.set(null);
     this.navigateToBook(b.id);
   }
 
   /** Opens a book by reading its PDF from Drive. Nothing is stored. */
   stream(b: Book): void {
-    this.openSheet.set(null);
-    void this.router.navigate(['/read', b.id], { queryParams: { ...this.takeOpenParams(), source: 'drive' } });
+    const queryParams = { ...this.takeOpenParams(), source: 'drive' };
+    this.closeOpenSheet();
+    void this.router.navigate(['/read', b.id], { queryParams });
   }
 
   /** Deletes the local PDF and keeps the book and its notes. */
@@ -182,6 +198,7 @@ export class FilesService {
   }
 
   closeOpenSheet(): void {
+    this.openRequest++;
     this.openSheet.set(null);
     this.openParams = undefined;
   }
@@ -226,7 +243,7 @@ export class FilesService {
     }
   }
 
-  private setProgress(id: ID, fraction: number | null): void {
+  private setProgress(id: ID, fraction: number | null | undefined): void {
     this.progress.update((map) => {
       const next = new Map(map);
       if (fraction === null) next.delete(id);

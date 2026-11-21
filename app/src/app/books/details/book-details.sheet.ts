@@ -32,23 +32,11 @@ interface Draft {
   author: string;
   status: Book['status'];
   categoryIds: ID[];
-  tags: string[];
   rating: number | undefined;
   review: string;
   upNext: boolean | null;
   progressMode: Book['progressMode'];
   pageMode: Book['pageMode'];
-}
-
-/** Lowercase-kebab with no `#`, or '' when nothing is left. */
-export function normalizeTag(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/#/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 function draftOf(b: Book): Draft {
@@ -57,7 +45,6 @@ function draftOf(b: Book): Draft {
     author: b.author,
     status: b.status,
     categoryIds: [...b.categoryIds],
-    tags: [...b.tags],
     rating: b.rating,
     review: b.review ?? '',
     upNext: null,
@@ -85,134 +72,130 @@ function draftOf(b: Book): Draft {
         </div>
 
         @if (tab() === 'details') {
-          <label class="lbl" for="bd-title">{{ copy.titleLabel }}</label>
-          <input id="bd-title" class="field" dir="auto" [value]="d.title" (input)="setText('title', $event)" />
+          <section class="detail-card" aria-labelledby="bd-info">
+            <h4 id="bd-info">Book information</h4>
+            <label class="lbl" for="bd-title">{{ copy.titleLabel }}</label>
+            <input id="bd-title" class="field" dir="auto" [value]="d.title" (input)="setText('title', $event)" />
 
-          <label class="lbl" for="bd-author">{{ copy.author }}</label>
-          <input id="bd-author" class="field" dir="auto" [value]="d.author" (input)="setText('author', $event)" />
+            <label class="lbl" for="bd-author">{{ copy.author }}</label>
+            <input id="bd-author" class="field" dir="auto" [value]="d.author" (input)="setText('author', $event)" />
 
-          <span class="lbl" id="bd-status-lbl">{{ copy.status }}</span>
-          <div class="seg" role="group" aria-labelledby="bd-status-lbl">
-            @for (s of statuses; track s) {
-              <button type="button" [attr.aria-pressed]="d.status === s" (click)="set('status', s)">
-                {{ copyStatus[s] }}
-              </button>
-            }
-          </div>
-
-          <span class="lbl" id="bd-cats-lbl">{{ copy.categories }}</span>
-          <div class="chips" role="group" aria-labelledby="bd-cats-lbl">
-            @for (c of categories(); track c.id) {
-              <button type="button" class="chip" [attr.aria-pressed]="d.categoryIds.includes(c.id)" (click)="toggleCategory(c.id)">
-                {{ c.name }}
-              </button>
-            }
-            @if (addingCategory()) {
-              <input
-                #newCategory
-                class="chip-input"
-                dir="auto"
-                [attr.aria-label]="copy.newCategory"
-                (keydown.enter)="commitCategory(newCategory)"
-                (keydown.escape)="addingCategory.set(false)"
-              />
-            } @else {
-              <button type="button" class="chip add" (click)="startAddCategory()">+ {{ copy.newCategory }}</button>
-            }
-          </div>
-
-          <span class="lbl" id="bd-tags-lbl">{{ copy.tags }}</span>
-          <div class="chips" role="group" aria-labelledby="bd-tags-lbl">
-            @for (t of d.tags; track t) {
-              <span class="chip tag">
-                {{ t }}
-                <button type="button" class="tag-x" [attr.aria-label]="copy.removeTag" (click)="removeTag(t)">×</button>
-              </span>
-            }
-          </div>
-          <input
-            #tagInput
-            class="field tag-input"
-            dir="auto"
-            [placeholder]="copy.tagPlaceholder"
-            [attr.aria-label]="copy.tags"
-            (keydown.enter)="addTag(tagInput)"
-          />
-
-          <span class="lbl" id="bd-rating-lbl">{{ copy.rating }}</span>
-          <div class="rating" role="group" aria-labelledby="bd-rating-lbl">
-            @for (n of ratings; track n) {
-              <button type="button" class="rate" [attr.aria-pressed]="d.rating === n" (click)="toggleRating(n)">
-                {{ n }}
-              </button>
-            }
-            <span class="rate-value">{{ d.rating ? copy.ratingOf(d.rating) : copy.ratingNone }}</span>
-          </div>
-
-          <label class="lbl" for="bd-review">{{ copy.review }}</label>
-          <textarea
-            id="bd-review"
-            class="field"
-            dir="auto"
-            rows="4"
-            [placeholder]="copy.reviewPlaceholder"
-            [value]="d.review"
-            (input)="setText('review', $event)"
-          ></textarea>
-
-          <div class="switch-row">
-            <span id="bd-upnext-lbl">{{ copy.upNext }}</span>
-            <button
-              type="button"
-              class="switch"
-              role="switch"
-              aria-labelledby="bd-upnext-lbl"
-              [attr.aria-checked]="upNextOn()"
-              (click)="set('upNext', !upNextOn())"
-            ></button>
-          </div>
-
-          <span class="lbl" id="bd-progress-lbl">{{ copy.progressMode }}</span>
-          <div class="seg" role="group" aria-labelledby="bd-progress-lbl">
-            <button type="button" [attr.aria-pressed]="d.progressMode === 'last-page'" (click)="set('progressMode', 'last-page')">
-              {{ copy.lastPage }}
-            </button>
-            <button type="button" [attr.aria-pressed]="d.progressMode === 'marked'" (click)="set('progressMode', 'marked')">
-              {{ copy.marked }}
-            </button>
-          </div>
-
-          <span class="lbl" id="bd-page-lbl">{{ copy.pageMode }}</span>
-          <div class="seg" role="group" aria-labelledby="bd-page-lbl">
-            <button type="button" [attr.aria-pressed]="d.pageMode === 'swipe'" (click)="set('pageMode', 'swipe')">
-              {{ copy.swipe }}
-            </button>
-            <button type="button" [attr.aria-pressed]="d.pageMode === 'scroll'" (click)="set('pageMode', 'scroll')">
-              {{ copy.scroll }}
-            </button>
-          </div>
-
-          <span class="lbl" id="bd-file-lbl">{{ copy.file }}</span>
-          <div class="fileinfo">
-            <div class="grow">
-              <div>{{ copy.fileInfo(sizeMb(b), b.pageCount) }}</div>
-              <div class="sub">{{ fileStatus(b) }}</div>
+            <span class="lbl" id="bd-status-lbl">{{ copy.status }}</span>
+            <div class="seg" role="group" aria-labelledby="bd-status-lbl">
+              @for (s of statuses; track s) {
+                <button type="button" [attr.aria-pressed]="d.status === s" (click)="set('status', s)">
+                  {{ copyStatus[s] }}
+                </button>
+              }
             </div>
-            @if (files.downloaded().has(b.id) && b.driveFileId === '') {
-              <div class="sub">{{ removeCopy.stillUploading }}</div>
-            } @else if (files.downloaded().has(b.id)) {
-              <button type="button" class="btn-ghost" (click)="files.removeLocal(b)">{{ copy.removeDownload }}</button>
-            } @else {
+
+            <span class="lbl" id="bd-cats-lbl">{{ copy.categories }}</span>
+            <div class="chips" role="group" aria-labelledby="bd-cats-lbl">
+              @for (c of categories(); track c.id) {
+                <button type="button" class="chip" [attr.aria-pressed]="d.categoryIds.includes(c.id)" (click)="toggleCategory(c.id)">
+                  {{ c.name }}
+                </button>
+              }
+              @if (addingCategory()) {
+                <input
+                  #newCategory
+                  class="chip-input"
+                  dir="auto"
+                  [attr.aria-label]="copy.newCategory"
+                  (keydown.enter)="commitCategory(newCategory)"
+                  (keydown.escape)="addingCategory.set(false)"
+                />
+              } @else {
+                <button type="button" class="chip add" (click)="startAddCategory()">+ {{ copy.newCategory }}</button>
+              }
+            </div>
+
+          </section>
+          <section class="detail-card" aria-labelledby="bd-impressions">
+            <h4 id="bd-impressions">Rating and review</h4>
+            <span class="lbl" id="bd-rating-lbl">{{ copy.rating }}</span>
+            <div class="rating" role="group" aria-labelledby="bd-rating-lbl">
+              @for (n of ratings; track n) {
+                <button type="button" class="rate" [attr.aria-pressed]="d.rating === n" (click)="toggleRating(n)">
+                  {{ n }}
+                </button>
+              }
+              <span class="rate-value">{{ d.rating ? copy.ratingOf(d.rating) : copy.ratingNone }}</span>
+            </div>
+
+            <label class="lbl" for="bd-review">{{ copy.review }}</label>
+            <textarea
+              id="bd-review"
+              class="field"
+              dir="auto"
+              rows="4"
+              [placeholder]="copy.reviewPlaceholder"
+              [value]="d.review"
+              (input)="setText('review', $event)"
+            ></textarea>
+
+          </section>
+          <section class="detail-card" aria-labelledby="bd-reading">
+            <h4 id="bd-reading">Reading settings</h4>
+            <div class="switch-row">
+              <span id="bd-upnext-lbl">{{ copy.upNext }}</span>
               <button
                 type="button"
-                class="btn-primary"
-                [disabled]="files.downloadProgress().has(b.id)"
-                (click)="files.download(b, { open: false })"
-              >
-                {{ copy.download }}
+                class="switch"
+                role="switch"
+                aria-labelledby="bd-upnext-lbl"
+                [attr.aria-checked]="upNextOn()"
+                (click)="set('upNext', !upNextOn())"
+              ></button>
+            </div>
+
+            <span class="lbl" id="bd-progress-lbl">{{ copy.progressMode }}</span>
+            <div class="seg" role="group" aria-labelledby="bd-progress-lbl">
+              <button type="button" [attr.aria-pressed]="d.progressMode === 'last-page'" (click)="set('progressMode', 'last-page')">
+                {{ copy.lastPage }}
               </button>
-            }
-          </div>
+              <button type="button" [attr.aria-pressed]="d.progressMode === 'marked'" (click)="set('progressMode', 'marked')">
+                {{ copy.marked }}
+              </button>
+            </div>
+
+            <span class="lbl" id="bd-page-lbl">{{ copy.pageMode }}</span>
+            <div class="seg" role="group" aria-labelledby="bd-page-lbl">
+              <button type="button" [attr.aria-pressed]="d.pageMode === 'swipe'" (click)="set('pageMode', 'swipe')">
+                {{ copy.swipe }}
+              </button>
+              <button type="button" [attr.aria-pressed]="d.pageMode === 'scroll'" (click)="set('pageMode', 'scroll')">
+                {{ copy.scroll }}
+              </button>
+            </div>
+
+          </section>
+          <section class="detail-card" aria-labelledby="bd-file-lbl">
+            <h4 id="bd-file-lbl">{{ copy.file }}</h4>
+            <div class="fileinfo">
+              <div class="grow">
+                <div>{{ copy.fileInfo(sizeMb(b), b.pageCount) }}</div>
+                <div class="sub">{{ fileStatus(b) }}</div>
+                @if (files.downloadProgress().has(b.id)) {
+                  <progress max="1" aria-label="Download progress" [attr.value]="files.downloadProgress().get(b.id) ?? null"></progress>
+                }
+              </div>
+              @if (files.downloaded().has(b.id) && b.driveFileId === '') {
+                <div class="sub">{{ removeCopy.stillUploading }}</div>
+              } @else if (files.downloaded().has(b.id)) {
+                <button type="button" class="btn-ghost" (click)="files.removeLocal(b)">{{ copy.removeDownload }}</button>
+              } @else {
+                <button
+                  type="button"
+                  class="btn-primary"
+                  [disabled]="files.downloadProgress().has(b.id)"
+                  (click)="files.download(b, { open: false })"
+                >
+                  {{ copy.download }}
+                </button>
+              }
+            </div>
+          </section>
         } @else {
           <ng-container #statsHost />
         }
@@ -227,6 +210,9 @@ function draftOf(b: Book): Draft {
     </f-sheet>
   `,
   styles: `
+    .detail-card { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .detail-card h4 { margin: 0 0 8px; color: var(--fg); font-size: 14px; }
+    progress { width: 100%; accent-color: var(--accent); }
     .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
     .seg button {
       flex: 1;
@@ -266,7 +252,6 @@ function draftOf(b: Book): Draft {
       line-height: 1.5;
     }
     textarea.field { resize: vertical; }
-    .tag-input { margin-top: 8px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       min-height: 40px;
@@ -284,22 +269,6 @@ function draftOf(b: Book): Draft {
       border-color: var(--fg);
     }
     .chip.add { color: var(--accent); border-style: dashed; }
-    .chip.tag { display: inline-flex; align-items: center; gap: 2px; cursor: default; min-height: 0; padding: 4px 4px 4px 12px; }
-    /* 40px hit area; the negative margin keeps the visual chip compact. */
-    .tag-x {
-      display: grid;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      margin: -8px -4px -8px 0;
-      flex: none;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: var(--muted);
-      font-size: 16px;
-      line-height: 1;
-    }
     .chip-input {
       min-height: 40px;
       width: 9em;
@@ -498,17 +467,6 @@ export class BookDetailsSheetComponent {
     );
   }
 
-  protected addTag(input: HTMLInputElement): void {
-    const tag = normalizeTag(input.value);
-    input.value = '';
-    if (tag === '') return;
-    this.draft.update((d) => (d && !d.tags.includes(tag) ? { ...d, tags: [...d.tags, tag] } : d));
-  }
-
-  protected removeTag(tag: string): void {
-    this.draft.update((d) => (d ? { ...d, tags: d.tags.filter((t) => t !== tag) } : d));
-  }
-
   /** Tapping the chosen rating again clears it. */
   protected toggleRating(n: number): void {
     this.set('rating', this.draft()?.rating === n ? undefined : n);
@@ -516,7 +474,7 @@ export class BookDetailsSheetComponent {
 
   protected fileStatus(b: Book): string {
     const progress = this.files.downloadProgress().get(b.id);
-    if (progress !== undefined) return COPY.open.downloading(Math.round(progress * 100));
+    if (this.files.downloadProgress().has(b.id)) return progress === undefined ? COPY.open.downloadingUnknown : COPY.open.downloading(Math.round(progress * 100));
     return this.files.downloaded().has(b.id) ? this.copy.onDevice : this.copy.notDownloaded;
   }
 
@@ -542,23 +500,18 @@ export class BookDetailsSheetComponent {
     this.saving = true;
     try {
       const upNext = this.upNextOn();
-      const next: Book = {
-        ...b,
+      const saved = await this.repo.update<Book>('books', b.id, (current) => ({
         title: d.title.trim(),
         author: d.author.trim(),
         status: d.status,
         categoryIds: d.categoryIds,
-        tags: d.tags,
         progressMode: d.progressMode,
         pageMode: d.pageMode,
-      };
-      if (d.rating === undefined) delete next.rating;
-      else next.rating = d.rating;
-      if (d.review.trim() === '') delete next.review;
-      else next.review = d.review;
-      if (d.status === 'finished' && b.status !== 'finished') next.finishedAt = this.clock.now();
-
-      await this.repo.put<Book>('books', next);
+        rating: d.rating,
+        review: d.review.trim() ? d.review : undefined,
+        ...(d.status === 'finished' && current.status !== 'finished' ? { finishedAt: this.clock.now() } : {}),
+      }));
+      if (!saved) return;
       await this.catalog.toggleUpNext(b.id, upNext);
       this.details.close();
       this.toast.show(this.copy.saved);

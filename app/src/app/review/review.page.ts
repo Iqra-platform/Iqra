@@ -129,6 +129,10 @@ import { canSpeak, speak } from './translation';
     .go:disabled { opacity: .55; cursor: default; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chips { margin-bottom: 8px; }
+    @media (max-width: 600px), (pointer: coarse) {
+      .chips { flex-wrap: nowrap; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+      .chip { flex: none; white-space: nowrap; }
+    }
     .chip { min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }

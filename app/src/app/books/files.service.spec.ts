@@ -133,6 +133,27 @@ describe('FilesService', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/read', book.id], { queryParams: {} });
   });
 
+  it('notifies after a dismissed download without opening the reader', async () => {
+    const book = await uploadedBook();
+    let finish!: (blob: Blob) => void;
+    const download = new Promise<Blob>((resolve) => { finish = resolve; });
+    const receive = vi.spyOn(drive, 'downloadBlob').mockImplementation(async (_id, onProgress) => {
+      onProgress?.(0.25);
+      return download;
+    });
+    files.openBook(book, { page: 3 });
+    await vi.waitFor(() => expect(files.openSheetBook()).toBe(book));
+    const pending = files.download(book);
+    await vi.waitFor(() => expect(files.downloadProgress().get(book.id)).toBe(0.25));
+    expect(receive).toHaveBeenCalledWith(book.driveFileId, expect.any(Function), undefined, book.sizeBytes);
+    files.closeOpenSheet();
+    finish(new Blob(['%PDF']));
+    await pending;
+    expect(await db.pdfFiles.get(book.id)).toMatchObject({ sizeBytes: 4 });
+    expect(toast.current()?.message).toBe(COPY.open.downloaded(book.title));
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('stores the PDF without opening the reader when open is false', async () => {
     const book = await uploadedBook();
 

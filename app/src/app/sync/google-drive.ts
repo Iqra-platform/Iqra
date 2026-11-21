@@ -135,7 +135,7 @@ export class GoogleDrive implements DriveAdapter {
   }
 
   /** The response may take up to 60 s to start, and each read may wait up to 60 s for more bytes. */
-  async downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<Blob> {
+  async downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal, expectedBytes = 0): Promise<Blob> {
     const res = await withDeadline(
       REQUEST_TIMEOUT_MS,
       (deadlineSignal) => this.request(`${BASE}/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, { signal: deadlineSignal }),
@@ -149,7 +149,10 @@ export class GoogleDrive implements DriveAdapter {
       return blob;
     }
 
-    const total = Number(res.headers.get('Content-Length')) || 0;
+    // The library records the original PDF size. Drive may omit Content-Length or send a compressed length.
+    const encoding = res.headers.get('Content-Encoding');
+    const headerBytes = encoding && encoding !== 'identity' ? 0 : Number(res.headers.get('Content-Length'));
+    const total = Number.isFinite(expectedBytes) && expectedBytes > 0 ? expectedBytes : headerBytes;
     const reader = res.body.getReader();
     const parts: Uint8Array[] = [];
     let received = 0;
@@ -161,8 +164,9 @@ export class GoogleDrive implements DriveAdapter {
       if (done) break;
       parts.push(value);
       received += value.byteLength;
-      if (total > 0) onProgress?.(received / total);
+      if (total > 0) onProgress?.(Math.min(0.99, received / total));
     }
+    onProgress?.(1);
     return new Blob(parts as BlobPart[], { type });
   }
 

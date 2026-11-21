@@ -331,7 +331,8 @@ describe('heatmapDays', () => {
       session({ id: '3', bookId: 'b', startedAt: local(2026, 11, 7, 9), pagesRead: [1] }),
     ];
     expect(heatmapDays(sessions, books, categories, range, 'pages', { categoryId: '__uncategorized__' }).map((d) => d.day)).toEqual(['2026-11-05']);
-    expect(heatmapDays(sessions, books, categories, range, 'pages', { bookId: 'b' }).map((d) => [d.day, d.categoryId, d.bookId])).toEqual([['2026-11-07', 'history', 'b']]);
+    expect(heatmapDays(sessions, books, categories, range, 'pages', { bookIds: ['a', 'b'] }).map((d) => d.day)).toEqual(['2026-11-06', '2026-11-07']);
+    expect(heatmapDays(sessions, books, categories, range, 'pages', { bookIds: ['b'] }).map((d) => [d.day, d.categoryId, d.bookId])).toEqual([['2026-11-07', 'history', 'b']]);
   });
 
   it('returns nothing for no sessions, never NaN', () => {

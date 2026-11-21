@@ -33,6 +33,28 @@ function headersOf(init: RequestInit | undefined): Record<string, string> {
 }
 
 describe('GoogleDrive', () => {
+  it('counts streamed bytes against the known PDF size when the length header is absent', async () => {
+    const chunks = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(2));
+        controller.enqueue(new Uint8Array(6));
+        controller.close();
+      },
+    });
+    const drive = new GoogleDrive(tokens(), queueFetch(new Response(chunks)));
+    const progress = vi.fn();
+    const pdf = await drive.downloadBlob('book', progress, undefined, 8);
+    expect(pdf.size).toBe(8);
+    expect(progress.mock.calls).toEqual([[0.25], [0.99], [1]]);
+  });
+
+  it('reports no percentage until the stream ends when the total size is unknown', async () => {
+    const drive = new GoogleDrive(tokens(), queueFetch(new Response(new Uint8Array(8))));
+    const progress = vi.fn();
+    await drive.downloadBlob('book', progress);
+    expect(progress.mock.calls).toEqual([[1]]);
+  });
+
   it('listAppData sends the bearer token and maps files', async () => {
     const fetchFn = queueFetch(
       json({ files: [{ id: 'f1', name: 'a.json', modifiedTime: '2026-01-01T00:00:00.000Z', size: '12' }] }),

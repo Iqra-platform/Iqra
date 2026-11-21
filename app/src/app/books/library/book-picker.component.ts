@@ -10,10 +10,11 @@ import { STATS_COPY } from '../../stats/stats-copy';
   imports: [SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="book-row">
+    <div class="book-row" [class.separate]="separateSelection()">
       <button type="button" class="pick" data-testid="book-picker" aria-haspopup="dialog" [attr.aria-expanded]="pickerOpen()" [attr.aria-label]="f.book + ': ' + label()" (click)="openPicker()">
         <span dir="auto" class="nm">{{ label() }}</span>
       </button>
+      <ng-content select="[book-pick-filters]" />
       @if (multiple() && selectedBooks().length > 0) {
         <div class="book-chips" data-testid="book-chips" role="group" aria-label="Selected books">
           @for (b of selectedBooks(); track b.id) {
@@ -27,7 +28,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
       }
     </div>
 
-    <f-sheet [open]="pickerOpen()" [title]="f.chooseBook" [tall]="true" (closed)="pickerOpen.set(false)">
+    <f-sheet [open]="pickerOpen()" [title]="multiple() ? 'Choose books' : f.chooseBook" [tall]="true" (closed)="pickerOpen.set(false)">
       <!-- Rendered only while open, so a long library is not drawn for nothing. -->
       @if (pickerOpen()) {
         <input
@@ -81,6 +82,8 @@ import { STATS_COPY } from '../../stats/stats-copy';
     .nm { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
     .book-row { display: flex; align-items: center; gap: 4px; }
     .book-chips, .category-rail { display: flex; gap: 6px; overflow-x: auto; padding: 3px; }
+    .book-row.separate { flex-wrap: wrap; }
+    .book-row.separate .book-chips { flex: 0 0 100%; }
     .book-chips { min-width: 0; scrollbar-width: thin; }
     .category-rail { margin-bottom: 8px; }
     .chip { flex: none; display: flex; gap: 6px; align-items: center; min-height: 38px; max-width: 200px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 13px var(--ui); }
@@ -107,6 +110,7 @@ export class BookPickerComponent {
   readonly books = input<readonly Book[]>([]);
   readonly bookIds = model<ID[]>([]);
   readonly multiple = input(false);
+  readonly separateSelection = input(false);
   /** Null keeps the simpler, category-free picker used by Stats. */
   readonly categories = input<readonly Category[] | null>(null);
 

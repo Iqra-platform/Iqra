@@ -128,13 +128,13 @@ describe('BookDetailsSheetComponent', () => {
     expect((await db.books.get('book-1'))?.rating).toBeUndefined();
   });
 
-  it('turns a typed tag into lowercase-kebab on Enter', async () => {
-    const tagInput = el.querySelector<HTMLInputElement>(`input[placeholder="${COPY.details.tagPlaceholder}"]`)!;
-    tagInput.value = 'Big Question';
-    tagInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    fixture.detectChanges();
+  it('does not show tag editing and keeps existing book tags on save', async () => {
+    const book = (await db.books.get('book-1'))!;
+    await db.books.put({ ...book, tags: ['big-question'] });
+    expect(el.querySelector('#bd-tags-lbl')).toBeNull();
+    input('bd-title').value = 'New title';
+    input('bd-title').dispatchEvent(new Event('input'));
     await save();
-
     expect((await db.books.get('book-1'))?.tags).toEqual(['big-question']);
   });
 

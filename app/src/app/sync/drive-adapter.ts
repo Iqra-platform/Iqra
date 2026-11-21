@@ -55,7 +55,7 @@ export interface DriveAdapter {
     bookId: string,
     onProgress?: (fraction: number) => void,
   ): Promise<DriveFileInfo>;
-  downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<Blob>;
+  downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal, expectedBytes?: number): Promise<Blob>;
   /** A 404 counts as success. */
   deleteFile(fileId: string): Promise<void>;
   storageQuota(): Promise<{ limit: number; usage: number }>;

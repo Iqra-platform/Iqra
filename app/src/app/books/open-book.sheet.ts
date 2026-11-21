@@ -24,21 +24,24 @@ const MIB = 1024 * 1024;
             </span>
           </button>
 
-          @let p = progressOf(b.id);
-          <button type="button" class="option" [disabled]="offline() || p !== null" (click)="files.download(b)">
+          @let active = files.downloadProgress().has(b.id);
+          @let p = files.downloadProgress().get(b.id);
+          <button type="button" class="option" [class.downloading]="active" [disabled]="offline() || active" (click)="files.download(b)">
             <span class="icon" [innerHTML]="iconMarkup('download')"></span>
             <span class="text">
               <span class="label">{{ copy.download }}</span>
-              @if (p !== null) {
-                <span class="hint">{{ copy.downloading(percent(p)) }}</span>
+              @if (active) {
+                <span class="hint">{{ p === undefined ? copy.downloadingUnknown : copy.downloading(percent(p)) }}</span>
                 <span
                   class="bar"
                   role="progressbar"
                   aria-valuemin="0"
                   aria-valuemax="100"
-                  [attr.aria-valuenow]="percent(p)"
+                  aria-label="Download progress"
+                  [attr.aria-valuenow]="p === undefined ? null : percent(p)"
+                  [class.indeterminate]="p === undefined"
                 >
-                  <span [style.width.%]="percent(p)"></span>
+                  <span [style.width.%]="p === undefined ? null : percent(p)"></span>
                 </span>
               } @else {
                 <span class="hint" dir="auto">{{ copy.downloadHint(sizeMb(b)) }}</span>
@@ -69,6 +72,7 @@ const MIB = 1024 * 1024;
       text-align: start;
     }
     .option:disabled { opacity: 0.5; }
+    .option.downloading:disabled { opacity: 1; cursor: default; }
     .icon { flex: none; color: var(--accent); padding-top: 2px; }
     .text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
     .label { font-size: 15px; font-weight: 600; }
@@ -82,6 +86,8 @@ const MIB = 1024 * 1024;
       overflow: hidden;
     }
     .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+    .bar.indeterminate span { width: 30%; animation: download 1.2s ease-in-out infinite alternate; }
+    @keyframes download { from { transform: translateX(0); } to { transform: translateX(233%); } }
     .offline { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
   `,
 })
@@ -96,10 +102,6 @@ export class OpenBookSheetComponent {
   @HostListener('window:offline')
   protected onConnectionChange(): void {
     this.offline.set(!navigator.onLine);
-  }
-
-  protected progressOf(id: string): number | null {
-    return this.files.downloadProgress().get(id) ?? null;
   }
 
   protected percent(fraction: number): number {

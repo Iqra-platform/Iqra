@@ -85,8 +85,10 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
           <span class="bar" aria-hidden="true"><i [style.width.%]="barPercent()"></i></span>
         }
       </button>
-      <button type="button" class="details" [attr.aria-label]="'Book details: ' + view().book.title"
+      <div class="cover-actions">
+        <button type="button" class="details" [attr.aria-label]="'Book details: ' + view().book.title"
         aria-haspopup="dialog" (click)="openDetails()" [innerHTML]="moreIcon"></button>
+      </div>
     </div>
   `,
   styles: `
@@ -102,14 +104,18 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
       -webkit-touch-callout: none;
       user-select: none;
     }
-    .tile { position: relative; }
+    .tile { --book-cover-ratio: 2 / 3; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+    .book { grid-column: 1; grid-row: 1; }
+    .cover-actions { grid-column: 1; grid-row: 1; align-self: start; aspect-ratio: var(--book-cover-ratio); position: relative; pointer-events: none; }
     .details {
-      position: absolute; inset-block-end: 0; inset-inline-end: 0;
-      display: grid; place-items: end center; width: 40px; height: 44px; padding: 0 0 7px;
-      color: var(--muted); background: transparent; border: 0; border-radius: 8px;
+      position: absolute; inset-block-end: 4px; inset-inline-end: 4px;
+      display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+      color: white; background: transparent; border: 0; border-radius: 50%; pointer-events: auto;
     }
-    .details:hover, .details:focus-visible { background: var(--surface-2); color: var(--fg); }
-    .metadata { display: block; min-height: 44px; }
+    .details::before { content: ''; position: absolute; inset: 8px; border-radius: inherit; background: #0009; }
+    .details ::ng-deep svg { position: relative; }
+    .details:hover::before, .details:focus-visible::before { background: #000c; }
+    .metadata { display: block; }
     .book:focus-visible { border-radius: 8px; }
     .cover { position: relative; display: block; }
     .cloud, .ring {
@@ -143,7 +149,6 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     .bt:dir(rtl) { font-family: var(--ar); }
     .bs {
       display: block;
-      padding-inline-end: 40px;
       margin-top: 3px;
       color: var(--muted);
       font-size: 11px;

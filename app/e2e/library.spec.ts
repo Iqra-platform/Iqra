@@ -68,6 +68,64 @@ test('library syncs between devices', async ({ browser }) => {
   }
 });
 
+test('the cover menu opens organized details and Back dismisses a download without opening the book', async ({ browser }) => {
+  const source = await browser.newContext();
+  const target = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  try {
+    const a = await openDevice(source);
+    await a.locator('input[type="file"]').setInputFiles(SAMPLE);
+    await a.getByRole('tab', { name: /To read/ }).click();
+    const card = bookCard(a, 'Sample Book');
+    const cover = (await card.locator('iqra-book-cover').boundingBox())!;
+    const menu = card.getByRole('button', { name: 'Book details: Sample Book' });
+    const bounds = (await menu.boundingBox())!;
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(cover.x + cover.width);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(cover.y + cover.height);
+    expect(cover.y + cover.height - bounds.y - bounds.height).toBeLessThan(10);
+    await menu.click();
+    await expect(a.getByRole('heading', { name: 'Book information' })).toBeVisible();
+    await expect(a.getByRole('heading', { name: 'Reading settings' })).toBeVisible();
+    await expect(a.getByRole('textbox', { name: 'Tags' })).toHaveCount(0);
+    await a.getByRole('button', { name: 'Stats', exact: true }).click();
+    await expect(a.locator('iqra-book-stats .stat-card').first()).toBeVisible();
+    await a.getByRole('button', { name: 'Close', exact: true }).click();
+    await syncTwice(a);
+    const state = await a.evaluate(() => (window as unknown as E2eWindow).__iqraDrive.exportState());
+
+    const b = await openDevice(target);
+    await b.evaluate((state) => {
+      const testWindow = window as unknown as {
+        __iqraDrive: E2eWindow['__iqraDrive'] & { downloadBlob(id: string, onProgress?: (fraction: number) => void): Promise<Blob> };
+        finishDownload: () => void;
+      };
+      const drive = testWindow.__iqraDrive;
+      drive.importState(state);
+      const read = drive.downloadBlob.bind(drive);
+      drive.downloadBlob = async (id, onProgress) => {
+        if (onProgress) {
+          onProgress(0.25);
+          await new Promise<void>((resolve) => { testWindow.finishDownload = resolve; });
+        }
+        return read(id, onProgress);
+      };
+    }, state);
+    await syncTwice(b);
+    await b.getByRole('tab', { name: /To read/ }).tap();
+    await bookCard(b, 'Sample Book').locator('.book').tap();
+    await b.getByRole('button', { name: 'Download to this device' }).tap();
+    await expect(b.getByRole('progressbar', { name: 'Download progress' })).toHaveAttribute('aria-valuenow', '25');
+    await b.evaluate(() => window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
+    await expect(b.getByRole('dialog')).toBeHidden();
+    await b.evaluate(() => (window as unknown as { finishDownload(): void }).finishDownload());
+    await expect(b.locator('.toast')).toContainText('Sample Book is ready to read offline.');
+    await expect(b).toHaveURL(/\/library$/);
+    await expect(bookCard(b, 'Sample Book').locator('[aria-label="Not downloaded"]')).toHaveCount(0);
+  } finally {
+    await source.close();
+    await target.close();
+  }
+});
+
 test('delete everywhere with undo', async ({ browser }) => {
   const context = await browser.newContext();
   try {

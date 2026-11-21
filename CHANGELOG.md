@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.3.0
+
+- Use the shared multi-book picker in Stats, with category shortcuts and a separate row of selected books.
+- Keep Review filters in one horizontally scrollable row on mobile and move the Library details button onto the cover.
+- Measure download progress in bytes and finish dismissed downloads in the background without opening the reader.
+- Organize the Details and Stats tabs into sections and remove tag editing from Book Details.
+
 ## 1.2.1
 
 - Show one-line Library titles and a subtle bottom-corner details button, and label books without a category.

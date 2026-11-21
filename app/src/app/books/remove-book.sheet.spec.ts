@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
@@ -25,7 +25,7 @@ describe('RemoveBookSheetComponent', () => {
         { provide: DB, useValue: db },
         { provide: DRIVE_ADAPTER, useValue: new FakeDrive() },
         { provide: AuthApi, useClass: FakeAuthService },
-        { provide: Router, useValue: { navigate: vi.fn() } },
+        provideRouter([]),
       ],
     });
     const files = TestBed.inject(FilesService);

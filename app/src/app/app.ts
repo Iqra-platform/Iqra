@@ -3,7 +3,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { BookDetailsService } from './books/details/book-details.service';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
+import { FilesService } from './books/files.service';
 import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
@@ -43,6 +45,8 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
 export class App {
   private readonly router = inject(Router);
   private readonly history = inject(NavHistory);
+  private readonly files = inject(FilesService);
+  private readonly details = inject(BookDetailsService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly tabIcons = new Map<IconName, SafeHtml>();
   /** Items due now, shown as a badge on the Review tab. */
@@ -88,6 +92,16 @@ export class App {
 
   @HostListener('window:iqra-back', ['$event'])
   protected onNativeBack(event: Event): void {
+    if (this.files.openSheetBook()) {
+      event.preventDefault();
+      this.files.closeOpenSheet();
+      return;
+    }
+    if (this.details.openBook()) {
+      event.preventDefault();
+      this.details.close();
+      return;
+    }
     const route = this.router.url;
     const fallback = route.startsWith('/profile/downloads') ? '/profile' : '/library';
     if (!this.history.canGoBack() && /^\/(library|welcome)(?:[/?#]|$)/.test(route)) return;

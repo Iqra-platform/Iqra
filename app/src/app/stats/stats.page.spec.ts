@@ -437,9 +437,9 @@ describe('StatsPage', () => {
       expect(option.querySelector('[dir="auto"]')).not.toBeNull();
       option.click();
       await settle(() => expect(el.querySelector('[data-total="pages"] .v')!.textContent).toBe('3'));
-      expect(el.querySelector('[data-testid="book-picker"]')!.textContent).toContain('كتاب حر');
+      expect(el.querySelector('[data-testid="book-chips"]')!.textContent).toContain('كتاب حر');
 
-      el.querySelector<HTMLButtonElement>('[data-testid="book-clear"]')!.click();
+      el.querySelector<HTMLButtonElement>('[data-testid="book-chips"] button')!.click();
       await settle(() => expect(el.querySelector('[data-total="pages"] .v')!.textContent).toBe('13'));
     });
 
@@ -459,7 +459,7 @@ describe('StatsPage', () => {
       legend('Fiqh').click();
       await settle(() => expect(el.querySelector('[data-total="pages"] .v')!.textContent).toBe('10'));
       await db.categories.put({ id: 'c1', deviceId: 'dev', updatedAt: 2, name: 'Fiqh', order: 0, deleted: true });
-      await settle(() => expect(el.querySelector('.legend')).toBeNull());
+      await settle(() => expect(el.querySelector('.legend')?.hasAttribute('hidden')).toBe(true));
       expect(el.querySelector('[data-total="pages"] .v')!.textContent).toBe('10');
     });
 

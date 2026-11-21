@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, signal, viewChild } from '@angular/core';
-import { normalizeTag } from '../books/details/book-details.sheet';
 import type { Annotation } from '../core/models';
 import { COPY } from '../ui/copy';
 
@@ -16,6 +15,17 @@ export function tagSuggestionsFrom(annotations: readonly Annotation[] | undefine
 }
 
 /** Tag chips with a text field. Enter, comma or leaving the field adds the typed tag. */
+/** Lowercase-kebab with no `#`, or '' when nothing is left. */
+function normalizeTag(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/#/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 @Component({
   selector: 'iqra-tag-input',
   changeDetection: ChangeDetectionStrategy.OnPush,

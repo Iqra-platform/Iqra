@@ -100,7 +100,7 @@ export interface HeatFilter {
   /** A category id, `UNCATEGORIZED`, or null/undefined for all. */
   categoryId?: ID | null;
   /** One book, or null/undefined for all. */
-  bookId?: ID | null;
+  bookIds?: readonly ID[];
 }
 
 export interface HeatDay {
@@ -126,7 +126,7 @@ export function primaryCategory(book: Book, categories: readonly Category[]): ID
 
 /** True when the book passes the filter: it is the chosen book, and is in the chosen category (or has none, for Uncategorized). */
 export function matchesFilter(book: Book, categories: readonly Category[], filter: HeatFilter | undefined): boolean {
-  if (filter?.bookId && book.id !== filter.bookId) return false;
+  if (filter?.bookIds?.length && !filter.bookIds.includes(book.id)) return false;
   const wanted = filter?.categoryId;
   if (!wanted) return true;
   if (wanted === UNCATEGORIZED) return primaryCategory(book, categories) === null;

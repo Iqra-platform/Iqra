@@ -33,81 +33,99 @@ const NOTE_TYPES = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stats" [attr.data-ready]="ready() ? '' : null">
-      <h4>{{ c.timeline }}</h4>
-      <dl class="tl">
-        <div><dt>{{ c.added }}</dt><dd>{{ date(book().addedAt) }}</dd></div>
-        <div><dt>{{ c.started }}</dt><dd>{{ date(book().startedAt) }}</dd></div>
-        <div><dt>{{ c.finished }}</dt><dd>{{ date(book().finishedAt) }}</dd></div>
-      </dl>
+      <section class="stat-card" aria-label="{{ c.timeline }}">
+        <h4>{{ c.timeline }}</h4>
+        <dl class="tl">
+          <div><dt>{{ c.added }}</dt><dd>{{ date(book().addedAt) }}</dd></div>
+          <div><dt>{{ c.started }}</dt><dd>{{ date(book().startedAt) }}</dd></div>
+          <div><dt>{{ c.finished }}</dt><dd>{{ date(book().finishedAt) }}</dd></div>
+        </dl>
 
-      <h4>{{ c.chart }}</h4>
-      <div class="seg" role="group" [attr.aria-label]="c.chart">
-        <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ c.pages }}</button>
-        <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ c.time }}</button>
-      </div>
-      <iqra-bar-chart [bars]="bars()" [unit]="measure()" [label]="c.chart" />
+      </section>
 
-      <h4>{{ c.totals }}</h4>
-      @if (empty()) {
-        <p class="muted">{{ c.noSessions }}</p>
-      }
-      <dl class="totals">
-        <div><dt>{{ c.timeSpent }}</dt><dd>{{ duration() }}</dd></div>
-        <div><dt>{{ c.pagesRead }}</dt><dd>{{ total().pages }}</dd></div>
-        <div><dt>{{ c.sessions }}</dt><dd>{{ total().sessions }}</dd></div>
-        <div><dt>{{ c.daysRead }}</dt><dd>{{ total().days }}</dd></div>
-        <div><dt>{{ c.avgPerPage }}</dt><dd>{{ avg() }}</dd></div>
-      </dl>
-
-      <h4>{{ c.notes }}</h4>
-      <div class="notes">
-        @for (n of noteTypes; track n.type) {
-          <a class="nrow" [attr.data-type]="n.type" routerLink="/notes" [queryParams]="{ book: book().id, type: n.type }" (click)="details.close()">
-            <span>{{ n.label }}</span><span class="n">{{ counts()[n.type] }}</span>
-          </a>
-        }
-        <div class="nrow" data-type="bookmark">
-          <span>{{ c.bookmarks }}</span><span class="n">{{ counts()['bookmark'] }}</span>
+      <section class="stat-card" aria-label="{{ c.chart }}">
+        <h4>{{ c.chart }}</h4>
+        <div class="seg" role="group" [attr.aria-label]="c.chart">
+          <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ c.pages }}</button>
+          <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ c.time }}</button>
         </div>
-      </div>
+        <iqra-bar-chart [bars]="bars()" [unit]="measure()" [label]="c.chart" />
 
-      <h4>{{ c.rating }}</h4>
-      <div class="rr">
-        <p>{{ book().rating ? details_.ratingOf(book().rating!) : c.noRating }}</p>
-        <p dir="auto" [class.muted]="!book().review">{{ book().review || c.noReview }}</p>
-      </div>
+      </section>
+
+      <section class="stat-card" aria-label="{{ c.totals }}">
+        <h4>{{ c.totals }}</h4>
+        @if (empty()) {
+          <p class="muted">{{ c.noSessions }}</p>
+        }
+        <dl class="totals">
+          <div><dt>{{ c.timeSpent }}</dt><dd>{{ duration() }}</dd></div>
+          <div><dt>{{ c.pagesRead }}</dt><dd>{{ total().pages }}</dd></div>
+          <div><dt>{{ c.sessions }}</dt><dd>{{ total().sessions }}</dd></div>
+          <div><dt>{{ c.daysRead }}</dt><dd>{{ total().days }}</dd></div>
+          <div><dt>{{ c.avgPerPage }}</dt><dd>{{ avg() }}</dd></div>
+        </dl>
+
+      </section>
+
+      <section class="stat-card" aria-label="{{ c.notes }}">
+        <h4>{{ c.notes }}</h4>
+        <div class="notes">
+          @for (n of noteTypes; track n.type) {
+            <a class="nrow" [attr.data-type]="n.type" routerLink="/notes" [queryParams]="{ book: book().id, type: n.type }" (click)="details.close()">
+              <span>{{ n.label }}</span><span class="n">{{ counts()[n.type] }}</span>
+            </a>
+          }
+          <div class="nrow" data-type="bookmark">
+            <span>{{ c.bookmarks }}</span><span class="n">{{ counts()['bookmark'] }}</span>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="stat-card" aria-label="{{ c.rating }}">
+        <h4>{{ c.rating }}</h4>
+        <div class="rr">
+          <p>{{ book().rating ? details_.ratingOf(book().rating!) : c.noRating }}</p>
+          <p dir="auto" [class.muted]="!book().review">{{ book().review || c.noReview }}</p>
+        </div>
+
+      </section>
 
       @if (chapters().length > 0) {
-        <h4 class="fold-h">
-          <button type="button" class="fold" data-testid="chapters-toggle" [attr.aria-expanded]="chaptersOpen()" (click)="chaptersOpen.set(!chaptersOpen())">
-            <span class="caret" aria-hidden="true">{{ chaptersOpen() ? '\u25be' : '\u25b8' }}</span>{{ c.chapters }}
-          </button>
-        </h4>
-        @if (chaptersOpen()) {
-          <ul class="chap" data-testid="chapter-list">
-            @for (e of visibleChapters(); track e.key) {
-              <li [style.padding-inline-start.px]="e.depth * 14">
-                <span class="ct" dir="auto">
-                  @if (e.hasChildren) {
-                    <button type="button" class="fold sub" [attr.aria-expanded]="openKeys().has(e.key)" [attr.aria-label]="(openKeys().has(e.key) ? c.collapseSections : c.expandSections) + ': ' + e.title" (click)="toggleKey(e.key)">
-                      <span class="caret" aria-hidden="true">{{ openKeys().has(e.key) ? '\u25be' : '\u25b8' }}</span>
-                    </button>
-                  }
-                  <span class="tt">{{ e.title }}</span>
-                </span>
-                <span class="pct">{{ prog.chapterPct(e.pct) }}</span>
-                <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="e.pct" [attr.aria-label]="e.title">
-                  <span class="fill" [style.width.%]="e.pct"></span>
-                </span>
-              </li>
-            }
-          </ul>
-        }
+        <section class="stat-card" [attr.aria-label]="c.chapters">
+          <h4 class="fold-h">
+            <button type="button" class="fold" data-testid="chapters-toggle" [attr.aria-expanded]="chaptersOpen()" (click)="chaptersOpen.set(!chaptersOpen())">
+              <span class="caret" aria-hidden="true">{{ chaptersOpen() ? '\u25be' : '\u25b8' }}</span>{{ c.chapters }}
+            </button>
+          </h4>
+          @if (chaptersOpen()) {
+            <ul class="chap" data-testid="chapter-list">
+              @for (e of visibleChapters(); track e.key) {
+                <li [style.padding-inline-start.px]="e.depth * 14">
+                  <span class="ct" dir="auto">
+                    @if (e.hasChildren) {
+                      <button type="button" class="fold sub" [attr.aria-expanded]="openKeys().has(e.key)" [attr.aria-label]="(openKeys().has(e.key) ? c.collapseSections : c.expandSections) + ': ' + e.title" (click)="toggleKey(e.key)">
+                        <span class="caret" aria-hidden="true">{{ openKeys().has(e.key) ? '\u25be' : '\u25b8' }}</span>
+                      </button>
+                    }
+                    <span class="tt">{{ e.title }}</span>
+                  </span>
+                  <span class="pct">{{ prog.chapterPct(e.pct) }}</span>
+                  <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="e.pct" [attr.aria-label]="e.title">
+                    <span class="fill" [style.width.%]="e.pct"></span>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
       }
     </div>
   `,
   styles: `
-    h4 { margin: 18px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .stat-card { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     dl { margin: 0; }
     .tl, .totals { display: grid; gap: 1px; background: var(--line); border-radius: 12px; overflow: hidden; }
     .tl > div, .totals > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--surface-2); font-size: 14px; }
@@ -123,7 +141,7 @@ const NOTE_TYPES = [
     a.nrow:hover { background: var(--surface); }
     .n { font-variant-numeric: tabular-nums; color: var(--muted); }
     .rr p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
-    .fold-h { margin: 18px 0 8px; }
+    .fold-h { margin: 0; }
     .fold-h .fold { font: inherit; letter-spacing: inherit; text-transform: inherit; }
     .fold { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px; margin-inline-start: -4px; border: 0; background: none; color: inherit; font-weight: inherit; cursor: pointer; }
     .fold.sub { min-height: 28px; min-width: 28px; justify-content: center; color: var(--muted); }
