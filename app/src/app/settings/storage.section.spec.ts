@@ -71,7 +71,7 @@ describe('StorageSection', () => {
     fixture.destroy();
     quota.mockResolvedValue({ limit: 15e9, usage: 5e9 });
     create();
-    await settle(() => expect(q('[data-testid="drive-legend"]')).not.toBeNull());
+    await settle(() => expect(q('[data-testid="drive-legend"]')?.textContent).toContain('2.9 MB'));
     const legend = q('[data-testid="drive-legend"]')!.textContent!.replace(/\s+/g, ' ');
     expect(legend).toContain('Books');
     expect(legend).toContain('2.9 MB');

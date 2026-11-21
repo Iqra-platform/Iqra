@@ -2,12 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
-import { DB } from './core/db';
+import { CLOCK } from './core/clock';
+import { DB, IqraDb } from './core/db';
+import { newId } from './core/ids';
 import { routes } from './app.routes';
 import { AuthApi } from './auth/auth.service';
 import { FakeAuthService } from './auth/fake-auth.service';
 import { DRIVE_ADAPTER } from './sync/drive-adapter';
 import { FakeDrive } from './sync/fake-drive';
+
+const NOW = 100_000;
 
 function signedInAuth(): FakeAuthService {
   const auth = new FakeAuthService();
@@ -16,6 +20,7 @@ function signedInAuth(): FakeAuthService {
 }
 
 describe('App shell', () => {
+  let db: IqraDb;
   let fixture: ComponentFixture<App>;
   let router: Router;
   let el: HTMLElement;
@@ -27,11 +32,26 @@ describe('App shell', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [App], providers: [provideRouter(routes), { provide: AuthApi, useFactory: signedInAuth }, { provide: DRIVE_ADAPTER, useFactory: () => new FakeDrive() }] });
+    db = new IqraDb(`iqra-test-${newId()}`);
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter(routes),
+        { provide: DB, useValue: db },
+        { provide: CLOCK, useValue: { now: () => NOW } },
+        { provide: AuthApi, useFactory: signedInAuth },
+        { provide: DRIVE_ADAPTER, useFactory: () => new FakeDrive() },
+      ],
+    });
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(App);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+  });
+
+  afterEach(async () => {
+    TestBed.resetTestingModule();
+    await db.delete();
   });
 
   it('starts on the Library even though Profile is first in the nav', async () => {
@@ -61,9 +81,8 @@ describe('App shell', () => {
   });
 
   it('the Review tab opens /review and shows how many items are due as a badge', async () => {
-    const db = TestBed.inject(DB);
     const due = { id: 'r1', text: 'a', translation: 'b', kind: 'word', sourceLang: 'en', bookId: 'x', page: 1, context: '', createdAt: 1, updatedAt: 1, deviceId: 'd', srs: { due: 1, intervalDays: 0, ease: 2.5, reps: 0, lapses: 0 } };
-    await db.review.bulkPut([due as never, { ...due, id: 'r2', srs: { ...due.srs, due: Date.now() + 5 * 86_400_000 } } as never]);
+    await db.review.bulkPut([due as never, { ...due, id: 'r2', srs: { ...due.srs, due: NOW + 5 * 86_400_000 } } as never]);
     await go('/library');
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -75,7 +94,6 @@ describe('App shell', () => {
     tab.click();
     await fixture.whenStable();
     expect(router.url).toBe('/review');
-    await db.review.clear();
   });
 
   it('hides the tab bar on /read/abc', async () => {
@@ -89,6 +107,7 @@ describe('App shell', () => {
       imports: [App],
       providers: [
         provideRouter(routes),
+        { provide: DB, useValue: db },
         { provide: AuthApi, useClass: FakeAuthService },
         { provide: DRIVE_ADAPTER, useFactory: () => new FakeDrive() },
       ],
