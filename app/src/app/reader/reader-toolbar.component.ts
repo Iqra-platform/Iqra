@@ -91,7 +91,7 @@ interface Item {
     }
     .tools::-webkit-scrollbar { display: none; }
     :host(.native-app) .tb[data-tool="fullscreen"] { display: none; }
-    @media (max-width: 600px), (hover: none) and (pointer: coarse) {
+    @media (display-mode: standalone), (max-width: 600px), (hover: none) and (pointer: coarse) {
       .tb[data-tool="fullscreen"] { display: none; }
     }
     /* Hidden, it slides off the bottom edge but stays in the tab order: focusing a button shows it again. */

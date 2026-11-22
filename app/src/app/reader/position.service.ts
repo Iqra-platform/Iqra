@@ -4,7 +4,6 @@ import { DB } from '../core/db';
 import { DEVICE_ID } from '../core/ids';
 import type { Book, ID, Position } from '../core/models';
 import { Repo } from '../core/repo';
-import { SettingsService } from '../core/settings.service';
 import type { Place } from './jump-history';
 import { clampZoom } from './zoom';
 
@@ -45,7 +44,6 @@ export class PositionService {
   private readonly repo = inject(Repo);
   private readonly clock = inject(CLOCK);
   private readonly deviceId = inject(DEVICE_ID);
-  private readonly settings = inject(SettingsService);
 
   private pending: PendingWrite | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -61,22 +59,22 @@ export class PositionService {
       return {
         place: { page: clampPage(Math.max(1, book.lastPageReached), book), offset: 0 },
         zoom: 1,
-        view: this.settings.settings().defaultView,
+        view: 'page',
         fromOtherDevice: false,
       };
     }
 
     const result: RestoredPosition = {
-      place: { page: clampPage(newest.page, book), offset: clampOffset(newest.offset) },
-      zoom: clampZoom(newest.zoom, newest.view),
-      view: newest.view,
+      place: { page: clampPage(newest.page, book), offset: newest.view === 'page' ? clampOffset(newest.offset) : 0 },
+      zoom: newest.view === 'page' ? clampZoom(newest.zoom, 'page') : 1,
+      view: 'page',
       fromOtherDevice: false,
     };
 
     const own = live.find((p) => p.deviceId === this.deviceId);
     if (newest.deviceId !== this.deviceId && own && own.page !== newest.page) {
       result.fromOtherDevice = true;
-      result.previousLocal = { page: clampPage(own.page, book), offset: clampOffset(own.offset) };
+      result.previousLocal = { page: clampPage(own.page, book), offset: own.view === 'page' ? clampOffset(own.offset) : 0 };
     }
     return result;
   }

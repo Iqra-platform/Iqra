@@ -142,12 +142,11 @@ describe('AppUpdateService', () => {
     expect(sw.checkForUpdate).toHaveBeenCalledTimes(2);
   });
 
-  it('activates a ready version and restarts into it at the next page change', async () => {
+  it('reloads into a ready version when the Library is open', async () => {
     setup();
     await router.navigateByUrl('/library');
     versions.next({ type: 'VERSION_READY' });
-    await vi.waitFor(() => expect(sw.activateUpdate).toHaveBeenCalled());
-    // The activation itself already counts as a quiet moment on the Library.
+    expect(sw.activateUpdate).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
@@ -155,7 +154,7 @@ describe('AppUpdateService', () => {
     setup();
     await router.navigateByUrl('/read/b1');
     versions.next({ type: 'VERSION_READY' });
-    await vi.waitFor(() => expect(sw.activateUpdate).toHaveBeenCalled());
+    expect(sw.activateUpdate).not.toHaveBeenCalled();
     await Promise.resolve();
     expect(reload).not.toHaveBeenCalled();
     show(true);

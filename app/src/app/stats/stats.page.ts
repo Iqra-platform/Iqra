@@ -150,56 +150,54 @@ const LOAD_TIMEOUT_MS = 8000;
             <span class="d">{{ timeDelta() }}</span>
           </div>
         </div>
-        </section>
-
-        <section class="card" data-testid="chart-card">
-        <h2>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h2>
-        @if (periodEmpty()) {
-          <p class="empty">{{ emptyText() }}</p>
-        } @else {
-          <div class="seg" role="group" [attr.aria-label]="l.dayByDay">
-            <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ l.pages }}</button>
-            <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
-          </div>
-          @if (period() === 'week') {
-            <iqra-bar-chart class="week-chart" [bars]="bars()" [unit]="measure()" [label]="l.dayByDay" />
+        <div class="period-chart" data-testid="chart-card">
+          <h2>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h2>
+          @if (periodEmpty()) {
+            <p class="empty">{{ emptyText() }}</p>
           } @else {
-            <iqra-heatmap
-              [period]="heatPeriod()"
-              [anchor]="shown()"
-              [weekStartsOn]="weekStartsOn()"
-              [days]="heatDays()"
-              [categories]="categories()"
-              [measure]="measure()"
-              [selected]="selectedDay()"
-              [scrollToEnd]="period() === 'year' && isCurrent()"
-              (pick)="pickDay($event)"
-            />
-            @if (dayRows(); as rows) {
-              <div class="day-detail" data-testid="day-detail">
-                <div class="day-head">
-                  <button type="button" class="step" data-testid="day-prev" [attr.aria-label]="l.heat.prevDay" [disabled]="prevDay() === null" (click)="stepDay(-1)" [innerHTML]="prevIcon"></button>
-                  <h3>{{ l.heat.readOn(selectedLabel()) }}</h3>
-                  <button type="button" class="step" data-testid="day-next" [attr.aria-label]="l.heat.nextDay" [disabled]="nextDay() === null" (click)="stepDay(1)" [innerHTML]="nextIcon"></button>
-                </div>
-                @if (rows.length === 0) {
-                  <p class="empty">{{ l.heat.noBooksThatDay }}</p>
-                }
-                <ul class="plist">
-                  @for (r of rows; track r.id) {
-                    <li>
-                      <button type="button" class="progress-row" (click)="details.open(r.id, 'stats')">
-                        <span class="bt" dir="auto">{{ r.title }}</span>
-                        <span class="bs">{{ r.text }}</span>
-                      </button>
-                    </li>
+            <div class="seg" role="group" [attr.aria-label]="l.dayByDay">
+              <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ l.pages }}</button>
+              <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
+            </div>
+            @if (period() === 'week') {
+              <iqra-bar-chart class="week-chart" [bars]="bars()" [unit]="measure()" [label]="l.dayByDay" />
+            } @else {
+              <iqra-heatmap
+                [period]="heatPeriod()"
+                [anchor]="shown()"
+                [weekStartsOn]="weekStartsOn()"
+                [days]="heatDays()"
+                [categories]="categories()"
+                [measure]="measure()"
+                [selected]="selectedDay()"
+                [scrollToEnd]="period() === 'year' && isCurrent()"
+                (pick)="pickDay($event)"
+              />
+              @if (dayRows(); as rows) {
+                <div class="day-detail" data-testid="day-detail">
+                  <div class="day-head">
+                    <button type="button" class="step" data-testid="day-prev" [attr.aria-label]="l.heat.prevDay" [disabled]="prevDay() === null" (click)="stepDay(-1)" [innerHTML]="prevIcon"></button>
+                    <h3>{{ l.heat.readOn(selectedLabel()) }}</h3>
+                    <button type="button" class="step" data-testid="day-next" [attr.aria-label]="l.heat.nextDay" [disabled]="nextDay() === null" (click)="stepDay(1)" [innerHTML]="nextIcon"></button>
+                  </div>
+                  @if (rows.length === 0) {
+                    <p class="empty">{{ l.heat.noBooksThatDay }}</p>
                   }
-                </ul>
-              </div>
+                  <ul class="plist">
+                    @for (r of rows; track r.id) {
+                      <li>
+                        <button type="button" class="progress-row" (click)="details.open(r.id, 'stats')">
+                          <span class="bt" dir="auto">{{ r.title }}</span>
+                          <span class="bs">{{ r.text }}</span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
             }
           }
-        }
-
+        </div>
         </section>
 
         <section class="card" data-testid="all-time-card">
@@ -215,6 +213,7 @@ const LOAD_TIMEOUT_MS = 8000;
     </section>
   `,
   styles: `
+    .period-chart { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0 0 4px; font-family: var(--book); font-size: 28px; font-weight: 600; }
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }

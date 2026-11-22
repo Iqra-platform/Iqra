@@ -22,6 +22,7 @@ import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import type { Annotation, Book } from '../core/models';
 import { Repo } from '../core/repo';
+import { BookCompletionService } from '../progress/book-completion.service';
 import { SettingsService } from '../core/settings.service';
 import { ReadMarkService } from '../progress/read-mark.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -71,7 +72,6 @@ type Status = 'loading' | 'ready' | { error: string };
 const SYNC_TOAST_MS = 8000;
 /** A jump to an annotation lands a little above it. */
 const ANNOTATION_JUMP_MARGIN = 0.05;
-const FINISH_TOAST_MS = 8000;
 
 @Component({
   selector: 'iqra-reader-page',
@@ -309,6 +309,7 @@ export class ReaderPage implements OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly annotationService = inject(AnnotationService);
   private readonly repo = inject(Repo);
+  private readonly completion = inject(BookCompletionService);
   private readonly scheduler = inject(SyncScheduler);
   protected readonly selection = inject(SelectionService);
   protected readonly actions = inject(ReaderActions);
@@ -330,11 +331,7 @@ export class ReaderPage implements OnDestroy {
   /** Whether the current page is marked read (marked mode). */
   protected readonly pageMarked = computed(() => this.marked().has(this.state()?.page() ?? 0));
   private tracking: ReaderSessionHandle | null = null;
-  /** The finish prompt is offered once per open. */
-  private finishOffered = false;
   private openBookId: string | null = null;
-  /** Whether the marks were complete at the last change; unknown until the first read. */
-  private markedComplete: boolean | undefined;
   private readonly annotationSource = signal<Signal<Annotation[] | undefined> | null>(null);
   /** This book's live annotations. */
   protected readonly annotations = computed(() => this.annotationSource()?.() ?? []);
@@ -397,13 +394,16 @@ export class ReaderPage implements OnDestroy {
       const page = s.page();
       untracked(() => {
         this.tracking?.pageChanged(page);
-        this.offerFinishAtEnd(page);
       });
     });
     effect(() => {
       const b = this.book();
       const set = this.markSource()?.();
-      untracked(() => this.checkMarkedComplete(b, set));
+      const page = this.state()?.page();
+      if (!b || page === undefined || b.status === 'finished') return;
+      const marked = b.progressMode === 'marked' && set && set.size >= b.pageCount
+        ? [...set].filter((p) => Number.isInteger(p) && p >= 1 && p <= b.pageCount).length : 0;
+      untracked(() => void this.completeBook(b, Math.max(page, b.lastPageReached), marked));
     });
     effect(() => {
       this.state()?.zoom();
@@ -478,8 +478,6 @@ export class ReaderPage implements OnDestroy {
       this.status.set('ready');
       void this.tracking?.end();
       this.tracking = this.sessions.start(book, state.page());
-      this.finishOffered = false;
-      this.markedComplete = undefined;
       this.actions.undoStack.clear();
       if (this.openBookId) this.readMarks.release(this.openBookId);
       this.openBookId = book.id;
@@ -713,8 +711,6 @@ export class ReaderPage implements OnDestroy {
     try {
       const saved = await this.repo.update<Book>('books', b.id, () => ({ progressMode: mode }));
       if (!saved || this.destroyed) return;
-      // The completeness check starts afresh in the new mode, so an old reading cannot raise the finish prompt.
-      this.markedComplete = undefined;
       this.book.set(saved);
       this.toast.show(mode === 'marked' ? CHROME_COPY.nowMarked : CHROME_COPY.nowLast);
     } catch (err) {
@@ -745,41 +741,12 @@ export class ReaderPage implements OnDestroy {
     if (document.visibilityState === 'hidden') void this.state()?.flush();
   }
 
-  /** Last-page mode: reaching the final page for the first time offers to mark the book finished. */
-  private offerFinishAtEnd(page: number): void {
-    const b = this.book();
-    if (!b || b.progressMode !== 'last-page' || b.pageCount <= 0 || page < b.pageCount) return;
-    if (b.lastPageReached >= b.pageCount) return;
-    this.offerFinish();
-  }
-
-  /**
-   * Marked mode: the marks becoming complete (by the Mark read toggle or a Contents check) offers the
-   * finish prompt. Only a change seen while open counts, so opening a fully marked book does not prompt.
-   */
-  private checkMarkedComplete(book: Book | null, marks: ReadonlySet<number> | undefined): void {
-    if (!book || book.progressMode !== 'marked' || book.pageCount <= 0 || !marks) return;
-    const complete = marks.size >= book.pageCount;
-    if (complete && this.markedComplete === false) this.offerFinish();
-    this.markedComplete = complete;
-  }
-
-  private offerFinish(): void {
-    const b = this.book();
-    if (!b || b.status === 'finished' || this.finishOffered) return;
-    this.finishOffered = true;
-    this.toast.show(PROGRESS_COPY.finishPrompt, {
-      actionLabel: PROGRESS_COPY.markFinished,
-      durationMs: FINISH_TOAST_MS,
-      undo: () => void this.markFinished(b.id),
-    });
-  }
-
-  private async markFinished(bookId: string): Promise<void> {
+  private async completeBook(book: Book, reached: number, marked: number): Promise<void> {
     try {
-      const saved = await this.repo.update<Book>('books', bookId, () => ({ status: 'finished', finishedAt: this.clock.now() }));
-      if (!saved) return;
-      if (!this.destroyed) this.book.set(saved);
+      const saved = await this.completion.finish(book, reached, marked);
+      if (!saved || this.destroyed || this.book()?.id !== saved.id || this.book()?.status === 'finished') return;
+      this.book.set(saved);
+      this.toast.show(PROGRESS_COPY.finishedAutomatically);
     } catch (err) {
       console.warn('Could not mark the book finished', err);
       this.toast.show(COPY.annotations.saveFailed);

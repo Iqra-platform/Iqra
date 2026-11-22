@@ -154,7 +154,10 @@ test.describe('review', () => {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Review/ }).click();
     await expect(page.getByTestId('review-item')).toHaveCount(1);
     await expect(page.getByRole('searchbox')).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 700 });
     const chips = page.getByTestId('kind-chips');
+    await expect(chips).toHaveCSS('scrollbar-width', 'none');
+    await expect(chips).toHaveCSS('overflow-x', 'auto');
     await chips.getByRole('button', { name: 'Notes' }).click();
     await expect(page.getByTestId('review-item')).toHaveCount(0);
     await chips.getByRole('button', { name: 'Highlights' }).click();

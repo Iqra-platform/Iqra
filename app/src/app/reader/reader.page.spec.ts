@@ -892,51 +892,35 @@ describe('ReaderPage', () => {
       await vi.waitFor(async () => expect((await db.readMarks.get('book-1:7'))?.read).toBe(false));
     });
 
-    it('offers to mark finished once when the last page is reached, and the action finishes the book', async () => {
+    it('automatically finishes at the last page and only notifies once', async () => {
       await create();
       const toast = TestBed.inject(ToastService);
-      expect(toast.current()).toBeNull();
       pager().pageChange.emit(50);
       fixture.detectChanges();
-      expect(toast.current()?.message).toBe(PROGRESS_COPY.finishPrompt);
-      expect(toast.current()?.actionLabel).toBe(PROGRESS_COPY.markFinished);
+      await vi.waitFor(async () => {
+        const stored = await db.books.get('book-1');
+        expect(stored).toMatchObject({ status: 'finished', finishedAt: 5000, lastPageReached: 50 });
+        expect(toast.current()?.message).toBe(PROGRESS_COPY.finishedAutomatically);
+      });
       toast.dismiss();
       pager().pageChange.emit(49);
       fixture.detectChanges();
       pager().pageChange.emit(50);
       fixture.detectChanges();
       expect(toast.current()).toBeNull();
-
-      pager().pageChange.emit(49);
-      fixture.detectChanges();
-      pager().pageChange.emit(50);
-      fixture.detectChanges();
-      expect(toast.current()).toBeNull();
     });
 
-    it('the finish action sets status and finishedAt', async () => {
-      await create();
-      const toast = TestBed.inject(ToastService);
-      pager().pageChange.emit(50);
-      fixture.detectChanges();
-      toast.undo();
-      await vi.waitFor(async () => {
-        const stored = (await db.books.get('book-1'))!;
-        expect(stored.status).toBe('finished');
-        expect(stored.finishedAt).toBe(5000);
-      });
-    });
-
-    it('does not offer it again for a book already at its end or finished', async () => {
+    it('does not change the finish date on reopening a finished book', async () => {
       fixture?.destroy();
-      await db.books.put(makeBook({ lastPageReached: 50 }));
+      await db.books.put(makeBook({ status: 'finished', lastPageReached: 50, finishedAt: 2000 }));
       await create();
       pager().pageChange.emit(50);
       fixture.detectChanges();
       expect(TestBed.inject(ToastService).current()).toBeNull();
+      expect((await db.books.get('book-1'))?.finishedAt).toBe(2000);
     });
 
-    it('in marked mode, marking the last unmarked page offers it', async () => {
+    it('in marked mode, marking the last unmarked page finishes the book', async () => {
       fixture?.destroy();
       await db.books.put(makeBook({ progressMode: 'marked' }));
       for (let p = 1; p <= 50; p++) {
@@ -950,13 +934,14 @@ describe('ReaderPage', () => {
       pager().pageChange.emit(50);
       fixture.detectChanges();
       expect(TestBed.inject(ToastService).current()).toBeNull();
+      expect((await db.books.get('book-1'))?.status).not.toBe('finished');
       pager().pageChange.emit(7);
       fixture.detectChanges();
       markButton()!.click();
-      await vi.waitFor(() => expect(TestBed.inject(ToastService).current()?.message).toBe(PROGRESS_COPY.finishPrompt));
+      await vi.waitFor(() => expect(TestBed.inject(ToastService).current()?.message).toBe(PROGRESS_COPY.finishedAutomatically));
     });
 
-    it('in marked mode, marking the last unmarked page through the Contents range write offers it once', async () => {
+    it('in marked mode, marking the last unmarked page through the Contents range write finishes the book once', async () => {
       fixture?.destroy();
       await db.books.put(makeBook({ progressMode: 'marked' }));
       for (let p = 1; p <= 50; p++) {
@@ -971,7 +956,7 @@ describe('ReaderPage', () => {
       expect(toast.current()).toBeNull();
       const marks = TestBed.inject(ReadMarkService);
       await marks.setRange('book-1', 10, 12, true);
-      await vi.waitFor(() => expect(toast.current()?.message).toBe(PROGRESS_COPY.finishPrompt));
+      await vi.waitFor(() => expect(toast.current()?.message).toBe(PROGRESS_COPY.finishedAutomatically));
       toast.dismiss();
       await marks.setRange('book-1', 10, 12, false);
       await marks.setRange('book-1', 10, 12, true);

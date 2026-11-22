@@ -46,7 +46,7 @@ import { canSpeak, speak } from './translation';
             <p class="none">{{ e.practiceNone }}</p>
           }
         </div>
-        <div class="chips" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
+        <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
           <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }}</button>
           @for (k of kinds; track k) {
             <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }}</button>
@@ -130,7 +130,7 @@ import { canSpeak, speak } from './translation';
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chips { margin-bottom: 8px; }
     @media (max-width: 600px), (pointer: coarse) {
-      .chips { flex-wrap: nowrap; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+      .chips { flex-wrap: nowrap; overflow-x: auto; padding: 3px; }
       .chip { flex: none; white-space: nowrap; }
     }
     .chip { min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }

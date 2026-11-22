@@ -157,6 +157,12 @@ describe('PositionService', () => {
       expect(r.place.offset).toBe(0);
     });
 
+    it('resumes the saved page in Page view after reading in reflow', async () => {
+      const book = await addBook();
+      await otherDevicePosition({ page: 7, offset: 0.7, zoom: 1.5, view: 'reflow', updatedAt: 1000 });
+      expect(await service.restore(book)).toMatchObject({ place: { page: 7, offset: 0 }, zoom: 1, view: 'page' });
+    });
+
     it('sanitizes a non-finite stored zoom', async () => {
       const book = await addBook();
       await repo.put<Position>('positions', { id: `b1:${THIS_DEVICE}`, bookId: 'b1', page: 2, offset: 0, zoom: NaN, view: 'page' });

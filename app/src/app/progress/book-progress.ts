@@ -9,3 +9,8 @@ export function bookProgress(
   const reached = b.progressMode === 'marked' ? markedPages : b.lastPageReached;
   return Math.min(1, Math.max(0, reached / b.pageCount));
 }
+
+/** Reserve 100% for a book whose pages are all read. */
+export function bookProgressPercent(progress: number): number {
+  return progress >= 1 ? 100 : Math.min(99, Math.round(progress * 100));
+}

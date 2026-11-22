@@ -126,17 +126,17 @@ test.describe('progress and stats', () => {
     await expect(bookCard(page)).toContainText('17%');
   });
 
-  test('finish prompt: reaching the last page offers Mark finished and the action sets finished', async () => {
+  test('reaching the last page finishes the book automatically', async () => {
     await openBook(page);
     await readTo(page, 1, 12);
-    const action = page.getByRole('button', { name: 'Mark finished', exact: true });
-    await expect(action).toBeVisible();
-    await action.click();
     await expect
       .poll(async () => (await table<{ status: string; finishedAt?: number }>(page, 'books'))[0]?.status)
       .toBe('finished');
     const [book] = await table<{ finishedAt?: number }>(page, 'books');
     expect(book.finishedAt).toBeGreaterThan(0);
+    await backToLibrary(page);
+    await page.getByRole('tab', { name: /Finished/ }).click();
+    await expect(bookCard(page)).toBeVisible();
   });
 
   test('contents: chapter rings mark the range and "N of M chapters done" follows', async () => {
@@ -288,6 +288,8 @@ test.describe('stats heat map', () => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.getByRole('button', { name: 'Year', exact: true }).click();
     await expect(page.locator(`iqra-heatmap button[data-day="${today}"]`)).toBeVisible();
+    await expect(page.getByTestId('period-card').getByTestId('chart-card')).toBeVisible();
+    await expect(page.locator('iqra-heatmap .scroll')).toHaveCSS('scrollbar-width', 'none');
     const box = await page.evaluate(() => {
       const scroll = document.querySelector('iqra-heatmap .scroll') as HTMLElement;
       return {
@@ -363,8 +365,8 @@ test.describe('goals by period', () => {
       await expect(page.locator('.goal')).toHaveCount(1);
       await expect(page.locator('.goal .gs')).toContainText('Monthly');
       await expect(page.getByTestId('overview').getByText('No daily goal set').first()).toBeVisible();
-      // Each block is its own card, and nothing scrolls the page sideways.
-      await expect(page.locator('.card')).toHaveCount(5);
+      // The period and chart share one card, and nothing scrolls the page sideways.
+      await expect(page.locator('.card')).toHaveCount(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally {
       await context.close();

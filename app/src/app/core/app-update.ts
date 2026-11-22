@@ -13,7 +13,7 @@ const READER_URL = /^\/read(?:[/?#]|$)/;
 /**
  * Keeps an installed app from getting stuck on old code (the usual cause of a phone that never syncs or shows nothing
  * until it is reinstalled; the failed-chunk reload lives in chunk-reload.ts so it needs no lazy chunk): checks for a new version on open and
- * whenever the app comes back to the front, activates it as soon as it is ready and restarts into it at the next quiet
+ * whenever the app comes back to the front, and restarts into it at the next quiet
  * moment (a page change, or coming back to the app, never while a book is open), and reloads once when the service worker
  * reports an unrecoverable state.
  */
@@ -47,7 +47,10 @@ export class AppUpdateService implements OnDestroy {
     if (sw?.isEnabled) {
       this.subs.push(
         sw.versionUpdates.subscribe((event) => {
-          if (event.type === 'VERSION_READY') void this.activate();
+          if (event.type !== 'VERSION_READY') return;
+          // Reload to switch the shell and lazy routes to the new version together.
+          this.ready = true;
+          this.applyIfQuiet();
         }),
         sw.unrecoverable.subscribe(() => reloadOnce(this.clock.now(), this.reload)),
       );
@@ -68,16 +71,6 @@ export class AppUpdateService implements OnDestroy {
     if (now - this.lastCheck < CHECK_EVERY_MS) return;
     this.lastCheck = now;
     sw.checkForUpdate().catch(() => false);
-  }
-
-  private async activate(): Promise<void> {
-    try {
-      await this.sw?.activateUpdate();
-    } catch {
-      return;
-    }
-    this.ready = true;
-    this.applyIfQuiet();
   }
 
   /** Restarts into the new version unless a book is open. */

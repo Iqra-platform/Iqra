@@ -1,6 +1,6 @@
 import { COPY } from '../../ui/copy';
 import type { Book, ID } from '../../core/models';
-import { bookProgress } from '../../progress/book-progress';
+import { bookProgress, bookProgressPercent } from '../../progress/book-progress';
 
 export { bookProgress };
 
@@ -43,7 +43,7 @@ export const DEFAULT_LIBRARY_STATE: LibraryState = {
 export function statusLine(b: Book, progress: number): string {
   if (b.status === 'finished') return COPY.library.finished;
   if (b.status === 'to-read' && b.lastPageReached === 0) return `${COPY.library.notStarted} · ${b.pageCount} pages`;
-  return `p. ${Math.round(progress * b.pageCount)}/${b.pageCount} · ${Math.round(progress * 100)}%`;
+  return `p. ${Math.round(progress * b.pageCount)}/${b.pageCount} · ${bookProgressPercent(progress)}%`;
 }
 
 export function tabCounts(books: Book[]): Record<LibraryTab, number> {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.3.1
+
+- Hide horizontal scrollbar thumbs while keeping the lists scrollable on PWA and Android.
+- Reload the PWA into updates safely after leaving the reader.
+- Automatically finish books at 100% and open books in Page view at their saved page.
+- Combine the Stats period summary and chart, and match the cover menu badge to the cloud badge.
+
 ## 1.3.0
 
 - Use the shared multi-book picker in Stats, with category shortcuts and a separate row of selected books.

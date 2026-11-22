@@ -38,7 +38,7 @@ export function groupWeekly(days: DayStat[], weekStartsOn: WeekStartsOn = 6, thr
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (shape(); as s) {
-      <div class="scroll">
+      <div class="scroll scroll-rail">
         <svg role="img" [attr.aria-label]="label()" [attr.width]="s.width" [attr.height]="s.height" [attr.viewBox]="'0 0 ' + s.width + ' ' + s.height">
           @for (b of s.bars; track $index) {
             <g>

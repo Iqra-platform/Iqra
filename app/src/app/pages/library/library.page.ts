@@ -36,6 +36,7 @@ import { openIntro } from '../../onboarding/open-intro';
 import { DB } from '../../core/db';
 import type { Book, ID } from '../../core/models';
 import { Repo } from '../../core/repo';
+import { BookCompletionService } from '../../progress/book-completion.service';
 import { COPY } from '../../ui/copy';
 import { icon, type IconName } from '../../ui/icons';
 import type { CategoryBarComponent } from '../../books/library/category-bar.component';
@@ -487,6 +488,7 @@ function isPdf(file: File): boolean {
 export class LibraryPage {
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
+  private readonly completion = inject(BookCompletionService);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly files = inject(FilesService);
   private readonly catalog = inject(CatalogService);
@@ -527,9 +529,16 @@ export class LibraryPage {
   );
 
   private readonly markedCounts = computed(() => {
-    const counts = new Map<ID, number>();
-    for (const mark of this.readMarksRec() ?? []) counts.set(mark.bookId, (counts.get(mark.bookId) ?? 0) + 1);
-    return counts;
+    const pages = new Map<ID, Set<number>>();
+    const pageCounts = new Map(this.books().map((book) => [book.id, book.pageCount]));
+    for (const mark of this.readMarksRec() ?? []) {
+      if (Number.isInteger(mark.page) && mark.page >= 1 && mark.page <= (pageCounts.get(mark.bookId) ?? 0)) {
+        let marked = pages.get(mark.bookId);
+        if (!marked) pages.set(mark.bookId, marked = new Set());
+        marked.add(mark.page);
+      }
+    }
+    return new Map([...pages].map(([id, marked]) => [id, marked.size]));
   });
   private readonly ctx = computed<LibraryCtx>(() => ({
     liveCategories: new Set(this.categories().map((c) => c.id)),
@@ -637,6 +646,15 @@ export class LibraryPage {
   }
 
   constructor() {
+    effect(() => {
+      const counts = this.markedCounts();
+      for (const book of this.books()) {
+        const markedPages = counts.get(book.id) ?? 0;
+        if (book.status === 'finished' || bookProgress(book, markedPages) !== 1) continue;
+        void this.completion.finish(book, book.lastPageReached, markedPages).catch((error) =>
+          console.warn('Could not mark the book finished', error));
+      }
+    });
     inject(DestroyRef).onDestroy(() => (this.gone = true));
     void this.checkIntro();
     effect(() => {

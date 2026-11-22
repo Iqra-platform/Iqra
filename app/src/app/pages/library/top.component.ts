@@ -72,7 +72,7 @@ const ROTATE_MS = 3000;
     @if (recent().length > 0) {
       <section class="recent card" data-testid="recent" aria-labelledby="recent-h">
         <h2 id="recent-h" class="sec-h">{{ copy.continue }}</h2>
-        <ul class="recent-row">
+        <ul class="recent-row scroll-rail">
           @for (v of recent(); track v.book.id) {
             <li><iqra-recent-card [view]="v" /></li>
           }
@@ -113,7 +113,6 @@ const ROTATE_MS = 3000;
       list-style: none;
       scroll-snap-type: x proximity;
       scroll-padding-inline: 16px;
-      scrollbar-width: thin;
     }
     .recent-row li { flex: none; width: 92px; scroll-snap-align: start; }
   `,

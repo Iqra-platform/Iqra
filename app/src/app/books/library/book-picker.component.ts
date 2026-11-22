@@ -16,7 +16,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
       </button>
       <ng-content select="[book-pick-filters]" />
       @if (multiple() && selectedBooks().length > 0) {
-        <div class="book-chips" data-testid="book-chips" role="group" aria-label="Selected books">
+        <div class="book-chips scroll-rail" data-testid="book-chips" role="group" aria-label="Selected books">
           @for (b of selectedBooks(); track b.id) {
             <button type="button" class="chip selected" [attr.aria-label]="'Remove ' + b.title" (click)="choose(b.id)">
               <span class="nm" dir="auto">{{ b.title }}</span><span aria-hidden="true">&times;</span>
@@ -43,7 +43,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
           (input)="query.set($any($event.target).value)"
         />
         @if (multiple() && categories() !== null) {
-          <div class="category-rail" role="group" aria-label="Filter books by category">
+          <div class="category-rail scroll-rail" role="group" aria-label="Filter books by category">
             <button type="button" class="chip" [attr.aria-pressed]="categoryIds().length === 0" (click)="categoryIds.set([])">{{ f.allBooks }}</button>
             @for (c of categories(); track c.id) {
               <button type="button" class="chip" [attr.aria-pressed]="categoryIds().includes(c.id)" (click)="toggleCategory(c.id)">
@@ -84,7 +84,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
     .book-chips, .category-rail { display: flex; gap: 6px; overflow-x: auto; padding: 3px; }
     .book-row.separate { flex-wrap: wrap; }
     .book-row.separate .book-chips { flex: 0 0 100%; }
-    .book-chips { min-width: 0; scrollbar-width: thin; }
+    .book-chips { min-width: 0; }
     .category-rail { margin-bottom: 8px; }
     .chip { flex: none; display: flex; gap: 6px; align-items: center; min-height: 38px; max-width: 200px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 13px var(--ui); }
     .chip.selected, .chip[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }

@@ -1,5 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { FilesService } from '../../books/files.service';
+import { bookProgressPercent } from '../../progress/book-progress';
 import { BookCoverComponent } from './book-cover.component';
 import type { BookView } from './book-card.component';
 import { TOP_COPY } from './top-copy';
@@ -41,7 +42,7 @@ export class RecentCardComponent {
   protected readonly files = inject(FilesService);
 
   protected percent(): number {
-    return Math.round(this.view().progress * 100);
+    return bookProgressPercent(this.view().progress);
   }
 
   protected label(): string {

@@ -30,7 +30,7 @@ interface CellView {
   selector: 'iqra-heatmap',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div #scroll class="scroll">
+    <div #scroll class="scroll scroll-rail">
       <div class="map" role="grid" [class.month]="period() === 'month'" [attr.aria-label]="label" [attr.aria-rowcount]="7" [attr.aria-colcount]="columns().length" [style.min-width.px]="minWidth()" (keydown)="onKey($event)">
         @if (period() === 'year') {
           <div class="row months" aria-hidden="true" [style.grid-template-columns]="template()">

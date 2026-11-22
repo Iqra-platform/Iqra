@@ -4,6 +4,7 @@ import { FilesService } from '../../books/files.service';
 import { BookDetailsService } from '../../books/details/book-details.service';
 import { statusLine } from '../../books/library/library-query';
 import type { Book } from '../../core/models';
+import { bookProgressPercent } from '../../progress/book-progress';
 import { COPY } from '../../ui/copy';
 import { icon } from '../../ui/icons';
 import { BookCoverComponent } from './book-cover.component';
@@ -108,13 +109,17 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     .book { grid-column: 1; grid-row: 1; }
     .cover-actions { grid-column: 1; grid-row: 1; align-self: start; aspect-ratio: var(--book-cover-ratio); position: relative; pointer-events: none; }
     .details {
-      position: absolute; inset-block-end: 4px; inset-inline-end: 4px;
+      position: absolute; inset-block-end: 0; inset-inline-end: 0;
       display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
-      color: white; background: transparent; border: 0; border-radius: 50%; pointer-events: auto;
+      color: var(--fg); background: transparent; border: 0; border-radius: 50%; pointer-events: auto;
     }
-    .details::before { content: ''; position: absolute; inset: 8px; border-radius: inherit; background: #0009; }
+    .details::before { content: ''; position: absolute; inset: 11px; border-radius: inherit; }
+    .details::before, .cloud, .ring {
+      background: var(--surface);
+      box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 25%, transparent);
+    }
     .details ::ng-deep svg { position: relative; }
-    .details:hover::before, .details:focus-visible::before { background: #000c; }
+    .details:hover::before, .details:focus-visible::before { background: var(--surface-2); }
     .metadata { display: block; }
     .book:focus-visible { border-radius: 8px; }
     .cover { position: relative; display: block; }
@@ -127,9 +132,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
       width: 22px;
       height: 22px;
       border-radius: 50%;
-      background: var(--surface);
       color: var(--fg);
-      box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 25%, transparent);
     }
     .ring { transform: rotate(-90deg); }
     .ring circle { fill: none; stroke-width: 3; }
@@ -179,7 +182,7 @@ export class BookCardComponent {
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly cloudIcon: SafeHtml = this.sanitizer.bypassSecurityTrustHtml(icon('cloud', 14));
-  protected readonly moreIcon = this.sanitizer.bypassSecurityTrustHtml(icon('more', 16));
+  protected readonly moreIcon = this.sanitizer.bypassSecurityTrustHtml(icon('more', 14));
   protected readonly notDownloaded = COPY.library.notDownloaded;
 
   private pressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -198,7 +201,7 @@ export class BookCardComponent {
   }
 
   protected barPercent(): number {
-    return Math.max(2, Math.round(this.view().progress * 100));
+    return Math.max(2, bookProgressPercent(this.view().progress));
   }
 
   protected uploadLabel(): string {
