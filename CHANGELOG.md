@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.4.0
+
+- Share a searchable Books and Tags filter between Notes and Review, and use a searchable tag picker with explicit creation.
+- Show saved passages and notes together with inline expansion, and keep selected text read-only when editing.
+- Give summaries a distinct icon in Notes and Contents.
+
 ## 1.3.2
 
 - Keep reader Notes actions and type filters in two scrollable rows, and let readers long-press chapter titles to read them in full.

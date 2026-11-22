@@ -107,6 +107,7 @@ export class ReviewService {
       page,
       context: '',
       ...(note ? { note } : {}),
+      tags: a.tags,
       annotationId: a.id,
       srs: newSrs(now),
       createdAt: now,
@@ -114,7 +115,7 @@ export class ReviewService {
     return { item, existed: false };
   }
 
-  update(id: ID, patch: Partial<Pick<ReviewItem, 'text' | 'translation' | 'note' | 'context'>>): Promise<ReviewItem | undefined> {
+  update(id: ID, patch: Partial<Pick<ReviewItem, 'text' | 'translation' | 'note' | 'context' | 'tags'>>): Promise<ReviewItem | undefined> {
     return this.repo.update<ReviewItem>('review', id, (cur) => ({
       ...patch,
       // A highlight or note keeps its kind when its text is edited; a word, phrase or sentence is re-sized by length.
@@ -122,6 +123,16 @@ export class ReviewService {
         ? { text: normalizeSelection(patch.text), ...(cur.annotationId ? {} : { kind: kindFor(patch.text) }) }
         : {}),
     }));
+  }
+
+  /** Linked cards edit the source annotation's tags, so Notes and Review stay in sync. */
+  async updateTags(item: ReviewItem, tags: string[]): Promise<void> {
+    if (item.annotationId) {
+      const linked = await this.repo.update<Annotation>('annotations', item.annotationId, (a) =>
+        a.bookId === item.bookId ? { tags } : null);
+      if (linked) return;
+    }
+    await this.update(item.id, { tags });
   }
 
   /** Soft-deletes; returns the item as it was so the delete can be undone. */

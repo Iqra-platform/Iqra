@@ -11,6 +11,8 @@ const ICON = {
   pageview: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4"/>',
   chevL: CHEV_LEFT,
   chevR: '<path d="M9 6l6 6-6 6"/>',
+  summary: '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  summaryPlus: '<path d="M12 20.5H6.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V11M8 8h8M8 12h4M17 14v7m-3.5-3.5h7"/>',
   note: '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',
   tag: '<path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8.5" r="1.3"/>',
   translate: '<path d="M4 5h9M8.5 3v2M11 5c-.8 3.8-3.6 6.8-7 8.2M6.3 8.6c1.4 2 3.3 3.6 5.7 4.6M13 21l4-9 4 9M14.4 18h5.2"/>',

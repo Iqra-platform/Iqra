@@ -183,7 +183,7 @@ export function runsOf(pages: readonly number[]): [number, number][] {
                 [class.has]="e.has"
                 [attr.aria-label]="e.has ? toc.summaryWritten : toc.addSummary"
                 (click)="summary.emit(e.scope)"
-                [innerHTML]="e.has ? noteFilled : notePlus"
+                [innerHTML]="e.has ? summaryIcon : summaryPlus"
               ></button>
             </div>
           </li>
@@ -251,8 +251,8 @@ export class TocTreeComponent {
   private suppressTitleClick = false;
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly chevron = this.sanitizer.bypassSecurityTrustHtml(icon('chevR', 18));
-  protected readonly noteFilled = this.sanitizer.bypassSecurityTrustHtml(icon('noteFill', 20));
-  protected readonly notePlus = this.sanitizer.bypassSecurityTrustHtml(icon('notePlus', 20));
+  protected readonly summaryIcon = this.sanitizer.bypassSecurityTrustHtml(icon('summary', 20));
+  protected readonly summaryPlus = this.sanitizer.bypassSecurityTrustHtml(icon('summaryPlus', 20));
   private readonly readMarks = inject(ReadMarkService);
   private readonly toast = inject(ToastService);
   private readonly undoStack = inject(UndoStack, { optional: true });

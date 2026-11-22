@@ -19,7 +19,7 @@ const FILTER_TYPES: Record<NotesFilter, readonly Annotation['type'][]> = {
   areas: ['area'],
 };
 const ROW_ICONS: Record<Annotation['type'], IconName> = {
-  highlight: 'highlighter', note: 'note', area: 'areaSelect', 'side-note': 'words', summary: 'notes', bookmark: 'bookmark',
+  highlight: 'highlighter', note: 'note', area: 'areaSelect', 'side-note': 'words', summary: 'summary', bookmark: 'bookmark',
 };
 /** A jump to a note lands a little above it. */
 const JUMP_MARGIN = 0.05;

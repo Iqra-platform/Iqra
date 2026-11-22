@@ -27,8 +27,6 @@ export const REVIEW_COPY = {
     openInBook: 'Open in book',
     save: 'Save',
     cancel: 'Cancel',
-    textLabel: 'Text',
-    translationLabel: 'Translation',
     noteLabel: 'Note',
     context: 'Context',
     page: (n: number) => `p. ${n}`,

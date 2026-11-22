@@ -17,7 +17,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AnnotationService } from '../annotations/annotation.service';
 import { NoteSheetComponent } from '../annotations/note-sheet.component';
 import { TextEditorSheet } from '../annotations/text-editor.sheet';
-import { tagSuggestionsFrom } from '../annotations/tag-input.component';
+import { TagCatalog } from '../annotations/tag-catalog.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import type { Annotation, Book } from '../core/models';
@@ -335,8 +335,7 @@ export class ReaderPage implements OnDestroy {
   private readonly annotationSource = signal<Signal<Annotation[] | undefined> | null>(null);
   /** This book's live annotations. */
   protected readonly annotations = computed(() => this.annotationSource()?.() ?? []);
-  private readonly allAnnotations = this.annotationService.all();
-  protected readonly tagSuggestions = computed(() => tagSuggestionsFrom(this.allAnnotations()));
+  protected readonly tagSuggestions = inject(TagCatalog).tags;
   protected readonly session = signal<ReaderSession | null>(null);
   protected readonly state = signal<ReaderState | null>(null);
   protected readonly panel = signal<PanelTab | null>(null);

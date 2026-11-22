@@ -1,20 +1,23 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, signal, viewChild } from '@angular/core';
-import type { Annotation } from '../core/models';
 import { COPY } from '../ui/copy';
 
 const MAX_SUGGESTIONS = 6;
 
-/** Every tag used by live annotations, most used first, then alphabetical. */
-export function tagSuggestionsFrom(annotations: readonly Annotation[] | undefined): string[] {
-  const counts = new Map<string, number>();
-  for (const a of annotations ?? []) {
-    if (a.deleted) continue;
-    for (const t of a.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+type Tagged = { tags?: readonly string[]; deleted?: boolean; updatedAt?: number };
+
+/** Live tags, most recently used first. */
+export function tagSuggestionsFrom(records: readonly Tagged[] | undefined): string[] {
+  const tags = new Map<string, { time: number; count: number }>();
+  for (const record of records ?? []) {
+    if (record.deleted) continue;
+    for (const tag of record.tags ?? []) {
+      const old = tags.get(tag);
+      tags.set(tag, { time: Math.max(old?.time ?? 0, record.updatedAt ?? 0), count: (old?.count ?? 0) + 1 });
+    }
   }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([t]) => t);
+  return [...tags].sort(([a, x], [b, y]) => y.time - x.time || y.count - x.count || a.localeCompare(b)).map(([tag]) => tag);
 }
 
-/** Tag chips with a text field. Enter, comma or leaving the field adds the typed tag. */
 /** Lowercase-kebab with no `#`, or '' when nothing is left. */
 function normalizeTag(raw: string): string {
   return raw
@@ -30,6 +33,7 @@ function normalizeTag(raw: string): string {
   selector: 'iqra-tag-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="picker" (focusin)="open.set(true)" (focusout)="onBlur($event)" (keydown.escape)="dismiss($event)">
     <div class="box">
       @for (t of tags(); track t) {
         <span class="chip">
@@ -42,21 +46,24 @@ function normalizeTag(raw: string): string {
         type="text"
         dir="auto"
         autocomplete="off"
-        [placeholder]="copy.addTag"
-        [attr.aria-label]="copy.addTag"
+        placeholder="Add tags"
+        aria-label="Add tags"
         [value]="text()"
-        (input)="text.set(field.value)"
+        (input)="text.set(field.value); open.set(true)"
         (keydown)="onKey($event)"
-        (blur)="commit()"
       />
     </div>
-    @if (shown().length > 0) {
-      <div class="sugs" role="group" [attr.aria-label]="copy.suggestedTags">
+    @if (open() && (shown().length || createTag())) {
+      <ul class="sugs" aria-label="Tag suggestions">
         @for (s of shown(); track s) {
-          <button type="button" class="sug" (mousedown)="$event.preventDefault()" (click)="add(s)">{{ s }}</button>
+          <li><button type="button" class="sug" dir="auto" (mousedown)="$event.preventDefault()" (click)="add(s)">{{ s }}</button></li>
         }
-      </div>
+        @if (createTag(); as tag) {
+          <li><button type="button" class="sug create" dir="auto" (mousedown)="$event.preventDefault()" (click)="add(tag)">Create &ldquo;{{ tag }}&rdquo;</button></li>
+        }
+      </ul>
     }
+    </div>
   `,
   styles: `
     :host { display: block; }
@@ -66,9 +73,10 @@ function normalizeTag(raw: string): string {
     .rm { min-width: 40px; min-height: 40px; border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; border-radius: 999px; }
     .rm:focus-visible, .sug:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     input { flex: 1; min-width: 96px; min-height: 40px; border: 0; background: none; color: var(--fg); font: 15px var(--ui); outline: none; }
-    .sugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .sug { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
+    .sugs { list-style: none; margin: 4px 0 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); max-height: 200px; overflow-y: auto; }
+    .sug { width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: 13px var(--ui); text-align: start; overflow-wrap: anywhere; }
     .sug:hover { background: var(--accent-soft); }
+    .sug.create { color: var(--accent); font-weight: 600; }
   `,
 })
 export class TagInputComponent {
@@ -77,12 +85,17 @@ export class TagInputComponent {
 
   protected readonly copy = COPY.annotations;
   protected readonly text = signal('');
+  protected readonly open = signal(false);
+  protected readonly createTag = computed(() => {
+    const tag = normalizeTag(this.text());
+    return tag && !this.tags().includes(tag) && !this.suggestions().includes(tag) ? tag : '';
+  });
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   protected readonly shown = computed(() => {
     const prefix = normalizeTag(this.text());
     const have = new Set(this.tags());
     return this.suggestions()
-      .filter((s) => !have.has(s) && s.startsWith(prefix))
+      .filter((s) => !have.has(s) && s.includes(prefix))
       .slice(0, MAX_SUGGESTIONS);
   });
 
@@ -90,12 +103,19 @@ export class TagInputComponent {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' || e.key === ',' || e.key === '،') {
       e.preventDefault();
-      this.commit();
+      this.add(this.text());
     }
   }
 
-  protected commit(): void {
-    this.add(this.text());
+  protected onBlur(event: FocusEvent): void {
+    if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.open.set(false);
+  }
+
+  protected dismiss(event: Event): void {
+    if (!this.open()) return;
+    event.stopPropagation();
+    this.field()?.nativeElement.focus();
+    this.open.set(false);
   }
 
   protected add(raw: string): void {
@@ -105,6 +125,7 @@ export class TagInputComponent {
     if (field) field.nativeElement.value = '';
     if (tag === '' || this.tags().includes(tag)) return;
     this.tags.set([...this.tags(), tag]);
+    field?.nativeElement.focus();
   }
 
   protected remove(tag: string): void {

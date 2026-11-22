@@ -113,7 +113,12 @@ describe('NotesPage', () => {
     chip(COPY.annotations.filters.notes).click();
     await waitFor(() => rows().length === 1);
     chip(COPY.annotations.filters.notes).click();
-    chip('big-question').click();
+    el.querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
+    await waitFor(() => !!chip('Tags'));
+    chip('Tags').click();
+    await waitFor(() => !!el.querySelector('[aria-label="Search tags"]'));
+    [...el.querySelectorAll<HTMLButtonElement>('.opt')].find((o) => o.textContent?.trim() === 'big-question')!.click();
+    el.querySelector<HTMLButtonElement>('.done')!.click();
     await waitFor(() => rows().length === 1 && rows()[0].textContent!.includes('natural selection'));
   });
 
@@ -128,14 +133,14 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => rows().length === 1);
     expect(rows()[0].textContent).toContain('natural selection');
-    expect(el.querySelector('[data-testid="book-chips"]')!.textContent).toContain('Darwin Letters');
+    expect(el.querySelector('[data-testid="book-picker"]')!.textContent?.trim()).toBe('Filters \u00b7 1');
 
     await router.navigateByUrl('/notes');
     await waitFor(() => rows().length === 3);
-    expect(el.querySelector('[data-testid="book-chips"]')).toBeNull();
+    expect(el.querySelector('[data-testid="book-picker"]')!.textContent?.trim()).toBe('Filters');
   });
 
-  it('the book chip removes the book filter', async () => {
+  it('Clear all removes the preset book filter after Done', async () => {
     await db.annotations.bulkPut([
       makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('natural selection') }),
       makeAnn({ id: 'h2', bookId: 'b2', type: 'highlight', page: 3, text: anchor('other book') }),
@@ -143,7 +148,12 @@ describe('NotesPage', () => {
     await TestBed.inject(Router).navigateByUrl('/notes?book=b1');
     await create();
     await waitFor(() => rows().length === 1);
-    el.querySelector<HTMLButtonElement>('[data-testid="book-chips"] .chip')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
+    const clear = () => [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Clear all');
+    await waitFor(() => !!clear());
+    clear()!.click();
+    expect(rows()).toHaveLength(1);
+    el.querySelector<HTMLButtonElement>('.done')!.click();
     await waitFor(() => rows().length === 2);
   });
 
@@ -201,37 +211,41 @@ describe('NotesPage', () => {
     expect(rows()).toHaveLength(3);
     const selectAll = [...el.querySelectorAll<HTMLButtonElement>('.select-all')].find((b) => b.textContent?.trim() === 'Select all shown')!;
     selectAll.click();
-    await waitFor(() => rows().length === 2);
+    expect(rows()).toHaveLength(3);
     cat('All books').click();
     cat('Uncategorized').click();
     await waitFor(() => options().length === 1 && options()[0].textContent!.includes('Loose'));
     el.querySelector<HTMLButtonElement>('.done')!.click();
     await waitFor(() => !el.querySelector('.category-rail'));
-    expect(picker.textContent?.trim()).toBe('All books');
-    el.querySelector<HTMLButtonElement>('[aria-label="Remove Darwin Letters"]')!.click();
+    await waitFor(() => rows().length === 2);
+    expect(picker.textContent?.trim()).toBe('Filters \u00b7 2');
+    picker.click();
+    await waitFor(() => options().length === 3);
+    options().find((o) => o.textContent?.trim() === 'Darwin Letters')!.click();
+    el.querySelector<HTMLButtonElement>('.done')!.click();
     await waitFor(() => rows().length === 1 && rows()[0].textContent!.includes('two'));
   });
 
-  it('long text is clamped with Show more / Show less that expands in place without navigating', async () => {
+  it('a card shows both the selected passage and note, with independent inline expansion and card toggling', async () => {
     const long = 'word '.repeat(80);
     await db.annotations.bulkPut([
-      makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor(long) }),
+      makeAnn({ id: 'h1', bookId: 'b1', type: 'note', page: 3, text: anchor(long), body: 'my note '.repeat(60) }),
       makeAnn({ id: 'h2', bookId: 'b1', type: 'highlight', page: 4, text: anchor('short'), createdAt: 0 }),
     ]);
     const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await create();
     await waitFor(() => rows().length === 2);
     expect(cards()[1].querySelector('.more')).toBeNull();
-    const text = () => cards()[0].querySelector('.text')!;
-    const more = () => cards()[0].querySelector<HTMLButtonElement>('.more')!;
-    expect(text().classList.contains('clamped')).toBe(true);
-    expect(more().textContent!.trim()).toBe('Show more');
-    more().click();
-    await waitFor(() => !text().classList.contains('clamped'));
-    expect(more().textContent!.trim()).toBe('Show less');
-    expect(more().getAttribute('aria-expanded')).toBe('true');
-    more().click();
-    await waitFor(() => text().classList.contains('clamped'));
+    const controls = () => [...cards()[0].querySelectorAll<HTMLButtonElement>('p > .more')];
+    expect(cards()[0].textContent).toContain('my note');
+    expect(controls().map((b) => b.textContent?.trim())).toEqual(['Show more', 'Show more']);
+    controls()[0].click();
+    await waitFor(() => controls()[0].getAttribute('aria-expanded') === 'true');
+    expect(controls()[1].getAttribute('aria-expanded')).toBe('false');
+    (cards()[0] as HTMLElement).click();
+    await waitFor(() => controls().every((b) => b.textContent?.trim() === 'Show less'));
+    (cards()[0] as HTMLElement).click();
+    await waitFor(() => controls().every((b) => b.textContent?.trim() === 'Show more'));
     expect(nav).not.toHaveBeenCalled();
   });
 

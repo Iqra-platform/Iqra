@@ -93,7 +93,31 @@ test.describe('review', () => {
     await page.getByRole('button', { name: 'Back to the list' }).click();
     // Graded Good: nothing is due now, so the badge is gone.
     await expect(nav.getByTestId('due-badge')).toHaveCount(0);
-    await expect(page.getByTestId('review-item')).toContainText('Due tomorrow');
+    const card = page.getByTestId('review-item');
+    await expect(card).toContainText('Due tomorrow');
+    await page.setViewportSize({ width: 360, height: 780 });
+    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit', exact: true });
+    await expect(edit.locator('textarea')).toHaveCount(1);
+    await edit.getByRole('textbox', { name: 'Note', exact: true }).fill('Reading note. '.repeat(24) + 'Final detail');
+    await edit.getByRole('textbox', { name: 'Add tags' }).fill('Vocabulary');
+    await edit.getByRole('button', { name: /Create.*vocabulary/i }).click();
+    await edit.getByTestId('save-edit').click();
+    await expect(edit).toBeHidden();
+    await expect(card.locator('.text')).toHaveText(text);
+    await expect(card).not.toContainText('Final detail');
+    await card.getByRole('button', { name: 'Show more' }).click();
+    await expect(card).toContainText('Final detail');
+    await card.getByRole('button', { name: 'Show less' }).click();
+    await expect(card).not.toContainText('Final detail');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await filters.getByRole('button', { name: 'Tags', exact: true }).click();
+    await filters.getByRole('searchbox', { name: 'Search tags' }).fill('vocab');
+    await filters.getByRole('button', { name: 'vocabulary', exact: true }).click();
+    await filters.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: /Filters.*1/ })).toBeVisible();
+    await expect(card).toHaveCount(1);
   });
 
   test('when the providers are down the sheet says so and Save stays off', async () => {

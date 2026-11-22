@@ -60,10 +60,14 @@ describe('TagInputComponent', () => {
     expect(e.defaultPrevented).toBe(false);
   });
 
-  it('blur adds the pending text', () => {
+  it('only creates a tag after an explicit action', () => {
     type('hadith');
-    input().dispatchEvent(new Event('blur'));
+    input().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     fixture.detectChanges();
+    expect(host.tags()).toEqual([]);
+    type('hadith');
+    expect(el.querySelector('.create')?.textContent).toContain('hadith');
+    el.querySelector<HTMLButtonElement>('.create')!.click();
     expect(host.tags()).toEqual(['hadith']);
   });
 
@@ -91,7 +95,7 @@ describe('TagInputComponent', () => {
     host.suggestions.set(['tafsir', 'taw', 'ta1', 'ta2', 'ta3', 'ta4', 'ta5', 'ta6', 'other']);
     fixture.detectChanges();
     type('ta');
-    const chips = Array.from(el.querySelectorAll<HTMLButtonElement>('button.sug'));
+    const chips = Array.from(el.querySelectorAll<HTMLButtonElement>('button.sug:not(.create)'));
     expect(chips.map((c) => c.textContent!.trim())).toEqual(['taw', 'ta1', 'ta2', 'ta3', 'ta4', 'ta5']);
     chips[0].click();
     fixture.detectChanges();

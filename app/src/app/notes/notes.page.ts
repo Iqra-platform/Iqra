@@ -7,7 +7,8 @@ import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AnnotationService } from '../annotations/annotation.service';
 import { searchNotes } from '../annotations/notes-search';
 import { scopeLabel } from '../annotations/summary-scope';
-import { tagSuggestionsFrom } from '../annotations/tag-input.component';
+import { TagCatalog } from '../annotations/tag-catalog.service';
+import { ExpandableCardDirective, ExpandableTextComponent } from '../ui/expandable-text.component';
 import { TextEditorSheet } from '../annotations/text-editor.sheet';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
@@ -33,19 +34,15 @@ const TYPE_PRESETS: Partial<Record<Annotation['type'], Filter>> = {
   highlight: 'highlights', area: 'highlights', note: 'notes', 'side-note': 'notes', summary: 'summaries', bookmark: 'bookmarks',
 };
 const ROW_ICONS: Record<Annotation['type'], IconName> = {
-  highlight: 'highlighter', note: 'note', area: 'areaSelect', 'side-note': 'words', summary: 'notes', bookmark: 'bookmark',
+  highlight: 'highlighter', note: 'note', area: 'areaSelect', 'side-note': 'words', summary: 'summary', bookmark: 'bookmark',
 };
-/** A card shows "Show more" when its text is likely to run past four lines. */
-const LONG_CHARS = 200;
-const CLAMP_LINES = 4;
-
 interface Row {
   a: Annotation;
   book: Book;
   icon: SafeHtml;
+  quote: string;
   text: string;
   where: string;
-  long: boolean;
   added: string;
   addedFull: string;
   addedIso: string;
@@ -54,7 +51,7 @@ interface Row {
 /** Every highlight, note, summary and bookmark from all books, newest first, searchable and filterable. */
 @Component({
   selector: 'iqra-notes-page',
-  imports: [TextEditorSheet, BookPickerComponent],
+  imports: [TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -71,27 +68,25 @@ interface Row {
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }}</button>
           }
         </div>
-        <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true" [(bookIds)]="bookIds" />
-        @if (allTags().length > 0) {
-          <div class="chips" role="group" [attr.aria-label]="copy.tags">
-            @for (t of allTags(); track t) {
-              <button type="button" class="chip" dir="auto" [class.on]="tags().includes(t)" [attr.aria-pressed]="tags().includes(t)" (click)="toggleTag(t)">{{ t }}</button>
-            }
-          </div>
-        }
+        <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
+          [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
         @if (rows().length === 0) {
           <p class="empty">{{ copy.hubNoResults }}</p>
         }
         <ul class="list">
           @for (r of rows(); track r.a.id) {
-            <li class="card" [attr.data-type]="r.a.type">
+            <li class="card" iqraExpandableCard [attr.data-type]="r.a.type">
               <div class="meta">
                 <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
                 <span class="book" dir="auto">{{ r.book.title }}</span>
                 <time class="when" [attr.datetime]="r.addedIso" [title]="r.addedFull">{{ r.added }}</time>
               </div>
+              @if (r.quote) {
+                <iqra-expandable-text class="text quote" [text]="r.quote" />
+              }
               @if (r.text) {
-                <p class="text" dir="auto" [class.clamped]="r.long && !isOpen(r.a.id)">{{ r.text }}</p>
+                @if (r.quote) { <span class="note-label">Note</span> }
+                <iqra-expandable-text class="text" [text]="r.text" />
               }
               @if (r.a.tags.length > 0) {
                 <span class="tags">
@@ -101,12 +96,7 @@ interface Row {
                 </span>
               }
               <div class="actions">
-                @if (r.long) {
-                  <button type="button" class="act more" [attr.aria-expanded]="isOpen(r.a.id)" (click)="toggleOpen(r.a.id)">{{ isOpen(r.a.id) ? nc.showLess : nc.showMore }}</button>
-                }
-                @if (r.a.type === 'side-note' || r.a.type === 'summary') {
-                  <button type="button" class="act edit" (click)="textTarget.set(r.a)">{{ nc.edit }}</button>
-                }
+                <button type="button" class="act edit" (click)="textTarget.set(r.a)">{{ nc.edit }}</button>
                 @if (r.a.type !== 'summary') {
                   <button type="button" class="act open" (click)="open(r.book, r.a)">{{ nc.openInBook }}</button>
                 }
@@ -146,7 +136,8 @@ interface Row {
     .book { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 600; }
     .when { flex: none; }
     .text { margin: 0; font: 15px/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
-    .text.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .quote { border-inline-start: 2px solid var(--line); padding-inline-start: 9px; }
+    .note-label { font-size: 12px; font-weight: 600; color: var(--muted); }
     .tags { display: flex; flex-wrap: wrap; gap: 4px; }
     .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -187,13 +178,17 @@ export class NotesPage {
     computation: (id) => (id ? [id] : []),
   });
   protected readonly tags = signal<string[]>([]);
-  private readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly textTarget = signal<Annotation | null>(null);
   protected readonly textBook = computed(() => (this.bookRecs() ?? []).find((b) => b.id === this.textTarget()?.bookId));
 
   protected readonly categories = computed(() => this.categoryRecs() ?? []);
   protected readonly allBooks = computed(() => [...(this.bookRecs() ?? [])].sort((a, b) => a.title.localeCompare(b.title)));
-  protected readonly allTags = computed(() => tagSuggestionsFrom(this.anns()));
+  protected readonly allTags = inject(TagCatalog).tags;
+  protected readonly filterTags = computed(() => {
+    const liveBooks = new Set(this.allBooks().map((b) => b.id));
+    const inNotes = new Set((this.anns() ?? []).filter((a) => liveBooks.has(a.bookId)).flatMap((a) => a.tags));
+    return this.allTags().filter((tag) => inNotes.has(tag));
+  });
   /** Annotations of live books that can be listed: the page shows the empty state when there are none. */
   protected readonly total = computed(() => searchNotes(this.anns() ?? [], this.bookRecs() ?? [], { query: '', types: [], tags: [], includeBookmarks: true }).length);
 
@@ -222,23 +217,6 @@ export class NotesPage {
     this.types.update((t) => (t.includes(f) ? t.filter((x) => x !== f) : [...t, f]));
   }
 
-  protected toggleTag(tag: string): void {
-    this.tags.update((t) => (t.includes(tag) ? t.filter((x) => x !== tag) : [...t, tag]));
-  }
-
-  protected isOpen(id: string): boolean {
-    return this.expanded().has(id);
-  }
-
-  /** Expands or collapses a card in place; never navigates. */
-  protected toggleOpen(id: string): void {
-    this.expanded.update((s) => {
-      const next = new Set(s);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
-
   /** Opens the book at the annotation's page; it flashes there. */
   protected open(book: Book, a: Annotation): void {
     this.files.openBook(book, { page: a.page ?? 1, a: a.id });
@@ -248,8 +226,7 @@ export class NotesPage {
     const quote = normalizeArabicForms(a.text?.quote ?? '');
     const body = (a.body ?? '').trim();
     const text =
-      a.type === 'highlight' ? quote || body
-      : a.type === 'note' ? body || quote
+      a.type === 'highlight' || a.type === 'note' ? body
       : a.type === 'area' ? body || this.copy.area
       : a.type === 'bookmark' ? this.copy.bookmark
       : body || (a.scope ? scopeLabel(a.scope) : this.copy.summary);
@@ -257,9 +234,9 @@ export class NotesPage {
       a,
       book,
       icon: this.sanitizer.bypassSecurityTrustHtml(icon(ROW_ICONS[a.type], 18)),
+      quote,
       text,
       where: a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : this.copy.pageShort(a.page ?? 0),
-      long: text.length > LONG_CHARS || text.split('\n').length > CLAMP_LINES,
       added: relativeTime(a.createdAt, now, NOTES_COPY.justNow),
       addedFull: new Date(a.createdAt).toLocaleString(),
       addedIso: new Date(a.createdAt).toISOString(),

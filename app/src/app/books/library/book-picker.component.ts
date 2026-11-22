@@ -11,11 +11,11 @@ import { STATS_COPY } from '../../stats/stats-copy';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="book-row" [class.separate]="separateSelection()">
-      <button type="button" class="pick" data-testid="book-picker" aria-haspopup="dialog" [attr.aria-expanded]="pickerOpen()" [attr.aria-label]="f.book + ': ' + label()" (click)="openPicker()">
+      <button type="button" class="pick" data-testid="book-picker" aria-haspopup="dialog" [attr.aria-expanded]="pickerOpen()" [attr.aria-label]="combined() ? label() : f.book + ': ' + label()" (click)="openPicker()">
         <span dir="auto" class="nm">{{ label() }}</span>
       </button>
       <ng-content select="[book-pick-filters]" />
-      @if (multiple() && selectedBooks().length > 0) {
+      @if (!combined() && multiple() && selectedBooks().length > 0) {
         <div class="book-chips scroll-rail" data-testid="book-chips" role="group" aria-label="Selected books">
           @for (b of selectedBooks(); track b.id) {
             <button type="button" class="chip selected" [attr.aria-label]="'Remove ' + b.title" (click)="choose(b.id)">
@@ -23,14 +23,31 @@ import { STATS_COPY } from '../../stats/stats-copy';
             </button>
           }
         </div>
-      } @else if (bookIds().length > 0) {
+      } @else if (!combined() && bookIds().length > 0) {
         <button type="button" class="clear" data-testid="book-clear" [attr.aria-label]="f.clearBook" (click)="clear()">×</button>
       }
     </div>
 
-    <f-sheet [open]="pickerOpen()" [title]="multiple() ? 'Choose books' : f.chooseBook" [tall]="true" (closed)="pickerOpen.set(false)">
+    <f-sheet [open]="pickerOpen()" [title]="combined() ? 'Filters' : multiple() ? 'Choose books' : f.chooseBook" [tall]="true" (closed)="pickerOpen.set(false)">
       <!-- Rendered only while open, so a long library is not drawn for nothing. -->
       @if (pickerOpen()) {
+        @if (combined()) {
+          <div class="filter-tabs" role="group" aria-label="Filter by">
+            <button type="button" class="chip" [attr.aria-pressed]="section() === 'books'" (click)="section.set('books')">Books{{ count(pendingBooks().length) }}</button>
+            <button type="button" class="chip" [attr.aria-pressed]="section() === 'tags'" (click)="section.set('tags')">Tags{{ count(pendingTags().length) }}</button>
+          </div>
+        }
+        @if (combined() && section() === 'tags') {
+          <input class="search" type="search" autocomplete="off" dir="auto" aria-label="Search tags" placeholder="Search tags" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
+          <ul class="options">
+            @for (tag of matchingTags(); track tag) {
+              <li><button type="button" class="opt" dir="auto" [attr.aria-pressed]="pendingTags().includes(tag)" (click)="toggleTag(tag)">{{ tag }}</button></li>
+            }
+          </ul>
+          @if (matchingTags().length === 0) {
+            <p class="none">{{ tagQuery() ? 'No matching tags.' : 'No tags yet.' }}</p>
+          }
+        } @else {
         <input
           class="search"
           type="search"
@@ -56,24 +73,30 @@ import { STATS_COPY } from '../../stats/stats-copy';
             }
           </div>
           <div class="batch">
-            <button type="button" class="select-all" [disabled]="bookIds().length === 0" (click)="clear()">Clear selection</button>
+            <button type="button" class="select-all" [disabled]="pickedBooks().length === 0" (click)="setBooks([])">Clear selection</button>
             <button type="button" class="select-all" [disabled]="allShownSelected()" (click)="selectShown()">Select all shown</button>
           </div>
         }
         <ul class="options">
           @if (!multiple() || categories() === null) {
-            <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="bookIds().length === 0" (click)="choose(null)">{{ f.allBooks }}</button></li>
+            <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="pickedBooks().length === 0" (click)="choose(null)">{{ f.allBooks }}</button></li>
           }
           @for (b of matches(); track b.id) {
-            <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="bookIds().includes(b.id)" (click)="choose(b.id)"><span dir="auto">{{ b.title }}</span></button></li>
+            <li><button type="button" class="opt" data-testid="book-option" [attr.aria-pressed]="pickedBooks().includes(b.id)" (click)="choose(b.id)"><span dir="auto">{{ b.title }}</span></button></li>
           }
         </ul>
         @if (matches().length === 0) {
           <p class="none">{{ f.noBookMatches }}</p>
         }
+        }
       }
       @if (multiple() && pickerOpen()) {
-        <button sheet-foot type="button" class="done" (click)="pickerOpen.set(false)">Done</button>
+        <div sheet-foot class="filter-foot">
+          @if (combined()) {
+            <button type="button" class="select-all" [disabled]="pendingBooks().length + pendingTags().length === 0" (click)="clearAll()">Clear all</button>
+          }
+          <button type="button" class="done" (click)="apply()">Done</button>
+        </div>
       }
     </f-sheet>
   `,
@@ -100,9 +123,13 @@ import { STATS_COPY } from '../../stats/stats-copy';
     .search { box-sizing: border-box; width: 100%; min-height: 44px; margin: 4px 0 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--fg); font: 16px var(--ui); }
     .options { list-style: none; margin: 0; padding: 0; }
     .opt { display: block; width: 100%; min-height: 44px; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: 15px var(--ui); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+    .opt[aria-pressed='true']::after { content: '\u2713'; float: inline-end; margin-inline-start: 6px; }
     .opt[aria-pressed='true'] { color: var(--accent); font-weight: 600; }
     .none { margin: 12px 4px; color: var(--muted); font-size: 14px; }
     button:focus-visible, .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .filter-tabs { display: flex; gap: 6px; padding: 3px; }
+    .filter-foot { display: flex; gap: 8px; width: 100%; }
+    .filter-foot .select-all { flex: none; }
     .done { width: 100%; min-height: 44px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font-weight: 600; }
   `,
 })
@@ -113,6 +140,21 @@ export class BookPickerComponent {
   readonly separateSelection = input(false);
   /** Null keeps the simpler, category-free picker used by Stats. */
   readonly categories = input<readonly Category[] | null>(null);
+
+  /** Supplying tags enables the combined filter sheet. Stats keeps the book-only picker. */
+  readonly tags = input<readonly string[] | null>(null);
+  readonly tagIds = model<string[]>([]);
+  protected readonly combined = computed(() => this.tags() !== null);
+  protected readonly section = signal<'books' | 'tags'>('books');
+  protected readonly pendingBooks = signal<ID[]>([]);
+  protected readonly pendingTags = signal<string[]>([]);
+  protected readonly tagQuery = signal('');
+  protected readonly pickedBooks = computed(() => this.combined() ? this.pendingBooks() : this.bookIds());
+  protected readonly matchingTags = computed(() => {
+    const q = foldText(this.tagQuery().trim()).replaceAll(' ', '-');
+    const available = new Set([...(this.tags() ?? []), ...this.pendingTags()]);
+    return [...available].filter((tag) => foldText(tag).includes(q));
+  });
 
   protected readonly f = STATS_COPY.filters;
   protected readonly pickerOpen = signal(false);
@@ -127,6 +169,7 @@ export class BookPickerComponent {
     return this.books().some((b) => !b.categoryIds.some((id) => live.has(id)));
   });
   protected readonly label = computed(() => {
+    if (this.combined()) return 'Filters' + this.count(this.bookIds().length + this.tagIds().length);
     if (this.multiple()) return this.f.allBooks;
     const ids = this.bookIds();
     return this.books().find((b) => b.id === ids[0])?.title ?? this.f.allBooks;
@@ -145,18 +188,22 @@ export class BookPickerComponent {
       .sort((a, b) => a.title.localeCompare(b.title));
   });
 
-  protected readonly allShownSelected = computed(() => this.matches().every((b) => this.bookIds().includes(b.id)));
+  protected readonly allShownSelected = computed(() => this.matches().every((b) => this.pickedBooks().includes(b.id)));
 
   protected toggleCategory(id: ID): void {
     this.categoryIds.update((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
   }
 
   protected selectShown(): void {
-    this.bookIds.update((ids) => [...new Set([...ids, ...this.matches().map((b) => b.id)])]);
+    this.setBooks([...new Set([...this.pickedBooks(), ...this.matches().map((b) => b.id)])]);
   }
 
   protected openPicker(): void {
     this.query.set('');
+    this.tagQuery.set('');
+    this.section.set('books');
+    this.pendingBooks.set(this.bookIds());
+    this.pendingTags.set(this.tagIds());
     this.categoryIds.set([]);
     this.pickerOpen.set(true);
   }
@@ -165,11 +212,37 @@ export class BookPickerComponent {
     this.bookIds.set([]);
   }
 
+  protected count(n: number): string {
+    return n ? ' \u00b7 ' + n : '';
+  }
+
+  protected setBooks(ids: ID[]): void {
+    if (this.combined()) this.pendingBooks.set(ids);
+    else this.bookIds.set(ids);
+  }
+
+  protected toggleTag(tag: string): void {
+    this.pendingTags.update((tags) => tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]);
+  }
+
+  protected clearAll(): void {
+    this.pendingBooks.set([]);
+    this.pendingTags.set([]);
+  }
+
+  protected apply(): void {
+    if (this.combined()) {
+      this.bookIds.set(this.pendingBooks());
+      this.tagIds.set(this.pendingTags());
+    }
+    this.pickerOpen.set(false);
+  }
+
   protected choose(id: ID | null): void {
-    const ids = this.bookIds();
-    if (id === null) this.clear();
+    const ids = this.pickedBooks();
+    if (id === null) this.setBooks([]);
     else if (!this.multiple()) this.bookIds.set([id]);
-    else this.bookIds.set(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+    else this.setBooks(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
     if (!this.multiple()) this.pickerOpen.set(false);
   }
 }

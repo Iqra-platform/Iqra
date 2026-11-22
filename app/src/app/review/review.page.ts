@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { quoteOf } from '../annotations/anchor';
-import { DRIVE_ADAPTER } from '../sync/drive-adapter';
-import { openReviewPdf } from './review-pdf';
+import { TagCatalog } from '../annotations/tag-catalog.service';
+import { TagInputComponent } from '../annotations/tag-input.component';
+import { ExpandableCardDirective, ExpandableTextComponent } from '../ui/expandable-text.component';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -23,7 +23,7 @@ import { canSpeak, speak } from './translation';
 /** The language notebook: saved words, phrases and sentences, and flashcard practice. */
 @Component({
   selector: 'iqra-review-page',
-  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent],
+  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -40,9 +40,9 @@ import { canSpeak, speak } from './translation';
       } @else {
         <div class="practice-row">
           <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
-            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (bookIds().length || chips().length ? p.practiceFiltered : p.practiceAll) }}
+            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (filtered() ? p.practiceFiltered : p.practiceAll) }}
           </button>
-          @if (due().length === 0 && rows().length > 0 && bookIds().length === 0 && chips().length === 0) {
+          @if (due().length === 0 && rows().length > 0 && !filtered()) {
             <p class="none">{{ e.practiceNone }}</p>
           }
         </div>
@@ -52,21 +52,22 @@ import { canSpeak, speak } from './translation';
             <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }}</button>
           }
         </div>
-        <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true" [(bookIds)]="bookIds" />
+        <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
+          [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
         }
         <ul class="list">
           @for (r of rows(); track r.id) {
-            <li class="card" data-testid="review-item">
+            <li class="card" iqraExpandableCard data-testid="review-item">
               <div class="main">
                 @if (r.area) {
                   <iqra-review-area [item]="r" />
                 } @else {
-                  <p class="text" dir="auto" [attr.lang]="r.sourceLang">{{ displayText(r.text) }}</p>
+                  <iqra-expandable-text class="text" [class.ar]="r.sourceLang === 'ar'" [lang]="r.sourceLang" [text]="displayText(r.text)" />
                 }
                 @if (!whole(r)) {
-                  <p class="tr" dir="auto" [attr.lang]="r.sourceLang === 'en' ? 'ar' : 'en'">{{ r.translation }}</p>
+                  <iqra-expandable-text class="tr" [class.ar]="r.sourceLang === 'en'" [lang]="r.sourceLang === 'en' ? 'ar' : 'en'" [text]="r.translation" />
                 }
               </div>
               @if (r.context) {
@@ -76,7 +77,14 @@ import { canSpeak, speak } from './translation';
                 </details>
               }
               @if (r.note) {
-                <p class="ctx" dir="auto">{{ r.note }}</p>
+                <div class="note"><span>Note</span><iqra-expandable-text class="ctx" [text]="r.note" /></div>
+              }
+              @if (tagCatalog.tagsFor(r).length) {
+                <div class="tags" role="group" aria-label="Tags">
+                  @for (tag of tagCatalog.tagsFor(r); track tag) {
+                    <span class="tag" dir="auto">{{ tag }}</span>
+                  }
+                </div>
               }
               <div class="meta">
                 <span class="book" dir="auto">{{ titleOf(r.bookId) }}</span>
@@ -99,21 +107,11 @@ import { canSpeak, speak } from './translation';
       }
       <f-sheet [open]="editing() !== null" [title]="l.edit" (closed)="editing.set(null)">
         @if (editing(); as r) {
-          @if (!r.area) {
-            <label class="field">{{ l.textLabel }}<textarea #t dir="auto" rows="3" [value]="editText()" (input)="editText.set(t.value)"></textarea></label>
-          }
-          @if (r.annotationId && !r.area) {
-            <button type="button" class="act" data-testid="restore-review-text" [disabled]="restoringText()" (click)="restoreText()">
-              {{ restoringText() ? 'Reading the PDF...' : 'Use text from book' }}
-            </button>
-          }
-          @if (!whole(r)) {
-            <label class="field">{{ l.translationLabel }}<textarea #tr dir="auto" rows="2" [value]="r.translation" (input)="draft.translation = tr.value"></textarea></label>
-          }
-          <label class="field">{{ l.noteLabel }}<textarea #n dir="auto" rows="2" [value]="r.note ?? ''" (input)="draft.note = n.value"></textarea></label>
+          <label class="field">{{ l.noteLabel }}<textarea #n dir="auto" rows="4" [value]="r.note ?? ''" (input)="draftNote = n.value"></textarea></label>
+          <iqra-tag-input [(tags)]="draftTags" [suggestions]="tagCatalog.tags()" />
           <div class="sheet-actions">
             <button type="button" class="act" (click)="editing.set(null)">{{ l.cancel }}</button>
-            <button type="button" class="go" data-testid="save-edit" (click)="saveEdit()">{{ l.save }}</button>
+            <button type="button" class="go" data-testid="save-edit" [disabled]="savingEdit()" (click)="saveEdit()">{{ l.save }}</button>
           </div>
         }
       </f-sheet>
@@ -145,12 +143,15 @@ import { canSpeak, speak } from './translation';
     .card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
     .main { display: grid; gap: 2px; }
     .text { margin: 0; font: 600 17px/1.45 var(--book); overflow-wrap: anywhere; }
-    .text:lang(ar), .tr:lang(ar) { font-family: var(--ar); }
+    .text.ar, .tr.ar { font-family: var(--ar); }
     .tr { margin: 0; font: 16px/1.5 var(--book); color: var(--accent); overflow-wrap: anywhere; }
     .context summary { width: fit-content; padding: 8px 4px; color: var(--accent); font: 600 13px/1.4 var(--ui); cursor: pointer; }
     .context summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .context .ctx { padding: 0 4px 4px; }
     .ctx { margin: 0; color: var(--muted); font: 13px/1.5 var(--ui); overflow-wrap: anywhere; }
+    .note > span { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
     .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
     .book { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .num { font-variant-numeric: tabular-nums; }
@@ -178,12 +179,12 @@ export class ReviewPage {
   private readonly files = inject(FilesService);
   private readonly clock = inject(CLOCK);
   private readonly db = inject(DB);
-  private readonly injector = inject(Injector);
   private readonly repo = inject(Repo);
   private readonly bookRecs = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
 
   protected readonly categories = computed(() => this.categoryRecs() ?? []);
   private readonly categoryRecs = this.repo.live(() => this.db.categories.filter((c) => !c.deleted).sortBy('order'));
+  protected readonly tagCatalog = inject(TagCatalog);
   protected readonly items = this.reviews.items();
   protected readonly all = computed(() => this.items() ?? []);
   /** The chips that are on; empty is All. Several can be on at once. */
@@ -191,9 +192,16 @@ export class ReviewPage {
   protected readonly bookIds = signal<string[]>([]);
   protected readonly practice = signal<ReviewItem[] | null>(null);
   protected readonly editing = signal<ReviewItem | null>(null);
-  protected readonly editText = signal('');
-  protected readonly restoringText = signal(false);
-  protected draft: { translation?: string; note?: string } = {};
+  protected readonly tags = signal<string[]>([]);
+  protected readonly draftTags = signal<string[]>([]);
+  protected readonly savingEdit = signal(false);
+  protected draftNote = '';
+  private originalTags: readonly string[] = [];
+  protected readonly filtered = computed(() => !!(this.bookIds().length || this.chips().length || this.tags().length));
+  protected readonly filterTags = computed(() => {
+    const used = new Set(this.all().flatMap((r) => this.tagCatalog.tagsFor(r)));
+    return this.tagCatalog.tags().filter((tag) => used.has(tag));
+  });
 
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
   /** Books that have saved items, for the filter. */
@@ -201,7 +209,8 @@ export class ReviewPage {
     const ids = new Set(this.all().map((r) => r.bookId));
     return (this.bookRecs() ?? []).filter((b) => ids.has(b.id)).sort((a, b) => a.title.localeCompare(b.title));
   });
-  protected readonly rows = computed(() => filterItems(this.all(), { chips: this.chips(), bookIds: this.bookIds() }));
+  protected readonly rows = computed(() => filterItems(this.all(), { chips: this.chips(), bookIds: this.bookIds() })
+    .filter((item) => this.tags().every((tag) => this.tagCatalog.tagsFor(item).includes(tag))));
 
   protected titleOf(id: string): string {
     return this.bookOf(id)?.title ?? '';
@@ -240,49 +249,29 @@ export class ReviewPage {
   }
 
   protected edit(r: ReviewItem): void {
-    this.draft = {};
-    this.editText.set(this.displayText(r.text));
+    this.draftNote = r.note ?? '';
+    this.originalTags = this.tagCatalog.tagsFor(r);
+    this.draftTags.set([...this.originalTags]);
     this.editing.set(r);
   }
 
-  protected async restoreText(): Promise<void> {
-    const item = this.editing();
-    if (!item?.annotationId || this.restoringText()) return;
-    this.restoringText.set(true);
-    try {
-      const annotation = await this.db.annotations.get(item.annotationId);
-      if (!annotation?.text || annotation.bookId !== item.bookId) throw new Error('Missing quote.');
-      const anchor = annotation.text;
-      const session = await openReviewPdf(this.db, this.injector.get(DRIVE_ADAPTER), item.bookId);
-      try {
-        const quote = normalizeSelection(quoteOf(await session.textItems(anchor.page), anchor.start, anchor.end));
-        // An old caret range must still point at the saved passage. Only the known kaf repair may differ.
-        const equivalent = (s: string) => s.replace(/\u0622/g, '\u0643');
-        if (!quote || equivalent(quote) !== equivalent(normalizeSelection(anchor.quote))) throw new Error('Quote moved.');
-        if (this.editing() === item) this.editText.set(quote);
-      } finally {
-        session.destroy();
-      }
-    } catch {
-      if (this.editing() === item) this.toast.show('Could not recover this quote. You can edit the text directly.');
-    } finally {
-      this.restoringText.set(false);
-    }
-  }
-
   protected async saveEdit(): Promise<void> {
-    const r = this.editing();
-    if (!r) return;
-    const d = this.draft;
-    const text = this.editText().trim();
-    const translation = d.translation?.trim();
-    // An emptied text or translation keeps the old value; the item always has both.
-    await this.reviews.update(r.id, {
-      ...(text && text !== r.text ? { text } : {}),
-      ...(translation ? { translation } : {}),
-      ...(d.note !== undefined ? { note: d.note.trim() } : {}),
-    });
-    this.editing.set(null);
+    const item = this.editing();
+    if (!item || this.savingEdit()) return;
+    const tags = this.draftTags();
+    const note = this.draftNote.trim();
+    this.savingEdit.set(true);
+    try {
+      if (tags.length !== this.originalTags.length || tags.some((tag) => !this.originalTags.includes(tag))) {
+        await this.reviews.updateTags(item, tags);
+      }
+      if (note !== (item.note ?? '')) await this.reviews.update(item.id, { note });
+      if (this.editing() === item) this.editing.set(null);
+    } catch {
+      this.toast.show(REVIEW_COPY.sheet.saveFailed);
+    } finally {
+      this.savingEdit.set(false);
+    }
   }
 
   protected async remove(r: ReviewItem): Promise<void> {

@@ -169,14 +169,40 @@ describe('ReviewPage', () => {
       await settle();
       expect(rows()).toHaveLength(3);
     });
-    const edit = Array.from(el().querySelectorAll<HTMLButtonElement>('.act')).find((b) => b.textContent?.trim() === 'Edit')!;
+    const item = (await db.review.toArray()).find((r) => r.text === 'serendipity')!;
+    const card = rows().find((row) => row.querySelector('.text')?.textContent?.trim() === item.text)!;
+    const edit = [...card.querySelectorAll<HTMLButtonElement>('.act')].find((b) => b.textContent?.trim() === 'Edit')!;
     edit.click();
     await settle();
-    const [, tr] = Array.from(el().querySelectorAll<HTMLTextAreaElement>('.field textarea'));
-    tr.value = 'حظ سعيد';
-    tr.dispatchEvent(new Event('input'));
+    const fields = el().querySelectorAll<HTMLTextAreaElement>('.field textarea');
+    expect(fields).toHaveLength(1);
+    const [note] = fields;
+    note.value = 'Remember this';
+    note.dispatchEvent(new Event('input'));
+    const tag = el().querySelector<HTMLInputElement>('iqra-tag-input input')!;
+    tag.value = 'Vocabulary';
+    tag.dispatchEvent(new Event('input'));
+    tag.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     el().querySelector<HTMLButtonElement>('[data-testid="save-edit"]')!.click();
-    await vi.waitFor(async () => expect((await db.review.toArray()).some((r) => r.translation === 'حظ سعيد')).toBe(true));
+    await vi.waitFor(async () => {
+      await settle();
+      expect(await db.review.get(item.id)).toMatchObject({
+        text: item.text, translation: item.translation, note: 'Remember this', tags: ['vocabulary'],
+      });
+      expect(el().querySelector('[data-testid="save-edit"]')).toBeNull();
+    });
+    el().querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
+    await settle();
+    const button = (label: string) => [...el().querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.trim() === label)!;
+    button('Tags').click();
+    await settle();
+    await vi.waitFor(async () => { await settle(); expect(button('vocabulary')).toBeDefined(); });
+    button('vocabulary').click();
+    button('Done').click();
+    await settle();
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain('Remember this');
   });
 
   it('Open in book opens the book at the saved page', async () => {

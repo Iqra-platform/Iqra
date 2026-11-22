@@ -94,6 +94,14 @@ describe('ReviewService', () => {
       await vi.waitFor(() => expect([...ids()]).toEqual(['n1']));
     });
 
+    it('editing the tags on a linked Review card updates the annotation without changing the quote', async () => {
+      await db.annotations.put({ ...hl, tags: ['existing'] });
+      const { item } = (await service.addAnnotation({ ...hl, tags: ['existing'] }))!;
+      await service.updateTags(item, ['new-tag']);
+      expect(await db.annotations.get(hl.id)).toMatchObject({ tags: ['new-tag'], text: anchor });
+      expect(await db.review.get(item.id)).toMatchObject({ text: 'A quoted line' });
+    });
+
     it('rejects an area with no rectangle and keeps a saved word separate from a highlight', async () => {
       expect(await service.addAnnotation({ ...hl, id: 'x', type: 'area', text: undefined })).toBeUndefined();
       await service.addAnnotation({ ...hl, id: 'h2', text: { ...anchor, quote: 'serendipity' } });

@@ -11,7 +11,7 @@ import { TagInputComponent } from './tag-input.component';
 
 const SAVE_DEBOUNCE_MS = 400;
 
-/** Editor for side notes and summaries: body, tags, and (for page-range summaries) the pages. */
+/** Edits annotation body and tags, plus the page range for a summary. */
 @Component({
   selector: 'iqra-text-editor-sheet',
   imports: [SheetComponent, TagInputComponent],
@@ -31,17 +31,19 @@ const SAVE_DEBOUNCE_MS = 400;
             </label>
           </div>
         }
+        @if (a.type !== 'bookmark') {
         <textarea
           #ta
           class="body"
           dir="auto"
           rows="8"
           [placeholder]="copy.notePlaceholder"
-          [attr.aria-label]="a.type === 'summary' ? copy.summary : copy.sideNote"
+          [attr.aria-label]="bodyLabel(a)"
           [value]="body()"
           (input)="onInput(ta.value)"
           (blur)="flush()"
         ></textarea>
+        }
         <iqra-tag-input [tags]="tags()" (tagsChange)="onTags($event)" [suggestions]="tagSuggestions()" />
         <button type="button" class="del" (click)="remove()">{{ copy.delete }}</button>
       }
@@ -80,7 +82,7 @@ export class TextEditorSheet {
   protected readonly title = computed(() => {
     const a = this.annotation();
     if (!a) return '';
-    const base = a.type === 'summary' ? this.copy.summary : this.copy.sideNote;
+    const base = a.type === 'bookmark' ? this.copy.bookmark : this.bodyLabel(a);
     const s = this.scope();
     let label = '';
     if (s?.kind === 'book') label = this.copy.scopeBook;
@@ -89,6 +91,12 @@ export class TextEditorSheet {
     else if (a.page !== undefined) label = this.copy.pageShort(a.page);
     return label ? `${base} · ${label}` : base;
   });
+
+  protected bodyLabel(a: Annotation): string {
+    if (a.type === 'summary') return this.copy.summary;
+    if (a.type === 'side-note') return this.copy.sideNote;
+    return 'Note';
+  }
 
   private readonly service = inject(AnnotationService);
   private readonly toast = inject(ToastService);
