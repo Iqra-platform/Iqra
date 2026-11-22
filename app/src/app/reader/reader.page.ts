@@ -1,3 +1,4 @@
+import { networkReason, operationFailed, operationStarted } from '../analytics/events';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -435,6 +436,7 @@ export class ReaderPage implements OnDestroy {
   }
 
   async load(): Promise<void> {
+    operationStarted('book_open');
     const id = ++this.loadId;
     this.status.set('loading');
     let opened: ReaderSession | undefined;
@@ -495,6 +497,7 @@ export class ReaderPage implements OnDestroy {
       // A session that opened but never became the page's session would leak its worker document.
       if (opened && this.session() !== opened) opened.destroy();
       if (this.destroyed || id !== this.loadId) return;
+      operationFailed('book_open', networkReason(err));
       this.status.set({ error: this.errorMessage(err) });
     }
   }

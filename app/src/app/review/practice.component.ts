@@ -1,3 +1,4 @@
+import { practiceCompleted, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -164,7 +165,15 @@ export class PracticeComponent {
     if (g === 'again') this.extra.update((e) => [...e, k]);
     else this.doneCount.update((n) => n + 1);
     this.pos.update((p) => p + 1);
-    await this.reviews.gradeItem(k.id, g);
+    const finished = !this.card();
+    operationStarted('practice');
+    try {
+      await this.reviews.gradeItem(k.id, g);
+      if (finished) practiceCompleted();
+    } catch (error) {
+      operationFailed('practice', networkReason(error));
+      throw error;
+    }
   }
 
   protected say(text: string, lang: 'en' | 'ar'): void {

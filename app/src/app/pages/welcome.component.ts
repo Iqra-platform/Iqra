@@ -1,7 +1,8 @@
+import { networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { AuthApi } from '../auth/auth.service';
+import { AuthApi, AuthCancelledError } from '../auth/auth.service';
 import { SyncEngine } from '../sync/sync-engine';
 import { SyncScheduler } from '../sync/sync-scheduler';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -207,8 +208,10 @@ export class WelcomePage {
     this.busy.set(true);
     this.failed.set(false);
     try {
+      operationStarted('sign_in');
       await this.auth.signIn();
-    } catch {
+    } catch (error) {
+      if (!(error instanceof AuthCancelledError)) operationFailed('sign_in', networkReason(error));
       // Popup closed or sign-in failed: stay here so the user can try again.
       this.busy.set(false);
       this.failed.set(true);

@@ -1,7 +1,7 @@
 import { ApplicationConfig, Injector, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
-import { FAKE_DRIVE } from '../environments/environment';
+import { environment, FAKE_DRIVE } from '../environments/environment';
 import { AuthApi } from './auth/auth.service';
 import { AUTH_IMPL } from './auth/auth-impl';
 import { FakeAuthService } from './auth/fake-auth.service';
@@ -43,6 +43,9 @@ export const appConfig: ApplicationConfig = {
         exposeE2eHandles({ __iqraSync: sync, __iqraDrive: inject(DRIVE_ADAPTER) as FakeDrive, __iqraAuth: auth });
       }
       auth.preload();
+      if (environment.production && !FAKE_DRIVE) {
+        void import('./analytics/analytics.service').then((m) => injector.get(m.AnalyticsService)).catch(() => undefined);
+      }
       if (auth.state() === 'signed-out') return;
       // Starts the engine and syncs once; the scheduler decides every later moment (visibility, Library, reader, poll).
       scheduler.start();

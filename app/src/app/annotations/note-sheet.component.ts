@@ -1,3 +1,4 @@
+import { featureUsed, networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { normalizeArabicForms } from '../reader/arabic-text';
 import {
   ChangeDetectionStrategy,
@@ -199,6 +200,7 @@ export class NoteSheetComponent {
     const a = this.annotation();
     if (!id || !a) return;
     this.body.set(a.body ?? '');
+    if (!this.isNew()) featureUsed('edit');
     this.savedBody = a.body ?? '';
     this.tags.set([...a.tags]);
     this.color.set(a.color);
@@ -221,6 +223,7 @@ export class NoteSheetComponent {
     const before = this.savedBody;
     this.savedBody = this.body();
     this.edits.record(this.undoStack, this.service, a.id, CHROME_COPY.actions.editText, { body: before }, { body: this.savedBody });
+    operationStarted('edit');
     void this.service.update(a.id, { body: this.body() }).catch((err) => this.failed(err));
   }
 
@@ -230,6 +233,7 @@ export class NoteSheetComponent {
     const a = this.annotation();
     if (!a) return;
     this.edits.record(this.undoStack, this.service, a.id, CHROME_COPY.actions.editTags, { tags: before }, { tags: next });
+    operationStarted('edit');
     void this.service.update(a.id, { tags: next }).catch((err) => this.failed(err));
   }
 
@@ -239,6 +243,7 @@ export class NoteSheetComponent {
     const a = this.annotation();
     if (!a) return;
     if (before !== c) this.edits.record(this.undoStack, this.service, a.id, CHROME_COPY.actions.color, { color: before }, { color: c });
+    operationStarted('edit');
     void this.service.update(a.id, { color: c }).catch((err) => this.failed(err));
   }
 
@@ -278,6 +283,7 @@ export class NoteSheetComponent {
   }
 
   private failed(err: unknown): void {
+    operationFailed('edit', networkReason(err));
     console.warn('Could not save the note', err);
     this.toast.show(this.copy.saveFailed);
   }

@@ -1,3 +1,4 @@
+import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ElementRef } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -230,6 +231,7 @@ export class TranslateSheet {
     const token = ++this.run$;
     const from = this.lang();
     this.phase.set('loading');
+    operationStarted('translate');
     const isWord = from === 'en' && kindFor(text) === 'word' && /^[\p{L}'’-]+$/u.test(text);
     if (isWord) void this.translator.define(text).then((d) => token === this.run$ && this.def.set(d));
     try {
@@ -237,8 +239,11 @@ export class TranslateSheet {
       if (token !== this.run$) return;
       this.translation.set(out);
       this.phase.set('done');
+      featureUsed('translate');
     } catch (e) {
       if (token !== this.run$) return;
+      operationFailed('translate', e instanceof TranslationError && e.kind === 'offline' ? 'offline'
+        : e instanceof TranslationError && e.kind === 'too-long' ? 'unsupported' : 'failed');
       this.phase.set(e instanceof TranslationError && (e.kind === 'offline' || e.kind === 'too-long') ? e.kind : 'failed');
     }
   }

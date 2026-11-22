@@ -1,3 +1,4 @@
+import { featureUsed, networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import type { Annotation, SummaryScope } from '../core/models';
 import { COPY } from '../ui/copy';
@@ -165,6 +166,7 @@ export class TextEditorSheet {
     const a = this.annotation();
     if (!id || !a) return;
     this.body.set(a.body ?? '');
+    if (!this.isNew() && !this.draft()) featureUsed('edit');
     this.savedBody = a.body ?? '';
     this.tags.set([...a.tags]);
     this.scope.set(a.scope);
@@ -217,6 +219,7 @@ export class TextEditorSheet {
   private save(a: Annotation, patch: Partial<Pick<Annotation, 'body' | 'tags' | 'scope'>>, before?: Partial<Pick<Annotation, 'body' | 'tags' | 'scope'>>, label = ''): void {
     if (!this.draft() && this.storedId === null) {
       if (before) this.edits.record(this.undoStack, this.service, a.id, label, before, patch);
+      operationStarted('edit');
       void this.service.update(a.id, patch).catch((err) => this.failed(err));
       return;
     }
@@ -278,6 +281,7 @@ export class TextEditorSheet {
   }
 
   private failed(err: unknown): void {
+    operationFailed('edit', networkReason(err));
     console.warn('Could not save', err);
     this.toast.show(this.copy.saveFailed);
   }

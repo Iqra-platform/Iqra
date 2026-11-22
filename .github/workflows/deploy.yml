@@ -35,12 +35,6 @@ jobs:
       - name: Unit tests
         run: npx ng test --watch=false
 
-      - name: Configure feedback endpoint
-        env:
-          IQRA_FEEDBACK_URL: ${{ vars.IQRA_FEEDBACK_URL }}
-        run: |
-          node -e 'require("node:fs").writeFileSync("public/feedback-config.json", JSON.stringify({endpoint: process.env.IQRA_FEEDBACK_URL || ""}))'
-
       - name: Build
         run: npx ng build --configuration production --base-href /${{ github.event.repository.name }}/
 

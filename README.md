@@ -46,6 +46,6 @@ Run these commands from `app/`. Playwright uses Chromium and fake Google service
 
 See [Contributing](CONTRIBUTING.md) for development and testing, and [Releasing](docs/releasing.md) for versioning and deployment. The [handoff](HANDOFF.md) records the state at the end of Plan 10.
 
-See the [feedback delivery setup](docs/feedback-delivery.md) and the [Analytics and Drive readiness plan](docs/analytics-and-drive-readiness.md).
+See the [Analytics and Drive readiness plan](docs/analytics-and-drive-readiness.md).
 
 [Privacy policy](https://ibrahimdiab1.github.io/Iqra/privacy.html) · [Terms of use](https://ibrahimdiab1.github.io/Iqra/terms.html) · [MIT license](LICENSE)

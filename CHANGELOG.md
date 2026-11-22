@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.6.0
+
+- Simplify About and show Privacy policy and Terms of use inside Iqra.
+- Add opt-in Firebase Analytics for app opens, feature use and failures on web and Android.
+
 ## 1.5.0
 
 - Add About Iqra with version, release notes, policy links, and in-app support forms.

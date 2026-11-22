@@ -14,6 +14,7 @@ export class DriveAuthError extends Error {
   /** The access token the rejected request used (null when there was none or it is unknown). */
   constructor(readonly token: string | null = null) {
     super();
+    this.name = 'DriveAuthError';
   }
 }
 
@@ -27,7 +28,7 @@ export class DriveQuotaError extends Error {
 
 /** A rate limit, a 429 or a 5xx from Drive. Retry later; the token is fine. */
 export class DriveTransientError extends Error {
-  constructor(message = 'Drive is busy, try again later') {
+  constructor(message = 'Drive is busy, try again later', readonly rateLimited = false) {
     super(message);
     this.name = 'DriveTransientError';
   }

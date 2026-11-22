@@ -1,43 +1,44 @@
 # Analytics and Drive readiness
 
-## GA4 setup
+## Firebase Analytics
 
-**Project owner**
+Iqra v1.6 uses the Firebase Web SDK on the web and the native SDK on Android. The toggle is under **Profile / About Iqra / Privacy policy**. Collection starts only after opt-in on that device. Advertising storage and personalization are disabled. The Firebase Web and Android client configurations are public app identifiers. No server credentials belong in the repository.
 
-1. Create or choose a Firebase production project, enable Google Analytics, and link the GA4 property you control. Set its time zone and dashboard access. Keep test events in a separate Firebase project or property.
-2. Register a Web app for GitHub Pages and the PWA. Provide its Firebase web configuration and measurement ID. Register an Android app with package **io.github.ibrahimdiab1.iqra** and provide its matching **google-services.json**. The app needs no service-account key.
-3. Approve the privacy disclosure, opt-in control, reporting access, and retention. Keep advertising features off. For Play distribution, update Data safety.
-4. Register GA4 event-scoped custom dimensions such as **screen_name**, **feature**, **area**, **operation**, **reason**, and **launch_type**. Use built-in platform and version dimensions where available.
+### Check the property
 
-**Implementation**
+1. In **GA4 / Admin / Data streams**, verify the Web stream **G-CYPLV893LL** and the Android app **io.github.ibrahimdiab1.iqra** both belong to the intended property. Set the reporting time zone to **Africa/Cairo** if you want Today to follow Cairo time.
+2. Turn **Enhanced measurement** off in the Web stream. The app logs its own events and supplies a fixed web page location. Leave Google Signals and advertising personalization off. Set **Reporting identity** to **Observed** to use the provided User-ID where available.
+3. In **Admin / Custom definitions**, create event-scoped dimensions for **feature**, **action**, **open_kind**, **operation**, **reason**, and **iqra_version**. Use the built-in Platform dimension for Web and Android.
+4. Exercise events with a test account. Check DebugView for app open, translation, saved review, practice, and an intentional failure. Turn the app's analytics switch off and confirm the explicit events stop. Re-enable on both devices and confirm the same User-ID with a signed-in account. Use a test Firebase property if a separate test rollout is needed.
 
-- Use Firebase's web SDK for the PWA and native Android SDK through a Capacitor bridge. Enable one telemetry path per platform. Keep collection off until opt-in. Disable ad IDs, stop collection on opt-out, and keep test data out of production.
-- Use a defined event and parameter allowlist. Disable automatic web page-view capture and send safe screen names. Test outgoing data for dynamic reader URLs, queries, referrers, emails, Google IDs, titles, selected text, notes, tags and raw error details. Remove any SDK context that leaks those fields.
-- Emit success or terminal failure once per operation. Keep telemetry away from the critical path. Use DebugView to test event names, opt-in and opt-out, signed Android and installed PWA. Analytics starts with the instrumented release.
+[DebugView](https://firebase.google.com/docs/analytics/debugview) | [Reporting identity](https://support.google.com/analytics/answer/10976610) | [Enhanced measurement](https://support.google.com/analytics/answer/9216061)
 
-[Firebase Analytics](https://firebase.google.com/docs/analytics) · [Android collection controls](https://firebase.google.com/docs/analytics/android/configure-data-collection) · [DebugView](https://firebase.google.com/docs/analytics/debugview)
+### Events and reports
 
-| Event | When to record | Extra fields |
-| --- | --- | --- |
-| app_opened | Cold launch or return after at least 30 minutes | launch_type |
-| app_screen_view | Enter a main screen or the reader | screen_name from a fixed list |
-| sign_in_started, sign_in_succeeded | Interactive sign-in starts and completes | None |
-| book_import_started, book_imported | Import begins and the library entry is saved | source from a fixed list |
-| book_open_started, book_opened, reading_session_started | Reader opens and reading begins | access_mode such as downloaded or streamed |
-| feature_used | Listen, apply filters, save annotation, save to Review, or enable reminders | feature, area |
-| translation_requested, translation_succeeded | Translation starts and a result is shown | None |
-| review_started, review_completed | Practice starts and reaches its end | None |
-| sync_started, download_started, feedback_started | Operation starts | None |
-| operation_failed | Sign-in, sync, import, PDF open, download, translation or feedback reaches a terminal failure | operation, reason from a fixed list |
+| Event | Meaning | Parameters |
+| -- | -- | -- |
+| iqra_app_open | First visible session after launch or opt-in, plus return after at least 5 seconds in the background | open_kind |
+| iqra_feature | Listen requested, note opened or created, normal or area highlight saved, Review opened or item saved, practice started, translation shown, editor opened, Stats opened | feature, optional action |
+| iqra_practice_done | Last practice grade saved | None |
+| iqra_attempt | Tracked operation started | operation |
+| iqra_failure | Tracked operation failed | operation, reason |
 
-**Reports**
+All explicit events include **iqra_version**. Failure labels are limited to named categories and exclude exception messages. No book titles, IDs, quotes, translations, notes, tags, raw reader URLs or email addresses are sent.
 
-- **Total and active users.** Use GA4 Total users and Active users for the selected period. Add separate 7- and 30-day active reader reports using **reading_session_started**. Label counts as measured users or app/browser instances. One reader can appear twice across platforms, and opted-out readers are excluded. If needed later, assign an opaque first-party account ID for consented cross-device User-ID. Clear it on sign-out. An exact lifetime account count requires a first-party account registry.
-- **Open frequency.** Track app opens per measured user, sessions per user and weekly returning readers. Define the 30-minute threshold and split Web and Android.
-- **Feature use.** Rank total uses and unique users by feature. Build sign-in → import → first-read and translation request → success → saved-to-Review funnels.
-- **Failures.** Use failures per corresponding attempts, by reason, app version and platform. Avoid counting individual retries. Keep crash reporting separate and sanitize diagnostics.
+Create four **Explore / Free form** tabs with **Event name exactly iqra_app_open**, metric **Total users**, and the following date ranges. Give each tab the matching name.
 
-[GA4 user metrics](https://support.google.com/analytics/answer/12253918) · [GA4 User-ID](https://support.google.com/analytics/answer/9213390) · [Funnel exploration](https://support.google.com/analytics/answer/9327974)
+| Tab | Date range |
+| -- | -- |
+| Opened today | Today in the GA4 property time zone |
+| Opened in 3 days | Today and the preceding two calendar days |
+| Opened in 7 days | Today and the preceding six calendar days |
+| Opened in 30 days | Today and the preceding 29 calendar days |
+
+Each tab counts a measured user once for the entire window. Do not add daily distinct counts to get a weekly count. Keep the GA4 built-in **Active users** metric separate because it uses GA4's engagement criteria. For open frequency use **Event count** for iqra_app_open and divide by the corresponding **Total users**, with a breakdown by open_kind if useful. Use **feature** and **action** for usage, and compare iqra_failure counts to iqra_attempt counts for the same **operation**. Add filters for platform and app version.
+
+Iqra creates a purpose-scoped SHA-256 digest of Google's opaque account subject and uses it as the GA4 User-ID. It excludes the email and does not send the original subject. Web and Android can match after consent on both and after the subject is available. Old installations pick up the subject after their next successful sign-in or account-verified refresh. Opted-out readers and unmeasured visits cannot be counted. Sign-out clears the User-ID. An exact lifetime count of accounts would require a first-party account registry.
+
+[GA4 user metrics](https://support.google.com/analytics/answer/12253918) | [GA4 User-ID](https://support.google.com/analytics/answer/9213390)
 
 ## Drive quota and performance audit
 

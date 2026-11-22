@@ -371,13 +371,13 @@ export class GoogleDrive implements DriveAdapter {
     const res = await this.fetchFn(url, { ...init, headers });
     if (res.status === 401) throw new DriveAuthError(token);
     if (res.status === 403) throw await classifyForbidden(res, token);
-    if (res.status === 429 || res.status >= 500) throw new DriveTransientError(`Drive failed with status ${res.status}`);
+    if (res.status === 429 || res.status >= 500) throw new DriveTransientError(`Drive failed with status ${res.status}`, res.status === 429);
     return res;
   }
 }
 
 const AUTH_REASONS = new Set(['authError', 'invalidCredentials', 'insufficientPermissions']);
-const TRANSIENT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'backendError']);
+const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded']);
 
 /** Reads the Drive error reason of a 403. Only auth reasons, or no reason at all, mean a bad token. */
 async function classifyForbidden(res: Response, token: string): Promise<Error> {
@@ -389,7 +389,8 @@ async function classifyForbidden(res: Response, token: string): Promise<Error> {
     // No readable body: treat as an auth failure.
   }
   if (reasons.includes('storageQuotaExceeded')) return new DriveQuotaError();
-  if (reasons.some((r) => TRANSIENT_REASONS.has(r))) return new DriveTransientError('Drive is busy, try again later');
+  if (reasons.some((r) => RATE_LIMIT_REASONS.has(r))) return new DriveTransientError(undefined, true);
+  if (reasons.includes('backendError')) return new DriveTransientError();
   // Only auth reasons (or a 403 that names none) mean a bad token. Any other reason, such as
   // dailyLimitExceeded or domainPolicy, is not fixed by signing in again.
   const named = reasons.filter((r) => r !== '');

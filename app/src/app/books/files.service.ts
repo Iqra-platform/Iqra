@@ -1,3 +1,4 @@
+import { networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { NavigationStart, Router, type Params } from '@angular/router';
 import { CLOCK } from '../core/clock';
@@ -98,9 +99,11 @@ export class FilesService {
     try {
       // Waits for Wi-Fi when the owner turned off mobile data. A failed load of the check never blocks.
       if (await import('../core/network-gate').then((g) => g.blockedOnMobile(this.toast, false), () => false)) return;
+      operationStarted('download');
       const blob = await this.drive.downloadBlob(b.driveFileId, (fraction) => this.setProgress(b.id, fraction), undefined, b.sizeBytes);
       await this.db.pdfFiles.put({ bookId: b.id, blob, sizeBytes: blob.size, savedAt: this.clock.now() });
-    } catch {
+    } catch (error) {
+      operationFailed('download', networkReason(error));
       this.toast.show(COPY.open.failed);
       return;
     } finally {

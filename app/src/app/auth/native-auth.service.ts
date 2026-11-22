@@ -255,6 +255,12 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
   }
 
   private commit(grant: NativeGrant): void {
+    const stored = this.profileSignal();
+    if (stored && !stored.subject && grant.profile.subject) {
+      const updated = { ...stored, subject: grant.profile.subject };
+      this.profileSignal.set(updated);
+      writeStoredProfile(updated);
+    }
     this.accessToken = grant.token;
     this.expiresAt = this.clock.now() + grant.lifetimeMs - EXPIRY_MARGIN_MS;
     this.stateSignal.set('signed-in');

@@ -1,3 +1,4 @@
+import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TagCatalog } from '../annotations/tag-catalog.service';
@@ -252,6 +253,10 @@ export class ReviewPage {
     return this.matches().filter((item) => chips.length === 0 || chips.includes(chipOf(item)));
   });
 
+  constructor() {
+    featureUsed('review', 'open');
+  }
+
   protected titleOf(id: string): string {
     return this.bookOf(id)?.title ?? '';
   }
@@ -277,6 +282,7 @@ export class ReviewPage {
     const due = this.due();
     const pool = due.length > 0 ? due : this.rows();
     if (pool.length === 0) return;
+    featureUsed('practice');
     this.practice.set([...pool].sort((a, b) => a.srs.due - b.srs.due));
   }
 
@@ -289,6 +295,7 @@ export class ReviewPage {
   }
 
   protected edit(r: ReviewItem): void {
+    featureUsed('edit');
     this.draftNote = r.note ?? '';
     this.draftTranslation = r.translation;
     this.originalTags = this.tagCatalog.tagsFor(r);
@@ -303,6 +310,7 @@ export class ReviewPage {
     const note = this.draftNote.trim();
     const translation = this.draftTranslation.trim();
     this.savingEdit.set(true);
+    operationStarted('edit');
     try {
       if (tags.length !== this.originalTags.length || tags.some((tag) => !this.originalTags.includes(tag))) {
         await this.reviews.updateTags(item, tags);
@@ -313,7 +321,8 @@ export class ReviewPage {
       };
       if (Object.keys(patch).length) await this.reviews.update(item.id, patch);
       if (this.editing() === item) this.editing.set(null);
-    } catch {
+    } catch (error) {
+      operationFailed('edit', networkReason(error));
       this.toast.show(REVIEW_COPY.sheet.saveFailed);
     } finally {
       this.savingEdit.set(false);

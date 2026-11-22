@@ -1,3 +1,4 @@
+import { networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import Dexie from 'dexie';
 import type { Subscription } from 'rxjs';
@@ -148,6 +149,7 @@ export class SyncEngine implements OnDestroy {
     const expired = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
         this.runId += 1;
+        operationFailed('sync', 'timeout');
         this.setError('Sync timed out');
         resolve();
       }, RUN_TIMEOUT_MS);
@@ -184,6 +186,7 @@ export class SyncEngine implements OnDestroy {
       this.statusSignal.set('paused');
       return;
     }
+    operationStarted('sync');
     const id = ++this.runId;
     const current = (): boolean => id === this.runId;
     let authStopped = false;
@@ -201,6 +204,7 @@ export class SyncEngine implements OnDestroy {
       if (!current()) return;
       await this.sweepLocalFiles();
       if (errors.length > 0) {
+        operationFailed('sync');
         this.setError(errors[0]);
         return;
       }
@@ -216,7 +220,10 @@ export class SyncEngine implements OnDestroy {
       this.statusSignal.set('synced');
     } catch (error) {
       authStopped = error instanceof DriveAuthError;
-      if (current()) this.handleFailure(error);
+      if (current()) {
+        operationFailed('sync', authStopped ? 'permission' : networkReason(error));
+        this.handleFailure(error);
+      }
     } finally {
       if (current() && !authStopped) this.runUploads();
     }

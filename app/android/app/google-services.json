@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "579477628500",
+    "project_id": "iqra-5198c",
+    "storage_bucket": "iqra-5198c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:579477628500:android:9307adacd2116742a66fc1",
+        "android_client_info": {
+          "package_name": "io.github.ibrahimdiab1.iqra"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-NsRYCW7MdqVG1LZb2Y6mF1V9fiOSrOQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

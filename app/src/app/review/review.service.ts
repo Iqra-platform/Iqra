@@ -1,3 +1,4 @@
+import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { Injectable, Injector, Signal, computed, inject, runInInjectionContext, signal } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -51,6 +52,10 @@ export class ReviewService {
    * and context but keeps the schedule. Returns the stored item and whether it already existed.
    */
   async add(input: NewReviewItem): Promise<{ item: ReviewItem; existed: boolean }> {
+    return this.saveReview(() => this.addTranslation(input));
+  }
+
+  private async addTranslation(input: NewReviewItem): Promise<{ item: ReviewItem; existed: boolean }> {
     const text = normalizeSelection(input.text);
     const key = text.toLowerCase();
     const same = (await this.db.review.where('bookId').equals(input.bookId).toArray()).find(
@@ -87,6 +92,10 @@ export class ReviewService {
    * changes nothing and reports whether it existed. Areas keep their page rectangle for a PDF preview.
    */
   async addAnnotation(a: Annotation): Promise<{ item: ReviewItem; existed: boolean } | undefined> {
+    return this.saveReview(() => this.addFromAnnotation(a));
+  }
+
+  private async addFromAnnotation(a: Annotation): Promise<{ item: ReviewItem; existed: boolean } | undefined> {
     const area = a.type === 'area' ? a.rect : undefined;
     const textAnchor = a.type === 'highlight' || a.type === 'note' ? a.text : undefined;
     const page = a.page ?? textAnchor?.page;
@@ -113,6 +122,19 @@ export class ReviewService {
       createdAt: now,
     });
     return { item, existed: false };
+  }
+
+  private async saveReview<T extends { existed: boolean } | undefined>(save: () => Promise<T>): Promise<T> {
+    operationStarted('review');
+    try {
+      const result = await save();
+      if (result && !result.existed) featureUsed('review', 'save');
+      else if (!result) operationFailed('review', 'unsupported');
+      return result;
+    } catch (error) {
+      operationFailed('review', networkReason(error));
+      throw error;
+    }
   }
 
   update(id: ID, patch: Partial<Pick<ReviewItem, 'text' | 'translation' | 'note' | 'context' | 'tags'>>): Promise<ReviewItem | undefined> {

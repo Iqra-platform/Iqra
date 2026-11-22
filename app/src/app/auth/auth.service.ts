@@ -9,6 +9,7 @@ export interface Profile {
   name: string;
   email: string;
   picture?: string;
+  subject?: string;
 }
 
 export abstract class AuthApi {
@@ -394,7 +395,14 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   /** False, with a toast, when the token belongs to another account than the stored profile. */
   private async isStoredAccount(token: string, stored: Profile): Promise<boolean> {
     const picked = await this.fetchProfile(token);
-    if (picked.email.toLowerCase() === stored.email.toLowerCase()) return true;
+    if (picked.email.toLowerCase() === stored.email.toLowerCase()) {
+      if (!stored.subject && picked.subject && this.profileSignal() === stored) {
+        const updated = { ...stored, subject: picked.subject };
+        this.profileSignal.set(updated);
+        writeStoredProfile(updated);
+      }
+      return true;
+    }
     this.toast.show(COPY.sync.wrongAccount(picked.email, stored.email));
     return false;
   }
@@ -410,7 +418,7 @@ export class GisAuthService extends AuthApi implements OnDestroy {
       clearTimeout(timer);
     }
     if (!res.ok) throw new Error(`Profile request failed: ${res.status}`);
-    const json = (await res.json()) as { name?: string; email?: string; picture?: string };
-    return { name: json.name ?? '', email: json.email ?? '', picture: json.picture };
+    const json = (await res.json()) as { name?: string; email?: string; picture?: string; sub?: string };
+    return { name: json.name ?? '', email: json.email ?? '', picture: json.picture, ...(typeof json.sub === 'string' ? { subject: json.sub } : {}) };
   }
 }

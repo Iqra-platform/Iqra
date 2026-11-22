@@ -1,4 +1,6 @@
-# Feedback delivery
+# Feedback delivery (paused)
+
+The public app currently hides the forms. These notes are retained for a future release. Re-enabling feedback requires restoring the app forms and workflow wiring from v1.5.0.
 
 About Iqra has two in-app forms. Submitting sends the account email, message, version, platform and language. The Worker delivers plain-text messages to the maintainer with subjects **[Iqra] Bug report** or **[Iqra] Suggestion**. The app confirms submission and preserves the draft if sending fails.
 

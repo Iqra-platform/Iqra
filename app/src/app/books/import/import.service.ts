@@ -1,3 +1,4 @@
+import { networkReason, operationFailed, operationStarted } from '../../analytics/events';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { CLOCK } from '../../core/clock';
 import { DB } from '../../core/db';
@@ -50,6 +51,7 @@ export class ImportService {
     const failures: { name: string; message: string }[] = [];
 
     for (const file of files) {
+      operationStarted('import');
       try {
         const id = await this.importOne(file, settings);
         if (id) added.push(id);
@@ -58,6 +60,7 @@ export class ImportService {
           skipped.push(file.name);
         }
       } catch (err) {
+        operationFailed('import', err instanceof UnreadablePdfError ? 'unsupported' : networkReason(err));
         if (!(err instanceof UnreadablePdfError)) console.error('Import failed', err);
         failures.push({ name: file.name, message: COPY.import.unreadable(file.name) });
         skipped.push(file.name);

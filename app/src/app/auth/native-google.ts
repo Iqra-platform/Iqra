@@ -40,7 +40,7 @@ export const nativeGoogle: NativeGoogle = {
     return {
       token,
       lifetimeMs: lifetimeOf(result.accessToken?.expires),
-      profile: { name: result.profile.name ?? '', email: result.profile.email ?? '', picture: result.profile.imageUrl ?? undefined },
+      profile: { name: result.profile.name ?? '', email: result.profile.email ?? '', picture: result.profile.imageUrl ?? undefined, ...(result.profile.id ? { subject: result.profile.id } : {}) },
     };
   },
   async logout(): Promise<void> {
