@@ -373,7 +373,7 @@ describe('LibraryPage', () => {
   it('shows a card with page progress and its category in the category colour', async () => {
     await seed([{ ...reading, categoryIds: ['cat-2'] }], twoCats);
     await create();
-    await waitFor(() => mainCards().length === 1);
+    await waitFor(() => mainCards()[0]?.querySelector('.cn')?.textContent === 'History');
     const card = mainCards()[0];
     expect(card.textContent).toContain('p. 40/100 · 40%');
     expect(card.querySelector('.cn')!.textContent).toBe('History');

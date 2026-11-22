@@ -67,7 +67,7 @@ describe('StatsPage', () => {
   it('puts the Goals card right after Overview', async () => {
     await create();
     const ids = [...el.querySelectorAll('section.card')].map((s) => s.getAttribute('data-testid'));
-    expect(ids.slice(0, 3)).toEqual(['overview-card', 'goals-card', 'period-card']);
+    expect(ids.slice(0, 3)).toEqual(['goals-card', 'overview-card', 'period-card']);
   });
 
   it('shows the Saturday-based week range by default', async () => {

@@ -63,6 +63,22 @@ describe('ReviewPage', () => {
     expect(el().querySelector('[data-testid="start-practice"]')).toBeNull();
   });
 
+  it('keeps translation context collapsed until requested and shows it in place', async () => {
+    await seed();
+    await create();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(rows()).toHaveLength(3);
+    });
+    const context = el().querySelector<HTMLDetailsElement>('details.context')!;
+    expect(context.open).toBe(false);
+    context.querySelector('summary')!.click();
+    expect(context.open).toBe(true);
+    expect(context.textContent).toContain('A happy serendipity.');
+    context.querySelector('summary')!.click();
+    expect(context.open).toBe(false);
+  });
+
   it('lists saved items and filters with multi-select chips and by book; there is no search box', async () => {
     await seed();
     await create();

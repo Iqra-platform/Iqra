@@ -30,6 +30,7 @@ export const REVIEW_COPY = {
     textLabel: 'Text',
     translationLabel: 'Translation',
     noteLabel: 'Note',
+    context: 'Context',
     page: (n: number) => `p. ${n}`,
     due: 'Due',
     dueIn: (days: number) => (days <= 0 ? 'Due now' : days === 1 ? 'Due tomorrow' : `Due in ${days} days`),

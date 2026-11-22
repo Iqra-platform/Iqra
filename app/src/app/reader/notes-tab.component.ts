@@ -44,11 +44,11 @@ function sortPage(a: Annotation): number {
   selector: 'iqra-notes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <div class="actions">
+  <div class="actions scroll-rail">
     <button type="button" class="act" (click)="addSideNote()">{{ ann.sideNoteOn(page()) }}</button>
     <button type="button" class="act" (click)="addRangeSummary()">{{ ann.pageRangeSummary }}</button>
   </div>
-  <div class="chips" role="group">
+  <div class="chips scroll-rail" role="group" aria-label="Note types">
     @for (f of filters; track f) {
       <button type="button" class="chip" [class.on]="filter() === f" [attr.aria-pressed]="filter() === f" (click)="filterChange.emit(f)">{{ ann.filters[f] }}</button>
     }
@@ -90,9 +90,12 @@ function sortPage(a: Annotation): number {
     .list { list-style: none; margin: 0; padding: 0; }
     .item { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
     .num { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-    .act { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    :host { display: block; min-width: 0; }
+    .actions, .chips { display: flex; overflow-x: auto; padding: 4px; margin-inline: -4px; }
+    .actions > button, .chips > button { flex: none; white-space: nowrap; }
+    .actions { gap: 6px; margin-bottom: 2px; }
+    .act { min-height: 40px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
+    .chips { gap: 6px; margin-bottom: 2px; }
     .chip { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
     .group { margin: 14px 2px 4px; font: 600 12px var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }

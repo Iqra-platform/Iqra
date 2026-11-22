@@ -3,13 +3,13 @@ import type { ID } from '../core/models';
 import type { DriveAdapter } from '../sync/drive-adapter';
 import type { PdfSession } from '../reader/pdf-session';
 
-export async function openReviewPdf(db: IqraDb, drive: DriveAdapter, bookId: ID): Promise<PdfSession> {
+export async function openReviewPdf(db: IqraDb, drive: DriveAdapter, bookId: ID, localOnly = false): Promise<PdfSession> {
   const [file, book, { PdfSession }] = await Promise.all([
     db.pdfFiles.get(bookId),
     db.books.get(bookId),
     import('../reader/pdf-session'),
   ]);
-  if (book?.deleted || (!file && !book?.driveFileId)) throw new Error('Missing PDF.');
+  if (book?.deleted || (!file && (localOnly || !book?.driveFileId))) throw new Error('Missing PDF.');
   const session = await PdfSession.open(file
     ? { kind: 'local', blob: file.blob }
     : { kind: 'drive', ...drive.mediaRequest(book!.driveFileId) });

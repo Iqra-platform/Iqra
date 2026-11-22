@@ -43,6 +43,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
   templateUrl: './app.html',
 })
 export class App {
+  private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly history = inject(NavHistory);
   private readonly files = inject(FilesService);
@@ -53,7 +54,7 @@ export class App {
   protected readonly due = inject(ReviewService).dueCount();
 
   constructor() {
-    const root = inject(DOCUMENT).documentElement;
+    const root = this.doc.documentElement;
     const settings = inject(SettingsService);
     effect(() => { root.dataset['theme'] = settings.settings().appTheme ?? 'system'; });
     // Hover and focus labels for every icon-only button, from one place.
@@ -92,6 +93,12 @@ export class App {
 
   @HostListener('window:iqra-back', ['$event'])
   protected onNativeBack(event: Event): void {
+    const dialog = this.doc.querySelector<HTMLDialogElement>('dialog[open]');
+    if (dialog) {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
     if (this.files.openSheetBook()) {
       event.preventDefault();
       this.files.closeOpenSheet();

@@ -351,6 +351,32 @@ test.describe('reader', () => {
     await expectPage(page, 9);
   });
 
+  test('reader drawer keeps Notes controls in two rails and expands a chapter title on hold', async () => {
+    await openBook(page);
+    await page.setViewportSize({ width: 320, height: 780 });
+    await openPanel(page, 'Contents');
+    const row = page.locator('iqra-toc-tree .row').filter({ hasText: 'Chapter 3' });
+    await expect(row).toHaveAttribute('title', 'Chapter 3');
+    await row.locator('.title').evaluate((node) => node.style.maxInlineSize = '42px');
+    await row.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0 });
+    await expect(row).toHaveClass(/revealed/);
+    await expect(row.locator('.title')).toHaveCSS('white-space', 'normal');
+    await row.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true });
+    await row.dispatchEvent('click', { detail: 1 });
+    await expectPage(page, 1);
+
+    await page.locator('iqra-drawer .tabs').getByRole('tab', { name: 'Notes', exact: true }).click();
+    const notes = page.locator('iqra-notes-tab');
+    for (const selector of ['.actions', '.chips']) {
+      const rail = notes.locator(selector);
+      await expect(rail).toHaveCSS('flex-wrap', 'nowrap');
+      await expect(rail).toHaveCSS('overflow-x', 'auto');
+      await expect(rail).toHaveCSS('scrollbar-width', 'none');
+    }
+    await notes.getByRole('button', { name: 'Areas', exact: true }).click();
+    await expect(notes.getByRole('button', { name: 'Areas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('contents: summary badges say Add summary with no text, and writing one fills the badge', async () => {
     await openBook(page);
     await openPanel(page, 'Contents');

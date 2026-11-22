@@ -22,6 +22,7 @@ export const STATS_COPY = {
   /** What a period is compared with: the one just before the current one, or just before a past one. */
   vsCurrent: { week: 'last week', month: 'last month', year: 'last year' },
   vsPast: { week: 'the week before', month: 'the month before', year: 'the year before' },
+  activityTitle: 'Reading activity',
   period: { label: 'Period', week: 'Week', month: 'Month', year: 'Year' },
   prev: { week: 'Previous week', month: 'Previous month', year: 'Previous year' },
   next: { week: 'Next week', month: 'Next month', year: 'Next year' },

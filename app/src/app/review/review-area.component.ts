@@ -1,27 +1,50 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
+import { FilesService } from '../books/files.service';
 import { DB } from '../core/db';
 import type { ReviewItem } from '../core/models';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { openReviewPdf } from './review-pdf';
+
+// Keep the number of concurrently open PDF workers for Review previews bounded.
+let previewQueue = Promise.resolve();
 
 @Component({
   selector: 'iqra-review-area',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (image(); as src) {
-      <img class="crop" [src]="src" alt="Saved portion of the PDF page" />
+      <button type="button" class="preview" aria-label="Enlarge selected area" (click)="viewer.showModal()">
+        <img class="crop" [src]="src" alt="Saved portion of the PDF page" />
+      </button>
+      <dialog #viewer aria-label="Selected area" (click)="$event.target === viewer && viewer.close()">
+        <div class="viewer">
+          <header>
+            <h3>Selected area</h3>
+            <button type="button" class="action" autofocus (click)="viewer.close()">Close</button>
+          </header>
+          <img [src]="src" alt="Saved portion of the PDF page" />
+        </div>
+      </dialog>
     } @else if (attempted() && !failed()) {
-      <p role="status">Loading selected area?</p>
+      <p role="status">Loading selected area...</p>
     } @else {
-      @if (failed()) { <p role="status">Couldn?t load the selected area. Open the book or try again.</p> }
-      <button type="button" (click)="load()">{{ failed() ? 'Try again' : 'Show selected area' }}</button>
+      @if (failed()) { <p role="status">Could not load the selected area. Open the book or try again.</p> }
+      <button type="button" class="action" (click)="load()">{{ failed() ? 'Try again' : 'Load selected area' }}</button>
     }
   `,
   styles: `
-    :host { display: block; }
-    img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; margin-inline: auto; border-radius: 6px; }
+    :host { display: block; min-width: 0; }
+    img { display: block; max-width: 100%; object-fit: contain; margin-inline: auto; border-radius: 6px; }
+    .crop { max-height: min(240px, 45vh); }
+    .preview { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: var(--surface-2); cursor: zoom-in; }
     p { margin: 0; color: var(--muted); font-size: 13px; }
-    button { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--accent); }
+    .action { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--accent); }
+    dialog { width: min(880px, calc(100vw - 24px)); max-width: none; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgb(0 0 0 / .62); }
+    .viewer { padding: 12px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    h3 { margin: 0; font-size: 16px; }
+    .viewer img { width: 100%; max-height: 74vh; max-height: 74dvh; }
   `,
 })
 export class ReviewAreaComponent {
@@ -30,15 +53,39 @@ export class ReviewAreaComponent {
 
   private readonly db = inject(DB);
   private readonly drive = inject(DRIVE_ADAPTER);
+  private readonly files = inject(FilesService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroy = inject(DestroyRef);
+  private readonly visible = signal(false);
   private readonly request = signal(0);
+  private readonly selection = computed(() => {
+    const { bookId, page, area } = this.item();
+    return { bookId, page, area };
+  }, {
+    equal: (a, b) => a.bookId === b.bookId && a.page === b.page && a.area?.x === b.area?.x &&
+      a.area?.y === b.area?.y && a.area?.w === b.area?.w && a.area?.h === b.area?.h,
+  });
+  private readonly localAvailable = computed(() => this.files.downloaded().has(this.selection().bookId));
   protected readonly image = signal<string | null>(null);
   protected readonly attempted = signal(false);
   protected readonly failed = signal(false);
 
   constructor() {
+    afterNextRender(() => {
+      if (this.auto() || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        this.visible.set(true);
+      }, { rootMargin: '120px 0px' });
+      observer.observe(this.host.nativeElement);
+      this.destroy.onDestroy(() => observer.disconnect());
+    });
+
     effect((cleanup) => {
-      const item = this.item();
-      const show = this.auto() || this.request() > 0;
+      const item = this.selection();
+      const localOnly = !this.auto() && this.request() === 0;
+      const show = !localOnly || (this.visible() && this.localAvailable());
       const controller = new AbortController();
       this.image.set(null);
       this.attempted.set(show);
@@ -50,7 +97,9 @@ export class ReviewAreaComponent {
       });
       if (!show) return;
 
-      void this.preview(item, controller.signal).then((blob) => {
+      const render = previewQueue.then(() => this.preview(item, controller.signal, localOnly));
+      previewQueue = render.then(() => undefined, () => undefined);
+      void render.then((blob) => {
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(blob);
         this.image.set(url);
@@ -64,10 +113,11 @@ export class ReviewAreaComponent {
     this.request.update((n) => n + 1);
   }
 
-  private async preview(item: ReviewItem, signal: AbortSignal): Promise<Blob> {
+  private async preview(item: Pick<ReviewItem, 'bookId' | 'page' | 'area'>, signal: AbortSignal, localOnly: boolean): Promise<Blob> {
+    signal.throwIfAborted();
     const area = item.area;
     if (!area) throw new Error('Missing page area.');
-    const session = await openReviewPdf(this.db, this.drive, item.bookId);
+    const session = await openReviewPdf(this.db, this.drive, item.bookId, localOnly);
     const page = document.createElement('canvas');
     const crop = document.createElement('canvas');
     try {

@@ -73,6 +73,27 @@ const LOAD_TIMEOUT_MS = 8000;
           (bookChange)="bookFilter.set($event)"
         />
 
+        <section class="card" data-testid="goals-card">
+          <h2>{{ l.goalsTitle }}</h2>
+          @if (goalRows().length === 0) {
+            <p class="empty">{{ l.noGoals }}</p>
+          }
+          <ul class="goals">
+            @for (g of goalRows(); track g.goal.id) {
+              <li class="goal">
+                <button type="button" class="goal-open" (click)="editing.set(g.goal); editorOpen.set(true)">
+                  <span class="gl" dir="auto">{{ g.text }}</span>
+                  <span class="gs" dir="auto">{{ g.scope }}</span>
+                </button>
+                <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="g.pct" [attr.aria-label]="g.text + ', ' + g.scope">
+                  <span class="fill" [style.width.%]="g.pct"></span>
+                </span>
+              </li>
+            }
+          </ul>
+          <button type="button" class="add" (click)="editing.set(null); editorOpen.set(true)">{{ goalCopy.add }}</button>
+        </section>
+
         <section class="card" data-testid="overview-card">
         <h2>{{ l.overview.title }}</h2>
         <div class="overview" data-testid="overview">
@@ -100,29 +121,8 @@ const LOAD_TIMEOUT_MS = 8000;
         <p class="note">{{ l.overview.streakNote }}</p>
         </section>
 
-        <section class="card" data-testid="goals-card">
-          <h2>{{ l.goalsTitle }}</h2>
-          @if (goalRows().length === 0) {
-            <p class="empty">{{ l.noGoals }}</p>
-          }
-          <ul class="goals">
-            @for (g of goalRows(); track g.goal.id) {
-              <li class="goal">
-                <button type="button" class="goal-open" (click)="editing.set(g.goal); editorOpen.set(true)">
-                  <span class="gl" dir="auto">{{ g.text }}</span>
-                  <span class="gs" dir="auto">{{ g.scope }}</span>
-                </button>
-                <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="g.pct" [attr.aria-label]="g.text + ', ' + g.scope">
-                  <span class="fill" [style.width.%]="g.pct"></span>
-                </span>
-              </li>
-            }
-          </ul>
-          <button type="button" class="add" (click)="editing.set(null); editorOpen.set(true)">{{ goalCopy.add }}</button>
-        </section>
-
         <section class="card" data-testid="period-card">
-
+        <h2>{{ l.activityTitle }}</h2>
         <div class="seg periods" role="group" [attr.aria-label]="l.period.label">
           @for (p of periods; track p) {
             <button type="button" [attr.data-period]="p" [attr.aria-pressed]="period() === p" (click)="setPeriod(p)">{{ l.period[p] }}</button>
@@ -151,7 +151,7 @@ const LOAD_TIMEOUT_MS = 8000;
           </div>
         </div>
         <div class="period-chart" data-testid="chart-card">
-          <h2>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h2>
+          <h3>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h3>
           @if (periodEmpty()) {
             <p class="empty">{{ emptyText() }}</p>
           } @else {
@@ -218,7 +218,8 @@ const LOAD_TIMEOUT_MS = 8000;
     h1 { margin: 0 0 4px; font-family: var(--book); font-size: 28px; font-weight: 600; }
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
     .card > h2:first-child { margin-top: 0; }
-    h2 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    h2, .period-chart > h3 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .period-chart > h3 { margin-top: 0; }
     .week { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 14px; text-align: center; overflow-wrap: anywhere; }
     .nav { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
     .step { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--fg); cursor: pointer; }

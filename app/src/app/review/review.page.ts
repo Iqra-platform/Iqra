@@ -70,7 +70,10 @@ import { canSpeak, speak } from './translation';
                 }
               </div>
               @if (r.context) {
-                <p class="ctx" dir="auto">{{ r.context }}</p>
+                <details class="context">
+                  <summary>{{ l.context }}</summary>
+                  <p class="ctx" dir="auto">{{ r.context }}</p>
+                </details>
               }
               @if (r.note) {
                 <p class="ctx" dir="auto">{{ r.note }}</p>
@@ -144,6 +147,9 @@ import { canSpeak, speak } from './translation';
     .text { margin: 0; font: 600 17px/1.45 var(--book); overflow-wrap: anywhere; }
     .text:lang(ar), .tr:lang(ar) { font-family: var(--ar); }
     .tr { margin: 0; font: 16px/1.5 var(--book); color: var(--accent); overflow-wrap: anywhere; }
+    .context summary { width: fit-content; padding: 8px 4px; color: var(--accent); font: 600 13px/1.4 var(--ui); cursor: pointer; }
+    .context summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .context .ctx { padding: 0 4px 4px; }
     .ctx { margin: 0; color: var(--muted); font: 13px/1.5 var(--ui); overflow-wrap: anywhere; }
     .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
     .book { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

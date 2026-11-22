@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.3.2
+
+- Keep reader Notes actions and type filters in two scrollable rows, and let readers long-press chapter titles to read them in full.
+- Collapse translation context by default and show downloaded area previews on scroll, with a larger view on tap.
+- Move Goals to the first Stats card and label the reading activity section.
+
 ## 1.3.1
 
 - Hide horizontal scrollbar thumbs while keeping the lists scrollable on PWA and Android.
