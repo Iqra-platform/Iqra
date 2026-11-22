@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.4.1
+
+- Show removable Books and Tags chips beside Filters and add result counts to each type chip.
+- Add Delete with Undo to Notes cards, and use the Notes layout for annotation cards in Review.
+- Allow editing translations in Review and add spacing above the editor actions.
+
 ## 1.4.0
 
 - Share a searchable Books and Tags filter between Notes and Review, and use a searchable tag picker with explicit creation.

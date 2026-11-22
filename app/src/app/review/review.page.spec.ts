@@ -87,8 +87,8 @@ describe('ReviewPage', () => {
       expect(rows()).toHaveLength(3);
     });
     expect(el().querySelector('input[type="search"]')).toBeNull();
-    const chip = (name: string) => Array.from(el().querySelectorAll<HTMLButtonElement>('.chips .chip')).find((b) => b.textContent?.trim() === name)!;
-    expect(Array.from(el().querySelectorAll('.chips .chip')).map((b) => b.textContent?.trim())).toEqual(['All', 'Words', 'Sentences', 'Notes', 'Highlights']);
+    const chip = (name: string) => Array.from(el().querySelectorAll<HTMLButtonElement>('.chips .chip')).find((b) => b.firstChild?.textContent?.trim() === name)!;
+    expect(Array.from(el().querySelectorAll('.chips .chip')).map((b) => b.textContent?.trim())).toEqual(['All 3', 'Words 2', 'Sentences 1', 'Notes 0', 'Highlights 0']);
     chip('Sentences').click();
     await settle();
     expect(rows()).toHaveLength(1);
@@ -130,7 +130,7 @@ describe('ReviewPage', () => {
       await settle();
       expect(rows()).toHaveLength(5);
     });
-    const chip = (name: string) => Array.from(el().querySelectorAll<HTMLButtonElement>('.chips .chip')).find((b) => b.textContent?.trim() === name)!;
+    const chip = (name: string) => Array.from(el().querySelectorAll<HTMLButtonElement>('.chips .chip')).find((b) => b.firstChild?.textContent?.trim() === name)!;
     chip('Notes').click();
     await settle();
     expect(rows()).toHaveLength(1);
@@ -175,8 +175,10 @@ describe('ReviewPage', () => {
     edit.click();
     await settle();
     const fields = el().querySelectorAll<HTMLTextAreaElement>('.field textarea');
-    expect(fields).toHaveLength(1);
-    const [note] = fields;
+    expect(fields).toHaveLength(2);
+    const [translation, note] = fields;
+    translation.value = 'A happy accident';
+    translation.dispatchEvent(new Event('input'));
     note.value = 'Remember this';
     note.dispatchEvent(new Event('input'));
     const tag = el().querySelector<HTMLInputElement>('iqra-tag-input input')!;
@@ -187,7 +189,7 @@ describe('ReviewPage', () => {
     await vi.waitFor(async () => {
       await settle();
       expect(await db.review.get(item.id)).toMatchObject({
-        text: item.text, translation: item.translation, note: 'Remember this', tags: ['vocabulary'],
+        text: item.text, translation: 'A happy accident', note: 'Remember this', tags: ['vocabulary'],
       });
       expect(el().querySelector('[data-testid="save-edit"]')).toBeNull();
     });

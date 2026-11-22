@@ -8,6 +8,7 @@ import type { Annotation, Book } from '../core/models';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { FakeDrive } from '../sync/fake-drive';
 import { COPY } from '../ui/copy';
+import { ToastService } from '../ui/toast.service';
 import { NotesPage } from './notes.page';
 
 function makeBook(id: string, title: string): Book {
@@ -109,7 +110,7 @@ describe('NotesPage', () => {
     ]);
     await create();
     await waitFor(() => rows().length === 2);
-    const chip = (label: string) => [...el.querySelectorAll<HTMLButtonElement>('.chip')].find((c) => c.textContent!.trim() === label)!;
+    const chip = (label: string) => [...el.querySelectorAll<HTMLButtonElement>('.chip')].find((c) => c.firstChild?.textContent?.trim() === label)!;
     chip(COPY.annotations.filters.notes).click();
     await waitFor(() => rows().length === 1);
     chip(COPY.annotations.filters.notes).click();
@@ -167,11 +168,11 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => rows().length === 4);
     const labels = () => [...el.querySelectorAll('[data-testid="type-chips"] .chip')].map((c) => c.textContent!.trim());
-    expect(labels()).toEqual(['All', 'Highlights', 'Notes', 'Summaries', 'Bookmarks']);
+    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0', 'Bookmarks 1']);
     expect(labels()).not.toContain('Areas');
     expect(el.querySelector('[data-testid="type-chips"]')!.classList.contains('one-line')).toBe(true);
     expect(el.querySelector('[data-testid="type-chips"] .chip')!.getAttribute('aria-pressed')).toBe('true');
-    const type = (l: string) => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="type-chips"] .chip')].find((c) => c.textContent!.trim() === l)!;
+    const type = (l: string) => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="type-chips"] .chip')].find((c) => c.firstChild?.textContent?.trim() === l)!;
     type('Highlights').click();
     await waitFor(() => rows().length === 2);
     expect(cards().map((c) => c.dataset['type']).sort()).toEqual(['area', 'highlight']);
@@ -219,10 +220,7 @@ describe('NotesPage', () => {
     await waitFor(() => !el.querySelector('.category-rail'));
     await waitFor(() => rows().length === 2);
     expect(picker.textContent?.trim()).toBe('Filters \u00b7 2');
-    picker.click();
-    await waitFor(() => options().length === 3);
-    options().find((o) => o.textContent?.trim() === 'Darwin Letters')!.click();
-    el.querySelector<HTMLButtonElement>('.done')!.click();
+    el.querySelector<HTMLButtonElement>('[aria-label="Remove book Darwin Letters"]')!.click();
     await waitFor(() => rows().length === 1 && rows()[0].textContent!.includes('two'));
   });
 
@@ -256,6 +254,20 @@ describe('NotesPage', () => {
     await waitFor(() => rows().length === 1);
     cards()[0].querySelector<HTMLButtonElement>('.open')!.click();
     await vi.waitFor(() => expect(nav).toHaveBeenCalledWith(['/read', 'b1'], { queryParams: { page: 3, a: 'h1' } }));
+  });
+
+  it('deletes a Notes card with Undo and keeps Delete out of its editor', async () => {
+    await db.annotations.put(makeAnn({ id: 'n1', bookId: 'b1', type: 'note', page: 2, body: 'A note', text: anchor('quote') }));
+    await create();
+    await waitFor(() => rows().length === 1);
+    cards()[0].querySelector<HTMLButtonElement>('.edit')!.click();
+    await waitFor(() => !!el.querySelector('textarea.body'));
+    expect(el.querySelector('iqra-text-editor-sheet .del')).toBeNull();
+    el.querySelector<HTMLButtonElement>('iqra-text-editor-sheet .close')!.click();
+    cards()[0].querySelector<HTMLButtonElement>('.del')!.click();
+    await waitFor(() => rows().length === 0);
+    TestBed.inject(ToastService).undo();
+    await waitFor(() => rows().length === 1);
   });
 
   it('a summary has Edit (opens the editor in place) and no Open in book', async () => {

@@ -45,7 +45,9 @@ const SAVE_DEBOUNCE_MS = 400;
         ></textarea>
         }
         <iqra-tag-input [tags]="tags()" (tagsChange)="onTags($event)" [suggestions]="tagSuggestions()" />
-        <button type="button" class="del" (click)="remove()">{{ copy.delete }}</button>
+        @if (showDelete()) {
+          <button type="button" class="del" (click)="remove()">{{ copy.delete }}</button>
+        }
       }
     </f-sheet>
   `,
@@ -63,6 +65,7 @@ export class TextEditorSheet {
   readonly annotation = input<Annotation | null>(null);
   /** True when `annotation` is not stored yet: it is created on the first save of non-empty text. */
   readonly draft = input(false);
+  readonly showDelete = input(true);
   /** A side note made just now: closing it still empty removes it. */
   readonly isNew = input(false);
   readonly tagSuggestions = input<string[]>([]);

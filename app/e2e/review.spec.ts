@@ -98,13 +98,15 @@ test.describe('review', () => {
     await page.setViewportSize({ width: 360, height: 780 });
     await card.getByRole('button', { name: 'Edit', exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Edit', exact: true });
-    await expect(edit.locator('textarea')).toHaveCount(1);
+    await expect(edit.locator('textarea')).toHaveCount(2);
+    await edit.getByRole('textbox', { name: 'Translation', exact: true }).fill('Edited translation');
     await edit.getByRole('textbox', { name: 'Note', exact: true }).fill('Reading note. '.repeat(24) + 'Final detail');
     await edit.getByRole('textbox', { name: 'Add tags' }).fill('Vocabulary');
     await edit.getByRole('button', { name: /Create.*vocabulary/i }).click();
     await edit.getByTestId('save-edit').click();
     await expect(edit).toBeHidden();
     await expect(card.locator('.text')).toHaveText(text);
+    await expect(card.locator('.tr')).toHaveText('Edited translation');
     await expect(card).not.toContainText('Final detail');
     await card.getByRole('button', { name: 'Show more' }).click();
     await expect(card).toContainText('Final detail');
@@ -118,6 +120,8 @@ test.describe('review', () => {
     await filters.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('button', { name: /Filters.*1/ })).toBeVisible();
     await expect(card).toHaveCount(1);
+    await page.getByRole('button', { name: 'Remove tag vocabulary' }).click();
+    await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
   });
 
   test('when the providers are down the sheet says so and Save stays off', async () => {
@@ -186,7 +190,7 @@ test.describe('review', () => {
     await expect(page.getByTestId('review-item')).toHaveCount(0);
     await chips.getByRole('button', { name: 'Highlights' }).click();
     await expect(page.getByTestId('review-item')).toHaveCount(1);
-    await chips.getByRole('button', { name: 'All' }).click();
+    await chips.getByRole('button', { name: /^All / }).click();
     await expect(chips.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'false');
 
     await page.getByTestId('start-practice').click();

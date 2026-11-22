@@ -15,7 +15,7 @@ import { BookPickerComponent } from '../books/library/book-picker.component';
 import { ReviewAreaComponent } from './review-area.component';
 import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
-import { REVIEW_CHIPS, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
+import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
 import { canSpeak, speak } from './translation';
 
@@ -47,9 +47,9 @@ import { canSpeak, speak } from './translation';
           }
         </div>
         <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
-          <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }}</button>
+          <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
           @for (k of kinds; track k) {
-            <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }}</button>
+            <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }} <span class="count">{{ counts()[k] }}</span></button>
           }
         </div>
         <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
@@ -59,7 +59,14 @@ import { canSpeak, speak } from './translation';
         }
         <ul class="list">
           @for (r of rows(); track r.id) {
-            <li class="card" iqraExpandableCard data-testid="review-item">
+            <li class="card" [class.annotation]="whole(r)" iqraExpandableCard data-testid="review-item">
+              @if (whole(r)) {
+                <div class="meta">
+                  <span class="ico" aria-hidden="true" [innerHTML]="r.area ? itemIcons.area : itemIcons[r.kind === 'note' ? 'note' : 'highlight']"></span>
+                  <span class="book" dir="auto">{{ titleOf(r.bookId) }}</span>
+                  <span class="due" [class.now]="dueIn(r) === 0">{{ l.dueIn(dueIn(r)) }}</span>
+                </div>
+              }
               <div class="main">
                 @if (r.area) {
                   <iqra-review-area [item]="r" />
@@ -86,11 +93,13 @@ import { canSpeak, speak } from './translation';
                   }
                 </div>
               }
+              @if (!whole(r)) {
               <div class="meta">
                 <span class="book" dir="auto">{{ titleOf(r.bookId) }}</span>
                 <span class="num">{{ l.page(r.page) }}</span>
                 <span class="due" [class.now]="dueIn(r) === 0">{{ l.dueIn(dueIn(r)) }}</span>
               </div>
+              }
               <div class="actions">
                 @if (speech && r.text) {
                   <button type="button" class="act" [attr.aria-label]="'Listen: ' + r.text" (click)="say(r)" [innerHTML]="speakerIcon"></button>
@@ -100,6 +109,7 @@ import { canSpeak, speak } from './translation';
                   <button type="button" class="act" (click)="open(b, r)">{{ l.openInBook }}</button>
                 }
                 <button type="button" class="act del" (click)="remove(r)">{{ l.delete }}</button>
+                @if (whole(r)) { <span class="num page-num">{{ l.page(r.page) }}</span> }
               </div>
             </li>
           }
@@ -107,6 +117,9 @@ import { canSpeak, speak } from './translation';
       }
       <f-sheet [open]="editing() !== null" [title]="l.edit" (closed)="editing.set(null)">
         @if (editing(); as r) {
+          @if (!whole(r)) {
+            <label class="field">Translation<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>
+          }
           <label class="field">{{ l.noteLabel }}<textarea #n dir="auto" rows="4" [value]="r.note ?? ''" (input)="draftNote = n.value"></textarea></label>
           <iqra-tag-input [(tags)]="draftTags" [suggestions]="tagCatalog.tags()" />
           <div class="sheet-actions">
@@ -135,12 +148,21 @@ import { canSpeak, speak } from './translation';
       .chip { flex: none; white-space: nowrap; }
     }
     .chip { min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
+    .count { opacity: .78; font-variant-numeric: tabular-nums; margin-inline-start: 3px; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
     .field { display: grid; gap: 4px; margin-bottom: 10px; color: var(--muted); font: 13px var(--ui); }
     .field textarea { padding: 8px 12px; resize: vertical; }
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
     .card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+    .annotation { gap: 8px; }
+    .annotation .meta, .annotation .page-num { font-size: 13px; }
+    .annotation .book { color: var(--fg); font-weight: 600; }
+    .annotation .ico { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; }
+    .annotation .text { font: 15px/1.5 var(--ui); border-inline-start: 2px solid var(--line); padding-inline-start: 9px; }
+    .annotation .note .ctx { color: var(--fg); font: 15px/1.5 var(--ui); }
+    .annotation .note > span { display: block; margin-bottom: 4px; }
+    .page-num { margin-inline-start: auto; color: var(--muted); }
     .main { display: grid; gap: 2px; }
     .text { margin: 0; font: 600 17px/1.45 var(--book); overflow-wrap: anywhere; }
     .text.ar, .tr.ar { font-family: var(--ar); }
@@ -159,7 +181,7 @@ import { canSpeak, speak } from './translation';
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
     .act { min-height: 40px; min-width: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; display: inline-grid; place-items: center; }
     .act.del { color: var(--muted); }
-    .sheet-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+    .sheet-actions { margin-top: 14px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
     .sheet-actions .go { min-height: 44px; }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
@@ -172,7 +194,13 @@ export class ReviewPage {
   protected readonly kinds = REVIEW_CHIPS;
   protected readonly displayText = normalizeSelection;
   protected readonly speech = canSpeak();
-  protected readonly speakerIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('speaker', 20));
+  private readonly sanitizer = inject(DomSanitizer);
+  protected readonly speakerIcon = this.sanitizer.bypassSecurityTrustHtml(icon('speaker', 20));
+  protected readonly itemIcons = {
+    area: this.sanitizer.bypassSecurityTrustHtml(icon('areaSelect', 18)),
+    note: this.sanitizer.bypassSecurityTrustHtml(icon('note', 18)),
+    highlight: this.sanitizer.bypassSecurityTrustHtml(icon('highlighter', 18)),
+  };
 
   private readonly reviews = inject(ReviewService);
   private readonly toast = inject(ToastService);
@@ -196,6 +224,7 @@ export class ReviewPage {
   protected readonly draftTags = signal<string[]>([]);
   protected readonly savingEdit = signal(false);
   protected draftNote = '';
+  protected draftTranslation = '';
   private originalTags: readonly string[] = [];
   protected readonly filtered = computed(() => !!(this.bookIds().length || this.chips().length || this.tags().length));
   protected readonly filterTags = computed(() => {
@@ -209,8 +238,19 @@ export class ReviewPage {
     const ids = new Set(this.all().map((r) => r.bookId));
     return (this.bookRecs() ?? []).filter((b) => ids.has(b.id)).sort((a, b) => a.title.localeCompare(b.title));
   });
-  protected readonly rows = computed(() => filterItems(this.all(), { chips: this.chips(), bookIds: this.bookIds() })
+  private readonly matches = computed(() => filterItems(this.all(), { chips: [], bookIds: this.bookIds() })
     .filter((item) => this.tags().every((tag) => this.tagCatalog.tagsFor(item).includes(tag))));
+
+  protected readonly counts = computed(() => {
+    const counts: Record<ReviewChip | 'all', number> = { all: this.matches().length, word: 0, sentence: 0, note: 0, highlight: 0 };
+    for (const item of this.matches()) counts[chipOf(item)]++;
+    return counts;
+  });
+
+  protected readonly rows = computed(() => {
+    const chips = this.chips();
+    return this.matches().filter((item) => chips.length === 0 || chips.includes(chipOf(item)));
+  });
 
   protected titleOf(id: string): string {
     return this.bookOf(id)?.title ?? '';
@@ -250,6 +290,7 @@ export class ReviewPage {
 
   protected edit(r: ReviewItem): void {
     this.draftNote = r.note ?? '';
+    this.draftTranslation = r.translation;
     this.originalTags = this.tagCatalog.tagsFor(r);
     this.draftTags.set([...this.originalTags]);
     this.editing.set(r);
@@ -260,12 +301,17 @@ export class ReviewPage {
     if (!item || this.savingEdit()) return;
     const tags = this.draftTags();
     const note = this.draftNote.trim();
+    const translation = this.draftTranslation.trim();
     this.savingEdit.set(true);
     try {
       if (tags.length !== this.originalTags.length || tags.some((tag) => !this.originalTags.includes(tag))) {
         await this.reviews.updateTags(item, tags);
       }
-      if (note !== (item.note ?? '')) await this.reviews.update(item.id, { note });
+      const patch = {
+        ...(note !== (item.note ?? '') ? { note } : {}),
+        ...(!this.whole(item) && translation && translation !== item.translation ? { translation } : {}),
+      };
+      if (Object.keys(patch).length) await this.reviews.update(item.id, patch);
       if (this.editing() === item) this.editing.set(null);
     } catch {
       this.toast.show(REVIEW_COPY.sheet.saveFailed);

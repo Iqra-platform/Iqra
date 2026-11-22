@@ -17,20 +17,14 @@ import type { Annotation, Book } from '../core/models';
 import { Repo } from '../core/repo';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
+import { ToastService } from '../ui/toast.service';
 import { NOTES_COPY } from './notes-copy';
 import { relativeTime } from './relative-time';
 
 type Filter = Exclude<keyof typeof NOTES_COPY.filters, 'all'>;
 const FILTERS: Filter[] = ['highlights', 'notes', 'summaries', 'bookmarks'];
-/** Area highlights are listed as highlights; their card keeps the area icon. */
-const FILTER_TYPES: Record<Filter, readonly Annotation['type'][]> = {
-  highlights: ['highlight', 'area'],
-  notes: ['note', 'side-note'],
-  summaries: ['summary'],
-  bookmarks: ['bookmark'],
-};
-/** `?type=` values the book's Stats tab links with, mapped to the chip they turn on. */
-const TYPE_PRESETS: Partial<Record<Annotation['type'], Filter>> = {
+/** Areas count as highlights, and side notes count as notes. */
+const TYPE_PRESETS: Record<Annotation['type'], Filter> = {
   highlight: 'highlights', area: 'highlights', note: 'notes', 'side-note': 'notes', summary: 'summaries', bookmark: 'bookmarks',
 };
 const ROW_ICONS: Record<Annotation['type'], IconName> = {
@@ -63,9 +57,9 @@ interface Row {
           <input type="search" dir="auto" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
         </label>
         <div class="chips one-line" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">
-          <button type="button" class="chip" [class.on]="types().length === 0" [attr.aria-pressed]="types().length === 0" (click)="types.set([])">{{ nc.filters.all }}</button>
+          <button type="button" class="chip" [class.on]="types().length === 0" [attr.aria-pressed]="types().length === 0" (click)="types.set([])">{{ nc.filters.all }} <span class="count">{{ counts().all }}</span></button>
           @for (f of filters; track f) {
-            <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }}</button>
+            <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }} <span class="count">{{ counts()[f] }}</span></button>
           }
         </div>
         <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
@@ -100,6 +94,7 @@ interface Row {
                 @if (r.a.type !== 'summary') {
                   <button type="button" class="act open" (click)="open(r.book, r.a)">{{ nc.openInBook }}</button>
                 }
+                <button type="button" class="act del" (click)="remove(r.a)">{{ copy.delete }}</button>
                 @if (r.where) {
                   <span class="num" dir="auto">{{ r.where }}</span>
                 }
@@ -110,6 +105,7 @@ interface Row {
       }
       <iqra-text-editor-sheet
         [annotation]="textTarget()"
+        [showDelete]="false"
         [pageCount]="textBook()?.pageCount ?? 1"
         [tagSuggestions]="allTags()"
         (closed)="textTarget.set(null)"
@@ -140,6 +136,8 @@ interface Row {
     .note-label { font-size: 12px; font-weight: 600; color: var(--muted); }
     .tags { display: flex; flex-wrap: wrap; gap: 4px; }
     .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
+    .count { opacity: .78; font-variant-numeric: tabular-nums; }
+    .act.del { color: var(--muted); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .act { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
     .num { margin-inline-start: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -152,6 +150,7 @@ export class NotesPage {
   protected readonly title = COPY.placeholder.notesTitle;
   protected readonly filters = FILTERS;
 
+  private readonly toast = inject(ToastService);
   private readonly service = inject(AnnotationService);
   private readonly files = inject(FilesService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -192,20 +191,32 @@ export class NotesPage {
   /** Annotations of live books that can be listed: the page shows the empty state when there are none. */
   protected readonly total = computed(() => searchNotes(this.anns() ?? [], this.bookRecs() ?? [], { query: '', types: [], tags: [], includeBookmarks: true }).length);
 
-  /** Cards for every match, newest first. */
-  protected readonly rows = computed<Row[]>(() => {
+  private readonly matches = computed(() => {
     const picked = this.bookIds();
     const books = (this.bookRecs() ?? []).filter((b) => picked.length === 0 || picked.includes(b.id));
-    const now = this.clock.now();
-    const out: Row[] = [];
-    for (const g of searchNotes(this.anns() ?? [], books, {
+    return searchNotes(this.anns() ?? [], books, {
       query: this.query(),
-      types: this.types().flatMap((t) => FILTER_TYPES[t]),
+      types: [],
       tags: this.tags(),
       includeBookmarks: true,
-    })) {
-      for (const a of g.items) out.push(this.toRow(a, g.book, now));
+    }).flatMap((g) => g.items.map((a) => ({ a, book: g.book })));
+  });
+
+  protected readonly counts = computed(() => {
+    const counts: Record<Filter | 'all', number> = { all: this.matches().length, highlights: 0, notes: 0, summaries: 0, bookmarks: 0 };
+    for (const { a } of this.matches()) {
+      const type = TYPE_PRESETS[a.type];
+      counts[type]++;
     }
+    return counts;
+  });
+
+  /** Cards for every match, newest first. */
+  protected readonly rows = computed<Row[]>(() => {
+    const types = this.types();
+    const now = this.clock.now();
+    const out = this.matches().filter(({ a }) => types.length === 0 || types.includes(TYPE_PRESETS[a.type]))
+      .map(({ a, book }) => this.toRow(a, book, now));
     return out.sort((x, y) => y.a.createdAt - x.a.createdAt);
   });
 
@@ -220,6 +231,17 @@ export class NotesPage {
   /** Opens the book at the annotation's page; it flashes there. */
   protected open(book: Book, a: Annotation): void {
     this.files.openBook(book, { page: a.page ?? 1, a: a.id });
+  }
+
+  protected async remove(a: Annotation): Promise<void> {
+    try {
+      const removed = await this.service.remove(a.id);
+      if (removed) this.toast.show(this.copy.deleted, {
+        undo: () => void this.service.restore(removed).catch(() => this.toast.show(this.copy.saveFailed)),
+      });
+    } catch {
+      this.toast.show(this.copy.saveFailed);
+    }
   }
 
   private toRow(a: Annotation, book: Book, now: number): Row {

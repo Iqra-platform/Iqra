@@ -15,11 +15,16 @@ import { STATS_COPY } from '../../stats/stats-copy';
         <span dir="auto" class="nm">{{ label() }}</span>
       </button>
       <ng-content select="[book-pick-filters]" />
-      @if (!combined() && multiple() && selectedBooks().length > 0) {
-        <div class="book-chips scroll-rail" data-testid="book-chips" role="group" aria-label="Selected books">
-          @for (b of selectedBooks(); track b.id) {
-            <button type="button" class="chip selected" [attr.aria-label]="'Remove ' + b.title" (click)="choose(b.id)">
-              <span class="nm" dir="auto">{{ b.title }}</span><span aria-hidden="true">&times;</span>
+      @if (multiple() && (bookIds().length || tagIds().length)) {
+        <div class="book-chips scroll-rail" data-testid="book-chips" role="group" [attr.aria-label]="combined() ? 'Selected filters' : 'Selected books'">
+          @for (id of bookIds(); track id) {
+            <button type="button" class="chip selected" [attr.aria-label]="(combined() ? 'Remove book ' : 'Remove ') + bookTitle(id)" (click)="removeBook(id)">
+              <span class="nm" dir="auto">{{ bookTitle(id) }}</span><span aria-hidden="true">&times;</span>
+            </button>
+          }
+          @for (tag of tagIds(); track tag) {
+            <button type="button" class="chip selected" [attr.aria-label]="'Remove tag ' + tag" (click)="removeTag(tag)">
+              <span class="nm" dir="auto">{{ tag }}</span><span aria-hidden="true">&times;</span>
             </button>
           }
         </div>
@@ -163,7 +168,7 @@ export class BookPickerComponent {
   protected readonly uncategorized = UNCATEGORIZED;
   protected readonly hue = categoryHue;
   private readonly categorySet = computed(() => new Set(this.categories()?.map((c) => c.id)));
-  protected readonly selectedBooks = computed(() => this.books().filter((b) => this.bookIds().includes(b.id)));
+  private readonly titles = computed(() => new Map(this.books().map((book) => [book.id, book.title])));
   protected readonly hasUncategorized = computed(() => {
     const live = this.categorySet();
     return this.books().some((b) => !b.categoryIds.some((id) => live.has(id)));
@@ -236,6 +241,18 @@ export class BookPickerComponent {
       this.tagIds.set(this.pendingTags());
     }
     this.pickerOpen.set(false);
+  }
+
+  protected bookTitle(id: ID): string {
+    return this.titles().get(id) ?? 'Unavailable book';
+  }
+
+  protected removeBook(id: ID): void {
+    this.bookIds.update((ids) => ids.filter((bookId) => bookId !== id));
+  }
+
+  protected removeTag(tag: string): void {
+    this.tagIds.update((tags) => tags.filter((value) => value !== tag));
   }
 
   protected choose(id: ID | null): void {
