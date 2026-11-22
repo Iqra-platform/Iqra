@@ -377,7 +377,7 @@ export class GoogleDrive implements DriveAdapter {
 }
 
 const AUTH_REASONS = new Set(['authError', 'invalidCredentials', 'insufficientPermissions']);
-const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded']);
+const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
 
 /** Reads the Drive error reason of a 403. Only auth reasons, or no reason at all, mean a bad token. */
 async function classifyForbidden(res: Response, token: string): Promise<Error> {
@@ -395,7 +395,7 @@ async function classifyForbidden(res: Response, token: string): Promise<Error> {
   // dailyLimitExceeded or domainPolicy, is not fixed by signing in again.
   const named = reasons.filter((r) => r !== '');
   if (named.length === 0 || named.some((r) => AUTH_REASONS.has(r))) return new DriveAuthError(token);
-  return new DriveTransientError(`Drive refused the request (${named.join(', ')})`);
+  return new DriveTransientError(`Drive refused the request (${named.join(', ')})`, named.includes('dailyLimitExceeded'));
 }
 
 async function ensureOk(res: Response, what: string): Promise<void> {

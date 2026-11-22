@@ -25,20 +25,22 @@ Iqra v1.6 uses the Firebase Web SDK on the web and the native SDK on Android. Th
 
 All explicit events include **iqra_version**. Failure labels are limited to named categories and exclude exception messages. No book titles, IDs, quotes, translations, notes, tags, raw reader URLs or email addresses are sent.
 
-Create four **Explore / Free form** tabs with **Event name exactly iqra_app_open**, metric **Total users**, and the following date ranges. Give each tab the matching name.
+Use **Explore / Free form** with the filter **Event name exactly iqra_app_open** and the metric **Total users**. Change the date range at the exploration level for each of these windows. Custom date ranges stay fixed, so refresh them when revisiting the exploration.
 
-| Tab | Date range |
+| Metric | Date range |
 | -- | -- |
 | Opened today | Today in the GA4 property time zone |
 | Opened in 3 days | Today and the preceding two calendar days |
 | Opened in 7 days | Today and the preceding six calendar days |
 | Opened in 30 days | Today and the preceding 29 calendar days |
 
-Each tab counts a measured user once for the entire window. Do not add daily distinct counts to get a weekly count. Keep the GA4 built-in **Active users** metric separate because it uses GA4's engagement criteria. For open frequency use **Event count** for iqra_app_open and divide by the corresponding **Total users**, with a breakdown by open_kind if useful. Use **feature** and **action** for usage, and compare iqra_failure counts to iqra_attempt counts for the same **operation**. Add filters for platform and app version.
+Each range counts a measured user once for the entire window. Do not add daily distinct counts to get a weekly count. Keep the GA4 built-in **Active users** metric separate because it uses GA4's engagement criteria. For open frequency use **Event count** for iqra_app_open and divide by the corresponding **Total users**, with a breakdown by open_kind if useful. Use **feature** and **action** for usage, and compare iqra_failure counts to iqra_attempt counts for the same **operation**. Add filters for platform and app version.
+
+For a dashboard that advances automatically, use the GA4 Data API with `today`, `2daysAgo`, `6daysAgo`, and `29daysAgo` as start dates, and `today` as the end date for each range. Query `totalUsers` with an `eventName` filter for `iqra_app_open` and keep the query in an authenticated reporting tool or backend.
 
 Iqra creates a purpose-scoped SHA-256 digest of Google's opaque account subject and uses it as the GA4 User-ID. It excludes the email and does not send the original subject. Web and Android can match after consent on both and after the subject is available. Old installations pick up the subject after their next successful sign-in or account-verified refresh. Opted-out readers and unmeasured visits cannot be counted. Sign-out clears the User-ID. An exact lifetime count of accounts would require a first-party account registry.
 
-[GA4 user metrics](https://support.google.com/analytics/answer/12253918) | [GA4 User-ID](https://support.google.com/analytics/answer/9213390)
+[GA4 user metrics](https://support.google.com/analytics/answer/12253918) | [GA4 User-ID](https://support.google.com/analytics/answer/9213390) | [Explorations](https://support.google.com/analytics/answer/7579450) | [Data API date ranges](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/DateRange)
 
 ## Drive quota and performance audit
 
