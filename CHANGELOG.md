@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.5.0
+
+- Add About Iqra with version, release notes, policy links, and in-app support forms.
+- Check for updates in the background and show a dismissible update notice outside the reader.
+- Add the feedback delivery setup and document the Analytics rollout and Drive quota audit.
+
 ## 1.4.1
 
 - Show removable Books and Tags chips beside Filters and add result counts to each type chip.

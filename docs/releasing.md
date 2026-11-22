@@ -7,4 +7,6 @@ Use semantic versions in the form `MAJOR.MINOR.PATCH`. Increment the patch for f
 3. Merge to `main` and confirm the Pages deployment and Android build. Follow the [acceptance checklist](deploy-and-test.md) for the affected features.
 4. Tag the verified commit as `v<version>` and push that tag. Use the changelog entries as release notes. The Android workflow maintains the separate rolling `android-latest` release.
 
-The Android workflow publishes `iqra.apk` when signing secrets are configured and `iqra-debug.apk` otherwise. Updates must use the same signing key. Keep backups of the signing key and credentials outside the repository.
+The Android workflow publishes the signed **iqra.apk** to **android-latest**. If signing is unavailable, a debug APK is kept as a workflow artifact and the last signed release stays published. The native app checks the version at the **android-latest** tag on startup and when it returns to the foreground, at most once every six hours per installation. Updates must use the same signing key and a higher Android version code. Keep backups of the signing key and credentials outside the repository.
+
+On the web, the service worker prepares an update in the background. The reader can select **Update now** outside a book or defer it and return to **Profile / About Iqra** later.

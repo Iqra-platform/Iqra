@@ -234,3 +234,32 @@ test('Filter and Sort are borderless and the greeting stat line rotates', async 
     await context.close();
   }
 });
+
+test('About lets a reader submit feedback, and keeps the draft on failure', async ({ page }) => {
+  await page.route('**/feedback-config.json', (route) =>
+    route.fulfill({ json: { endpoint: 'https://support.example.test/feedback' } }));
+  let submissions = 0;
+  await page.route('https://support.example.test/feedback', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    const data = route.request().postDataJSON();
+    expect(data).toEqual({
+      kind: 'bug', message: 'Opening a book takes longer on mobile.',
+      email: expect.stringContaining('@'), version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      platform: 'Web', language: expect.any(String),
+    });
+    submissions++;
+    await route.fulfill({ status: submissions === 1 ? 503 : 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'About Iqra' })).toBeVisible();
+  await page.getByRole('button', { name: 'Report a problem', exact: true }).click();
+  const report = page.getByRole('dialog', { name: 'Report a problem' });
+  const message = report.getByRole('textbox', { name: 'What happened?' });
+  await message.fill('Opening a book takes longer on mobile.');
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(report.getByText('Could not send feedback. Please try again.')).toBeVisible();
+  await expect(message).toHaveValue('Opening a book takes longer on mobile.');
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByText('Report sent. Thank you.')).toBeVisible();
+  await expect(report).toBeHidden();
+});

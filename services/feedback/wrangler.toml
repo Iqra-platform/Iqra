@@ -1,0 +1,12 @@
+name = "iqra-feedback"
+main = "worker.mjs"
+compatibility_date = "2026-11-22"
+
+[[send_email]]
+name = "FEEDBACK_EMAIL"
+destination_address = "ibrahim.diab@gmail.com"
+
+[[ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "1001"
+simple = { limit = 4, period = 60 }

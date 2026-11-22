@@ -18,6 +18,7 @@ const SECTIONS: readonly SectionDef[] = [
   { id: 'storage', title: SETTINGS_COPY.sections.storage, load: () => import('../settings/storage.section').then((m) => m.StorageSection) },
   { id: 'reminders', title: SETTINGS_COPY.sections.reminders, load: () => import('../settings/reminders.section').then((m) => m.RemindersSection) },
   { id: 'data', title: SETTINGS_COPY.sections.data, load: () => import('../settings/data.section').then((m) => m.DataSection) },
+  { id: 'about', title: 'About Iqra', load: () => import('../settings/about.section').then((m) => m.AboutSection) },
 ];
 
 /** Loads a section's code on demand and renders it in place. */

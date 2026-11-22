@@ -10,6 +10,8 @@ import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
 import { loadNotesPage, loadReviewPage } from './app.routes';
+import { ANDROID_RELEASE } from './core/app-version';
+import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
 import { COPY } from './ui/copy';
 import { icon, IconName } from './ui/icons';
@@ -51,6 +53,8 @@ export class App {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly tabIcons = new Map<IconName, SafeHtml>();
   /** Items due now, shown as a badge on the Review tab. */
+  protected readonly updates = inject(UpdateNotice);
+  protected readonly androidRelease = ANDROID_RELEASE;
   protected readonly due = inject(ReviewService).dueCount();
 
   constructor() {

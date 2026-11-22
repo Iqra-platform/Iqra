@@ -1,5 +1,19 @@
 <iqra-reconnect-banner />
 
+@if (showTabs() && updates.show()) {
+  @if (updates.update(); as update) {
+    <aside class="update-banner" aria-label="App update">
+      <p role="status">{{ update.kind === 'android' ? 'Iqra ' + update.version + ' is available' : 'An Iqra update is ready' }}</p>
+      <button type="button" class="update-later" (click)="updates.later()">Later</button>
+      @if (update.kind === 'web') {
+        <button type="button" class="update-action" (click)="update.install()">Update now</button>
+      } @else {
+        <a class="update-action" [href]="androidRelease">Get update</a>
+      }
+    </aside>
+  }
+}
+
 <div class="view">
   <router-outlet />
 </div>

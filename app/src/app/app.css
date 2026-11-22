@@ -58,3 +58,9 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+.update-banner { display: flex; flex-wrap: wrap; flex: none; gap: 4px 8px; align-items: center; padding: 4px var(--gutter); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.update-banner p { flex: 1 1 130px; margin: 4px 0; font-weight: 600; }
+.update-banner button, .update-action { display: inline-grid; min-height: 44px; padding: 0 10px; place-items: center; border: 0; border-radius: var(--radius-control); font: 600 13px var(--ui); text-decoration: none; }
+.update-later { background: none; color: var(--fg); }
+.update-banner .update-action { background: var(--accent); color: var(--accent-fg); }

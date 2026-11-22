@@ -1,3 +1,4 @@
+import { UpdateNotice } from './update-notice';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
@@ -142,25 +143,56 @@ describe('AppUpdateService', () => {
     expect(sw.checkForUpdate).toHaveBeenCalledTimes(2);
   });
 
-  it('reloads into a ready version when the Library is open', async () => {
+  it('offers a ready version and reloads only when the user chooses Update now', async () => {
     setup();
     await router.navigateByUrl('/library');
     versions.next({ type: 'VERSION_READY' });
+    const notice = TestBed.inject(UpdateNotice);
+    const update = notice.update();
+    expect(notice.show()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
     expect(sw.activateUpdate).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    notice.later();
+    versions.next({ type: 'VERSION_READY' });
+    expect(notice.show()).toBe(false);
+    if (update?.kind === 'web') update.install();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while a book is open and restarts when the reader is left', async () => {
+  it('keeps the reader open even if an update is ready', async () => {
     setup();
     await router.navigateByUrl('/read/b1');
     versions.next({ type: 'VERSION_READY' });
-    expect(sw.activateUpdate).not.toHaveBeenCalled();
-    await Promise.resolve();
+    const update = TestBed.inject(UpdateNotice).update();
+    if (update?.kind === 'web') update.install();
     expect(reload).not.toHaveBeenCalled();
     show(true);
-    expect(reload).not.toHaveBeenCalled();
     await router.navigateByUrl('/library');
+    expect(reload).not.toHaveBeenCalled();
+    if (update?.kind === 'web') update.install();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the published Android version across starts without hitting the network again', async () => {
+    localStorage.removeItem('iqra.device.android-update-checked');
+    localStorage.removeItem('iqra.device.android-available-version');
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    const fetchRelease = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ version: '99.0.0' }) });
+    vi.stubGlobal('fetch', fetchRelease);
+    try {
+      setup(false);
+      const notice = TestBed.inject(UpdateNotice);
+      await vi.waitFor(() => expect(notice.update()).toEqual({ kind: 'android', version: '99.0.0' }));
+      service.ngOnDestroy();
+      service.start();
+      show(true);
+      expect(fetchRelease).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.removeItem('iqra.device.android-update-checked');
+      localStorage.removeItem('iqra.device.android-available-version');
+    }
   });
 
   it('ignores other version events', async () => {
