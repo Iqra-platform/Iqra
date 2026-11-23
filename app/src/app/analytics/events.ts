@@ -1,20 +1,26 @@
 import { signal } from '@angular/core';
-import { getDevicePref, setDevicePref } from '../core/device-prefs';
+import { devicePrefKey, getDevicePref, setDevicePref } from '../core/device-prefs';
 
 export type Feature = 'listen' | 'note' | 'highlight' | 'area_highlight' | 'review' | 'practice' | 'translate' | 'edit' | 'stats';
 export type Operation = 'sign_in' | 'sync' | 'import' | 'book_open' | 'download' | 'translate' | 'listen' | 'practice' | 'note' | 'highlight' | 'area_highlight' | 'review' | 'edit' | 'stats';
 export type Reason = 'failed' | 'offline' | 'timeout' | 'permission' | 'rate_limited' | 'storage_full' | 'unsupported';
-export type EventName = 'iqra_app_open' | 'iqra_feature' | 'iqra_attempt' | 'iqra_failure' | 'iqra_practice_done';
-export type Parameters = Record<string, string>;
+export type EventName = 'iqra_app_open' | 'iqra_activity' | 'iqra_feature' | 'iqra_attempt' | 'iqra_failure' | 'iqra_practice_done';
+export type Parameters = Record<string, string | number>;
 export type EventSink = (name: EventName, values: Parameters) => void;
 
-const consent = signal(getDevicePref<unknown>('usage-analytics', false) === true);
+const CONSENT_PREF = 'usage-analytics';
+export const ANALYTICS_CONSENT_KEY = devicePrefKey(CONSENT_PREF);
+const consent = signal(getDevicePref<unknown>(CONSENT_PREF, false) === true);
 export const analyticsConsent = consent.asReadonly();
 let sink: EventSink | null = null;
 
 export function setAnalyticsConsent(allowed: boolean): void {
+  setDevicePref(CONSENT_PREF, allowed);
+  applyAnalyticsConsent(allowed);
+}
+
+export function applyAnalyticsConsent(allowed: boolean): void {
   if (!allowed) sink = null;
-  setDevicePref('usage-analytics', allowed);
   consent.set(allowed);
 }
 
@@ -28,6 +34,13 @@ function track(name: EventName, values: Parameters): void {
 
 export function appOpened(kind: 'launch' | 'resume'): void {
   track('iqra_app_open', { open_kind: kind });
+}
+
+export function foregroundActivity(seconds: number, minutes: number): void {
+  track('iqra_activity', {
+    foreground_seconds: seconds,
+    session_minute: 'm' + String(Math.min(minutes, 99999)).padStart(5, '0'),
+  });
 }
 
 export function featureUsed(feature: Feature, action?: 'open' | 'save'): void {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.7.0
+
+- Measure foreground activity and distinguish browser, installed PWA and Android in opt-in analytics.
+- Buffer analytics during short web outages and document GA4 usage, reliability and retention reports.
+
 ## 1.6.0
 
 - Simplify About and show Privacy policy and Terms of use inside Iqra.

@@ -146,15 +146,21 @@ export class SyncEngine implements OnDestroy {
   /** Resolves when the run ends, or after RUN_TIMEOUT_MS with status error. */
   private runWithWatchdog(): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let reportedFailure = false;
+    const fail = (reason?: Parameters<typeof operationFailed>[1]) => {
+      if (reportedFailure) return;
+      reportedFailure = true;
+      operationFailed('sync', reason);
+    };
     const expired = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
         this.runId += 1;
-        operationFailed('sync', 'timeout');
+        fail('timeout');
         this.setError('Sync timed out');
         resolve();
       }, RUN_TIMEOUT_MS);
     });
-    return Promise.race([this.run(), expired]).finally(() => clearTimeout(timer));
+    return Promise.race([this.run(fail), expired]).finally(() => clearTimeout(timer));
   }
 
   ngOnDestroy(): void {
@@ -177,7 +183,7 @@ export class SyncEngine implements OnDestroy {
     this.debounceTimer = setTimeout(() => void this.syncNow(), DEBOUNCE_MS);
   }
 
-  private async run(): Promise<void> {
+  private async run(fail: (reason?: Parameters<typeof operationFailed>[1]) => void): Promise<void> {
     if (!navigator.onLine) {
       this.statusSignal.set('offline');
       return;
@@ -203,8 +209,9 @@ export class SyncEngine implements OnDestroy {
       await this.deleteMergedExtras(pulled.extras);
       if (!current()) return;
       await this.sweepLocalFiles();
+      if (!current()) return;
       if (errors.length > 0) {
-        operationFailed('sync');
+        fail();
         this.setError(errors[0]);
         return;
       }
@@ -221,7 +228,7 @@ export class SyncEngine implements OnDestroy {
     } catch (error) {
       authStopped = error instanceof DriveAuthError;
       if (current()) {
-        operationFailed('sync', authStopped ? 'permission' : networkReason(error));
+        fail(authStopped ? 'permission' : networkReason(error));
         this.handleFailure(error);
       }
     } finally {

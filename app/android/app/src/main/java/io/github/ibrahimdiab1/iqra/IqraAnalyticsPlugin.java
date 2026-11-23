@@ -46,6 +46,8 @@ public class IqraAnalyticsPlugin extends Plugin {
         if (version != null && version.matches("[0-9]{1,6}([.][0-9]{1,6}){2}")) {
             params.putString("iqra_version", version);
         }
+        params.putString("app_surface", "android");
+        params.putString("delivery_mode", "live");
         FirebaseAnalytics.getInstance(getContext()).logEvent(name, params);
         call.resolve();
     }
@@ -54,6 +56,8 @@ public class IqraAnalyticsPlugin extends Plugin {
         switch (name) {
             case "iqra_app_open":
                 return put(values, params, "open_kind", "launch", "resume");
+            case "iqra_activity":
+                return putActivity(values, params);
             case "iqra_feature":
                 put(values, params, "action", "open", "save");
                 return put(values, params, "feature", "listen", "note", "highlight", "area_highlight", "review",
@@ -69,6 +73,17 @@ public class IqraAnalyticsPlugin extends Plugin {
             default:
                 return false;
         }
+    }
+
+    private boolean putActivity(JSObject values, Bundle params) {
+        Object duration = values.opt("foreground_seconds");
+        String minute = values.getString("session_minute");
+        if (!(duration instanceof Number) || minute == null || !minute.matches("m[0-9]{5}")) return false;
+        double seconds = ((Number) duration).doubleValue();
+        if (!Double.isFinite(seconds) || seconds <= 0 || seconds > 65) return false;
+        params.putDouble("foreground_seconds", seconds);
+        params.putString("session_minute", minute);
+        return true;
     }
 
     private boolean putOperation(JSObject values, Bundle params) {
