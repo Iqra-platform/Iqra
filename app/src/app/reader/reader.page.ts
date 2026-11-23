@@ -646,22 +646,27 @@ export class ReaderPage implements OnDestroy {
     this.menuAt.set({ x: box.left + box.width / 2, y: box.top + box.height / 2, keyboard: true });
   }
 
-  private dismissSelectionAt: number | undefined;
+  private selectionPress?: { at: number; x: number; y: number; touch: boolean };
 
   private readonly armSelectionDismissal = (event: PointerEvent): void => {
     const target = event.target;
-    this.dismissSelectionAt = event.pointerType === 'touch' && this.selection.active() &&
-      target instanceof Element && !target.closest('iqra-selection-toolbar, iqra-translate-sheet')
-      ? event.timeStamp : undefined;
+    const touch = event.pointerType === 'touch';
+    this.selectionPress = this.selection.active() && event.button === 0 && !event.shiftKey &&
+      !event.altKey && !event.ctrlKey && !event.metaKey && target instanceof Element &&
+      !target.closest('iqra-selection-toolbar, iqra-translate-sheet')
+      ? { at: event.timeStamp, x: event.clientX, y: event.clientY, touch } : undefined;
   };
 
   private readonly dismissSelectionOnTap = (event: MouseEvent): void => {
-    const startedAt = this.dismissSelectionAt;
-    this.dismissSelectionAt = undefined;
-    if (startedAt === undefined || event.timeStamp - startedAt > 500) return;
+    const press = this.selectionPress;
+    this.selectionPress = undefined;
+    if (!press || event.button !== 0 || (press.touch && event.timeStamp - press.at > 500) ||
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) return;
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('iqra-selection-toolbar, iqra-translate-sheet')) return;
     this.selection.clear();
-    // A tap that dismisses a selection must not also select the word it landed on.
-    if (event.target instanceof Element && event.target.closest('.text-layer, .reflow-article')) {
+    // A click that dismisses a selection also suppresses the associated reader tap.
+    if (target.closest('.stage') && !target.closest('button, a, input, textarea, select, [role="button"]')) {
       event.stopPropagation();
       event.preventDefault();
     }

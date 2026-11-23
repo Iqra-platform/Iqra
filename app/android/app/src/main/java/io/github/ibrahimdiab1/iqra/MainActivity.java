@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(ReaderSpeechPlugin.class);
         registerPlugin(IqraAnalyticsPlugin.class);
         super.onCreate(savedInstanceState);
+        if (getBridge() != null) getBridge().getWebView().getSettings().setSupportZoom(false);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             private boolean pending;
 

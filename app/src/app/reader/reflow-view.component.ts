@@ -90,7 +90,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     mark.hl-green { background: var(--hl-green); }
     mark.hl-blue { background: var(--hl-blue); }
     mark.hl-pink { background: var(--hl-pink); }
-    mark.underline { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    mark.underline { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: .075em; text-underline-offset: .22em; text-decoration-skip-ink: auto; }
     mark .dot { display: inline-block; width: 6px; height: 6px; margin-inline-start: 2px; vertical-align: super; border-radius: 50%; background: var(--accent); }
     mark.flash { animation: flash 900ms ease-out; }
     @keyframes flash { 0%, 60% { outline: 2px solid var(--accent); outline-offset: 1px; } 100% { outline: 2px solid transparent; } }

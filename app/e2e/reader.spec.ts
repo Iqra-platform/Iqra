@@ -533,6 +533,24 @@ test.describe('annotations', () => {
     await expect(selectionToolbar(page)).toBeVisible();
   });
 
+  test('text layer: clicking blank paper dismisses the selection without leaving the page', async () => {
+    await selectFirstSpan(page);
+    await expect(selectionToolbar(page)).toBeVisible();
+    const blank = await page.locator('[data-slot="cur"] .text-layer').evaluate((layer) => {
+      const box = layer.getBoundingClientRect();
+      for (let y = box.top + 8; y < Math.min(box.bottom, innerHeight) - 8; y += 24) {
+        for (let x = box.left + 8; x < Math.min(box.right, innerWidth) - 8; x += 24) {
+          if (document.elementFromPoint(x, y) === layer) return { x, y };
+        }
+      }
+      throw new Error('No blank paper is visible');
+    });
+    await page.mouse.click(blank.x, blank.y);
+    await expect(selectionToolbar(page)).toBeHidden();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
+    await expectPage(page, 1);
+  });
+
   test('highlight: picking green saves, survives reload, and is drawn', async () => {
     await highlightFirstSpan(page, 'Green');
     await expect(highlightMarks(page).first()).toHaveAttribute('style', /--hl-green/);
@@ -683,6 +701,11 @@ test.describe('annotations', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Note' }).fill('zebra crossing');
     await expect(page.locator('iqra-highlight-layer .dot')).toHaveCount(1);
+    const underline = page.locator('iqra-highlight-layer .underline').first();
+    expect(await underline.evaluate((mark) => {
+      const line = getComputedStyle(mark, '::after');
+      return parseFloat(line.top) > mark.getBoundingClientRect().height && line.height === '1px';
+    })).toBe(true);
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
 

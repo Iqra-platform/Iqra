@@ -38,7 +38,8 @@ interface Mark {
     .fill, .underline { position: absolute; }
     .fill { mix-blend-mode: multiply; }
     :host-context([data-rt='night']) .fill { mix-blend-mode: normal; }
-    .underline { border-bottom: 2px solid var(--accent); box-sizing: border-box; }
+    /* PDF anchor rectangles end at the baseline. Leave room for descenders below it. */
+    .underline::after { content: ''; position: absolute; inset-inline: 0; top: calc(100% + clamp(2px, 25%, 5px)); height: 1px; border-radius: 1px; background: var(--accent); }
     .dot { position: absolute; right: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     .flash { animation: flash 900ms ease-out; }
     @keyframes flash { 0%, 60% { outline: 2px solid var(--accent); outline-offset: 1px; } 100% { outline: 2px solid transparent; } }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.7.1
+
+- Move the analytics preference into About Iqra and open the product policies in dialogs.
+- Keep the app interface at its normal touch scale and improve reader selection dismissal and note underlines.
+
 ## 1.7.0
 
 - Measure foreground activity and distinguish browser, installed PWA and Android in opt-in analytics.
