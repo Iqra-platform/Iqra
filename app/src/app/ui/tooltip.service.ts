@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, OnDestroy, inject } from '@angular/core';
+import { isNativeApp } from '../core/platform';
 
 const SHOW_DELAY_MS = 350;
 const GAP_PX = 8;
@@ -18,6 +19,7 @@ const TARGET = 'button[aria-label], a[aria-label], [role="button"][aria-label], 
 @Injectable({ providedIn: 'root' })
 export class TooltipService implements OnDestroy {
   private readonly doc = inject(DOCUMENT);
+  private readonly native = isNativeApp();
   private tip: HTMLElement | null = null;
   private target: HTMLElement | null = null;
   /** The element whose label is waiting out the delay. */
@@ -99,8 +101,12 @@ export class TooltipService implements OnDestroy {
     this.pending = null;
     const label = el.getAttribute('aria-label');
     if (!label || !el.isConnected) return;
+    const note = this.native ? undefined : el.dataset['notePreview']?.trim();
     const tip = this.ensureTip();
-    tip.replaceChildren(this.doc.createTextNode(label));
+    tip.replaceChildren(this.doc.createTextNode(note || label));
+    tip.style.whiteSpace = note ? 'pre-wrap' : '';
+    tip.style.maxHeight = note ? 'min(18rem, 65vh)' : '';
+    tip.style.overflow = note ? 'hidden' : '';
     const shortcut = el.getAttribute('data-shortcut');
     if (shortcut) {
       const kbd = this.doc.createElement('kbd');
@@ -113,19 +119,23 @@ export class TooltipService implements OnDestroy {
     tip.style.top = '0px';
     tip.style.visibility = 'hidden';
     tip.style.display = 'block';
-    this.place(tip, el);
+    this.place(tip, el, !!note);
     tip.style.visibility = 'visible';
     el.setAttribute('aria-describedby', TOOLTIP_ID);
     this.target = el;
   }
 
-  private place(tip: HTMLElement, el: HTMLElement): void {
+  private place(tip: HTMLElement, el: HTMLElement, above: boolean): void {
     const view = this.doc.defaultView!;
     const r = el.getBoundingClientRect();
     const t = tip.getBoundingClientRect();
     let left: number;
     let top: number;
-    if (r.right > view.innerWidth - SIDE_ZONE_PX) {
+    if (above) {
+      left = r.left + (r.width - t.width) / 2;
+      top = r.top - GAP_PX - t.height;
+      if (top < EDGE_PX) top = r.bottom + GAP_PX;
+    } else if (r.right > view.innerWidth - SIDE_ZONE_PX) {
       left = r.left - GAP_PX - t.width;
       top = r.top + (r.height - t.height) / 2;
     } else {

@@ -760,8 +760,16 @@ test.describe('annotations', () => {
     await selectionToolbar(page).getByRole('button', { name: 'Note', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Note' }).fill('keep my place');
-    await expect(page.getByRole('button', { name: 'Open note', exact: true })).toHaveCount(1);
+    const marker = page.getByRole('button', { name: 'Open note', exact: true });
+    await expect(marker).toHaveCount(1);
     await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+    const glyph = (await marker.locator('svg').boundingBox())!;
+    const underline = (await page.locator('iqra-highlight-layer .underline').first().boundingBox())!;
+    expect(glyph.width).toBeLessThanOrEqual(14);
+    expect(glyph.y + glyph.height).toBeLessThan(underline.y);
+    await marker.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('keep my place');
 
     await page.goto('/notes');
     await page.getByRole('searchbox').fill('keep my place');

@@ -61,6 +61,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
                       [class.flash]="r.annotationId === flashId()"
                     >{{ r.text }}</mark>@if (r.dot) {
                       <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
+                        [attr.data-note-preview]="noteFor(r.annotationId)?.body || null"
                         (click)="openNote(r.annotationId)"></button>
                     }
                   } @else {{{ r.text }}}
@@ -97,7 +98,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     mark.hl-blue { background: var(--hl-blue); }
     mark.hl-pink { background: var(--hl-pink); }
     mark.underline { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: .075em; text-underline-offset: .22em; text-decoration-skip-ink: auto; }
-    .note-marker { display: inline-grid; place-items: center; width: 40px; height: 32px; vertical-align: middle;
+    .note-marker { display: inline-grid; place-items: center; width: 24px; height: 24px; vertical-align: middle;
       padding: 0; border: 0; border-radius: 6px; background: none; color: var(--accent); cursor: pointer; }
     .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     mark.flash { animation: flash 900ms ease-out; }
@@ -138,7 +139,7 @@ export class ReflowViewComponent {
   readonly annotationTap = output<Annotation>();
 
   protected readonly copy = COPY.reader;
-  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 17));
+  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 12));
   private readonly scroll = viewChild.required<ElementRef<HTMLElement>>('scroll');
 
   protected readonly state = signal<State>({ kind: 'loading' });
@@ -220,8 +221,12 @@ export class ReflowViewComponent {
   }
 
   protected openNote(id: string): void {
-    const note = this.pageAnnotations().find((a) => a.id === id);
+    const note = this.noteFor(id);
     if (note) this.annotationTap.emit(note);
+  }
+
+  protected noteFor(id: string): Annotation | undefined {
+    return this.pageAnnotations().find((a) => a.id === id);
   }
 
   /** Left/right arrows turn the page, mirrored for rtl books. */

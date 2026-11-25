@@ -3,6 +3,7 @@ export const COPY = {
     title: 'Your library, in your own Google Drive',
     body: 'Read PDFs on your phone and your PC. Your page, highlights and notes follow you everywhere, and everything works offline.',
     cta: 'Continue with Google',
+    downloadAndroid: 'Download for Android',
     busy: 'Opening Google…',
     trust: 'Iqra can only open the files it creates in your Drive. It has no server and never sees your other files.',
     cancelled: 'Sign-in didn’t finish. Try again when you’re ready.',

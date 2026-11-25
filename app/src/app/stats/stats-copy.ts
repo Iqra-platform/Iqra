@@ -70,7 +70,7 @@ export const STATS_COPY = {
     current: 'Current streak',
     longest: 'Longest streak',
     days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
-    streakNote: 'Read at least one page in any book each day to keep your streak.',
+    streakNote: 'Read at least one page a day to keep your streak.',
   },
   allTime: {
     title: 'All time',

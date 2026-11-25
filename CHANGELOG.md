@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.7.4
+
+- Use simpler wording for the reading streak reminder.
+- Add a direct Android download link to the browser welcome page.
+- Make note icons smaller and place them above the selected text when possible.
+- Preview notes by hovering over their icons on the web.
+
 ## 1.7.3
 
 - Fix Android build compatibility for Google account renewal. Includes all reader fixes from 1.7.2.

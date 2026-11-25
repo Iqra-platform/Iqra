@@ -51,6 +51,17 @@ describe('TooltipService', () => {
     expect(tip()!.querySelector('kbd')).toBeNull();
   });
 
+  it('shows the note body as plain text without changing the button name', () => {
+    btn.setAttribute('aria-label', 'Open note');
+    btn.removeAttribute('data-shortcut');
+    btn.dataset['notePreview'] = 'First line\n<mark>Second line</mark>';
+    pointer('pointerover', btn);
+    vi.advanceTimersByTime(400);
+    expect(tip()?.textContent).toBe('First line\n<mark>Second line</mark>');
+    expect(tip()?.querySelector('mark')).toBeNull();
+    expect(btn.getAttribute('aria-label')).toBe('Open note');
+  });
+
   it('never shows for touch', () => {
     pointer('pointerover', btn, 'touch');
     vi.advanceTimersByTime(1000);

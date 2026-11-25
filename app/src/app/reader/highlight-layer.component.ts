@@ -33,6 +33,7 @@ interface Mark {
       @if (m.note; as note) {
         @if (interactive()) {
           <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
+            [attr.data-note-preview]="note.body || null"
             [style.--note-edge]="markerEdge(note, m.rect)" [style.--note-y]="m.rect.y * 100 + '%'"
             (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(note)"></button>
         }
@@ -47,11 +48,11 @@ interface Mark {
     .underline::after { content: ''; position: absolute; inset-inline: 0; top: calc(100% + 1px); height: 1px; border-radius: 1px; background: var(--accent); }
     .note-marker {
       position: absolute; z-index: 2; pointer-events: auto; display: grid; place-items: center;
-      width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent-fg); cursor: pointer;
-      left: clamp(0px, var(--note-edge), calc(100% - 44px));
-      top: clamp(0px, calc(var(--note-y) - 14px), calc(100% - 44px));
+      width: 32px; height: 28px; padding: 0; border: 0; background: none; color: var(--accent-fg); cursor: pointer;
+      left: clamp(0px, var(--note-edge), 100% - 32px);
+      top: max(0px, var(--note-y) - 30px);
     }
-    .note-marker ::ng-deep svg { box-sizing: content-box; padding: 3px; border-radius: 6px; background: var(--accent); }
+    .note-marker ::ng-deep svg { box-sizing: content-box; padding: 1px; border-radius: 3px; background: var(--accent); }
     .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .flash { animation: flash 900ms ease-out; }
     @keyframes flash { 0%, 60% { outline: 2px solid var(--accent); outline-offset: 1px; } 100% { outline: 2px solid transparent; } }
@@ -63,12 +64,12 @@ export class HighlightLayerComponent {
   readonly flashId = input<string | null>(null);
   readonly interactive = input(true);
   readonly noteTap = output<Annotation>();
-  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 17));
+  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 12));
 
   protected markerEdge(note: Annotation, rect: Rect): string {
     return note.text && isArabicParagraph(note.text.quote)
-      ? `calc(${rect.x * 100}% - 40px)`
-      : `calc(${(rect.x + rect.w) * 100}% - 4px)`;
+      ? `calc(${rect.x * 100}% - 24px)`
+      : `calc(${(rect.x + rect.w) * 100}% - 8px)`;
   }
 
   protected readonly marks = computed<Mark[]>(() => {

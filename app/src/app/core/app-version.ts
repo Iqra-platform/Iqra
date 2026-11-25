@@ -2,6 +2,7 @@ import { version } from '../../../package.json';
 
 export const APP_VERSION = version;
 export const ANDROID_RELEASE = 'https://github.com/IbrahimDiab1/Iqra/releases/tag/android-latest';
+export const ANDROID_DOWNLOAD = 'https://github.com/IbrahimDiab1/Iqra/releases/download/android-latest/iqra.apk';
 
 export function isNewerRelease(candidate: unknown, current = APP_VERSION): candidate is string {
   const stableVersion = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;

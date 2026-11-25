@@ -65,6 +65,23 @@ describe('WelcomePage', () => {
     expect(el.querySelector('h1')!.textContent!.trim()).toBe(COPY.welcome.title);
   });
 
+  it('links straight to the signed Android APK in a browser', () => {
+    create();
+    const link = el.querySelector<HTMLAnchorElement>('a.download')!;
+    expect(link.textContent?.trim()).toBe(COPY.welcome.downloadAndroid);
+    expect(link.href).toBe('https://github.com/IbrahimDiab1/Iqra/releases/download/android-latest/iqra.apk');
+  });
+
+  it('hides the Android download link inside the native app', () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    try {
+      create();
+      expect(el.querySelector('a.download')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows a polite message and re-enables the button when sign-in fails', async () => {
     create();
     const auth = TestBed.inject(AuthApi);

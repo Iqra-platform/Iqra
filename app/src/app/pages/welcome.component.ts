@@ -3,6 +3,8 @@ import { Component, HostListener, inject, signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AuthApi, AuthCancelledError } from '../auth/auth.service';
+import { ANDROID_DOWNLOAD } from '../core/app-version';
+import { isNativeApp } from '../core/platform';
 import { SyncEngine } from '../sync/sync-engine';
 import { SyncScheduler } from '../sync/sync-scheduler';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -48,6 +50,12 @@ import { icon, type IconName } from '../ui/icons';
           </button>
 
           <p class="trust"><span [innerHTML]="lockIcon"></span>{{ copy.trust }}</p>
+
+          @if (!native) {
+            <a class="download" [href]="androidDownload">
+              <span [innerHTML]="downloadIcon"></span>{{ copy.downloadAndroid }}
+            </a>
+          }
 
           <div class="status" role="status" aria-live="polite">
             @if (!online()) {
@@ -136,6 +144,11 @@ import { icon, type IconName } from '../ui/icons';
 
     .trust { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; max-width: 46ch; color: var(--muted); font-size: 13px; line-height: 1.45; }
     .trust span { margin-top: 1px; display: inline-flex; }
+    .download {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px;
+      color: var(--accent); font-size: 14px; font-weight: 600; text-underline-offset: 3px;
+    }
+    .download span { display: inline-flex; }
     .status:empty, .status { min-height: 0; }
     .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--fg); font-size: 14px; max-width: 46ch; }
     .warn { margin-top: 18px; color: var(--muted); font-size: 14px; max-width: 46ch; }
@@ -185,6 +198,9 @@ export class WelcomePage {
 
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly copy = COPY.welcome;
+  protected readonly native = isNativeApp();
+  protected readonly androidDownload = ANDROID_DOWNLOAD;
+  protected readonly downloadIcon = this.svg('download', 16);
   protected readonly lockIcon = this.svg('lock', 14);
   protected readonly chevIcon = this.svg('chevD', 16);
   protected readonly features = COPY.welcome.features.map((f) => ({ ...f, svg: this.svg(f.icon, 20) }));
