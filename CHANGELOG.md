@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.3
+
+- Fix Android build compatibility for Google account renewal. Includes all reader fixes from 1.7.2.
+
 ## 1.7.2
 
 - Follow links embedded in PDFs and show full chapter titles in Contents.

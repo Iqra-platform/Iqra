@@ -103,11 +103,6 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
     }
 
     private void resolve(PluginCall call, AuthorizationResult result) {
-        var account = result.getGoogleSignInAccount();
-        if (account != null && account.getEmail() != null && !account.getEmail().equalsIgnoreCase(call.getString("email"))) {
-            call.reject("Google returned a different account");
-            return;
-        }
         String token = result.getAccessToken();
         var scopes = call.getArray("scopes", new JSArray());
         for (int i = 0; i < scopes.length(); i++) {
