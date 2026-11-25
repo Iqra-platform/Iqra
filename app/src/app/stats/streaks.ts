@@ -9,13 +9,13 @@ const shiftDay = (key: string, delta: number): string => {
 };
 
 /**
- * Reading streaks in local days. A day counts when it has a live session with reading in it. The current streak
+ * Reading streaks in local days. A day counts when a live session records at least one page read. The current streak
  * runs back from today, or from yesterday when today is still empty. Pure, so Library can reuse it.
  */
 export function streaks(sessions: ReadingSession[], nowMs: number): { current: number; longest: number } {
   const days = new Set<string>();
   for (const s of sessions) {
-    if (!s.deleted && Number.isFinite(s.startedAt) && Number.isFinite(s.activeMs) && (s.activeMs > 0 || s.pagesRead.length > 0)) {
+    if (!s.deleted && Number.isFinite(s.startedAt) && s.pagesRead.length > 0) {
       days.add(dayKey(s.startedAt));
     }
   }

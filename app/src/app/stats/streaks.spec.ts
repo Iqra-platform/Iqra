@@ -18,6 +18,10 @@ describe('streaks', () => {
   it('keeps the streak alive when today is still empty but yesterday was read', () => {
     expect(streaks([s('a', at(11, 17)), s('b', at(11, 18))], NOW).current).toBe(2);
   });
+  it('ignores days with active time and no pages read', () => {
+    const sessions = [s('read', at(11, 17)), s('opened', at(11, 18), [], 2000)];
+    expect(streaks(sessions, NOW)).toEqual({ current: 0, longest: 1 });
+  });
   it('breaks after a missed day, and keeps the longest', () => {
     const r = streaks([s('a', at(11, 1)), s('b', at(11, 2)), s('c', at(11, 3)), s('d', at(11, 4)), s('e', at(11, 10))], NOW);
     expect(r).toEqual({ current: 0, longest: 4 });

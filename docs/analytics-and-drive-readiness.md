@@ -2,7 +2,7 @@
 
 ## Firebase Analytics
 
-Iqra uses the Firebase Web SDK on the web and the native SDK on Android. The toggle is under **Profile / About Iqra / Share usage analytics**. Collection starts only after opt-in on that device. Advertising storage and personalization are disabled. The Firebase Web and Android client configurations are public app identifiers. No server credentials belong in the repository.
+Iqra uses the Firebase Web SDK on the web and the native SDK on Android. Collection is on by default and can be turned off under **Profile / About Iqra / Share usage analytics**. Existing opt-outs are preserved. Advertising storage and personalization are disabled. The Firebase Web and Android client configurations are public app identifiers. No server credentials belong in the repository.
 
 ### Check the property
 

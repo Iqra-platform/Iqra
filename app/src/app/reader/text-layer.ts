@@ -1,4 +1,49 @@
 import type { TextItem } from './text';
+import type { MeasureText } from '../annotations/anchor';
+import type { Rect } from '../core/models';
+
+/** Measures the same glyph ranges as the browser selection, in page-relative coordinates. */
+export function measureTextLayer(layer: HTMLElement): MeasureText | undefined {
+  const box = layer.getBoundingClientRect();
+  if (!box.width || !box.height) return undefined;
+  const range = document.createRange();
+  if (typeof range.getClientRects !== 'function') return undefined;
+  const nodes = new Map<number, Text>();
+  let lastItem = -1;
+  for (const span of layer.querySelectorAll<HTMLElement>('span[data-item]')) {
+    const node = span.firstChild;
+    if (node instanceof Text) {
+      const item = Number(span.dataset['item']);
+      nodes.set(item, node);
+      lastItem = Math.max(lastItem, item);
+    }
+  }
+  if (!nodes.size) return undefined;
+  return (start, end) => {
+    const rects: Rect[] = [];
+    const last = Math.min(end.item, lastItem);
+    for (let item = Math.max(0, start.item); item <= last; item++) {
+      const node = nodes.get(item);
+      if (!node?.isConnected) continue;
+      const from = item === start.item ? start.offset : 0;
+      const to = item === end.item ? end.offset : node.length;
+      if (from < 0 || to > node.length) return undefined;
+      if (to <= from) continue;
+      range.setStart(node, from);
+      range.setEnd(node, to);
+      for (const rect of range.getClientRects()) {
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        rects.push({
+          x: (rect.left - box.left) / box.width,
+          y: (rect.top - box.top) / box.height,
+          w: rect.width / box.width,
+          h: rect.height / box.height,
+        });
+      }
+    }
+    return rects.length ? rects : undefined;
+  };
+}
 
 /** The pdf.js text content of a page as the reader keeps it: text items only, plus what the text layer needs to size them. */
 export interface PdfTextContent {

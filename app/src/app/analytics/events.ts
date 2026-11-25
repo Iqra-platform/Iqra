@@ -10,7 +10,7 @@ export type EventSink = (name: EventName, values: Parameters) => void;
 
 const CONSENT_PREF = 'usage-analytics';
 export const ANALYTICS_CONSENT_KEY = devicePrefKey(CONSENT_PREF);
-const consent = signal(getDevicePref<unknown>(CONSENT_PREF, false) === true);
+const consent = signal(getDevicePref<unknown>(CONSENT_PREF, true) === true);
 export const analyticsConsent = consent.asReadonly();
 let sink: EventSink | null = null;
 

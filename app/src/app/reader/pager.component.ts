@@ -16,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Annotation, Rect } from '../core/models';
+import type { Place } from './jump-history';
 import { resolveSwipe } from './gestures';
 import { isReaderKeyIgnored } from './keys';
 import { PageViewComponent, type PageTheme } from './page-view.component';
@@ -62,6 +63,8 @@ interface Slot {
             [areaTool]="tool() === 'area'"
             (areaDrawn)="areaDrawn.emit($event)"
             (annotationTap)="annotationTap.emit($event)"
+            (linkJump)="linkJump.emit($event)"
+            (rendered)="alignLink()"
             (pageTap)="tap.emit()"
           />
         </div>
@@ -87,6 +90,8 @@ interface Slot {
                   [areaTool]="tool() === 'area'"
                   (areaDrawn)="areaDrawn.emit($event)"
                   (annotationTap)="annotationTap.emit($event)"
+                  (linkJump)="linkJump.emit($event)"
+                  (rendered)="slot.role === 'cur' && alignLink()"
                   (pageTap)="tap.emit()"
                 />
               }
@@ -121,6 +126,8 @@ export class PagerComponent implements OnDestroy {
   readonly annotations = input<Annotation[]>([]);
   readonly flashId = input<string | null>(null);
   readonly annotationTap = output<Annotation>();
+  readonly linkJump = output<Place>();
+  readonly placeOffset = input(0);
   /** The active drawing tool; anything but 'none' turns the swipe off. */
   readonly tool = input<'none' | 'area'>('none');
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
@@ -161,6 +168,7 @@ export class PagerComponent implements OnDestroy {
   private dragging = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private observer: ResizeObserver | undefined;
+  private aligned: Place | undefined;
 
   constructor() {
     // Switching between the zoomed and unzoomed templates destroys the element that got the pointer's up/cancel.
@@ -184,6 +192,11 @@ export class PagerComponent implements OnDestroy {
         },
         { injector: this.injector },
       );
+    });
+    effect(() => {
+      this.page();
+      this.placeOffset();
+      this.alignNextRender();
     });
     afterNextRender(() => {
       const el = this.viewport().nativeElement;
@@ -215,6 +228,24 @@ export class PagerComponent implements OnDestroy {
   ngOnDestroy(): void {
     clearTimeout(this.timer);
     this.observer?.disconnect();
+  }
+
+  alignNextRender(): void {
+    this.aligned = undefined;
+    afterNextRender(() => this.alignLink(), { injector: this.injector });
+  }
+
+  protected alignLink(): void {
+    const page = this.page();
+    const offset = this.placeOffset();
+    if (this.aligned?.page === page && this.aligned.offset === offset) return;
+    const viewport = this.pan()?.nativeElement ??
+      this.host.nativeElement.querySelector<HTMLElement>('.slot[data-slot="cur"]');
+    const height = viewport?.querySelector('iqra-page-view')?.getBoundingClientRect().height ?? 0;
+    if (viewport && (height > 0 || offset === 0)) {
+      viewport.scrollTop = height * offset;
+      this.aligned = { page, offset };
+    }
   }
 
   private hasPage(dir: 1 | -1): boolean {

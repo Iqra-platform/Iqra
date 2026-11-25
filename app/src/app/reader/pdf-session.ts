@@ -1,5 +1,7 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
-import { loadPdfjs, pdfjsAssetOptions } from '../books/import/pdf-meta';
+import { loadPdfjs, pdfjsAssetOptions, resolveDest } from '../books/import/pdf-meta';
+import type { Rect } from '../core/models';
+import type { Place } from './jump-history';
 import { repairArabicPdfRuns, toReadingOrder, type DirectionChoice } from './arabic-text';
 import { signal } from '@angular/core';
 import { applyReadingOrder, tagSpans, textLayerSource, type PdfTextContent } from './text-layer';
@@ -9,6 +11,11 @@ import { canvasScale } from './zoom';
 export interface PageSize {
   widthPt: number;
   heightPt: number;
+}
+
+export interface PdfLink {
+  rect: Rect;
+  destination: string | unknown[];
 }
 
 /** What reader components depend on; tests provide a fake. */
@@ -24,6 +31,8 @@ export interface PageRenderer {
   renderTextLayer(page: number, container: HTMLElement, cssWidthPx: number, signal: AbortSignal): Promise<void>;
   textItems(page: number): Promise<TextItem[]>;
   pageText(page: number): Promise<string>;
+  pageLinks?(page: number): Promise<PdfLink[]>;
+  linkPlace?(destination: PdfLink['destination']): Promise<Place | null>;
   /**
    * The reader's own text direction for the book ('rtl' or 'ltr'; undefined is Auto). Reading with it overrides what is detected;
    * a page view reads it, so a change redraws the text layer in the new order.
@@ -148,6 +157,38 @@ export class PdfSession implements PageRenderer {
       this.sizes.set(page, size);
     }
     return size;
+  }
+
+  async pageLinks(page: number): Promise<PdfLink[]> {
+    const proxy = await this.doc.getPage(page);
+    const viewport = proxy.getViewport({ scale: 1 });
+    const links: PdfLink[] = [];
+    for (const { subtype, dest, rect } of await proxy.getAnnotations({ intent: 'display' })) {
+      if (subtype !== 'Link' || (typeof dest !== 'string' && !Array.isArray(dest)) || !Array.isArray(rect)) continue;
+      const [x1, y1] = viewport.convertToViewportPoint(rect[0], rect[1]);
+      const [x2, y2] = viewport.convertToViewportPoint(rect[2], rect[3]);
+      const x = Math.max(0, Math.min(x1, x2) / viewport.width);
+      const y = Math.max(0, Math.min(y1, y2) / viewport.height);
+      const w = Math.min(1, Math.max(x1, x2) / viewport.width) - x;
+      const h = Math.min(1, Math.max(y1, y2) / viewport.height) - y;
+      if (w > 0 && h > 0) links.push({ rect: { x, y, w, h }, destination: dest });
+    }
+    return links;
+  }
+
+  async linkPlace(destination: PdfLink['destination']): Promise<Place | null> {
+    const explicit = typeof destination === 'string' ? await this.doc.getDestination(destination) : destination;
+    const page = await resolveDest(this.doc, explicit);
+    if (!page || page > this.numPages) return null;
+    const kind = (explicit?.[1] as { name?: string } | null)?.name;
+    const top = kind === 'XYZ' ? explicit?.[3] : kind === 'FitH' || kind === 'FitBH' ? explicit?.[2]
+      : kind === 'FitR' ? explicit?.[5] : null;
+    if (typeof top !== 'number' || !Number.isFinite(top)) return { page, offset: 0 };
+    const proxy = await this.doc.getPage(page);
+    const viewport = proxy.getViewport({ scale: 1 });
+    const left = kind === 'XYZ' || kind === 'FitR' ? explicit?.[2] : null;
+    const [, y] = viewport.convertToViewportPoint(typeof left === 'number' ? left : proxy.view[0], top);
+    return { page, offset: Math.min(1, Math.max(0, y / viewport.height)) };
   }
 
   async renderPage(page: number, canvas: HTMLCanvasElement, cssWidthPx: number, signal: AbortSignal): Promise<void> {

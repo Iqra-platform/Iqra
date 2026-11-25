@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, linkedSignal, output, untracked } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { findSummary } from '../annotations/summary-scope';
 import type { Annotation, Book, OutlineNode, SummaryScope } from '../core/models';
@@ -14,8 +14,6 @@ import { flattenOutline, nodeRange } from './outline';
 import { PROGRESS_COPY } from './progress-copy';
 
 const INDENT_PX = 14;
-const TITLE_HOLD_MS = 450;
-const TITLE_MOVE_PX = 8;
 const RING_R = 6.5;
 const RING_C = 2 * Math.PI * RING_R;
 
@@ -133,16 +131,8 @@ export function runsOf(pages: readonly number[]): [number, number][] {
                 type="button"
                 class="row"
                 [class.current]="e.node.key === currentKey()"
-                [class.revealed]="e.node.key === revealedTitle()"
                 [attr.data-key]="e.node.key"
-                [attr.title]="e.node.title"
-                (pointerdown)="startTitleHold($event, e.node.key)"
-                (pointermove)="moveTitleHold($event)"
-                (pointerup)="cancelTitleHold()"
-                (pointercancel)="cancelTitleHold()"
-                (pointerleave)="cancelTitleHold()"
-                (contextmenu)="$event.preventDefault()"
-                (click)="openChapter($event, e.node.page)"
+                (click)="jump.emit({ page: e.node.page, offset: 0 })"
               >
                 <span class="title" dir="auto">{{ e.node.title }}</span>
                 <span class="num">{{ e.node.page }}</span>
@@ -208,8 +198,7 @@ export function runsOf(pages: readonly number[]): [number, number][] {
     .chev { transition: transform 150ms; }
     .chev.open { transform: rotate(90deg); }
     .row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 4px; border: 0; background: none; color: var(--fg); font: 14px/1.4 var(--ui); text-align: start; cursor: pointer; user-select: none; -webkit-touch-callout: none; }
-    .row .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .row.revealed .title, .row:focus-visible .title { white-space: normal; overflow-wrap: anywhere; }
+    .row .title { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
     .row .num { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
     .row.current { color: var(--accent); font-weight: 600; }
     .ring { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-control); background: none; cursor: pointer; }
@@ -246,9 +235,6 @@ export class TocTreeComponent {
   protected readonly toc = CHROME_COPY;
   protected readonly prog = PROGRESS_COPY;
   protected readonly indent = INDENT_PX;
-  protected readonly revealedTitle = signal<string | null>(null);
-  private titleHold: { x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
-  private suppressTitleClick = false;
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly chevron = this.sanitizer.bypassSecurityTrustHtml(icon('chevR', 18));
   protected readonly summaryIcon = this.sanitizer.bypassSecurityTrustHtml(icon('summary', 20));
@@ -303,7 +289,6 @@ export class TocTreeComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.cancelTitleHold());
     effect(() => {
       saveExpanded(this.bookId(), this.open());
     });
@@ -357,42 +342,6 @@ export class TocTreeComponent {
       return;
     }
     e.preventDefault();
-  }
-
-  protected startTitleHold(event: PointerEvent, key: string): void {
-    this.cancelTitleHold();
-    this.suppressTitleClick = false;
-    if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse') return;
-    const title = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.title');
-    if (!title || title.scrollWidth <= title.clientWidth) return;
-    this.titleHold = {
-      x: event.clientX,
-      y: event.clientY,
-      timer: setTimeout(() => {
-        this.titleHold = undefined;
-        this.suppressTitleClick = true;
-        this.revealedTitle.set(key);
-      }, TITLE_HOLD_MS),
-    };
-  }
-
-  protected moveTitleHold(event: PointerEvent): void {
-    const hold = this.titleHold;
-    if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > TITLE_MOVE_PX) this.cancelTitleHold();
-  }
-
-  protected cancelTitleHold(): void {
-    clearTimeout(this.titleHold?.timer);
-    this.titleHold = undefined;
-  }
-
-  protected openChapter(event: MouseEvent, page: number): void {
-    if (this.suppressTitleClick && event.detail !== 0) {
-      this.suppressTitleClick = false;
-      return;
-    }
-    this.revealedTitle.set(null);
-    this.jump.emit({ page, offset: 0 });
   }
 
   /** Marks every page of the chapter, or clears them when the whole chapter is already marked. */

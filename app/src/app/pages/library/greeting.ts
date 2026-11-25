@@ -2,7 +2,8 @@ import type { Book, Category, Goal, ReadingSession } from '../../core/models';
 import { dayStats, goalProgress, totals } from '../../stats/aggregate';
 import { formatDuration, formatMinutes } from '../../stats/format';
 import { GOAL_PERIODS, goalPeriod, goalRange } from '../../stats/goal-period';
-import { dayKey, type WeekStartsOn } from '../../stats/week';
+import { streaks } from '../../stats/streaks';
+import type { WeekStartsOn } from '../../stats/week';
 import { TOP_COPY } from './top-copy';
 
 /** The first word of a profile name, or '' when there is none. */
@@ -15,16 +16,7 @@ export function firstName(name: string | undefined | null): string {
  * break the streak: it continues from yesterday.
  */
 export function currentStreak(sessions: ReadingSession[], now: number): number {
-  const read = new Set(dayStats(sessions).filter((d) => d.ms > 0 || d.pages > 0).map((d) => d.day));
-  const d = new Date(now);
-  let cursor = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  if (!read.has(dayKey(cursor.getTime()))) cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
-  let streak = 0;
-  while (read.has(dayKey(cursor.getTime()))) {
-    streak += 1;
-    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
-  }
-  return streak;
+  return streaks(sessions, now).current;
 }
 
 export interface WelcomeStats {

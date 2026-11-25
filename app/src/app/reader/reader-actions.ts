@@ -1,6 +1,6 @@
 import { featureUsed, networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
-import { buildAnchor } from '../annotations/anchor';
+import { buildAnchor, type MeasureText } from '../annotations/anchor';
 import { AnnotationService, type HighlightColor } from '../annotations/annotation.service';
 import { findSummary } from '../annotations/summary-scope';
 import { newId } from '../core/ids';
@@ -32,6 +32,7 @@ export interface ReaderActionsContext {
   pageText(page: number): Promise<string>;
   /** The on-screen box of a page's text layer, for placing the toolbar over a drawn area. */
   pageBox(page: number): DOMRect | undefined;
+  measureText?(page: number): MeasureText | undefined;
 }
 
 /**
@@ -278,7 +279,8 @@ export class ReaderActions {
   private async anchorOf(sel: PendingSelection) {
     const session = this.ctx.session()!;
     const [items, size] = await Promise.all([session.textItems(sel.page), session.pageSize(sel.page)]);
-    return { anchor: buildAnchor(items, sel.page, sel.start, sel.end, size), geometry: { items, size } };
+    const measure = this.ctx.measureText?.(sel.page);
+    return { anchor: buildAnchor(items, sel.page, sel.start, sel.end, size, measure), geometry: { items, size, measure } };
   }
 
   async highlight(color: HighlightColor): Promise<void> {

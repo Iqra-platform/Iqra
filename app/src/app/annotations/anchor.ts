@@ -4,6 +4,7 @@ import { isArabicParagraph, type TextItem } from '../reader/text';
 import type { PageSize } from '../reader/pdf-session';
 
 export type Caret = { item: number; offset: number };
+export type MeasureText = (start: Caret, end: Caret) => Rect[] | undefined;
 
 /** Orders two carets by item, then by character offset. */
 export function compareCaret(a: Caret, b: Caret): number {
@@ -161,12 +162,13 @@ export function buildAnchor(
   start: Caret,
   end: Caret,
   size: PageSize,
+  measure?: MeasureText,
 ): TextAnchor {
   return {
     page,
     start: { ...start },
     end: { ...end },
-    rects: rectsFromItems(items, start, end, size),
+    rects: measure?.(start, end) ?? rectsFromItems(items, start, end, size),
     quote: quoteOf(items, start, end),
   };
 }
@@ -176,10 +178,10 @@ export function anchorsOverlap(a: TextAnchor, b: TextAnchor): boolean {
 }
 
 /** The smallest anchor covering both; the quote and rects are rebuilt from the items. */
-export function unionAnchor(a: TextAnchor, b: TextAnchor, items: TextItem[], size: PageSize): TextAnchor {
+export function unionAnchor(a: TextAnchor, b: TextAnchor, items: TextItem[], size: PageSize, measure?: MeasureText): TextAnchor {
   const start = compareCaret(a.start, b.start) <= 0 ? a.start : b.start;
   const end = compareCaret(a.end, b.end) >= 0 ? a.end : b.end;
-  return buildAnchor(items, a.page, start, end, size);
+  return buildAnchor(items, a.page, start, end, size, measure);
 }
 
 function contains(r: Rect, x: number, y: number): boolean {

@@ -111,7 +111,9 @@ export class AnalyticsService {
     const blur = () => this.stopForeground(true);
     const storage = (event: StorageEvent) => {
       if (event.storageArea !== localStorage) return;
-      if (event.key === ANALYTICS_CONSENT_KEY || event.key === null) applyAnalyticsConsent(event.newValue === 'true');
+      if (event.key === ANALYTICS_CONSENT_KEY || event.key === null) {
+        applyAnalyticsConsent(event.newValue === null || event.newValue === 'true');
+      }
       if (event.key === 'iqra.profile' || event.key === null) {
         try { this.remoteProfile.set(JSON.parse(event.newValue ?? 'null') ?? {}); }
         catch { this.remoteProfile.set({}); }

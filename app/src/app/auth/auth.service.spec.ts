@@ -10,6 +10,7 @@ const PROFILE_KEY = 'iqra.profile';
 const PROFILE = { name: 'Amina', email: 'amina@example.test' };
 
 interface TokenConfig {
+  login_hint?: string;
   callback: (response: { access_token?: string; expires_in?: number; error?: string }) => void;
   error_callback: (error: { type: string }) => void;
 }
@@ -34,9 +35,9 @@ function stubGis(): void {
         initTokenClient: (config: TokenConfig) => {
           configs.push(config);
           return {
-            requestAccessToken: (options: { prompt?: string; hint?: string } = {}) => {
+            requestAccessToken: (options: { prompt?: string } = {}) => {
               prompts.push(options.prompt);
-              hints.push(options.hint);
+              hints.push(config.login_hint);
               if (gis.hang) return;
               if (gis.failWith) {
                 config.error_callback({ type: gis.failWith });
@@ -199,21 +200,17 @@ describe('GisAuthService', () => {
     );
   });
 
-  it('a new token request rejects the one still pending', async () => {
+  it('shares one interactive Google request between concurrent reconnect actions', async () => {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(PROFILE));
     gis.hang = true;
     const auth = createService();
     const first = auth.reconnect();
-    const firstSettled = first.then(
-      () => 'resolved',
-      (e: unknown) => (e instanceof AuthCancelledError ? 'cancelled' : 'other'),
-    );
     await vi.waitFor(() => expect(prompts).toHaveLength(1));
-    gis.hang = false;
-
-    await auth.reconnect();
-
-    expect(await firstSettled).toBe('cancelled');
+    expect(auth.reconnect()).toBe(first);
+    expect(await auth.trySilent()).toBe(false);
+    configs[0].callback({ access_token: 'token-1', expires_in: 3600 });
+    await first;
+    expect(prompts).toEqual(['']);
     expect(auth.state()).toBe('signed-in');
   });
 
@@ -342,7 +339,6 @@ describe('GisAuthService', () => {
 
     beforeEach(() => {
       vi.useFakeTimers();
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(PROFILE));
       setVisible(true);
     });
     afterEach(() => {
@@ -459,6 +455,11 @@ describe('GisAuthService', () => {
       const before = auth.tokenVersion();
       await auth.signIn();
       expect(auth.tokenVersion()).toBe(before + 1);
+      gis.failWith = 'popup_failed_to_open';
+      auth.markExpired();
+      await advance(0);
+      expect(auth.state()).toBe('expired');
+      gis.failWith = null;
       await auth.reconnect();
       expect(auth.tokenVersion()).toBe(before + 2);
     });

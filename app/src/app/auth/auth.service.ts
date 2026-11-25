@@ -85,12 +85,13 @@ interface TokenResponse {
 }
 
 interface TokenClient {
-  requestAccessToken(options: { prompt?: string; hint?: string }): void;
+  requestAccessToken(options: { prompt?: string }): void;
 }
 
 interface GisTokenConfig {
   client_id: string;
   scope: string;
+  login_hint?: string;
   callback: (response: TokenResponse) => void;
   error_callback: (error: { type: string }) => void;
 }
@@ -171,6 +172,8 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   private expiresAt = 0;
   private pending: Pending | null = null;
   private silent: Promise<boolean> | null = null;
+  private interactive: Promise<void> | null = null;
+  private generation = 0;
   private renewTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly onVisible = (): void => {
     if (document.visibilityState === 'visible') this.renewIfDue();
@@ -207,12 +210,8 @@ export class GisAuthService extends AuthApi implements OnDestroy {
     return this.accessToken;
   }
 
-  async signIn(): Promise<void> {
-    const grant = await this.requestGrant(undefined);
-    const profile = await this.fetchProfile(grant.token);
-    this.profileSignal.set(profile);
-    writeStoredProfile(profile);
-    this.commit(grant);
+  signIn(): Promise<void> {
+    return this.connect();
   }
 
   preload(): void {
@@ -223,10 +222,29 @@ export class GisAuthService extends AuthApi implements OnDestroy {
    * Asks for the stored account. A token for another account is discarded: the state stays
    * expired and a toast says which account Iqra is linked to.
    */
-  async reconnect(): Promise<void> {
+  reconnect(): Promise<void> {
+    return this.connect();
+  }
+
+  private connect(): Promise<void> {
+    if (this.interactive) return this.interactive;
+    if (this.hasValidToken()) return Promise.resolve();
+    // An explicit click takes priority over any background request, while it still has the browser's user activation.
+    const generation = ++this.generation;
+    this.interactive = this.connectAccount(generation).finally(() => { this.interactive = null; });
+    return this.interactive;
+  }
+
+  private async connectAccount(generation: number): Promise<void> {
     const stored = this.profileSignal();
-    const grant = await this.requestGrant('', undefined, stored?.email);
-    if (stored && !(await this.isStoredAccount(grant.token, stored))) return;
+    const grant = await this.requestGrant(stored ? '' : undefined, generation, undefined, stored?.email);
+    const picked = await this.fetchProfile(grant.token);
+    if (generation !== this.generation) return;
+    if (stored && !this.isStoredAccount(picked, stored)) return;
+    if (!stored) {
+      this.profileSignal.set(picked);
+      writeStoredProfile(picked);
+    }
     this.commit(grant);
   }
 
@@ -235,23 +253,26 @@ export class GisAuthService extends AuthApi implements OnDestroy {
    * state only when there is no usable token any more; while the current token is still good it changes nothing.
    */
   trySilent(): Promise<boolean> {
-    if (!navigator.onLine) return Promise.resolve(false);
+    if (!navigator.onLine || !this.profileSignal() || this.interactive) return Promise.resolve(false);
     this.silent ??= this.silentRequest().finally(() => (this.silent = null));
     return this.silent;
   }
 
   private async silentRequest(): Promise<boolean> {
+    const generation = this.generation;
     const stored = this.profileSignal();
     try {
-      const grant = await this.requestGrant('none', SILENT_TIMEOUT_MS, stored?.email);
-      if (stored && !(await this.isStoredAccount(grant.token, stored))) {
+      const grant = await this.requestGrant('none', generation, SILENT_TIMEOUT_MS, stored?.email);
+      const picked = await this.fetchProfile(grant.token);
+      if (generation !== this.generation) return false;
+      if (stored && !this.isStoredAccount(picked, stored)) {
         this.silentFailed();
         return false;
       }
       this.commit(grant);
       return true;
     } catch {
-      this.silentFailed();
+      if (generation === this.generation) this.silentFailed();
       return false;
     }
   }
@@ -296,6 +317,10 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   }
 
   signOut(): void {
+    this.generation++;
+    const pending = this.pending;
+    this.pending = null;
+    pending?.reject(new AuthCancelledError());
     clearTimeout(this.renewTimer);
     this.scopes?.clear();
     this.accessToken = null;
@@ -337,8 +362,9 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   }
 
   /** prompt undefined leaves the prompt to GIS, which shows consent only when needed. */
-  private async requestGrant(prompt: string | undefined, timeoutMs?: number, hint?: string): Promise<Grant> {
+  private async requestGrant(prompt: string | undefined, generation: number, timeoutMs?: number, hint?: string): Promise<Grant> {
     await loadGis();
+    if (generation !== this.generation) throw new AuthCancelledError();
     return new Promise<Grant>((resolve, reject) => {
       // A new request settles the one before it, so no promise is left hanging.
       const previous = this.pending;
@@ -372,6 +398,7 @@ export class GisAuthService extends AuthApi implements OnDestroy {
       const client = window.google!.accounts.oauth2.initTokenClient({
         client_id: environment.googleClientId,
         scope: SCOPES,
+        ...(hint ? { login_hint: hint } : {}),
         error_callback: () => settle((p) => p.reject(new AuthCancelledError())),
         callback: (response) =>
           settle((p) => {
@@ -385,16 +412,12 @@ export class GisAuthService extends AuthApi implements OnDestroy {
             });
           }),
       });
-      const options: { prompt?: string; hint?: string } = {};
-      if (prompt !== undefined) options.prompt = prompt;
-      if (hint) options.hint = hint;
-      client.requestAccessToken(options);
+      client.requestAccessToken(prompt === undefined ? {} : { prompt });
     });
   }
 
   /** False, with a toast, when the token belongs to another account than the stored profile. */
-  private async isStoredAccount(token: string, stored: Profile): Promise<boolean> {
-    const picked = await this.fetchProfile(token);
+  private isStoredAccount(picked: Profile, stored: Profile): boolean {
     if (picked.email.toLowerCase() === stored.email.toLowerCase()) {
       if (!stored.subject && picked.subject && this.profileSignal() === stored) {
         const updated = { ...stored, subject: picked.subject };

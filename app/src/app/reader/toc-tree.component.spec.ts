@@ -131,13 +131,13 @@ describe('TocTreeComponent', () => {
     return e;
   };
 
-  it('lists the outline indented, truncating titles with the full title as a tooltip, titles dir=auto', () => {
+  it('lists the outline indented and shows bidirectional titles and page numbers', () => {
     create();
     expect(shown()).toEqual(['a', 'a1', 'a2', 'b', 'c', 'c1']);
     expect(['a', 'a1', 'b'].map((k) => lineOf(k).style.paddingInlineStart)).toEqual(['0px', '14px', '0px']);
     const arabic = el.querySelector('.row[data-key="b"]')!;
     expect(arabic.querySelector('.title')!.getAttribute('dir')).toBe('auto');
-    expect(arabic.getAttribute('title')).toBe('كتاب');
+    expect(arabic.querySelector('.title')!.textContent).toBe('كتاب');
     expect(arabic.querySelector('.num')!.textContent).toBe('10');
   });
 

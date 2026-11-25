@@ -103,6 +103,17 @@ describe('NativeAuthService', () => {
     expect(auth.lapsed()).toBe(false);
   });
 
+  it('reuses the pending authorization for the linked account when reconnect is tapped', async () => {
+    localStorage.setItem('iqra.profile', JSON.stringify(PROFILE));
+    const login = vi.fn(async () => grant(1));
+    google.login = login;
+    const auth = create();
+    const restoring = auth.trySilent();
+    await auth.reconnect();
+    expect(await restoring).toBe(true);
+    expect(login).toHaveBeenCalledExactlyOnceWith(DRIVE, { silent: true, account: PROFILE, previousToken: undefined });
+  });
+
   it('ignores a token for another account than the stored one', async () => {
     localStorage.setItem('iqra.profile', JSON.stringify(PROFILE));
     google.login = async () => ({ token: 'other', lifetimeMs: 3_600_000, profile: { name: 'Other', email: 'other@example.test' } });

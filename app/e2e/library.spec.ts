@@ -235,17 +235,16 @@ test('Filter and Sort are borderless and the greeting stat line rotates', async 
   }
 });
 
-test('About opens Privacy and Terms inside Iqra, and usage analytics is opt-in', async ({ page }) => {
+test('About opens Privacy and Terms inside Iqra, and usage analytics can be turned off', async ({ page }) => {
   await page.goto('/profile');
   await expect(page.getByRole('heading', { name: 'About Iqra' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Report a problem' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Source code', exact: true })).toHaveCount(0);
   const consent = page.getByRole('switch', { name: /Share usage analytics/ });
-  await expect(consent).not.toBeChecked();
-  await consent.check();
-  await page.reload();
   await expect(consent).toBeChecked();
   await consent.uncheck();
+  await page.reload();
+  await expect(consent).not.toBeChecked();
   const privacyButton = page.getByRole('button', { name: 'Privacy policy', exact: true });
   await privacyButton.click();
   const privacy = page.getByRole('dialog', { name: 'Privacy policy' });

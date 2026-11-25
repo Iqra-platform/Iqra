@@ -69,6 +69,7 @@ const DEFAULT_RATIO = 1.414;
                 [areaTool]="tool() === 'area'"
                 (areaDrawn)="areaDrawn.emit($event)"
                 (annotationTap)="annotationTap.emit($event)"
+                (linkJump)="linkJump.emit($event)"
                 (pageTap)="tap.emit()"
               />
             }
@@ -79,7 +80,7 @@ const DEFAULT_RATIO = 1.414;
   `,
   styles: `
     :host { display: block; width: 100%; height: 100%; }
-    .viewport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+    .viewport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: pan-x pan-y; }
     .column { position: relative; margin: 0 auto; }
     .page { position: absolute; }
   `,
@@ -94,6 +95,7 @@ export class ScrollerComponent implements OnDestroy {
   readonly annotations = input<Annotation[]>([]);
   readonly flashId = input<string | null>(null);
   readonly annotationTap = output<Annotation>();
+  readonly linkJump = output<Place>();
   /** The active drawing tool; anything but 'none' turns pinch and tap handling off. */
   readonly tool = input<'none' | 'area'>('none');
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
@@ -140,7 +142,7 @@ export class ScrollerComponent implements OnDestroy {
   });
   protected readonly totalHeight = computed(() => {
     const h = this.heights();
-    return h.length === 0 ? 0 : this.tops()[h.length - 1] + h[h.length - 1];
+    return h.length === 0 ? 0 : this.tops()[h.length - 1] + Math.max(h[h.length - 1], this.viewportH());
   });
   private readonly range = computed(() =>
     visibleRange({
@@ -178,6 +180,8 @@ export class ScrollerComponent implements OnDestroy {
   private observer: ResizeObserver | undefined;
   private frame: number | ReturnType<typeof setTimeout> | undefined;
   private started = false;
+  private ready = false;
+  private initialJump: Place | undefined;
   private destroyed = false;
   /** The page under the viewport centre and the fraction down it; survives zoom and height changes. */
   private anchor: { index: number; frac: number } = { index: 0, frac: 0 };
@@ -224,7 +228,11 @@ export class ScrollerComponent implements OnDestroy {
         this.requested.add(1).add(startPage);
         this.defaultRatio.set(first ?? DEFAULT_RATIO);
         if (start !== undefined) this.ratios.update((r) => this.withRatio(r, startPage - 1, start));
-        afterNextRender(() => this.scrollTo({ page: startPage, offset: place.offset }), { injector: this.injector });
+        afterNextRender(() => {
+          this.ready = true;
+          this.scrollTo(this.initialJump ?? { page: startPage, offset: place.offset });
+          this.initialJump = undefined;
+        }, { injector: this.injector });
       });
     });
 
@@ -263,6 +271,10 @@ export class ScrollerComponent implements OnDestroy {
 
   /** Scrolls so `place.page` is at the top, `place.offset` of the way down it. */
   scrollTo(place: Place): void {
+    if (!this.ready) {
+      this.initialJump = place;
+      return;
+    }
     const tops = this.tops();
     const heights = this.heights();
     const i = Math.min(Math.max(1, place.page), tops.length) - 1;
@@ -339,6 +351,7 @@ export class ScrollerComponent implements OnDestroy {
 
   /** Reads the scroll position, updates the render window and anchor, and schedules a place report. */
   private sync(): void {
+    if (!this.ready) return;
     const el = this.viewport().nativeElement;
     const top = el.scrollTop;
     this.scrollTop.set(top);

@@ -32,7 +32,7 @@ describe('currentStreak', () => {
     expect(currentStreak([session(at(2026, 11, 17))], now)).toBe(0);
   });
   it('stops at a gap and ignores empty days and deleted sessions', () => {
-    const s = [session(at(2026, 11, 20)), session(at(2026, 11, 18)), session(at(2026, 11, 19), 0, [])];
+    const s = [session(at(2026, 11, 20)), session(at(2026, 11, 18)), session(at(2026, 11, 19), 2000, [])];
     expect(currentStreak(s, now)).toBe(1);
     expect(currentStreak([{ ...session(at(2026, 11, 20)), deleted: true } as ReadingSession], now)).toBe(0);
   });

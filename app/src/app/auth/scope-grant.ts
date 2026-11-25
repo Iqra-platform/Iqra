@@ -35,6 +35,7 @@ export async function token(scope: string, clock: Clock, silent = false, hint?: 
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: environment.googleClientId,
       scope,
+      ...(hint ? { login_hint: hint } : {}),
       error_callback: () => done(() => reject(new AuthCancelledError())),
       callback: (response) =>
         done(() => {
@@ -43,7 +44,7 @@ export async function token(scope: string, clock: Clock, silent = false, hint?: 
         }),
     });
     if (silent) timer = setTimeout(() => reject(new AuthCancelledError()), SILENT_TIMEOUT_MS);
-    client.requestAccessToken({ ...(silent ? { prompt: 'none' } : {}), ...(hint ? { hint } : {}) });
+    client.requestAccessToken({ prompt: silent ? 'none' : '' });
   });
   grants[scope] = grant;
   return grant.token;

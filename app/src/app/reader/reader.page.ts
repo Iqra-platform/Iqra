@@ -34,6 +34,7 @@ import { PROGRESS_COPY } from './progress-copy';
 import { CHROME_COPY } from './chrome-copy';
 import { ToastService } from '../ui/toast.service';
 import type { Place } from './jump-history';
+import { measureTextLayer } from './text-layer';
 import { isReaderKeyIgnored } from './keys';
 import { chapterTitleAt, sectionTitleAt } from './outline';
 import { BookPanelDrawerComponent, type PanelTab } from './book-panel.drawer';
@@ -152,6 +153,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                 (tap)="toolbar()?.reveal()"
                 (zoomChange)="s.setZoom($event)"
                 (annotationTap)="actions.onAnnotationTap($event)"
+                (linkJump)="jump($event)"
               />
             } @else {
               <div
@@ -166,6 +168,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                 <iqra-pager
                   [renderer]="r"
                   [page]="s.page()"
+                  [placeOffset]="s.offset()"
                   [zoom]="s.zoom()"
                   [rtl]="rtl()"
                   [theme]="theme()"
@@ -177,6 +180,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                   (tap)="toolbar()?.reveal()"
                   (zoomChange)="s.setZoom($event)"
                   (annotationTap)="actions.onAnnotationTap($event)"
+                  (linkJump)="jump($event)"
                 />
               </div>
             }
@@ -315,6 +319,7 @@ export class ReaderPage implements OnDestroy {
   protected readonly selection = inject(SelectionService);
   protected readonly actions = inject(ReaderActions);
   private readonly scroller = viewChild(ScrollerComponent);
+  private readonly pager = viewChild(PagerComponent);
   protected readonly toolbar = viewChild(ReaderToolbarComponent);
 
   protected readonly status = signal<Status>('loading');
@@ -431,6 +436,10 @@ export class ReaderPage implements OnDestroy {
       marked: this.marked,
       pageText: (page) => this.session()!.pageText(page),
       pageBox: (page) => this.host.nativeElement.querySelector(`.text-layer[data-page="${page}"]`)?.getBoundingClientRect(),
+      measureText: (page) => {
+        const layer = this.host.nativeElement.querySelector<HTMLElement>(`.text-layer[data-page="${page}"]`);
+        return layer ? measureTextLayer(layer) : undefined;
+      },
     });
     void this.load();
   }
@@ -539,17 +548,22 @@ export class ReaderPage implements OnDestroy {
     const s = this.state();
     if (!s) return;
     s.jumpTo(place);
-    this.scroller()?.scrollTo(place);
+    this.scrollTo(place);
   }
 
   protected historyBack(): void {
     const place = this.state()?.historyBack();
-    if (place) this.scroller()?.scrollTo(place);
+    if (place) this.scrollTo(place);
   }
 
   protected historyForward(): void {
     const place = this.state()?.historyForward();
-    if (place) this.scroller()?.scrollTo(place);
+    if (place) this.scrollTo(place);
+  }
+
+  private scrollTo(place: Place): void {
+    this.scroller()?.scrollTo(place);
+    this.pager()?.alignNextRender();
   }
 
   protected showPage(): void {

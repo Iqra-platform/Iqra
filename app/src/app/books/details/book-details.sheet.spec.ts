@@ -109,6 +109,34 @@ describe('BookDetailsSheetComponent', () => {
     expect(stored?.title).toBe('كليلة ودمنة');
   });
 
+  it('confirms before resetting a finished book and keeps its annotations and reading history', async () => {
+    const bookId = 'book-1';
+    const meta = { bookId, deviceId: 'remote', updatedAt: 1000 };
+    await db.books.put(makeBook({ status: 'finished', finishedAt: 1000, lastPageReached: 2, progressMode: 'marked', pageCount: 2 }));
+    await db.positions.put({ ...meta, id: 'book-1:remote', page: 2, offset: 0.5, view: 'page', zoom: 1 });
+    await db.readMarks.bulkPut([1, 2].map((page) => ({ ...meta, id: `book-1:${page}`, page, read: true })));
+    await db.annotations.put({ ...meta, id: 'note', type: 'side-note', body: 'Keep this', page: 2, tags: [], createdAt: 1000 });
+    await db.sessions.put({ ...meta, id: 'session', startedAt: 1000, endedAt: 7000, activeMs: 6000, pagesRead: [2] });
+    await waitFor(() => details.openBook()?.status === 'finished');
+
+    click(buttonByText(COPY.status.reading));
+    click(buttonByText(COPY.details.save));
+    await waitFor(() => el.textContent!.includes(COPY.reread.title));
+    click(buttonByText(COPY.common.cancel));
+    expect((await db.books.get(bookId))?.status).toBe('finished');
+    expect((await db.readMarks.get('book-1:2'))?.read).toBe(true);
+
+    click(buttonByText(COPY.details.save));
+    await waitFor(() => el.textContent!.includes(COPY.reread.title));
+    click(buttonByText(COPY.reread.confirm));
+    await waitFor(() => details.openBook() === null);
+    expect(await db.books.get(bookId)).toMatchObject({ status: 'reading', lastPageReached: 0, finishedAt: undefined });
+    expect((await db.positions.get('book-1:remote'))?.deleted).toBe(true);
+    expect((await db.readMarks.toArray()).map((mark) => mark.read)).toEqual([false, false]);
+    expect((await db.annotations.get('note'))?.body).toBe('Keep this');
+    expect((await db.sessions.get('session'))?.pagesRead).toEqual([2]);
+  });
+
   it('clears the rating when the chosen rating is tapped again', async () => {
     click(buttonByText('8'));
     expect(buttonByText('8').getAttribute('aria-pressed')).toBe('true');

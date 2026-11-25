@@ -5,13 +5,16 @@ import {
   HostListener,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { hasDetail, occurrenceOf, quoteOf } from '../annotations/anchor';
+import { icon } from '../ui/icons';
 import type { Annotation } from '../core/models';
 import { COPY } from '../ui/copy';
 import { isReaderKeyIgnored } from './keys';
@@ -56,7 +59,10 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
                       [class]="r.color ? 'hl-' + r.color : ''"
                       [class.underline]="!!r.underline"
                       [class.flash]="r.annotationId === flashId()"
-                    >{{ r.text }}@if (r.dot) {<span class="dot" aria-hidden="true"></span>}</mark>
+                    >{{ r.text }}</mark>@if (r.dot) {
+                      <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
+                        (click)="openNote(r.annotationId)"></button>
+                    }
                   } @else {{{ r.text }}}
                 }
               </p>
@@ -91,7 +97,9 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     mark.hl-blue { background: var(--hl-blue); }
     mark.hl-pink { background: var(--hl-pink); }
     mark.underline { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: .075em; text-underline-offset: .22em; text-decoration-skip-ink: auto; }
-    mark .dot { display: inline-block; width: 6px; height: 6px; margin-inline-start: 2px; vertical-align: super; border-radius: 50%; background: var(--accent); }
+    .note-marker { display: inline-grid; place-items: center; width: 40px; height: 32px; vertical-align: middle;
+      padding: 0; border: 0; border-radius: 6px; background: none; color: var(--accent); cursor: pointer; }
+    .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     mark.flash { animation: flash 900ms ease-out; }
     @keyframes flash { 0%, 60% { outline: 2px solid var(--accent); outline-offset: 1px; } 100% { outline: 2px solid transparent; } }
     @media (prefers-reduced-motion: reduce) { mark.flash { animation: none; outline: 2px solid var(--accent); } }
@@ -130,6 +138,7 @@ export class ReflowViewComponent {
   readonly annotationTap = output<Annotation>();
 
   protected readonly copy = COPY.reader;
+  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 17));
   private readonly scroll = viewChild.required<ElementRef<HTMLElement>>('scroll');
 
   protected readonly state = signal<State>({ kind: 'loading' });
@@ -208,6 +217,11 @@ export class ReflowViewComponent {
       return;
     }
     this.tap.emit();
+  }
+
+  protected openNote(id: string): void {
+    const note = this.pageAnnotations().find((a) => a.id === id);
+    if (note) this.annotationTap.emit(note);
   }
 
   /** Left/right arrows turn the page, mirrored for rtl books. */

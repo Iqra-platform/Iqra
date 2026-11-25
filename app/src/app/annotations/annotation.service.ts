@@ -8,7 +8,7 @@ import type { Annotation, ID, TextAnchor } from '../core/models';
 import { Repo } from '../core/repo';
 import type { PageSize } from '../reader/pdf-session';
 import type { TextItem } from '../reader/text';
-import { anchorsOverlap, compareCaret, unionAnchor } from './anchor';
+import { anchorsOverlap, compareCaret, unionAnchor, type MeasureText } from './anchor';
 
 export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
@@ -22,6 +22,7 @@ export type NewAnnotation = Omit<
 export interface PageGeometry {
   items: TextItem[];
   size: PageSize;
+  measure?: MeasureText;
 }
 
 export interface HighlightResult {
@@ -139,7 +140,7 @@ export class AnnotationService {
 
       let merged = anchor;
       for (const a of touching) {
-        merged = unionAnchor(merged, a.text!, geometry.items, geometry.size);
+        merged = unionAnchor(merged, a.text!, geometry.items, geometry.size, geometry.measure);
       }
       const bodies = touching.map((a) => a.body ?? '').filter((b) => b.trim() !== '');
       const tags = [...new Set(touching.flatMap((a) => a.tags))];

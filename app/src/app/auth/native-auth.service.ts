@@ -16,8 +16,14 @@ export interface NativeGrant {
  * Google sign-in and scope grants through the Android system (Credential Manager and the authorization API), because
  * Google blocks web sign-in inside a WebView. `silent` asks for the account the app already uses and no dialog.
  */
+interface NativeLoginOptions {
+  silent: boolean;
+  account?: Profile;
+  previousToken?: string;
+}
+
 export interface NativeGoogle {
-  login(scopes: string[], opts: { silent: boolean }): Promise<NativeGrant>;
+  login(scopes: string[], opts: NativeLoginOptions): Promise<NativeGrant>;
   logout(): Promise<void>;
 }
 
@@ -85,7 +91,10 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
 
   private accessToken: string | null = null;
   private expiresAt = 0;
+  private rejectedToken: string | undefined;
   private silent: Promise<boolean> | null = null;
+  private interactive: Promise<void> | null = null;
+  private generation = 0;
   private renewTimer: ReturnType<typeof setTimeout> | undefined;
   private scopeGrants: Record<string, { token: string; expiresAt: number }> = {};
   private readonly onVisible = (): void => {
@@ -123,50 +132,72 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
     // Nothing to load ahead of time: the system dialog needs no script.
   }
 
-  async signIn(): Promise<void> {
-    const grant = await this.request(DRIVE_SCOPES, false);
-    this.profileSignal.set(grant.profile);
-    writeStoredProfile(grant.profile);
-    this.commit(grant);
+  signIn(): Promise<void> {
+    return this.connect();
   }
 
-  /** Same dialog as sign-in; a token for another account than the stored one is dropped with a toast. */
-  async reconnect(): Promise<void> {
-    const grant = await this.request(DRIVE_SCOPES, false);
-    if (!this.isStoredAccount(grant)) return;
+  reconnect(): Promise<void> {
+    return this.connect();
+  }
+
+  private connect(): Promise<void> {
+    this.interactive ??= this.connectAccount().finally(() => { this.interactive = null; });
+    return this.interactive;
+  }
+
+  private async connectAccount(): Promise<void> {
+    const generation = this.generation;
+    if (this.silent && await this.silent) return;
+    if (generation !== this.generation || this.hasValidToken()) return;
+    const account = this.profileSignal() ?? undefined;
+    let grant: NativeGrant;
+    try {
+      grant = await this.google.login(DRIVE_SCOPES, { silent: false, account, previousToken: this.rejectedToken });
+    } catch (e) {
+      if (e instanceof AuthCancelledError || CANCELLED.test(String((e as Error)?.message ?? e))) throw new AuthCancelledError();
+      throw e;
+    }
+    if (generation !== this.generation || !this.isStoredAccount(grant)) return;
+    if (!account) {
+      this.profileSignal.set(grant.profile);
+      writeStoredProfile(grant.profile);
+    }
     this.commit(grant);
   }
 
   trySilent(): Promise<boolean> {
-    if (!navigator.onLine) return Promise.resolve(false);
+    if (!navigator.onLine || !this.profileSignal() || this.interactive) return Promise.resolve(false);
     this.silent ??= this.silentRequest().finally(() => (this.silent = null));
     return this.silent;
   }
 
   private async silentRequest(): Promise<boolean> {
+    const generation = this.generation;
+    const account = this.profileSignal() ?? undefined;
     try {
-      const grant = await withTimeout(this.google.login(DRIVE_SCOPES, { silent: true }), SILENT_TIMEOUT_MS * 2);
+      const grant = await withTimeout(this.google.login(DRIVE_SCOPES, {
+        silent: true, account, previousToken: this.rejectedToken ?? this.accessToken ?? undefined,
+      }), SILENT_TIMEOUT_MS * 2);
+      if (generation !== this.generation) return false;
       if (!this.isStoredAccount(grant, false)) {
         this.silentFailed();
         return false;
       }
-      if (!this.profileSignal()) {
-        this.profileSignal.set(grant.profile);
-        writeStoredProfile(grant.profile);
-      }
       this.commit(grant);
       return true;
     } catch {
-      this.silentFailed();
+      if (generation === this.generation) this.silentFailed();
       return false;
     }
   }
 
   signOut(): void {
+    this.generation++;
     clearTimeout(this.renewTimer);
     this.scopeGrants = {};
     this.accessToken = null;
     this.expiresAt = 0;
+    this.rejectedToken = undefined;
     this.profileSignal.set(null);
     writeStoredProfile(null);
     this.lapsedSignal.set(false);
@@ -176,6 +207,7 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
 
   markExpired(rejected?: string | null): void {
     if (rejected && this.accessToken !== null && rejected !== this.accessToken) return;
+    this.rejectedToken = rejected ?? this.accessToken ?? this.rejectedToken;
     this.accessToken = null;
     this.expiresAt = 0;
     if (!this.profileSignal()) return;
@@ -193,7 +225,7 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
     if (cached) return cached;
     let grant: NativeGrant;
     try {
-      grant = await this.google.login([scope], { silent: opts?.silent === true });
+      grant = await this.google.login([scope], { silent: opts?.silent === true, account: this.profileSignal() ?? undefined });
     } catch (e) {
       if (opts?.silent || CANCELLED.test(String((e as Error)?.message ?? e))) throw new AuthCancelledError();
       const { ScopeDeniedError } = await import('./scope-grant');
@@ -201,16 +233,6 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
     }
     this.scopeGrants[scope] = { token: grant.token, expiresAt: this.clock.now() + grant.lifetimeMs - EXPIRY_MARGIN_MS };
     return grant.token;
-  }
-
-  /** The system dialog failed or was closed: a cancellation leaves the state unchanged, anything else is an error. */
-  private async request(scopes: string[], silent: boolean): Promise<NativeGrant> {
-    try {
-      return await this.google.login(scopes, { silent });
-    } catch (e) {
-      if (e instanceof AuthCancelledError || CANCELLED.test(String((e as Error)?.message ?? e))) throw new AuthCancelledError();
-      throw e;
-    }
   }
 
   private isStoredAccount(grant: NativeGrant, warn = true): boolean {
@@ -262,6 +284,7 @@ export class NativeAuthService extends AuthApi implements OnDestroy {
       writeStoredProfile(updated);
     }
     this.accessToken = grant.token;
+    this.rejectedToken = undefined;
     this.expiresAt = this.clock.now() + grant.lifetimeMs - EXPIRY_MARGIN_MS;
     this.stateSignal.set('signed-in');
     this.lapsedSignal.set(false);

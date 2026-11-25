@@ -98,11 +98,10 @@ describe('WelcomePage', () => {
     expect(details.textContent).toContain(COPY.welcome.warningBody);
   });
 
-  it('opens the source link safely', () => {
+  it('omits the GitHub link and open-source footer copy', () => {
     create();
-    const link = el.querySelector<HTMLAnchorElement>('footer a[href^="https://github.com"]')!;
-    expect(link.href).toBe('https://github.com/IbrahimDiab1/Iqra');
-    expect(link.rel).toContain('noopener');
+    expect(el.querySelector('footer a[href^="https://github.com"]')).toBeNull();
+    expect(el.querySelector('footer')?.textContent).not.toContain('Free and open source.');
   });
 
   it('links to the privacy policy and the terms of use', () => {

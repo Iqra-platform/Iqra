@@ -92,10 +92,8 @@ import { icon, type IconName } from '../ui/icons';
       </ul>
 
       <footer>
-        {{ copy.footer }}
         <a href="privacy.html">{{ copy.privacy }}</a>
         <a href="terms.html">{{ copy.terms }}</a>
-        <a href="https://github.com/IbrahimDiab1/Iqra" target="_blank" rel="noopener noreferrer">{{ copy.source }}</a>
       </footer>
     </main>
   `,

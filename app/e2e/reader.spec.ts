@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PDFDict, PDFDocument, PDFHexString, PDFName } from 'pdf-lib';
 import { showToolbar } from './toolbar';
 
 const OUTLINE = join(__dirname, 'fixtures', 'outline.pdf');
@@ -351,20 +353,10 @@ test.describe('reader', () => {
     await expectPage(page, 9);
   });
 
-  test('reader drawer keeps Notes controls in two rails and expands a chapter title on hold', async () => {
+  test('reader drawer keeps Notes controls in two rails on a narrow screen', async () => {
     await openBook(page);
     await page.setViewportSize({ width: 320, height: 780 });
     await openPanel(page, 'Contents');
-    const row = page.locator('iqra-toc-tree .row').filter({ hasText: 'Chapter 3' });
-    await expect(row).toHaveAttribute('title', 'Chapter 3');
-    await row.locator('.title').evaluate((node) => node.style.maxInlineSize = '42px');
-    await row.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0 });
-    await expect(row).toHaveClass(/revealed/);
-    await expect(row.locator('.title')).toHaveCSS('white-space', 'normal');
-    await row.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true });
-    await row.dispatchEvent('click', { detail: 1 });
-    await expectPage(page, 1);
-
     await page.locator('iqra-drawer .tabs').getByRole('tab', { name: 'Notes', exact: true }).click();
     const notes = page.locator('iqra-notes-tab');
     for (const selector of ['.actions', '.chips']) {
@@ -375,6 +367,27 @@ test.describe('reader', () => {
     }
     await notes.getByRole('button', { name: 'Areas', exact: true }).click();
     await expect(notes.getByRole('button', { name: 'Areas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a finished book returns to page one after confirming a reread', async () => {
+    await openBook(page);
+    await label(page).click();
+    const goTo = page.getByRole('spinbutton', { name: 'Go to page' });
+    await goTo.fill('12');
+    await goTo.press('Enter');
+    await expectPage(page, 12);
+    await page.getByRole('link', { name: 'Back to library' }).click();
+    await page.getByRole('tab', { name: 'Finished' }).click();
+    await bookCard(page).getByRole('button', { name: 'Book details: Outline Book' }).click();
+    const details = page.getByRole('dialog');
+    await details.getByRole('button', { name: 'Reading', exact: true }).click();
+    await details.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(details.getByRole('heading', { name: 'Reset reading progress?' })).toBeVisible();
+    await details.getByRole('button', { name: 'Reset progress' }).click();
+    await expect(details).toBeHidden();
+    await page.getByRole('tab', { name: /^Reading\b/ }).click();
+    await bookCard(page).locator('button.book').click();
+    await expectPage(page, 1);
   });
 
   test('contents: summary badges say Add summary with no text, and writing one fills the badge', async () => {
@@ -560,15 +573,34 @@ test.describe('annotations', () => {
     await expect(highlightMarks(page).first()).toHaveAttribute('style', /--hl-green/);
   });
 
+  test('a partial-word highlight aligns with the selected glyphs', async () => {
+    const span = page.locator('[data-slot="cur"] .text-layer span[data-item]').first();
+    const selected = await span.evaluate((el) => {
+      const range = document.createRange();
+      range.setStart(el.firstChild!, 1);
+      range.setEnd(el.firstChild!, 6);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      return range.getBoundingClientRect().toJSON() as { left: number; right: number };
+    });
+    await selectionToolbar(page).getByRole('button', { name: 'Green' }).click();
+    const mark = highlightMarks(page).first();
+    await expect(mark).toBeVisible();
+    const box = (await mark.boundingBox())!;
+    expect(Math.abs(box.x - selected.left)).toBeLessThan(1);
+    expect(Math.abs(box.x + box.width - selected.right)).toBeLessThan(1);
+  });
+
   test('highlight: Undo from the toast removes it', async () => {
     await highlightFirstSpan(page, 'Yellow');
     await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
     await expect(highlightMarks(page)).toHaveCount(0);
   });
 
-  test('note: tapping a highlight opens the note sheet; typing a note adds the dot and survives reload', async () => {
+  test('note: tapping a highlight opens its note sheet and saving adds a note button', async () => {
     await highlightFirstSpan(page, 'Blue');
-    await expect(page.locator('iqra-highlight-layer .dot')).toHaveCount(0);
+    const marker = page.getByRole('button', { name: 'Open note', exact: true });
+    await expect(marker).toHaveCount(0);
 
     const box = (await highlightMarks(page).first().boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -576,11 +608,11 @@ test.describe('annotations', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Note' }).fill('remember the opening');
     // The body saves 400 ms after typing stops; the dot appears once it has.
-    await expect(page.locator('iqra-highlight-layer .dot')).toHaveCount(1);
+    await expect(marker).toHaveCount(1);
 
     await page.reload();
     await expectPage(page, 1);
-    await expect(page.locator('iqra-highlight-layer .dot')).toHaveCount(1);
+    await expect(marker).toHaveCount(1);
   });
 
   test('area: drag a rectangle, pick a color, it is drawn; Esc cancels the tool', async () => {
@@ -700,7 +732,8 @@ test.describe('annotations', () => {
     await selectionToolbar(page).getByRole('button', { name: 'Note', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Note' }).fill('zebra crossing');
-    await expect(page.locator('iqra-highlight-layer .dot')).toHaveCount(1);
+    const marker = page.getByRole('button', { name: 'Open note', exact: true });
+    await expect(marker).toHaveCount(1);
     const underline = page.locator('iqra-highlight-layer .underline').first();
     expect(await underline.evaluate((mark) => {
       const line = getComputedStyle(mark, '::after');
@@ -708,6 +741,9 @@ test.describe('annotations', () => {
     })).toBe(true);
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
+    await marker.click();
+    await expect(dialog.getByRole('textbox', { name: 'Note' })).toHaveValue('zebra crossing');
+    await dialog.getByRole('button', { name: 'Close' }).click();
 
     await page.goto('/notes');
     await page.getByRole('searchbox').fill('zebra');
@@ -724,7 +760,7 @@ test.describe('annotations', () => {
     await selectionToolbar(page).getByRole('button', { name: 'Note', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Note' }).fill('keep my place');
-    await expect(page.locator('iqra-highlight-layer .dot')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Open note', exact: true })).toHaveCount(1);
     await dialog.getByRole('button', { name: 'Close' }).click();
 
     await page.goto('/notes');
@@ -945,6 +981,44 @@ test.describe('reader geometry', () => {
       const b = (await next.boundingBox())!;
       return b.y + b.height <= view.height + 1;
     }).toBe(true);
+  });
+
+  test('a short final page can be reached from a printed PDF link and a wrapped Contents title', async () => {
+    const pdf = await PDFDocument.load(await readFile(OUTLINE));
+    const first = pdf.getPage(0);
+    const last = pdf.getPage(11);
+    last.setSize(420, 120);
+    const chapterTitle = 'Chapter 3 with a long title that must wrap so the reader can see every word before choosing it';
+    const outlines = pdf.catalog.lookup(PDFName.of('Outlines'), PDFDict);
+    const chapter = outlines.lookup(PDFName.of('Last'), PDFDict);
+    chapter.set(PDFName.of('Title'), PDFHexString.fromText(chapterTitle));
+    chapter.set(PDFName.of('Dest'), pdf.context.obj([last.ref, PDFName.of('Fit')]));
+    first.node.set(PDFName.of('Annots'), pdf.context.obj([pdf.context.register(pdf.context.obj({
+      Type: 'Annot', Subtype: 'Link', Rect: [38, 514, 290, 553], Dest: [last.ref, PDFName.of('Fit')],
+    }))]));
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'linked-contents.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    await page.getByRole('tab', { name: /To read/ }).click();
+    await bookCard(page).click();
+    await expectPage(page, 1);
+    const link = page.getByRole('button', { name: 'Go to linked page' });
+    await link.click();
+    await expectPage(page, 12);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expectPage(page, 1);
+
+    await useScrolling(page);
+    await openPanel(page, 'Contents');
+    const row = page.getByRole('button', { name: new RegExp(chapterTitle) });
+    const title = row.locator('.title');
+    expect(await title.evaluate((el) => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+    await row.click();
+    await expectPage(page, 12);
+    const viewport = page.locator('iqra-scroller .viewport');
+    await expect.poll(async () => Math.abs(
+      (await page.locator('iqra-scroller .page[data-page="12"]').boundingBox())!.y - (await viewport.boundingBox())!.y,
+    )).toBeLessThanOrEqual(2);
   });
 });
 

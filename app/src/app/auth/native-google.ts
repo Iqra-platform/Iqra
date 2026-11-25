@@ -1,9 +1,14 @@
 import { SocialLogin, type GoogleLoginResponseOnline } from '@capgo/capacitor-social-login';
+import { registerPlugin } from '@capacitor/core';
+import { AuthCancelledError } from './auth.service';
 import { environment } from '../../environments/environment';
 import type { NativeGoogle, NativeGrant } from './native-auth.service';
 
 /** Tokens last an hour; used when the plugin does not say when the one it returned ends. */
 const DEFAULT_LIFETIME_MS = 3_600_000;
+const authorization = registerPlugin<{
+  authorize(options: { email: string; scopes: string[]; silent: boolean; previousToken?: string }): Promise<{ token: string }>;
+}>('IqraGoogleAuthorization');
 
 let ready: Promise<void> | null = null;
 
@@ -25,14 +30,17 @@ function lifetimeOf(expires: string | undefined): number {
 /** Google sign-in and scope grants through the Android system (Credential Manager and the authorization API). */
 export const nativeGoogle: NativeGoogle = {
   async login(scopes, opts): Promise<NativeGrant> {
+    if (opts.account?.email) {
+      const { token } = await authorization.authorize({
+        email: opts.account.email, scopes, silent: opts.silent, previousToken: opts.previousToken,
+      });
+      return { token, lifetimeMs: DEFAULT_LIFETIME_MS, profile: opts.account };
+    }
+    if (opts.silent) throw new AuthCancelledError();
     await initialize();
     const res = await SocialLogin.login({
       provider: 'google',
-      options: {
-        scopes,
-        // Silent: reuse the account this app already used, never ask which one.
-        ...(opts.silent ? { filterByAuthorizedAccounts: true, autoSelectEnabled: true, style: 'bottom' as const } : {}),
-      },
+      options: { scopes },
     });
     const result = res.result as GoogleLoginResponseOnline;
     const token = result.accessToken?.token;

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.7.2
+
+- Follow links embedded in PDFs and show full chapter titles in Contents.
+- Ask for confirmation before resetting a finished book for rereading.
+- Count streak days only when a reading session records at least one page.
+- Align highlights with selected text and use a tappable icon to open notes.
+- Avoid overlapping Google sign-in requests and renew Android access for the linked account.
+- Turn usage analytics on by default while respecting saved opt-outs, and simplify the welcome footer.
+
 ## 1.7.1
 
 - Move the analytics preference into About Iqra and open the product policies in dialogs.

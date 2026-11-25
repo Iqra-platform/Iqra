@@ -12,9 +12,7 @@ import {
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
-import { CLOCK } from '../../core/clock';
 import type { Book, ID } from '../../core/models';
-import { Repo } from '../../core/repo';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
 import { ToastService } from '../../ui/toast.service';
@@ -60,8 +58,10 @@ function draftOf(b: Book): Draft {
   template: `
     @let b = book();
     @let d = draft();
-    <f-sheet [open]="!!b && !!d" [title]="copy.title" [tall]="true" (closed)="cancel()">
-      @if (b && d) {
+    <f-sheet [open]="!!b && !!d" [title]="confirmReset() ? reread.title : copy.title" [tall]="!confirmReset()" (closed)="cancel()">
+      @if (confirmReset()) {
+        <p>{{ reread.body }}</p>
+      } @else if (b && d) {
         <div class="seg" role="group" [attr.aria-label]="copy.title">
           <button type="button" [attr.aria-pressed]="tab() === 'details'" (click)="tab.set('details')">
             {{ copy.tabDetails }}
@@ -202,10 +202,16 @@ function draftOf(b: Book): Draft {
       }
 
       <div sheet-foot class="foot-row">
-        <button type="button" class="btn-ghost danger" [disabled]="!b" (click)="removeBook()">{{ copy.remove }}</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn-ghost" (click)="cancel()">{{ common.cancel }}</button>
-        <button type="button" class="btn-primary" [disabled]="!canSave()" (click)="save()">{{ copy.save }}</button>
+        @if (confirmReset()) {
+          <span class="spacer"></span>
+          <button #resetCancel type="button" class="btn-ghost" [disabled]="saving()" (click)="cancel()">{{ common.cancel }}</button>
+          <button type="button" class="btn-primary" [disabled]="saving()" (click)="save(true)">{{ reread.confirm }}</button>
+        } @else {
+          <button type="button" class="btn-ghost danger" [disabled]="!b" (click)="removeBook()">{{ copy.remove }}</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn-ghost" (click)="cancel()">{{ common.cancel }}</button>
+          <button #saveButton type="button" class="btn-primary" [disabled]="!canSave() || saving()" (click)="save()">{{ copy.save }}</button>
+        }
       </div>
     </f-sheet>
   `,
@@ -358,12 +364,11 @@ export class BookDetailsSheetComponent {
   protected readonly details = inject(BookDetailsService);
   protected readonly files = inject(FilesService);
   private readonly catalog = inject(CatalogService);
-  private readonly repo = inject(Repo);
   private readonly toast = inject(ToastService);
-  private readonly clock = inject(CLOCK);
   private readonly injector = inject(Injector);
 
   protected readonly copy = COPY.details;
+  protected readonly reread = COPY.reread;
   protected readonly removeCopy = COPY.remove;
   protected readonly common = COPY.common;
   protected readonly copyStatus = COPY.status;
@@ -388,7 +393,10 @@ export class BookDetailsSheetComponent {
   private readonly statsHost = viewChild('statsHost', { read: ViewContainerRef });
   private statsRef: ComponentRef<{ book: unknown }> | null = null;
   private loadedId: ID | null = null;
-  private saving = false;
+  protected readonly saving = signal(false);
+  protected readonly confirmReset = signal(false);
+  private readonly resetCancel = viewChild<ElementRef<HTMLButtonElement>>('resetCancel');
+  private readonly saveButton = viewChild<ElementRef<HTMLButtonElement>>('saveButton');
 
   constructor() {
     // The Stats tab is loaded on demand so its code stays out of the main bundle.
@@ -419,6 +427,7 @@ export class BookDetailsSheetComponent {
         if (!b) {
           this.loadedId = null;
           this.draft.set(null);
+          this.confirmReset.set(false);
           return;
         }
         if (b.id === this.loadedId) return;
@@ -483,6 +492,12 @@ export class BookDetailsSheetComponent {
   }
 
   protected cancel(): void {
+    if (this.saving()) return;
+    if (this.confirmReset()) {
+      this.confirmReset.set(false);
+      afterNextRender(() => this.saveButton()?.nativeElement.focus(), { injector: this.injector });
+      return;
+    }
     this.details.close();
   }
 
@@ -493,14 +508,14 @@ export class BookDetailsSheetComponent {
     this.files.requestRemove(b);
   }
 
-  protected async save(): Promise<void> {
+  protected async save(resetConfirmed = false): Promise<void> {
     const b = this.book();
     const d = this.draft();
-    if (!b || !d || this.saving || !this.canSave()) return;
-    this.saving = true;
+    if (!b || !d || this.saving() || !this.canSave()) return;
+    this.saving.set(true);
     try {
       const upNext = this.upNextOn();
-      const saved = await this.repo.update<Book>('books', b.id, (current) => ({
+      const saved = await this.details.save(b.id, {
         title: d.title.trim(),
         author: d.author.trim(),
         status: d.status,
@@ -509,14 +524,21 @@ export class BookDetailsSheetComponent {
         pageMode: d.pageMode,
         rating: d.rating,
         review: d.review.trim() ? d.review : undefined,
-        ...(d.status === 'finished' && current.status !== 'finished' ? { finishedAt: this.clock.now() } : {}),
-      }));
+      }, resetConfirmed);
+      if (saved === 'confirm') {
+        this.confirmReset.set(true);
+        afterNextRender(() => this.resetCancel()?.nativeElement.focus(), { injector: this.injector });
+        return;
+      }
       if (!saved) return;
       await this.catalog.toggleUpNext(b.id, upNext);
       this.details.close();
       this.toast.show(this.copy.saved);
+    } catch (error) {
+      console.warn('Could not save the book details', error);
+      this.toast.show(this.reread.saveFailed);
     } finally {
-      this.saving = false;
+      this.saving.set(false);
     }
   }
 }

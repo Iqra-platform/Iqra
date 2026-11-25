@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { hitTest } from '../annotations/anchor';
+import { hitTest, quoteOf } from '../annotations/anchor';
 import type { Annotation, Rect } from '../core/models';
 import { COPY } from '../ui/copy';
 import { AreaToolDirective } from './area-tool.directive';
@@ -20,8 +20,10 @@ import { HighlightLayerComponent } from './highlight-layer.component';
 import { MouseSelectionDirective } from './mouse-selection.directive';
 import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
-import { selectedLayerText } from './text-layer';
-import type { PageRenderer } from './pdf-session';
+import { measureTextLayer, selectedLayerText } from './text-layer';
+import type { TextItem } from './text';
+import type { PdfLink, PageRenderer } from './pdf-session';
+import type { Place } from './jump-history';
 
 const ZOOM_DEBOUNCE_MS = 60;
 const DEFAULT_RATIO = 1.414;
@@ -50,7 +52,8 @@ const FILTERS: Record<PageTheme, string> = {
       [style.height.px]="cssHeight()"
     >
       <canvas #canvas [style.filter]="filter()"></canvas>
-      <iqra-highlight-layer [annotations]="annotations()" [flashId]="flashId()" />
+      <iqra-highlight-layer [annotations]="drawnAnnotations()" [flashId]="flashId()"
+        [interactive]="interactive() && withText() && !areaTool()" (noteTap)="openAnnotation($event)" />
       <div
         #textLayer
         iqraMouseSelection
@@ -60,6 +63,14 @@ const FILTERS: Record<PageTheme, string> = {
         (click)="onClick($event)"
         (copy)="onCopy($event)"
       ></div>
+      @if (interactive() && withText() && !areaTool() && painted() && !failed()) {
+        @for (link of links(); track $index) {
+          <button type="button" class="pdf-link" aria-label="Go to linked page"
+            [style.left.%]="link.rect.x * 100" [style.top.%]="link.rect.y * 100"
+            [style.width.%]="link.rect.w * 100" [style.height.%]="link.rect.h * 100"
+            (pointerdown)="$event.stopPropagation()" (click)="followLink(link)"></button>
+        }
+      }
       @if (failed()) {
         <div class="failed" role="alert">
           <p>{{ copy.pageFailed }}</p>
@@ -96,6 +107,8 @@ const FILTERS: Record<PageTheme, string> = {
     .text-layer ::ng-deep span[data-item] { user-select: text; -webkit-user-select: text; }
     .text-layer ::ng-deep .markedContent { display: contents; }
     .text-layer ::ng-deep ::selection { background: var(--sel); color: transparent; }
+    .pdf-link { position: absolute; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
+    .pdf-link:is(:hover, :focus-visible) { background: var(--sel); }
     .shimmer::after {
       content: '';
       position: absolute;
@@ -106,6 +119,7 @@ const FILTERS: Record<PageTheme, string> = {
     @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
     .failed {
       position: absolute;
+      z-index: 3;
       inset: 0;
       display: flex;
       flex-direction: column;
@@ -152,6 +166,7 @@ export class PageViewComponent implements OnDestroy {
   readonly annotationTap = output<Annotation>();
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
   readonly pageTap = output<void>();
+  readonly linkJump = output<Place>();
 
   protected readonly copy = COPY.reader;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -161,7 +176,23 @@ export class PageViewComponent implements OnDestroy {
 
   protected readonly painted = signal(false);
   protected readonly failed = signal(false);
+  protected readonly links = signal<PdfLink[]>([]);
   private readonly ratio = signal(DEFAULT_RATIO);
+  private readonly laidOut = signal<{ page: number; items: TextItem[] } | null>(null);
+
+  protected readonly drawnAnnotations = computed(() => {
+    const annotations = this.annotations();
+    const layout = this.laidOut();
+    if (!annotations.length || layout?.page !== this.page()) return annotations;
+    const measure = measureTextLayer(this.textLayer().nativeElement);
+    if (!measure) return annotations;
+    return annotations.map((a) => {
+      const text = a.text;
+      if (!text || quoteOf(layout.items, text.start, text.end) !== text.quote) return a;
+      const rects = measure(text.start, text.end);
+      return rects ? { ...a, text: { ...text, rects } } : a;
+    });
+  });
 
   protected readonly cssWidth = computed(() => this.fitWidthPx() * this.zoom());
   protected readonly cssHeight = computed(() => this.cssWidth() * this.ratio());
@@ -177,6 +208,17 @@ export class PageViewComponent implements OnDestroy {
 
   constructor() {
     this.watchText();
+    effect((onCleanup) => {
+      const page = this.page();
+      const renderer = this.renderer();
+      this.links.set([]);
+      if (!this.withText() || !this.interactive()) return;
+      let current = true;
+      onCleanup(() => { current = false; });
+      void renderer.pageLinks?.(page).then((links) => {
+        if (current) this.links.set(links);
+      }, () => undefined);
+    });
     // Re-render on every change of page, width or zoom. Page changes draw at once; zoom/width changes wait 60 ms.
     effect(() => {
       const page = this.page();
@@ -195,6 +237,7 @@ export class PageViewComponent implements OnDestroy {
         this.generation++;
         this.textController?.abort();
         this.textController = undefined;
+        this.laidOut.set(null);
         if (pageChanged) {
           this.textLayer().nativeElement.replaceChildren();
           this.hasText = false;
@@ -232,12 +275,17 @@ export class PageViewComponent implements OnDestroy {
     this.textController = controller;
     this.hasText = true;
     // The text layer is an extra: a failure here never fails the page, and a page without text just has none.
-    renderer.renderTextLayer(page, this.textLayer().nativeElement, width, controller.signal).catch(() => undefined);
+    void renderer.renderTextLayer(page, this.textLayer().nativeElement, width, controller.signal)
+      .then(() => renderer.textItems(page))
+      .then((items) => {
+        if (!controller.signal.aborted) this.laidOut.set({ page, items });
+      }, () => undefined);
   }
 
   private dropText(): void {
     this.textController?.abort();
     this.textController = undefined;
+    this.laidOut.set(null);
     if (this.hasText) this.textLayer().nativeElement.replaceChildren();
     this.hasText = false;
     // The words are still read ahead (cheap, cached), so the page that becomes current gets its layer quickly.
@@ -296,14 +344,32 @@ export class PageViewComponent implements OnDestroy {
     if (rect.width <= 0 || rect.height <= 0) return;
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    const hit = hitTest(this.annotations(), this.page(), x, y);
+    const hit = hitTest(this.drawnAnnotations(), this.page(), x, y);
     if (hit) {
-      this.annotationTap.emit(hit);
+      this.openAnnotation(hit);
     } else if ((e.target as Element | null)?.closest?.('[data-item]')) {
       // A tap on text selects the word under it (the selection toolbar then offers highlight/copy) instead of toggling the bars.
       selectWordAt(e.clientX, e.clientY);
     } else {
       this.pageTap.emit();
+    }
+  }
+
+  protected openAnnotation(hit: Annotation): void {
+    const annotation = this.annotations().find((a) => a.id === hit.id);
+    if (annotation) this.annotationTap.emit(annotation);
+  }
+
+  protected async followLink(link: PdfLink): Promise<void> {
+    const page = this.page();
+    const renderer = this.renderer();
+    try {
+      const place = await renderer.linkPlace?.(link.destination);
+      if (place && this.links().includes(link) && this.page() === page && this.renderer() === renderer) {
+        this.linkJump.emit(place);
+      }
+    } catch (error) {
+      console.warn('Could not open the PDF link', error);
     }
   }
 

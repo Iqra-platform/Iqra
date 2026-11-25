@@ -186,12 +186,15 @@ describe('ReflowViewComponent', () => {
       expect(host.taps).toBe(0);
     });
 
-    it('a note is underlined and a mark with a body shows a dot', async () => {
-      host.annotations.set([ann({ type: 'note', color: undefined, body: 'thought' })]);
+    it('underlines a note and opens it from its note button', async () => {
+      const note = ann({ type: 'note', color: undefined, body: 'thought' });
+      host.annotations.set([note]);
       await settle();
       const m = el.querySelector<HTMLElement>('mark')!;
       expect(m.classList.contains('underline')).toBe(true);
-      expect(m.querySelector('.dot')).not.toBeNull();
+      el.querySelector<HTMLButtonElement>('button[aria-label="Open note"]')!.click();
+      expect(host.tapped).toEqual([note]);
+      expect(host.taps).toBe(0);
     });
 
     it('ignores annotations of other pages and non-text kinds', async () => {

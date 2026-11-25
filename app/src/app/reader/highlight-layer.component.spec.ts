@@ -63,13 +63,13 @@ describe('HighlightLayerComponent', () => {
     expect(el.querySelectorAll('.fill')).toHaveLength(0);
   });
 
-  it('draws exactly one dot for an annotation with a body', () => {
+  it('draws exactly one accessible note button for an annotation with a body', () => {
     const rects = [{ x: 0.1, y: 0.2, w: 0.3, h: 0.05 }, { x: 0.5, y: 0.25, w: 0.2, h: 0.05 }];
     const el = setup([
       ann({ body: 'hello', text: { page: 1, start: { item: 0, offset: 0 }, end: { item: 1, offset: 1 }, quote: 'q', rects } }),
       ann({ id: 'a2' }),
     ]);
-    expect(el.querySelectorAll('.dot')).toHaveLength(1);
+    expect(el.querySelectorAll('button[aria-label="Open note"]')).toHaveLength(1);
   });
 
   it('flashes only the flashed annotation', () => {
@@ -81,6 +81,6 @@ describe('HighlightLayerComponent', () => {
 
   it('ignores side notes, summaries and bookmarks', () => {
     const el = setup([ann({ type: 'bookmark', text: undefined }), ann({ id: 'x', type: 'side-note', text: undefined })]);
-    expect(el.querySelectorAll('.fill, .underline, .dot')).toHaveLength(0);
+    expect(el.querySelectorAll('.fill, .underline, .note-marker')).toHaveLength(0);
   });
 });

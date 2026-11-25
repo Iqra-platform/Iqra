@@ -16,8 +16,6 @@ export const COPY = {
       { icon: 'translate', title: 'Made for Arabic and English', text: 'Right-to-left titles, notes and search feel native.' },
     ],
     previewNote: 'The question the whole book is trying to answer.',
-    footer: 'Free and open source.',
-    source: 'View the code on GitHub',
     privacy: 'Privacy',
     terms: 'Terms',
   },
@@ -37,6 +35,12 @@ export const COPY = {
   remove: { title: 'Remove book', device: 'Remove from this device', deviceHint: 'Frees space. The book and your notes stay in your library.', everywhere: 'Delete everywhere', everywhereHint: 'Removes the book, its notes and the PDF in Google Drive from all your devices.', removedDevice: 'Removed from this device', stillUploading: 'Still uploading to Drive. Remove it after the upload finishes.', deleted: (t: string) => `Deleted ${t}` },
   details: { title: 'Book details', tabDetails: 'Details', tabStats: 'Stats', titleLabel: 'Title', author: 'Author', status: 'Status', categories: 'Categories', newCategory: 'New category', rating: 'Rating', review: 'Review', reviewPlaceholder: 'What did you think?', upNext: 'In Up next', progressMode: 'Track progress by', lastPage: 'Last page reached', marked: 'Pages I mark as read', pageMode: 'Turn pages by', swipe: 'Swiping', scroll: 'Scrolling', file: 'File', onDevice: 'On this device', notDownloaded: 'Not downloaded', download: 'Download', removeDownload: 'Remove download', remove: 'Remove book', save: 'Save', saved: 'Book details saved', ratingNone: '—', ratingOf: (n: number) => `${n}/10`, fileInfo: (mb: string, pages: number) => `PDF · ${mb} MB · ${pages} pages` },
   status: { reading: 'Reading', 'to-read': 'To read', paused: 'Paused', finished: 'Finished' },
+  reread: {
+    title: 'Reset reading progress?',
+    body: 'This clears your read pages and saved position. Your notes, highlights, bookmarks and reading history are kept.',
+    confirm: 'Reset progress',
+    saveFailed: 'Couldn’t save the book details. Try again.',
+  },
   common: { undo: 'Undo', cancel: 'Cancel', close: 'Close' },
   reader: {
     loading: 'Loading…', failed: 'This book couldn\u2019t be opened.', back: 'Back to library', retry: 'Try again',

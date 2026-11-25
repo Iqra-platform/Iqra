@@ -47,6 +47,7 @@ repositories {
 }
 
 dependencies {
+    implementation 'com.google.android.gms:play-services-auth:21.4.0'
     implementation platform("com.google.firebase:firebase-bom:35.2.0")
     implementation "com.google.firebase:firebase-analytics"
     implementation fileTree(include: ['*.jar'], dir: 'libs')
