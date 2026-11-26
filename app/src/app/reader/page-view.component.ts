@@ -21,7 +21,7 @@ import { MouseSelectionDirective } from './mouse-selection.directive';
 import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
 import { measureTextLayer, selectedLayerText } from './text-layer';
-import { isArabicParagraph, type TextItem } from './text';
+import type { TextItem } from './text';
 import { noteMarkerPosition, type NoteMarkerPosition } from './note-marker-position';
 import type { PdfLink, PageRenderer } from './pdf-session';
 import type { Place } from './jump-history';
@@ -206,12 +206,12 @@ export class PageViewComponent implements OnDestroy {
     const { width, height, text } = layout;
     for (const { id, text: anchor } of annotations) {
       if (!anchor) continue;
-      const rect = anchor.rects.at(-1)!;
+      const rect = anchor.rects[0];
       const position = noteMarkerPosition(
         { x: rect.x * width, y: rect.y * height, w: rect.w * width, h: rect.h * height },
-        text, width, height, isArabicParagraph(anchor.quote),
+        text,
       );
-      if (position) positions.set(id, { x: position.x / width, y: position.y / height, size: position.size });
+      positions.set(id, { x: position.x / width, y: position.y / height, size: position.size });
     }
     return positions;
   });

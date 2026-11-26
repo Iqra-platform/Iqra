@@ -3,7 +3,6 @@ import { DomSanitizer } from '@angular/platform-browser';
 import type { Annotation, Rect } from '../core/models';
 import { hasDetail } from '../annotations/anchor';
 import { icon } from '../ui/icons';
-import { isArabicParagraph } from './text';
 import type { NoteMarkerPosition } from './note-marker-position';
 
 interface Mark {
@@ -34,10 +33,12 @@ interface Mark {
       @if (m.note; as note) {
         @if (interactive()) {
           @let position = markerPositions().get(note.id);
+          @let anchor = note.text?.rects?.[0] ?? m.rect;
           <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
             [attr.data-note-preview]="note.body || null"
-            [style.--note-x]="position ? position.x * 100 + '%' : markerEdge(note, m.rect)"
-            [style.--note-y]="position ? position.y * 100 + '%' : 'max(12px, ' + m.rect.y * 100 + '% - 14px)'"
+            [style.--note-x]="note.text ? (position?.x ?? anchor.x + anchor.w / 2) * 100 + '%'
+              : 'clamp(7px, ' + (m.rect.x + m.rect.w) * 100 + '%, 100% - 7px)'"
+            [style.--note-y]="position ? position.y * 100 + '%' : 'max(6px, ' + anchor.y * 100 + '% - 12px)'"
             [style.--note-size]="(position?.size ?? 10) + 'px'"
             (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(note)"></button>
         }
@@ -72,11 +73,6 @@ export class HighlightLayerComponent {
   readonly markerPositions = input<ReadonlyMap<string, NoteMarkerPosition>>(new Map());
   readonly noteTap = output<Annotation>();
   protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 10));
-
-  protected markerEdge(note: Annotation, rect: Rect): string {
-    const edge = note.text && isArabicParagraph(note.text.quote) ? rect.x : rect.x + rect.w;
-    return `clamp(7px, ${edge * 100}%, 100% - 7px)`;
-  }
 
   protected readonly marks = computed<Mark[]>(() => {
     const out: Mark[] = [];

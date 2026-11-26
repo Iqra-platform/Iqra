@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.6
+
+- Anchor PDF note icons directly above the first selected line and shrink them to fit tight line spacing.
+
 ## 1.7.5
 
 - Swipe down from the note editor header to dismiss it.
