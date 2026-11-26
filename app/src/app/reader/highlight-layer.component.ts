@@ -3,7 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import type { Annotation, Rect } from '../core/models';
 import { hasDetail } from '../annotations/anchor';
 import { icon } from '../ui/icons';
-import type { NoteMarkerPosition } from './note-marker-position';
+import { NOTE_MARKER_SIZE, type NoteMarkerPosition } from './note-marker-position';
 
 interface Mark {
   key: string;
@@ -39,7 +39,6 @@ interface Mark {
             [style.--note-x]="note.text ? (position?.x ?? anchor.x + anchor.w / 2) * 100 + '%'
               : 'clamp(7px, ' + (m.rect.x + m.rect.w) * 100 + '%, 100% - 7px)'"
             [style.--note-y]="position ? position.y * 100 + '%' : 'max(6px, ' + anchor.y * 100 + '% - 12px)'"
-            [style.--note-size]="(position?.size ?? 10) + 'px'"
             (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(note)"></button>
         }
       }
@@ -57,8 +56,8 @@ interface Mark {
       left: var(--note-x); top: var(--note-y); transform: translate(-50%, -50%);
     }
     .note-marker ::ng-deep svg {
-      width: var(--note-size); height: var(--note-size); box-sizing: content-box;
-      padding: 1px; border-radius: 3px; background: var(--accent);
+      width: ${NOTE_MARKER_SIZE}px; height: ${NOTE_MARKER_SIZE}px; box-sizing: border-box;
+      padding: 1px; border-radius: 2px; background: var(--accent);
     }
     .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .flash { animation: flash 900ms ease-out; }
@@ -72,7 +71,7 @@ export class HighlightLayerComponent {
   readonly interactive = input(true);
   readonly markerPositions = input<ReadonlyMap<string, NoteMarkerPosition>>(new Map());
   readonly noteTap = output<Annotation>();
-  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 10));
+  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', NOTE_MARKER_SIZE));
 
   protected readonly marks = computed<Mark[]>(() => {
     const out: Mark[] = [];

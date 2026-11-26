@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.7
+
+- Give PDF note icons a consistent size while keeping them centered above the selected text.
+
 ## 1.7.6
 
 - Anchor PDF note icons directly above the first selected line and shrink them to fit tight line spacing.

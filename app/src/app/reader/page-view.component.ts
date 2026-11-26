@@ -211,7 +211,7 @@ export class PageViewComponent implements OnDestroy {
         { x: rect.x * width, y: rect.y * height, w: rect.w * width, h: rect.h * height },
         text,
       );
-      positions.set(id, { x: position.x / width, y: position.y / height, size: position.size });
+      positions.set(id, { x: position.x / width, y: position.y / height });
     }
     return positions;
   });

@@ -779,7 +779,8 @@ test.describe('annotations', () => {
     await expect(dialog).toBeHidden();
     const glyph = (await marker.locator('svg').boundingBox())!;
     const underline = (await page.locator('iqra-highlight-layer .underline').first().boundingBox())!;
-    expect(glyph.width).toBeLessThanOrEqual(14);
+    expect(glyph.width).toBeCloseTo(10, 0);
+    expect(glyph.height).toBeCloseTo(10, 0);
     expect(glyph.y + glyph.height).toBeLessThan(underline.y);
     expect(glyph.x + glyph.width / 2).toBeCloseTo(underline.x + underline.width / 2, 0);
     await marker.hover();
