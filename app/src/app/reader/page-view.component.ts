@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { hitTest, quoteOf } from '../annotations/anchor';
+import { hasDetail, hitTest, quoteOf } from '../annotations/anchor';
 import type { Annotation, Rect } from '../core/models';
 import { COPY } from '../ui/copy';
 import { AreaToolDirective } from './area-tool.directive';
@@ -21,7 +21,8 @@ import { MouseSelectionDirective } from './mouse-selection.directive';
 import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
 import { measureTextLayer, selectedLayerText } from './text-layer';
-import type { TextItem } from './text';
+import { isArabicParagraph, type TextItem } from './text';
+import { noteMarkerPosition, type NoteMarkerPosition } from './note-marker-position';
 import type { PdfLink, PageRenderer } from './pdf-session';
 import type { Place } from './jump-history';
 
@@ -53,6 +54,7 @@ const FILTERS: Record<PageTheme, string> = {
     >
       <canvas #canvas [style.filter]="filter()"></canvas>
       <iqra-highlight-layer [annotations]="drawnAnnotations()" [flashId]="flashId()"
+        [markerPositions]="markerPositions()"
         [interactive]="interactive() && withText() && !areaTool()" (noteTap)="openAnnotation($event)" />
       <div
         #textLayer
@@ -192,6 +194,46 @@ export class PageViewComponent implements OnDestroy {
       const rects = measure(text.start, text.end);
       return rects ? { ...a, text: { ...text, rects } } : a;
     });
+  });
+
+  protected readonly markerPositions = computed(() => {
+    const positions = new Map<string, NoteMarkerPosition>();
+    if (this.laidOut()?.page !== this.page() || !this.interactive() || this.areaTool()) return positions;
+    const annotations = this.drawnAnnotations().filter((a) => a.text?.rects.length && hasDetail(a));
+    if (!annotations.length) return positions;
+    const layout = this.noteTextLayout();
+    if (!layout) return positions;
+    const { width, height, text } = layout;
+    for (const { id, text: anchor } of annotations) {
+      if (!anchor) continue;
+      const rect = anchor.rects.at(-1)!;
+      const position = noteMarkerPosition(
+        { x: rect.x * width, y: rect.y * height, w: rect.w * width, h: rect.h * height },
+        text, width, height, isArabicParagraph(anchor.quote),
+      );
+      if (position) positions.set(id, { x: position.x / width, y: position.y / height, size: position.size });
+    }
+    return positions;
+  });
+
+  /** Keep the measured lines for this render so editing a note does not remeasure every word. */
+  private readonly noteTextLayout = computed(() => {
+    if (this.laidOut()?.page !== this.page()) return undefined;
+    const layer = this.textLayer().nativeElement;
+    const page = layer.getBoundingClientRect();
+    if (!page.width || !page.height) return undefined;
+    const range = document.createRange();
+    if (typeof range.getBoundingClientRect !== 'function') return undefined;
+    const text: Rect[] = [];
+    for (const span of layer.querySelectorAll<HTMLElement>('span[data-item]')) {
+      if (!span.textContent?.trim()) continue;
+      range.selectNodeContents(span);
+      const box = range.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) {
+        text.push({ x: box.left - page.left, y: box.top - page.top, w: box.width, h: box.height });
+      }
+    }
+    return { width: page.width, height: page.height, text };
   });
 
   protected readonly cssWidth = computed(() => this.fitWidthPx() * this.zoom());

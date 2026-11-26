@@ -4,6 +4,7 @@ import type { Annotation, Rect } from '../core/models';
 import { hasDetail } from '../annotations/anchor';
 import { icon } from '../ui/icons';
 import { isArabicParagraph } from './text';
+import type { NoteMarkerPosition } from './note-marker-position';
 
 interface Mark {
   key: string;
@@ -32,9 +33,12 @@ interface Mark {
       ></div>
       @if (m.note; as note) {
         @if (interactive()) {
+          @let position = markerPositions().get(note.id);
           <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
             [attr.data-note-preview]="note.body || null"
-            [style.--note-edge]="markerEdge(note, m.rect)" [style.--note-y]="m.rect.y * 100 + '%'"
+            [style.--note-x]="position ? position.x * 100 + '%' : markerEdge(note, m.rect)"
+            [style.--note-y]="position ? position.y * 100 + '%' : 'max(12px, ' + m.rect.y * 100 + '% - 14px)'"
+            [style.--note-size]="(position?.size ?? 10) + 'px'"
             (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(note)"></button>
         }
       }
@@ -48,11 +52,13 @@ interface Mark {
     .underline::after { content: ''; position: absolute; inset-inline: 0; top: calc(100% + 1px); height: 1px; border-radius: 1px; background: var(--accent); }
     .note-marker {
       position: absolute; z-index: 2; pointer-events: auto; display: grid; place-items: center;
-      width: 32px; height: 28px; padding: 0; border: 0; background: none; color: var(--accent-fg); cursor: pointer;
-      left: clamp(0px, var(--note-edge), 100% - 32px);
-      top: max(0px, var(--note-y) - 30px);
+      width: 28px; height: 24px; padding: 0; border: 0; background: none; color: var(--accent-fg); cursor: pointer;
+      left: var(--note-x); top: var(--note-y); transform: translate(-50%, -50%);
     }
-    .note-marker ::ng-deep svg { box-sizing: content-box; padding: 1px; border-radius: 3px; background: var(--accent); }
+    .note-marker ::ng-deep svg {
+      width: var(--note-size); height: var(--note-size); box-sizing: content-box;
+      padding: 1px; border-radius: 3px; background: var(--accent);
+    }
     .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .flash { animation: flash 900ms ease-out; }
     @keyframes flash { 0%, 60% { outline: 2px solid var(--accent); outline-offset: 1px; } 100% { outline: 2px solid transparent; } }
@@ -63,13 +69,13 @@ export class HighlightLayerComponent {
   readonly annotations = input<Annotation[]>([]);
   readonly flashId = input<string | null>(null);
   readonly interactive = input(true);
+  readonly markerPositions = input<ReadonlyMap<string, NoteMarkerPosition>>(new Map());
   readonly noteTap = output<Annotation>();
-  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 12));
+  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 10));
 
   protected markerEdge(note: Annotation, rect: Rect): string {
-    return note.text && isArabicParagraph(note.text.quote)
-      ? `calc(${rect.x * 100}% - 24px)`
-      : `calc(${(rect.x + rect.w) * 100}% - 8px)`;
+    const edge = note.text && isArabicParagraph(note.text.quote) ? rect.x : rect.x + rect.w;
+    return `clamp(7px, ${edge * 100}%, 100% - 7px)`;
   }
 
   protected readonly marks = computed<Mark[]>(() => {

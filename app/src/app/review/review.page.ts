@@ -116,7 +116,7 @@ import { canSpeak, speak } from './translation';
           }
         </ul>
       }
-      <f-sheet [open]="editing() !== null" [title]="l.edit" (closed)="editing.set(null)">
+      <f-sheet [open]="editing() !== null" [title]="l.edit" [swipeToClose]="true" (closed)="editing.set(null)">
         @if (editing(); as r) {
           @if (!whole(r)) {
             <label class="field">Translation<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>

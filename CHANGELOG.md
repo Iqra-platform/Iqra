@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.7.5
+
+- Swipe down from the note editor header to dismiss it.
+- Make the Android download button easier to find on the browser welcome page.
+- Place PDF note icons in the gaps between lines where space allows.
+
 ## 1.7.4
 
 - Use simpler wording for the reading streak reminder.

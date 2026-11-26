@@ -37,7 +37,7 @@ const SAVE_DEBOUNCE_MS = 400;
   imports: [SheetComponent, TagInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <f-sheet [open]="!!annotation()" [title]="title()" [tall]="true" (closed)="close()">
+    <f-sheet [open]="!!annotation()" [title]="title()" [tall]="true" [swipeToClose]="true" (closed)="close()">
       @if (annotation(); as a) {
         @if (a.text?.quote; as quote) {
           <div class="qwrap">

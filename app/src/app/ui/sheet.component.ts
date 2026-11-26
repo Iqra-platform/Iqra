@@ -16,6 +16,7 @@ import { COPY } from './copy';
 import { icon } from './icons';
 
 const DIALOG_MIN_WIDTH = 720;
+const DISMISS_DISTANCE = 72;
 let nextId = 0;
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -35,14 +36,20 @@ const FOCUSABLE =
       [class.open]="open()"
       [class.tall]="tall()"
       [class.dialog]="wide()"
+      [class.dragging]="dragging()"
+      [style.--sheet-drag]="dragY() + 'px'"
     >
-      <div class="grab" aria-hidden="true"></div>
-      <header class="head">
-        <h3 [id]="titleId">{{ title() }}</h3>
-        <button type="button" class="close" [attr.aria-label]="closeLabel" (click)="closed.emit()">
-          <span [innerHTML]="closeIcon"></span>
-        </button>
-      </header>
+      <div class="sheet-top" [class.swipe]="swipeToClose()"
+        (pointerdown)="startDrag($event)" (pointermove)="moveDrag($event)"
+        (pointerup)="endDrag($event)" (pointercancel)="cancelDrag($event)" (lostpointercapture)="cancelDrag($event)">
+        <div class="grab" aria-hidden="true"></div>
+        <header class="head">
+          <h3 [id]="titleId">{{ title() }}</h3>
+          <button type="button" class="close" [attr.aria-label]="closeLabel" (click)="closed.emit()">
+            <span [innerHTML]="closeIcon"></span>
+          </button>
+        </header>
+      </div>
       <div class="body">
         <ng-content />
       </div>
@@ -98,7 +105,12 @@ const FOCUSABLE =
       transition-property: transform, opacity, visibility;
     }
     .panel.dialog.open { transform: translate(-50%, -50%); opacity: 1; }
+    .panel.open.dragging { transform: translateY(var(--sheet-drag)); }
+    .panel.dialog.open.dragging { transform: translate(-50%, calc(-50% + var(--sheet-drag))); }
     .panel.dialog .grab { display: none; }
+    .panel.dragging { transition-duration: 0s; }
+    .sheet-top { display: flow-root; flex: none; }
+    .sheet-top.swipe { touch-action: none; user-select: none; cursor: grab; }
 
     .grab {
       width: 38px;
@@ -147,12 +159,16 @@ export class SheetComponent {
   readonly open = input(false);
   readonly title = input('');
   readonly tall = input(false);
+  readonly swipeToClose = input(false);
   readonly closed = output<void>();
 
   protected readonly titleId = `sheet-title-${nextId++}`;
   protected readonly closeLabel = COPY.common.close;
   protected readonly closeIcon: SafeHtml;
   protected readonly wide = signal(window.innerWidth >= DIALOG_MIN_WIDTH);
+  protected readonly dragY = signal(0);
+  protected readonly dragging = signal(false);
+  private drag: { id: number; x: number; y: number } | undefined;
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly injector = inject(Injector);
@@ -164,8 +180,43 @@ export class SheetComponent {
     effect(() => {
       if (this.open()) {
         afterNextRender(() => this.focusFirstInBody(), { injector: this.injector });
+      } else {
+        this.resetDrag();
       }
     });
+  }
+
+  protected startDrag(e: PointerEvent): void {
+    if (!this.open() || !this.swipeToClose() || !e.isPrimary || e.button !== 0 ||
+        (e.target as Element).closest('button')) return;
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    this.dragging.set(true);
+  }
+
+  protected moveDrag(e: PointerEvent): void {
+    if (this.drag?.id !== e.pointerId) return;
+    const dy = e.clientY - this.drag.y;
+    const dx = e.clientX - this.drag.x;
+    this.dragY.set(dy > Math.abs(dx) ? dy : 0);
+  }
+
+  protected endDrag(e: PointerEvent): void {
+    if (this.drag?.id !== e.pointerId) return;
+    this.moveDrag(e);
+    const dismiss = this.dragY() >= DISMISS_DISTANCE;
+    this.resetDrag();
+    if (dismiss) this.closed.emit();
+  }
+
+  protected cancelDrag(e: PointerEvent): void {
+    if (this.drag?.id === e.pointerId) this.resetDrag();
+  }
+
+  private resetDrag(): void {
+    this.drag = undefined;
+    this.dragging.set(false);
+    this.dragY.set(0);
   }
 
   @HostListener('document:keydown.escape')
