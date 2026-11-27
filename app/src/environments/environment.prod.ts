@@ -3,5 +3,5 @@ export const FAKE_DRIVE = false;
 
 export const environment = {
   production: true,
-  googleClientId: '923189502083-5kgqcp0d9v2osc0b6qqi5e98clklo8ri.apps.googleusercontent.com',
+  googleClientId: '923189502083-g03b6rumfs8cbje0ppq7ocv56c4rmuqb.apps.googleusercontent.com',
 };
