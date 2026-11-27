@@ -1,0 +1,112 @@
+<section class="reader">
+  <header>
+    <a iqraBack="/library" [iqraBackBefore]="beforeBack">{{ copy.reader.back }}</a>
+    @if (book(); as item) {
+      <h1 dir="auto">{{ item.title }}</h1>
+    }
+  </header>
+
+  @if (total() && !needsFile()) {
+    <nav [attr.aria-label]="translate('EPUB reader tools', 'أدوات قراءة EPUB')">
+      <button type="button" [attr.aria-expanded]="panel() === 'contents'" (click)="togglePanel('contents')">{{ copy.reader.contents }}</button>
+      <button type="button" [attr.aria-expanded]="panel() === 'search'" (click)="togglePanel('search')">{{ copy.reader.search }}</button>
+      <button type="button" [disabled]="loading() || !!error()" (click)="bookmark()">{{ copy.annotations.bookmark }}</button>
+      <button type="button" [attr.aria-expanded]="panel() === 'notes'" (click)="togglePanel('notes')">{{ translate('Notes and bookmarks', 'الملاحظات والإشارات المرجعية') }}</button>
+      <button type="button" [attr.aria-expanded]="panel() === 'settings'" (click)="togglePanel('settings')">{{ copy.reader.settings }}</button>
+    </nav>
+  }
+
+  @switch (panel()) {
+    @case ('contents') {
+      <div class="panel" role="region" [attr.aria-label]="copy.reader.contents">
+        @for (item of toc(); track $index) {
+          <button class="result" type="button" [style.padding-inline-start.rem]="0.65 + item.depth * 0.6" (click)="follow(item)"><span dir="auto">{{ item.title }}</span></button>
+        }
+      </div>
+    }
+    @case ('search') {
+      <div class="panel" role="region" [attr.aria-label]="copy.reader.search">
+        <form (submit)="$event.preventDefault(); search()">
+          <input #query type="search" dir="auto" [value]="searchTerm()" [attr.aria-label]="copy.reader.searchPlaceholder" (input)="searchTerm.set(query.value)" />
+          <button type="submit" [disabled]="searchTerm().trim().length < 2">{{ copy.reader.search }}</button>
+        </form>
+        @if (searching()) {
+          <p role="status">{{ translate('Searching…', 'جارٍ البحث…') }}</p>
+        } @else if (searched() && !searchHits().length) {
+          <p role="status">{{ copy.reader.noResults }}</p>
+        }
+        @for (hit of searchHits(); track $index) {
+          <button class="result" type="button" (click)="follow(hit)"><span dir="auto">{{ hit.excerpt }}</span></button>
+        }
+      </div>
+    }
+    @case ('notes') {
+      <div class="panel" role="region" [attr.aria-label]="copy.reader.notes">
+        @for (item of rows(); track item.id) {
+          @if (item.epub) {
+            <div class="annotation">
+              <button type="button" class="result" (click)="openAnnotation(item)"><span dir="auto">{{ quote(item) || copy.annotations.bookmark }}<small>{{ item.body }}</small></span></button>
+              @if (item.type !== 'bookmark') {
+                <button type="button" (click)="beginNote(item)">{{ copy.annotations.edit }}</button>
+              }
+              <button type="button" (click)="removeAnnotation(item)">{{ copy.annotations.delete }}</button>
+            </div>
+          }
+        } @empty {
+          <p>{{ copy.annotations.noNotes }}</p>
+        }
+      </div>
+    }
+    @case ('settings') {
+      <div class="panel preferences" role="region" [attr.aria-label]="copy.reader.settings">
+        <label>{{ copy.reader.textSize }} <input #size type="range" min="14" max="34" step="1" [value]="fontSize()" (input)="setSize(size.value)" /></label>
+        <label>{{ translate('Line spacing', 'تباعد الأسطر') }} <input #spacing type="range" min="1.25" max="2.25" step="0.05" [value]="leading()" (input)="setSpacing(spacing.value)" /></label>
+        <div class="actions" role="group" [attr.aria-label]="copy.reader.pageColor">
+          <button type="button" [attr.aria-pressed]="theme() === 'paper'" (click)="setTheme('paper')">{{ copy.reader.paper }}</button>
+          <button type="button" [attr.aria-pressed]="theme() === 'sepia'" (click)="setTheme('sepia')">{{ copy.reader.sepia }}</button>
+          <button type="button" [attr.aria-pressed]="theme() === 'night'" (click)="setTheme('night')">{{ copy.reader.night }}</button>
+        </div>
+      </div>
+    }
+  }
+
+  <main [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <p class="status" role="status">{{ copy.reader.loading }}</p>
+    } @else if (error()) {
+      <div class="status" role="alert"><p>{{ error() }}</p><button type="button" (click)="retry()">{{ copy.reader.retry }}</button></div>
+    } @else if (needsFile()) {
+      <div class="status"><p>{{ copy.open.title }}</p><button type="button" (click)="fetchBook()">{{ copy.open.download }}</button></div>
+    }
+    <iframe sandbox="allow-same-origin" #frame [title]="book()?.title || 'EPUB'" [class.waiting]="loading() || !!error() || needsFile()" (load)="frameLoaded()"></iframe>
+  </main>
+
+  @if (draft(); as note) {
+    <form class="annotation-editor" (submit)="$event.preventDefault(); commitNote()">
+      <label>{{ copy.annotations.note }}
+        <textarea #body dir="auto" rows="3" [value]="note.body" (input)="draft.set({ anchor: note.anchor, annotation: note.annotation, body: body.value })"></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" (click)="draft.set(undefined)">{{ copy.common.cancel }}</button>
+        <button type="submit" [disabled]="!note.body.trim()">{{ copy.annotations.save }}</button>
+      </div>
+    </form>
+  } @else if (selection()) {
+    <div class="actions selection" role="group" [attr.aria-label]="translate('Selected text', 'النص المحدد')">
+      <button type="button" (pointerdown)="$event.preventDefault()" (click)="highlight()">{{ copy.annotations.highlight }}</button>
+      <button type="button" (pointerdown)="$event.preventDefault()" (click)="beginNote()">{{ copy.annotations.note }}</button>
+    </div>
+  }
+
+  @if (total() && !loading() && !error() && !needsFile()) {
+    <footer [attr.dir]="book()?.direction">
+      <button type="button" [disabled]="sectionIndex() === 0" (click)="turn(-1)">{{ translate('Previous section', 'القسم السابق') }}</button>
+      <output>{{ sectionLabel() }}</output>
+      @if (sectionIndex() + 1 < total()) {
+        <button type="button" (click)="turn(1)">{{ translate('Next section', 'القسم التالي') }}</button>
+      } @else {
+        <button type="button" [disabled]="book()?.status === 'finished'" (click)="finish()">{{ translate('Finish book', 'إنهاء الكتاب') }}</button>
+      }
+    </footer>
+  }
+</section>

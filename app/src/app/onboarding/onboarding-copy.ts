@@ -4,7 +4,7 @@ export const ONBOARDING_COPY = {
   steps: [
     {
       id: 'add-pdf',
-      title: translate('Add a PDF', 'استيراد ملف PDF'),
+      title: translate('Import a book', 'استيراد كتاب'),
       body: translate('Choose a book from your device.', 'اختر كتابًا من جهازك أو من Google Drive.'),
     },
     {

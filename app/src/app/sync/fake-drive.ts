@@ -110,7 +110,7 @@ export class FakeDrive implements DriveAdapter {
     return this.findFolder('Books', iqraId) ?? this.createFolder('Books', iqraId);
   }
 
-  uploadPdf(
+  uploadBook(
     blob: Blob,
     name: string,
     folderId: string,

@@ -5,7 +5,7 @@ import type { PdfSession } from '../reader/pdf-session';
 
 export async function openReviewPdf(db: IqraDb, drive: DriveAdapter, bookId: ID, localOnly = false): Promise<PdfSession> {
   const [file, book, { PdfSession }] = await Promise.all([
-    db.pdfFiles.get(bookId),
+    db.bookFiles.get(bookId),
     db.books.get(bookId),
     import('../reader/pdf-session'),
   ]);

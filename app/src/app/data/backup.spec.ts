@@ -72,8 +72,23 @@ describe('parseBackup', () => {
   });
 
   it('rejects a wrong or missing schemaVersion', () => {
-    expect(parseBackup(JSON.stringify({ schemaVersion: 2, tables: {} }))).toEqual({ ok: false, error: 'wrong-version' });
+    expect(parseBackup(JSON.stringify({ schemaVersion: 3, tables: {} }))).toEqual({ ok: false, error: 'wrong-version' });
     expect(parseBackup(JSON.stringify({ tables: {} }))).toEqual({ ok: false, error: 'wrong-version' });
+  });
+
+  it('round-trips EPUB annotations and positions in a backup older clients will refuse', () => {
+    const bookId = 'epub-sample';
+    const place = { version: 1, path: 'OEBPS/part.xhtml', offset: 42 };
+    const tables = {
+      books: [{ ...valid('books', bookId), format: 'epub' }],
+      positions: [{ ...rec('position', 1), bookId, page: 1, offset: .4, zoom: 1, view: 'reflow', epub: place }],
+      annotations: [{ ...rec('note', 1), bookId, page: 1, type: 'note', createdAt: 1, tags: [], epub: { ...place, end: 47, quote: 'quote', prefix: '', suffix: '' } }],
+    };
+    const backup = buildBackup(tables, 2);
+    expect(backup.schemaVersion).toBe(2);
+    expect(parseBackup(JSON.stringify(backup))).toEqual({ ok: true, tables });
+    tables.positions[0].epub.offset = -1;
+    expect(parseBackup(JSON.stringify(backup))).toMatchObject({ ok: false, error: 'bad-record', table: 'positions' });
   });
 
   it('rejects the wrong shape', () => {

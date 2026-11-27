@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import { DEVICE_ID } from '../core/ids';
-import type { Book, ID, Position } from '../core/models';
+import type { Book, EpubLocation, ID, Position } from '../core/models';
 import { Repo } from '../core/repo';
 import type { Place } from './jump-history';
 import { clampZoom } from './zoom';
@@ -15,6 +15,7 @@ export interface RestoredPosition {
   view: 'page' | 'reflow';
   fromOtherDevice: boolean;
   previousLocal?: Place;
+  epub?: EpubLocation;
 }
 
 export interface PositionUpdate {
@@ -22,6 +23,8 @@ export interface PositionUpdate {
   offset: number;
   zoom: number;
   view: 'page' | 'reflow';
+  epub?: EpubLocation;
+  epubProgress?: number;
 }
 
 interface PendingWrite extends PositionUpdate {
@@ -69,6 +72,7 @@ export class PositionService {
       zoom: newest.view === 'page' ? clampZoom(newest.zoom, 'page') : 1,
       view: 'page',
       fromOtherDevice: false,
+      ...(newest.epub && { epub: newest.epub }),
     };
 
     const own = live.find((p) => p.deviceId === this.deviceId);
@@ -128,8 +132,12 @@ export class PositionService {
       offset: w.offset,
       zoom: w.zoom,
       view: w.view,
+      ...(w.epub && { epub: w.epub }),
     });
 
-    await this.repo.update<Book>('books', w.bookId, (book) => (w.page > book.lastPageReached ? { lastPageReached: w.page } : null));
+    await this.repo.update<Book>('books', w.bookId, (book) => {
+      const reached = book.format === 'epub' ? Math.min(book.pageCount, w.epubProgress ?? 0) : w.page;
+      return reached > book.lastPageReached ? { lastPageReached: reached } : null;
+    });
   }
 }

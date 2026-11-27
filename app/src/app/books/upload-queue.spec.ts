@@ -46,7 +46,7 @@ describe('UploadQueue', () => {
     db = TestBed.inject(DB);
     // fake-indexeddb returns stored Blobs as plain objects in this environment, so the PDF and cover
     // are read back here as real Blobs. Only the queue's reads are stubbed.
-    vi.spyOn(db.pdfFiles, 'get').mockImplementation(((bookId: string) =>
+    vi.spyOn(db.bookFiles, 'get').mockImplementation(((bookId: string) =>
       Promise.resolve(
         withoutBlob.has(bookId)
           ? undefined
@@ -113,8 +113,8 @@ describe('UploadQueue', () => {
   it('keeps a failed entry with one attempt, then succeeds on the next run', async () => {
     const book = await importBook();
     await auth.signIn();
-    const realUpload = drive.uploadPdf.bind(drive);
-    vi.spyOn(drive, 'uploadPdf').mockRejectedValueOnce(new Error('network down')).mockImplementation(realUpload);
+    const realUpload = drive.uploadBook.bind(drive);
+    vi.spyOn(drive, 'uploadBook').mockRejectedValueOnce(new Error('network down')).mockImplementation(realUpload);
 
     await queue.run();
 
@@ -130,9 +130,9 @@ describe('UploadQueue', () => {
   it('reports progress to 1 during the PDF upload, then clears it', async () => {
     const book = await importBook();
     await auth.signIn();
-    const realUpload = drive.uploadPdf.bind(drive);
+    const realUpload = drive.uploadBook.bind(drive);
     const seen: (number | undefined)[] = [];
-    vi.spyOn(drive, 'uploadPdf').mockImplementation(async (blob, name, folderId, bookId, onProgress) => {
+    vi.spyOn(drive, 'uploadBook').mockImplementation(async (blob, name, folderId, bookId, onProgress) => {
       onProgress?.(0.5);
       seen.push(queue.progress().get(bookId));
       const info = await realUpload(blob, name, folderId, bookId, onProgress);
@@ -162,7 +162,7 @@ describe('UploadQueue', () => {
     }
     await auth.signIn();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const upload = vi.spyOn(drive, 'uploadPdf');
+    const upload = vi.spyOn(drive, 'uploadBook');
 
     await queue.run();
 
@@ -185,8 +185,8 @@ describe('UploadQueue', () => {
   it('queues a Drive delete, and keeps no id, when the book was deleted during its upload', async () => {
     const book = await importBook();
     await auth.signIn();
-    const realUpload = drive.uploadPdf.bind(drive);
-    vi.spyOn(drive, 'uploadPdf').mockImplementation(async (...args) => {
+    const realUpload = drive.uploadBook.bind(drive);
+    vi.spyOn(drive, 'uploadBook').mockImplementation(async (...args) => {
       await db.books.put({ ...(await db.books.get(book.id))!, deleted: true });
       return realUpload(...args);
     });
@@ -201,9 +201,9 @@ describe('UploadQueue', () => {
   it('runs once more when run() is called while a run is in progress', async () => {
     const book = await importBook();
     await auth.signIn();
-    const realUpload = drive.uploadPdf.bind(drive);
+    const realUpload = drive.uploadBook.bind(drive);
     let late: Promise<void> | undefined;
-    vi.spyOn(drive, 'uploadPdf').mockImplementation(async (...args) => {
+    vi.spyOn(drive, 'uploadBook').mockImplementation(async (...args) => {
       // A second book is queued and run() requested while the first upload is running.
       const [id2] = (await importer.importFiles([pdf('second.pdf', 'second')])).added;
       late = queue.run();
@@ -222,7 +222,7 @@ describe('UploadQueue', () => {
     const book = await importBook();
     await auth.signIn();
     const { DriveQuotaError } = await import('../sync/drive-adapter');
-    vi.spyOn(drive, 'uploadPdf').mockRejectedValueOnce(new DriveQuotaError());
+    vi.spyOn(drive, 'uploadBook').mockRejectedValueOnce(new DriveQuotaError());
 
     await queue.run();
 
@@ -236,7 +236,7 @@ describe('UploadQueue', () => {
     try {
       const book = await importBook();
       await auth.signIn();
-      vi.spyOn(drive, 'uploadPdf').mockReturnValueOnce(new Promise(() => {}));
+      vi.spyOn(drive, 'uploadBook').mockReturnValueOnce(new Promise(() => {}));
       const stalled = queue.run();
       await vi.advanceTimersByTimeAsync(10 * 60_000);
       await stalled;

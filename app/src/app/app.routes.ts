@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { signedInGuard, signedOutGuard } from './auth/auth.guard';
 import { LibraryPage } from './pages/library/library.page';
+import { EPUB_ID_PREFIX } from './books/book-format';
 
 let reviewPage: ReturnType<typeof importReview> | undefined;
 function importReview() {
@@ -37,6 +38,7 @@ export const routes: Routes = [
   { path: 'settings', redirectTo: 'profile', pathMatch: 'full' },
   { path: 'profile/downloads', loadComponent: () => import('./settings/downloads.page').then((m) => m.DownloadsPage), canActivate: [signedInGuard] },
   { path: 'settings/downloads', redirectTo: 'profile/downloads', pathMatch: 'full' },
+  { path: 'read/:bookId', canMatch: [(_route, segments) => segments[1]?.path.startsWith(EPUB_ID_PREFIX) ?? false], loadComponent: () => import('./epub/epub-reader.page').then((m) => m.EpubReaderPage), canActivate: [signedInGuard] },
   { path: 'read/:bookId', loadComponent: () => import('./reader/reader.page').then((m) => m.ReaderPage), canActivate: [signedInGuard] },
   { path: '**', redirectTo: 'library' },
 ];

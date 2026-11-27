@@ -57,7 +57,7 @@ describe('NotesPage', () => {
       ],
     });
     await db.books.bulkPut([makeBook('b1', 'Darwin Letters'), makeBook('b2', 'Origin')]);
-    await db.pdfFiles.put({ bookId: 'b1', blob: new Blob(['%PDF']) } as never);
+    await db.bookFiles.put({ bookId: 'b1', blob: new Blob(['%PDF']) } as never);
   });
 
   afterEach(async () => {

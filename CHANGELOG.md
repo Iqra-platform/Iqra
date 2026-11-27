@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.9.0 (2026-11-27)
+
+- Import and read DRM-free, reflowable EPUB books. Browse contents, search for text, and adjust text size, line spacing, and color.
+- Keep EPUB reading positions, bookmarks, highlights, and notes across devices and backups. EPUB reading time counts toward time goals.
+
 ## 1.8.0 (2026-11-27)
 
 - Choose Arabic, English, or System language in Profile. Iqra follows the device language on first launch.

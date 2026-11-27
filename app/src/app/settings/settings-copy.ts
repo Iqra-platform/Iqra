@@ -18,8 +18,8 @@ export const SETTINGS_COPY = {
     neverSynced: translate('Not synced yet', 'لم تتم المزامنة بعد'),
     syncMobile: translate('Sync on mobile data', 'المزامنة عبر بيانات الجوّال'),
     syncMobileHint: translate(
-      'When off, PDFs wait for Wi-Fi to upload or download.',
-      'عند إيقافه، ينتظر رفع ملفات PDF وتنزيلها اتصال Wi-Fi.',
+      'When off, book transfers wait for Wi-Fi.',
+      'عند إيقافه، ينتظر رفع الكتب وتنزيلها اتصال Wi-Fi.',
     ),
     signOut: translate('Sign out', 'تسجيل الخروج'),
     confirmTitle: translate('Sign out of Iqra?', 'هل تريد تسجيل الخروج من اقرأ؟'),
@@ -32,8 +32,8 @@ export const SETTINGS_COPY = {
       'إزالة بيانات اقرأ من هذا الجهاز أيضًا',
     ),
     clearHint: translate(
-      'Removes downloaded PDFs and unsynced work on this device. Nothing in your Google Drive is deleted.',
-      'يزيل ملفات PDF المنزّلة والعمل غير المتزامن من هذا الجهاز فقط.',
+      'Removes downloaded books and unsynced work from this device.',
+      'يزيل الكتب المنزّلة والعمل غير المتزامن من هذا الجهاز.',
     ),
     confirm: translate('Sign out', 'تسجيل الخروج'),
     cancel: translate('Cancel', 'إلغاء'),
@@ -74,8 +74,8 @@ export const SETTINGS_COPY = {
         `حفظ نسخة من ${title} في مجلد التنزيلات`,
       ),
     saveCopyHint: translate(
-      'Saves a copy of the PDF to your device’s Downloads folder. Your browser can’t open the folder where Iqra keeps its own copy.',
-      'يحفظ نسخة من ملف PDF في مجلد التنزيلات على جهازك. يحتفظ اقرأ بنسخته الخاصة في مساحة لا يمكن للمتصفح فتحها.',
+      'Saves a copy of the book to your device’s Downloads folder.',
+      'يحفظ نسخة من الكتاب في مجلد التنزيلات على جهازك.',
     ),
     saveCopyFailed: translate('Couldn’t save a copy. Try again.', 'تعذّر حفظ نسخة. حاول مرة أخرى.'),
     savedCopy: (title: string) => translate(`Saved a copy of ${title}`, `تم حفظ نسخة من ${title}`),
@@ -91,8 +91,8 @@ export const SETTINGS_COPY = {
     neverOpened: translate('Not opened yet', 'لم يُفتح بعد'),
     confirmTitle: translate('Remove all downloads?', 'هل تريد إزالة جميع التنزيلات؟'),
     confirmBody: translate(
-      'The PDFs are removed from this device only. Your books stay in Google Drive and can be downloaded again. Books still uploading are kept.',
-      'تُزال ملفات PDF من هذا الجهاز فقط. يمكنك تنزيل كتبك مجددًا من Google Drive. تبقى الكتب التي يجري رفعها على الجهاز.',
+      'You can download these books again from Google Drive. Books still uploading stay on this device.',
+      'يمكنك تنزيل الكتب مجددًا من Google Drive. تبقى الكتب التي يجري رفعها على الجهاز.',
     ),
     confirm: translate('Remove all', 'إزالة الكل'),
     cancel: translate('Cancel', 'إلغاء'),
@@ -187,8 +187,8 @@ export const SETTINGS_COPY = {
     ),
     backup: translate('Back up everything', 'نسخ كل البيانات احتياطيًا'),
     backupHint: translate(
-      'Save a backup file of your notes, highlights and progress. Your PDF books stay safe in Google Drive.',
-      'احفظ نسخة احتياطية من ملاحظاتك وتظليلاتك وتقدّمك. تبقى كتب PDF في Google Drive.',
+      'Save a backup of your notes, highlights, and progress. Your book files are stored in Google Drive.',
+      'احفظ نسخة احتياطية من ملاحظاتك وتظليلاتك وتقدّمك. تُحفظ ملفات الكتب في Google Drive.',
     ),
     restore: translate('Restore from a backup', 'الاستعادة من نسخة احتياطية'),
     restoreHint: translate(

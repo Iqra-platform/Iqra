@@ -1,3 +1,4 @@
+import { annotationQuote } from '../annotations/annotation-quote';
 import { appLanguage, translate } from '../core/app-language';
 import { BookPickerComponent } from '../books/library/book-picker.component';
 import { normalizeArabicForms } from '../reader/arabic-text';
@@ -247,7 +248,7 @@ export class NotesPage {
   }
 
   private toRow(a: Annotation, book: Book, now: number): Row {
-    const quote = normalizeArabicForms(a.text?.quote ?? '');
+    const quote = normalizeArabicForms(annotationQuote(a));
     const body = (a.body ?? '').trim();
     const text =
       a.type === 'highlight' || a.type === 'note' ? body
@@ -260,7 +261,8 @@ export class NotesPage {
       icon: this.sanitizer.bypassSecurityTrustHtml(icon(ROW_ICONS[a.type], 18)),
       quote,
       text,
-      where: a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : this.copy.pageShort(a.page ?? 0),
+      where: book.format === 'epub' && a.page ? translate(`Section ${a.page}`, `القسم ${a.page}`)
+        : a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : this.copy.pageShort(a.page ?? 0),
       added: relativeTime(a.createdAt, now, NOTES_COPY.justNow, appLanguage),
       addedFull: new Date(a.createdAt).toLocaleString(appLanguage),
       addedIso: new Date(a.createdAt).toISOString(),

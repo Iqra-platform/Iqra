@@ -29,7 +29,7 @@ Browsers that block third-party cookies, or a Google session that has ended, can
 
 ## Import from Google Drive
 
-On Android, choose **Import PDF**, open the system picker’s locations menu, and select Google Drive. Google Drive must be installed and signed in on the device.
+On Android, choose **Import book**, open the system picker’s locations menu, and select Google Drive. Google Drive must be installed and signed in on the device.
 
 To show Google Drive in the web app’s import menu, enable **Google Picker API** in the same Cloud project as the web OAuth client. Create a browser API key restricted to the Google Picker API and to the app’s origins and `https://docs.google.com/*`. Put the key in `app/public/drive-picker.json` for local builds or set the `GOOGLE_PICKER_API_KEY` repository variable for GitHub Pages builds. The browser key is public and uses the existing `drive.file` scope. [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker)
 

@@ -112,7 +112,7 @@ export class DownloadsPage {
    * device's Downloads folder.
    */
   protected async saveCopy(b: Book): Promise<void> {
-    const file = await this.db.pdfFiles.get(b.id);
+    const file = await this.db.bookFiles.get(b.id);
     if (!file) {
       this.toast.show(this.c.saveCopyFailed);
       return;
@@ -120,7 +120,8 @@ export class DownloadsPage {
     const url = URL.createObjectURL(file.blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = /\.pdf$/i.test(b.fileName) ? b.fileName : `${b.title || 'book'}.pdf`;
+    const extension = b.format ?? 'pdf';
+    a.download = b.fileName.toLowerCase().endsWith(`.${extension}`) ? b.fileName : `${b.title || 'book'}.${extension}`;
     document.body.appendChild(a);
     a.click();
     a.remove();

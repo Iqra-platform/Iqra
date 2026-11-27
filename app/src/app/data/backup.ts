@@ -1,7 +1,9 @@
 import { mergeTable } from '../sync/merge';
 import type { SyncRecord, TableName } from '../core/models';
+import { EPUB_ID_PREFIX } from '../books/book-format';
 
 export const BACKUP_VERSION = 1;
+const EPUB_BACKUP_VERSION = 2;
 const MAX_BACKUP_CHARS = 50 * 1024 * 1024;
 
 export const BACKUP_TABLES: readonly TableName[] = [
@@ -11,7 +13,7 @@ export const BACKUP_TABLES: readonly TableName[] = [
 export type BackupTables = Partial<Record<TableName, SyncRecord[]>>;
 
 export interface Backup {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   exportedAt: number;
   tables: BackupTables;
 }
@@ -23,7 +25,12 @@ export type ParseResult =
 
 /** Every table's records, tombstones included. PDFs and covers are not part of a backup. */
 export function buildBackup(tables: BackupTables, now: number): Backup {
-  return { schemaVersion: BACKUP_VERSION, exportedAt: now, tables };
+  const containsEpub = Object.values(tables).some((records) => records.some(isEpubRecord));
+  return { schemaVersion: containsEpub ? EPUB_BACKUP_VERSION : BACKUP_VERSION, exportedAt: now, tables };
+}
+
+function isEpubRecord(record: SyncRecord): boolean {
+  return String(record['bookId'] ?? record.id).startsWith(EPUB_ID_PREFIX);
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -41,6 +48,13 @@ const shape = (fields: Record<string, Check>): Check => (v) => isObject(v) && Ob
 const rect = shape({ x: num, y: num, w: num, h: num });
 const point = shape({ item: num, offset: num });
 const textAnchor = shape({ page: num, start: point, end: point, rects: list(rect), quote: str });
+const epubOffset: Check = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const epubLocation = shape({ version: oneOf(1), path: (v) => typeof v === 'string' && v.length > 0, offset: epubOffset });
+const epubAnchor = (v: unknown): boolean => {
+  if (!isObject(v) || !epubLocation(v)) return false;
+  if (v['end'] === undefined) return v['quote'] === undefined;
+  return epubOffset(v['end']) && (v['end'] as number) > (v['offset'] as number) && str(v['quote']) && str(v['prefix']) && str(v['suffix']);
+};
 const scope: Check = (v) => {
   if (!isObject(v)) return false;
   if (v['kind'] === 'book') return true;
@@ -52,6 +66,7 @@ const outlineNode: Check = (v) => isObject(v) && str(v['key']) && str(v['title']
 /** The fields the app dereferences, per table (on top of the common id, updatedAt, deviceId, deleted). */
 const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   books: {
+    format: opt(oneOf('pdf', 'epub')),
     title: str, author: str, driveFileId: str, fileName: str, sha256: str, sizeBytes: nonNeg, pageCount: nonNeg, addedAt: num, lastPageReached: nonNeg,
     outline: list(outlineNode), categoryIds: list(str), tags: list(str),
     language: oneOf('en', 'ar', 'other'), direction: oneOf('ltr', 'rtl'), textDirection: opt(oneOf('auto', 'rtl', 'ltr')), status: oneOf('to-read', 'reading', 'paused', 'finished'),
@@ -73,9 +88,9 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   annotations: {
     bookId: str, createdAt: num, tags: list(str),
     type: oneOf('highlight', 'note', 'area', 'side-note', 'summary', 'bookmark'),
-    page: opt(num), color: opt(oneOf('yellow', 'green', 'blue', 'pink')), text: opt(textAnchor), rect: opt(rect), scope: opt(scope), body: opt(str),
+    page: opt(num), color: opt(oneOf('yellow', 'green', 'blue', 'pink')), text: opt(textAnchor), epub: opt(epubAnchor), rect: opt(rect), scope: opt(scope), body: opt(str),
   },
-  positions: { bookId: str, page: num, offset: num, zoom: num, view: oneOf('page', 'reflow') },
+  positions: { bookId: str, page: num, offset: num, zoom: num, view: oneOf('page', 'reflow'), epub: opt(epubLocation) },
   readMarks: { bookId: str, page: num, read: bool },
   review: {
     text: str, translation: str, bookId: str, page: num, context: str, createdAt: num,
@@ -94,6 +109,7 @@ function validRecord(table: TableName, r: unknown): r is SyncRecord {
   // A far-future updatedAt would win every merge and shadow real edits.
   if (!num(r['updatedAt']) || (r['updatedAt'] as number) > Date.now() + MAX_FUTURE_MS) return false;
   if (!opt(bool)(r['deleted'])) return false;
+  if (table === 'books' && r['id'].startsWith(EPUB_ID_PREFIX) !== (r['format'] === 'epub')) return false;
   return Object.entries(FIELDS[table] ?? {}).every(([k, check]) => check(r[k]));
 }
 
@@ -110,7 +126,7 @@ export function parseBackup(text: string): ParseResult {
     return { ok: false, error: 'not-json' };
   }
   if (!isObject(doc)) return { ok: false, error: 'bad-shape' };
-  if (doc['schemaVersion'] !== BACKUP_VERSION) return { ok: false, error: 'wrong-version' };
+  if (doc['schemaVersion'] !== BACKUP_VERSION && doc['schemaVersion'] !== EPUB_BACKUP_VERSION) return { ok: false, error: 'wrong-version' };
   const raw = doc['tables'];
   if (!isObject(raw)) return { ok: false, error: 'bad-shape' };
 

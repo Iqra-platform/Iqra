@@ -94,10 +94,10 @@ describe('ImportService', () => {
   it('reopens an existing PDF from the supplied bytes and preserves its library entry', async () => {
     const [id] = (await service.importFiles([pdf('first.pdf', 'same PDF')])).added;
     await db.books.put({ ...(await db.books.get(id))!, title: 'My title', lastPageReached: 3 });
-    await db.pdfFiles.delete(id);
+    await db.bookFiles.delete(id);
 
     expect(await service.importForReading(pdf('another name.pdf', 'same PDF'))).toBe(id);
-    expect(await db.pdfFiles.get(id)).toMatchObject({ bookId: id, sizeBytes: 8 });
+    expect(await db.bookFiles.get(id)).toMatchObject({ bookId: id, sizeBytes: 8 });
     expect(await db.books.toArray()).toMatchObject([{ id, title: 'My title', lastPageReached: 3 }]);
     expect(inspector.readMeta).toHaveBeenCalledTimes(1);
   });
@@ -153,7 +153,7 @@ describe('ImportService', () => {
     });
     expect(book?.outline).toEqual([{ key: '0', title: 'Ch1', page: 2, children: [] }]);
     expect(book?.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect((await db.pdfFiles.get(id))?.sizeBytes).toBe(file.size);
+    expect((await db.bookFiles.get(id))?.sizeBytes).toBe(file.size);
     expect(await db.covers.get(id)).toBeDefined();
     const uploads = await db.pendingUploads.where('bookId').equals(id).toArray();
     expect(uploads.map((u) => u.kind).sort()).toEqual(['cover', 'pdf']);

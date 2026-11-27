@@ -40,7 +40,7 @@ export function cleanTitle(infoTitle: string | undefined, fileName: string): str
     return info;
   }
   return fileName
-    .replace(/\.pdf$/i, '')
+    .replace(/\.(?:pdf|epub)$/i, '')
     .replace(/[_-]/g, ' ')
     .replace(/ {2,}/g, ' ')
     .trim();

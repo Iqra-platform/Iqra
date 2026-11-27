@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 interface AndroidBookFile {
   uri: string;
   name: string;
+  mimeType?: string;
 }
 
 export const androidBookFiles = registerPlugin<{
@@ -14,5 +15,6 @@ export const androidBookFiles = registerPlugin<{
 export async function readAndroidBook(file: AndroidBookFile): Promise<File> {
   const response = await fetch(Capacitor.convertFileSrc(file.uri), { cache: 'no-store' });
   if (!response.ok) throw new Error('Could not read the selected document');
-  return new File([await response.blob()], file.name, { type: 'application/pdf' });
+  const blob = await response.blob();
+  return new File([blob], file.name, { type: file.mimeType ?? blob.type });
 }

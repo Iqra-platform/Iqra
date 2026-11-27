@@ -243,5 +243,12 @@ Real-device checks for the reader and library overhaul. Use an Android phone (Ch
 
 - Start with clean app data on an Arabic-language device. The welcome page, library, and Profile should use Arabic and right-to-left layout. Try **English** and then **System language** in Profile → Appearance. Restart the app and verify it follows the saved setting.
 - In Android Files, open a PDF with **Iqra** while the app is closed and again while it is running. Iqra should open the reader, preserve the existing entry and its progress on repeat opens, and wait for sign-in on a fresh install.
-- In the Android library, tap **Import PDF** and select a book from Google Drive in the system picker. Also test a device file, multiple files, and cancellation. On the configured web deployment, use **Import PDF → Google Drive** and check that cancellation returns to the library.
+- In the Android library, tap **Import book** and select a book from Google Drive in the system picker. Also test a device file, multiple files, and cancellation. On the configured web deployment, use **Import book → Google Drive** and check that cancellation returns to the library.
 - Install the web app on a desktop browser that supports file handling and choose Iqra from the file manager’s **Open with** menu for a PDF. Confirm the browser’s file-access prompt and check that the reader opens.
+
+## EPUB on Android and the web
+
+- Use **Import book** with a reflowable EPUB or open it from Files. Import the same bytes again from Drive and check that the library keeps one entry.
+- Read an English EPUB and an Arabic EPUB with an illustration. Turn sections, follow a link within the book, and find text through search. Check text size, line spacing, and theme, then rotate the device and return to the saved passage.
+- Disconnect from the network and reopen the downloaded EPUB. Add a bookmark, highlight, and note. Sync when connected, download the book on another device, and confirm the annotations and position. Restore a backup and check that the annotations still open at the same passage.
+- Open a PDF on a device upgraded from Iqra 1.8.0. Edit that PDF on an older device before syncing the EPUB library again. Confirm PDF files and progress survive and the older device lists only PDFs.

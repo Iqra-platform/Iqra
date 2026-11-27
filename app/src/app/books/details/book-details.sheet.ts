@@ -149,6 +149,7 @@ function draftOf(b: Book): Draft {
               ></button>
             </div>
 
+            @if (b.format !== 'epub') {
             <span class="lbl" id="bd-progress-lbl">{{ copy.progressMode }}</span>
             <div class="seg" role="group" aria-labelledby="bd-progress-lbl">
               <button type="button" [attr.aria-pressed]="d.progressMode === 'last-page'" (click)="set('progressMode', 'last-page')">
@@ -169,12 +170,13 @@ function draftOf(b: Book): Draft {
               </button>
             </div>
 
+            }
           </section>
           <section class="detail-card" aria-labelledby="bd-file-lbl">
             <h4 id="bd-file-lbl">{{ copy.file }}</h4>
             <div class="fileinfo">
               <div class="grow">
-                <div>{{ copy.fileInfo(sizeMb(b), b.pageCount) }}</div>
+                <div>{{ b.format === 'epub' ? epubFileInfo(b) : copy.fileInfo(sizeMb(b), b.pageCount) }}</div>
                 <div class="sub">{{ fileStatus(b) }}</div>
                 @if (files.downloadProgress().has(b.id)) {
                   <progress max="1" [attr.aria-label]="translate('Download progress', 'تقدّم التنزيل')" [attr.value]="files.downloadProgress().get(b.id) ?? null"></progress>
@@ -518,6 +520,11 @@ export class BookDetailsSheetComponent {
 
   protected sizeMb(b: Book): string {
     return (b.sizeBytes / MIB).toFixed(1);
+  }
+
+  protected epubFileInfo(b: Book): string {
+    const mb = this.sizeMb(b);
+    return translate(`EPUB · ${mb} MB`, `EPUB · ${mb} ميغابايت`);
   }
 
   protected cancel(): void {

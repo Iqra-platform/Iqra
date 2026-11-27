@@ -1,5 +1,6 @@
 import { IqraDb } from './db';
 import { newId } from './ids';
+import Dexie from 'dexie';
 
 describe('IqraDb connection health', () => {
   const dbs: IqraDb[] = [];
@@ -27,5 +28,21 @@ describe('IqraDb connection health', () => {
     expect(db.blocked()).toBe(true);
     await db.open();
     expect(db.blocked()).toBe(false);
+  });
+
+  it('upgrades existing downloaded PDFs and keeps their pending uploads', async () => {
+    const { db } = make();
+    const old = new Dexie(db.name);
+    old.version(2).stores({ pdfFiles: 'bookId', pendingUploads: 'id, bookId' });
+    try {
+      await old.table('pdfFiles').put({ bookId: 'saved', blob: new Blob(['PDF']), sizeBytes: 3, savedAt: 10 });
+      await old.table('pendingUploads').put({ id: 'upload', bookId: 'saved', kind: 'pdf', attempts: 2 });
+    } finally {
+      old.close();
+    }
+    await db.open();
+    expect(await db.bookFiles.get('saved')).toMatchObject({ sizeBytes: 3, savedAt: 10 });
+    expect(await db.pendingUploads.get('upload')).toMatchObject({ bookId: 'saved', kind: 'pdf', attempts: 2 });
+    expect(db.tables.map((table) => table.name)).not.toContain('pdfFiles');
   });
 });

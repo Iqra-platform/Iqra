@@ -1,3 +1,4 @@
+import { annotationQuote } from './annotation-quote';
 import type { Annotation, Book } from '../core/models';
 import { normalizeWithMap } from '../reader/text';
 
@@ -42,7 +43,7 @@ export function searchNotes(anns: Annotation[], books: Book[], f: NotesFilter): 
       .filter((a) => f.tags.every((t) => a.tags.includes(t)))
       .filter((a) => {
         if (terms.length === 0) return true;
-        const hay = fold([a.text?.quote ?? '', a.body ?? '', ...a.tags, book.title].join(' '));
+        const hay = fold([annotationQuote(a), a.body ?? '', ...a.tags, book.title].join(' '));
         return terms.every((t) => hay.includes(t));
       })
       .sort(byPageThenCreated);

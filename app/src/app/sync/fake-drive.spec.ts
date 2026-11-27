@@ -34,7 +34,7 @@ describe('FakeDrive', () => {
 
   it('exportState and importState round-trip a PDF blob byte-for-byte', async () => {
     const pdf = new Blob([new Uint8Array([37, 80, 68, 70, 0, 255, 10, 13])], { type: 'application/pdf' });
-    const uploaded = await drive.uploadPdf(pdf, 'book.pdf', 'folder', 'book-1');
+    const uploaded = await drive.uploadBook(pdf, 'book.pdf', 'folder', 'book-1');
     const state = drive.exportState();
 
     const other = new FakeDrive();
@@ -56,10 +56,10 @@ describe('FakeDrive', () => {
     expect(drive.folderNames()).toEqual(['Iqra', 'Books']);
   });
 
-  it('uploadPdf stores the file with the bookId app property and reports full progress', async () => {
+  it('uploadBook stores the file with the bookId app property and reports full progress', async () => {
     const folderId = await drive.ensureBooksFolder();
     const progress: number[] = [];
-    const info = await drive.uploadPdf(new Blob(['x']), 'book.pdf', folderId, 'book-1', (f) => progress.push(f));
+    const info = await drive.uploadBook(new Blob(['x']), 'book.pdf', folderId, 'book-1', (f) => progress.push(f));
     expect(info.appProperties).toEqual({ iqraBookId: 'book-1' });
     expect(info.size).toBe(1);
     expect(progress).toEqual([1]);
@@ -67,7 +67,7 @@ describe('FakeDrive', () => {
 
   it('storageQuota reports 15 GiB limit and the sum of stored sizes', async () => {
     await drive.writeAppDataJson('a.json', '{}');
-    await drive.uploadPdf(new Blob([new Uint8Array(10)]), 'b.pdf', 'f', 'book-1');
+    await drive.uploadBook(new Blob([new Uint8Array(10)]), 'b.pdf', 'f', 'book-1');
     expect(await drive.storageQuota()).toEqual({ limit: 15 * 1024 ** 3, usage: 12 });
   });
 

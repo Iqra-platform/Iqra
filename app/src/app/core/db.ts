@@ -14,8 +14,8 @@ import type {
   UpNext,
 } from './models';
 
-/** A PDF kept on this device only. Never synced. */
-export interface PdfFile {
+/** A book file kept on this device only. */
+export interface BookFile {
   bookId: ID;
   blob: Blob;
   sizeBytes: number;
@@ -48,7 +48,7 @@ export interface TranslationCacheEntry {
 export interface PendingUpload {
   id: ID;
   bookId: ID;
-  kind: 'pdf' | 'cover';
+  kind: 'pdf' | 'epub' | 'cover';
   attempts: number;
 }
 
@@ -70,7 +70,7 @@ export class IqraDb extends Dexie {
   declare readMarks: Table<ReadMark, ID>;
   declare sessions: Table<ReadingSession, ID>;
   declare review: Table<ReviewItem, ID>;
-  declare pdfFiles: Table<PdfFile, ID>;
+  declare bookFiles: Table<BookFile, ID>;
   declare covers: Table<CoverFile, ID>;
   declare syncState: Table<SyncState, string>;
   declare pendingUploads: Table<PendingUpload, ID>;
@@ -119,6 +119,16 @@ export class IqraDb extends Dexie {
       review: 'id, bookId, updatedAt',
       translationCache: 'key',
     });
+    this.version(3).stores({ bookFiles: 'bookId' }).upgrade(async (tx) => {
+      const legacy = tx.table<BookFile, ID>('pdfFiles');
+      const books = tx.table<BookFile, ID>('bookFiles');
+      for (const id of await legacy.toCollection().primaryKeys()) {
+        const file = await legacy.get(id);
+        if (file) await books.put(file);
+        await legacy.delete(id);
+      }
+    });
+    this.version(4).stores({ pdfFiles: null });
   }
 }
 

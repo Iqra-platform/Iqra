@@ -49,7 +49,7 @@ export interface DriveAdapter {
   writeAppDataBlob(name: string, blob: Blob, fileId?: string): Promise<DriveFileInfo>;
   /** Creates Iqra/Books if missing; returns the Books folder id. */
   ensureBooksFolder(): Promise<string>;
-  uploadPdf(
+  uploadBook(
     blob: Blob,
     name: string,
     folderId: string,

@@ -83,7 +83,7 @@ describe('DownloadsPage', () => {
   });
 
   it('saves a copy of the cached PDF to the device with an anchor download, and says so', async () => {
-    await db.pdfFiles.put({ bookId: 'mid', blob: new Blob(['%PDF-1.4 mid']), sizeBytes: 12, savedAt: 1 });
+    await db.bookFiles.put({ bookId: 'mid', blob: new Blob(['%PDF-1.4 mid']), sizeBytes: 12, savedAt: 1 });
     await settle(() => expect(titles().length).toBe(4));
     expect(el.textContent).toContain('Downloads folder');
     const create = vi.fn(() => 'blob:mid');

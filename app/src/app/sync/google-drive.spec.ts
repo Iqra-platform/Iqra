@@ -89,7 +89,7 @@ describe('GoogleDrive', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('uploadPdf of 20 MiB sends three 8 MiB chunks and reports progress to 1', async () => {
+  it('uploadBook of 20 MiB sends three 8 MiB chunks and reports progress to 1', async () => {
     const fetchFn = queueFetch(
       empty(200, { Location: SESSION }),
       empty(308),
@@ -100,7 +100,7 @@ describe('GoogleDrive', () => {
     const blob = new Blob([new Uint8Array(TOTAL)], { type: 'application/pdf' });
     const progress: number[] = [];
 
-    const info = await drive.uploadPdf(blob, 'book.pdf', 'folder1', 'book-1', (f: number) => progress.push(f));
+    const info = await drive.uploadBook(blob, 'book.pdf', 'folder1', 'book-1', (f: number) => progress.push(f));
 
     expect(CHUNK_SIZE).toBe(8388608);
     const [, initPost] = fetchFn.mock.calls[0];
@@ -132,7 +132,7 @@ describe('GoogleDrive', () => {
     const drive = new GoogleDrive(tokens(), fetchFn, sleep);
     const blob = new Blob([new Uint8Array(TOTAL)]);
 
-    await drive.uploadPdf(blob, 'book.pdf', 'folder1', 'book-1');
+    await drive.uploadBook(blob, 'book.pdf', 'folder1', 'book-1');
 
     const ranges = fetchFn.mock.calls.slice(1).map(([, init]) => headersOf(init)['Content-Range']);
     expect(ranges).toEqual([

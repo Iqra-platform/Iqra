@@ -123,7 +123,7 @@ export class GoogleDrive implements DriveAdapter {
     return (await this.findFolder('Books', iqraId)) ?? (await this.createFolder('Books', iqraId));
   }
 
-  async uploadPdf(
+  async uploadBook(
     blob: Blob,
     name: string,
     folderId: string,

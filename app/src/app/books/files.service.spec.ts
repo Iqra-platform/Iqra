@@ -48,10 +48,11 @@ describe('FilesService', () => {
   let toast: ToastService;
   let router: Router;
 
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  beforeEach(async () => {
     localStorage.clear();
     db = new IqraDb(`iqra-test-${newId()}`);
+    await db.open();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     drive = new FakeDrive();
     clock = { t: 1000 };
     TestBed.configureTestingModule({
@@ -86,13 +87,13 @@ describe('FilesService', () => {
 
   /** Uploads a PDF to FakeDrive and returns the book that points at it. */
   async function uploadedBook(overrides: Partial<Book> = {}): Promise<Book> {
-    const info = await drive.uploadPdf(new Blob(['%PDF']), 'kitab.pdf', 'folder', 'book-1');
+    const info = await drive.uploadBook(new Blob(['%PDF']), 'kitab.pdf', 'folder', 'book-1');
     return makeBook({ driveFileId: info.id, ...overrides });
   }
 
   it('opens a downloaded book straight to the reader', async () => {
     const book = await uploadedBook();
-    await db.pdfFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
+    await db.bookFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
 
     files.openBook(book);
     await settle();
@@ -122,12 +123,12 @@ describe('FilesService', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('downloads the PDF into pdfFiles, then opens the reader', async () => {
+  it('downloads the PDF into bookFiles, then opens the reader', async () => {
     const book = await uploadedBook();
 
     await files.download(book);
 
-    const stored = await db.pdfFiles.get(book.id);
+    const stored = await db.bookFiles.get(book.id);
     expect(stored).toMatchObject({ bookId: book.id, sizeBytes: 4 });
     expect(files.downloadProgress().has(book.id)).toBe(false);
     expect(router.navigate).toHaveBeenCalledWith(['/read', book.id], { queryParams: {} });
@@ -149,7 +150,7 @@ describe('FilesService', () => {
     files.closeOpenSheet();
     finish(new Blob(['%PDF']));
     await pending;
-    expect(await db.pdfFiles.get(book.id)).toMatchObject({ sizeBytes: 4 });
+    expect(await db.bookFiles.get(book.id)).toMatchObject({ sizeBytes: 4 });
     expect(toast.current()?.message).toBe(COPY.open.downloaded(book.title));
     expect(router.navigate).not.toHaveBeenCalled();
   });
@@ -159,7 +160,7 @@ describe('FilesService', () => {
 
     await files.download(book, { open: false });
 
-    expect(await db.pdfFiles.get(book.id)).toMatchObject({ bookId: book.id, sizeBytes: 4 });
+    expect(await db.bookFiles.get(book.id)).toMatchObject({ bookId: book.id, sizeBytes: 4 });
     expect(files.downloadProgress().has(book.id)).toBe(false);
     expect(router.navigate).not.toHaveBeenCalled();
   });
@@ -171,7 +172,7 @@ describe('FilesService', () => {
     await files.download(book);
 
     expect(toast.current()?.message).toBe(COPY.open.failed);
-    expect(await db.pdfFiles.get(book.id)).toBeUndefined();
+    expect(await db.bookFiles.get(book.id)).toBeUndefined();
     expect(files.downloadProgress().has(book.id)).toBe(false);
     expect(router.navigate).not.toHaveBeenCalled();
   });
@@ -182,7 +183,7 @@ describe('FilesService', () => {
     files.stream(book);
 
     expect(router.navigate).toHaveBeenCalledWith(['/read', book.id], { queryParams: { source: 'drive' } });
-    expect(await db.pdfFiles.get(book.id)).toBeUndefined();
+    expect(await db.bookFiles.get(book.id)).toBeUndefined();
   });
 
   it('carries openBook params through the open sheet to a stream or a download', async () => {
@@ -201,11 +202,11 @@ describe('FilesService', () => {
   it('removes only the local PDF and keeps the book', async () => {
     const book = await uploadedBook();
     await db.books.put(book);
-    await db.pdfFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
+    await db.bookFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
 
     await files.removeLocal(book);
 
-    expect(await db.pdfFiles.get(book.id)).toBeUndefined();
+    expect(await db.bookFiles.get(book.id)).toBeUndefined();
     expect((await db.books.get(book.id))?.deleted).toBeFalsy();
     expect(toast.current()?.message).toBe(COPY.remove.removedDevice);
   });
@@ -213,11 +214,11 @@ describe('FilesService', () => {
   it('refuses to remove the PDF of a book that is not on Drive yet', async () => {
     const book = makeBook({ driveFileId: '' });
     await db.books.put(book);
-    await db.pdfFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
+    await db.bookFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
 
     await files.removeLocal(book);
 
-    expect(await db.pdfFiles.get(book.id)).toBeDefined();
+    expect(await db.bookFiles.get(book.id)).toBeDefined();
     expect(toast.current()?.message).toBe(COPY.remove.stillUploading);
   });
 
@@ -251,7 +252,7 @@ describe('FilesService', () => {
       } as Annotation);
       await db.readMarks.put({ id: `${book.id}:3`, bookId: book.id, page: 3, read: true, deviceId: 'device-a', updatedAt: 1000 } as ReadMark);
       await db.positions.put({ id: `${book.id}:device-a`, bookId: book.id, page: 1, offset: 0, zoom: 1, view: 'page', deviceId: 'device-a', updatedAt: 1000 });
-      await db.pdfFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
+      await db.bookFiles.put({ bookId: book.id, blob: new Blob(['%PDF']), sizeBytes: 4, savedAt: 1000 });
       await db.syncState.put({ shard: `book-${book.id}.json`, remoteId: 'shard-file', dirty: false });
     }
 
@@ -276,7 +277,7 @@ describe('FilesService', () => {
       expect((await db.readMarks.get(`${book.id}:3`))?.deleted).toBe(false);
       expect((await db.upNext.get('up-next'))?.bookIds).toEqual([book.id, 'other']);
       expect(await db.pendingDriveDeletes.count()).toBe(0);
-      expect(await db.pdfFiles.get(book.id)).toBeDefined();
+      expect(await db.bookFiles.get(book.id)).toBeDefined();
     });
 
     it('a double call is a no-op, and one undo restores everything', async () => {
@@ -304,11 +305,11 @@ describe('FilesService', () => {
 
       await files.deleteEverywhere(book);
       await settle();
-      expect(await db.pdfFiles.get(book.id)).toBeDefined();
+      expect(await db.bookFiles.get(book.id)).toBeDefined();
 
       vi.advanceTimersByTime(UNDO_MS);
       await settle();
-      expect(await db.pdfFiles.get(book.id)).toBeUndefined();
+      expect(await db.bookFiles.get(book.id)).toBeUndefined();
 
       clock.t += UNDO_MS + 30_000;
       await engine.syncNow();

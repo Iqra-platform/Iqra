@@ -16,7 +16,9 @@ export function chapterProgress(
   const { fromPage, toPage } = nodeRange(b.outline, node.key, b.pageCount);
   const size = toPage - fromPage + 1;
   let covered = 0;
-  if (b.progressMode === 'marked') {
+  if (b.format === 'epub') {
+    covered = Math.min(toPage, b.lastPageReached) - (fromPage - 1);
+  } else if (b.progressMode === 'marked') {
     for (let p = fromPage; p <= toPage; p++) if (marked.has(p)) covered++;
   } else {
     covered = Math.min(toPage, b.lastPageReached) - fromPage + 1;

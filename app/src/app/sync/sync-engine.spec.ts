@@ -6,7 +6,7 @@ import { FakeAuthService } from '../auth/fake-auth.service';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
 import { DEVICE_ID } from '../core/ids';
-import type { Annotation, Book, Category, Goal, ID, ReadMark, ReadingSession, ReviewItem, Settings } from '../core/models';
+import type { Annotation, Book, Category, Goal, ID, Position, ReadMark, ReadingSession, ReviewItem, Settings } from '../core/models';
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { DRIVE_ADAPTER, DriveAuthError } from './drive-adapter';
@@ -123,6 +123,37 @@ describe('SyncEngine', () => {
     const onB = await b.db.books.get('b1');
     expect(onB?.title).toBe('Sample');
     expect(onB?.updatedAt).toBe(10);
+  });
+
+  it('syncs EPUB data between new clients while a PDF-only client edits its library', async () => {
+    const epub = 'epub-book';
+    const anchor = { version: 1 as const, path: 'OPS/chapter.xhtml', offset: 24 };
+    await a.repo.put<Book>('books', bookDraft(epub, { format: 'epub', fileName: 'book.epub', lastPageReached: 1.5 }));
+    await a.repo.put<Book>('books', bookDraft('pdf-book'));
+    await a.repo.put<Position>('positions', { id: `${epub}:device-a`, bookId: epub, page: 2, offset: .5, view: 'reflow', zoom: 1, epub: anchor });
+    await a.repo.put<Annotation>('annotations', { id: 'note', type: 'note', bookId: epub, page: 2, body: 'A note', createdAt: 1, tags: [], epub: { ...anchor, end: 31, quote: 'passage', prefix: '', suffix: '' } });
+    await a.repo.put<ReadingSession>('sessions', { id: 'time', bookId: epub, startedAt: 1, endedAt: 6001, activeMs: 6000, pagesRead: [] });
+    await a.engine.syncNow();
+
+    const list = drive.listAppData.bind(drive);
+    // v1.8.0 ignores every name outside this pattern.
+    const oldNames = /^(library|review|book-.+|sessions-\d{4}-\d{2})\.json$/;
+    const olderClient = vi.spyOn(drive, 'listAppData').mockImplementation(async () => (await list()).filter((file) => oldNames.test(file.name)));
+    await b.engine.syncNow();
+    expect((await b.db.books.toArray()).map((book) => book.id)).toEqual(['pdf-book']);
+    b.clock.t = 2000;
+    await b.repo.update<Book>('books', 'pdf-book', () => ({ title: 'Renamed PDF' }));
+    await b.engine.syncNow();
+    olderClient.mockRestore();
+
+    const newDevice = makeDevice('iqra-epub-new', 'device-c', drive);
+    await newDevice.auth.signIn();
+    await newDevice.engine.syncNow();
+    expect(await newDevice.db.books.get('pdf-book')).toMatchObject({ title: 'Renamed PDF' });
+    expect(await newDevice.db.books.get(epub)).toMatchObject({ format: 'epub', lastPageReached: 1.5 });
+    expect(await newDevice.db.positions.get(`${epub}:device-a`)).toMatchObject({ epub: anchor });
+    expect(await newDevice.db.annotations.get('note')).toMatchObject({ body: 'A note', epub: { quote: 'passage' } });
+    expect(await newDevice.db.sessions.get('time')).toMatchObject({ activeMs: 6000, pagesRead: [] });
   });
 
   it('syncs the language notebook as review.json, the newer edit wins and a delete stays deleted', async () => {
@@ -304,17 +335,17 @@ describe('SyncEngine', () => {
   /** Imports a book offline: the record, its PDF blob and the pending upload, as ImportService does. */
   async function importOffline(device: Device, id: ID, annotationId: string): Promise<void> {
     await device.repo.put<Book>('books', bookDraft(id, { sha256: 'same', addedAt: 1, driveFileId: '' }));
-    await device.db.pdfFiles.put({ bookId: id, blob: new Blob([`pdf-${id}`]), sizeBytes: 1, savedAt: 1 });
+    await device.db.bookFiles.put({ bookId: id, blob: new Blob([`pdf-${id}`]), sizeBytes: 1, savedAt: 1 });
     await device.db.pendingUploads.put({ id: `up-${id}`, bookId: id, kind: 'pdf', attempts: 0 });
     await device.repo.put<Annotation>('annotations', { id: annotationId, bookId: id, type: 'bookmark', tags: [], createdAt: 1 });
   }
 
   /** Blobs read back from fake-indexeddb are not real Blobs; FakeDrive needs a real one. Returns the upload spy. */
   function trackUploads() {
-    const pdf = drive.uploadPdf.bind(drive);
+    const pdf = drive.uploadBook.bind(drive);
     const cover = drive.writeAppDataBlob.bind(drive);
     vi.spyOn(drive, 'writeAppDataBlob').mockImplementation((name, _blob, id) => cover(name, new Blob(['cover']), id));
-    return vi.spyOn(drive, 'uploadPdf').mockImplementation((_blob, ...rest) => pdf(new Blob(['pdf']), ...rest));
+    return vi.spyOn(drive, 'uploadBook').mockImplementation((_blob, ...rest) => pdf(new Blob(['pdf']), ...rest));
   }
 
   /** Syncs both devices in turn, with each clock moving on so later writes are later. */
@@ -703,7 +734,7 @@ describe('SyncEngine', () => {
     await a.repo.put<Book>('books', bookDraft('old'));
     await a.repo.put<Book>('books', bookDraft('young'));
     for (const id of ['old', 'young']) {
-      await a.db.pdfFiles.put({ bookId: id, blob: new Blob(['x']), sizeBytes: 1, savedAt: 1 });
+      await a.db.bookFiles.put({ bookId: id, blob: new Blob(['x']), sizeBytes: 1, savedAt: 1 });
       await a.db.covers.put({ bookId: id, blob: new Blob(['x']) });
     }
     a.clock.t = 1000;
@@ -714,9 +745,9 @@ describe('SyncEngine', () => {
 
     await a.engine.syncNow();
 
-    expect(await a.db.pdfFiles.get('old')).toBeUndefined();
+    expect(await a.db.bookFiles.get('old')).toBeUndefined();
     expect(await a.db.covers.get('old')).toBeUndefined();
-    expect(await a.db.pdfFiles.get('young')).toBeDefined();
+    expect(await a.db.bookFiles.get('young')).toBeDefined();
   });
 
   it('resume tries a silent renewal when expired, then syncs', async () => {

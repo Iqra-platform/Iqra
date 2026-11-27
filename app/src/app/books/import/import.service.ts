@@ -9,6 +9,8 @@ import { DEFAULT_PAGE_MODE, DEFAULT_PROGRESS_MODE } from '../../core/defaults';
 import { COPY } from '../../ui/copy';
 import { ToastService } from '../../ui/toast.service';
 import { UploadQueue } from '../upload-queue';
+import { bookFileFormat, EPUB_ID_PREFIX, EPUB_MIME, MAX_EPUB_BYTES, PDF_MIME } from '../book-format';
+import { EpubError, epubErrorMessage } from '../../epub/epub-error';
 import { renderCover } from './cover';
 import { sha256Hex } from './hash';
 import { cleanTitle, readPdfMeta, UnreadablePdfError, type PdfMeta } from './pdf-meta';
@@ -73,9 +75,10 @@ export class ImportService {
           skipped.push(file.name);
         }
       } catch (err) {
-        operationFailed('import', err instanceof UnreadablePdfError ? 'unsupported' : networkReason(err));
-        if (!(err instanceof UnreadablePdfError)) console.error('Import failed', err);
-        failures.push({ name: file.name, message: COPY.import.unreadable(file.name) });
+        const unsupported = err instanceof EpubError || err instanceof UnreadablePdfError;
+        operationFailed('import', unsupported ? 'unsupported' : networkReason(err));
+        if (!unsupported) console.error('Import failed', err);
+        failures.push({ name: file.name, message: err instanceof EpubError ? `${file.name} · ${epubErrorMessage(err)}` : COPY.import.unreadable(file.name) });
         skipped.push(file.name);
       }
     }
@@ -92,28 +95,35 @@ export class ImportService {
   }
 
   private async importOne(file: File, settings: Settings | undefined, openExisting: boolean): Promise<{ id: ID; added: boolean }> {
-    const sha256 = await sha256Hex(file);
+    const format = bookFileFormat(file);
+    if (!format) throw new UnreadablePdfError();
+    if (format === 'epub' && file.size > MAX_EPUB_BYTES) throw new EpubError('large');
+    const mime = format === 'epub' ? EPUB_MIME : PDF_MIME;
+    const blob = file.type === mime ? file : file.slice(0, file.size, mime);
+    const sha256 = await sha256Hex(blob);
     const findExisting = () => this.db.books.where('sha256').equals(sha256).filter((b) => !b.deleted).first();
-    const known = await this.db.transaction('rw', [this.db.books, this.db.pdfFiles], async () => {
+    const known = await this.db.transaction('rw', [this.db.books, this.db.bookFiles], async () => {
       const book = await findExisting();
-      if (book && openExisting) await this.keepLocalCopy(book.id, file, this.clock.now());
+      if (book && openExisting) await this.keepLocalCopy(book.id, blob, this.clock.now());
       return book;
     });
     if (known) return { id: known.id, added: false };
 
-    const meta = await this.inspector.readMeta(file);
-    const cover = await this.inspector.renderCover(file);
+    const { meta, cover, direction } = format === 'epub'
+      ? await this.inspectEpub(blob)
+      : { meta: await this.inspector.readMeta(file), cover: await this.inspector.renderCover(file), direction: undefined };
 
-    const bookId = newId();
+    const bookId = format === 'epub' ? EPUB_ID_PREFIX + newId() : newId();
     const now = this.clock.now();
-    return this.db.transaction('rw', [this.db.books, this.db.pdfFiles, this.db.covers, this.db.pendingUploads], async () => {
+    return this.db.transaction('rw', [this.db.books, this.db.bookFiles, this.db.covers, this.db.pendingUploads], async () => {
       const existing = await findExisting();
       if (existing) {
-        if (openExisting) await this.keepLocalCopy(existing.id, file, now);
+        if (openExisting) await this.keepLocalCopy(existing.id, blob, now);
         return { id: existing.id, added: false };
       }
       await this.repo.put<Book>('books', {
         id: bookId,
+        format,
         title: cleanTitle(meta.title, file.name),
         author: meta.author,
         driveFileId: '',
@@ -123,28 +133,44 @@ export class ImportService {
         pageCount: meta.pageCount,
         outline: meta.outline,
         language: meta.language,
-        direction: meta.language === 'ar' ? 'rtl' : 'ltr',
+        direction: direction ?? (meta.language === 'ar' ? 'rtl' : 'ltr'),
         addedAt: now,
         status: 'to-read',
         categoryIds: [],
         tags: [],
-        progressMode: settings?.defaultProgressMode ?? DEFAULT_PROGRESS_MODE,
-        pageMode: settings?.defaultPageMode ?? DEFAULT_PAGE_MODE,
+        progressMode: format === 'epub' ? 'last-page' : settings?.defaultProgressMode ?? DEFAULT_PROGRESS_MODE,
+        pageMode: format === 'epub' ? 'scroll' : settings?.defaultPageMode ?? DEFAULT_PAGE_MODE,
         lastPageReached: 0,
       });
-      await this.db.pdfFiles.put({ bookId, blob: file, sizeBytes: file.size, savedAt: now });
-      await this.db.covers.put({ bookId, blob: cover });
-      await this.db.pendingUploads.bulkPut([
-        { id: newId(), bookId, kind: 'pdf', attempts: 0 },
-        { id: newId(), bookId, kind: 'cover', attempts: 0 },
-      ]);
+      await this.db.bookFiles.put({ bookId, blob, sizeBytes: file.size, savedAt: now });
+      await this.db.pendingUploads.put({ id: newId(), bookId, kind: format, attempts: 0 });
+      if (cover) {
+        await this.db.covers.put({ bookId, blob: cover });
+        await this.db.pendingUploads.put({ id: newId(), bookId, kind: 'cover', attempts: 0 });
+      }
       return { id: bookId, added: true };
     });
   }
 
-  private async keepLocalCopy(bookId: ID, file: File, now: number): Promise<void> {
-    if (!(await this.db.pdfFiles.get(bookId))) {
-      await this.db.pdfFiles.put({ bookId, blob: file, sizeBytes: file.size, savedAt: now });
+  private async keepLocalCopy(bookId: ID, file: Blob, now: number): Promise<void> {
+    if (!(await this.db.bookFiles.get(bookId))) {
+      await this.db.bookFiles.put({ bookId, blob: file, sizeBytes: file.size, savedAt: now });
+    }
+  }
+
+  private async inspectEpub(blob: Blob): Promise<{ meta: PdfMeta; cover?: Blob; direction: 'rtl' | 'ltr' }> {
+    const { EpubPublication } = await import('../../epub/publication');
+    const book = await EpubPublication.open(blob);
+    try {
+      await book.section(book.spine[0].path);
+      const language = book.language.toLowerCase().split('-')[0];
+      return {
+        direction: book.direction,
+        cover: await book.cover(),
+        meta: { title: book.title, author: book.author, language: language === 'ar' || language === 'en' ? language : 'other', pageCount: book.spine.length, outline: book.outline() },
+      };
+    } finally {
+      await book.close();
     }
   }
 }

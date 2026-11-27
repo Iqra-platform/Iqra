@@ -73,6 +73,14 @@ describe('SessionService', () => {
     expect(rec.endedAt).toBe(clock.t);
   });
 
+  it('counts EPUB reading time without counting rendered pages toward PDF goals', async () => {
+    const reading = service.start(book({ id: 'epub-book', format: 'epub' }), 1);
+    clock.t += 8000;
+    reading.activity();
+    await reading.end();
+    expect(await db.sessions.toArray()).toMatchObject([{ bookId: 'epub-book', activeMs: 8000, pagesRead: [] }]);
+  });
+
   it('three pages read set startedAt and status reading once', async () => {
     const h = service.start(book(), 1);
     for (const p of [2, 3, 4]) {

@@ -31,7 +31,7 @@ const TABLES: TableName[] = [
   'review',
 ];
 /** Drive files in appDataFolder that are sync shards. Covers and anything else are ignored. */
-const SHARD_NAME = /^(library|review|book-.+|sessions-\d{4}-\d{2})\.json$/;
+const SHARD_NAME = /^(?:epub-)?(library|review|book-.+|sessions-\d{4}-\d{2})\.json$/;
 /** A deleted book's local files are removed once its tombstone is this old. */
 const LOCAL_SWEEP_MS = 15_000;
 const DEBOUNCE_MS = 5000;
@@ -511,7 +511,7 @@ export class SyncEngine implements OnDestroy {
     const now = this.clock.now();
     const gone = await this.db.books.filter((b) => !!b.deleted && now - b.updatedAt > LOCAL_SWEEP_MS).primaryKeys();
     if (gone.length === 0) return;
-    await this.db.pdfFiles.bulkDelete(gone);
+    await this.db.bookFiles.bulkDelete(gone);
     await this.db.covers.bulkDelete(gone);
   }
 

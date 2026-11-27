@@ -108,7 +108,7 @@ describe('ReaderPage', () => {
       flush: vi.fn(async () => undefined),
     };
     await db.books.put(makeBook());
-    await db.pdfFiles.put({ bookId: 'book-1', blob: new Blob(['%PDF']) } as never);
+    await db.bookFiles.put({ bookId: 'book-1', blob: new Blob(['%PDF']) } as never);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -219,7 +219,7 @@ describe('ReaderPage', () => {
   });
 
   it('a book with no file and no drive source fails', async () => {
-    await db.pdfFiles.clear();
+    await db.bookFiles.clear();
     await create();
     expect(el.textContent).toContain(COPY.reader.failed);
     expect(open).not.toHaveBeenCalled();

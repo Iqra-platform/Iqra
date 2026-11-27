@@ -10,6 +10,8 @@ export interface SyncMeta {
 }
 
 export interface Book extends SyncMeta {
+  /** Existing books without a format are PDFs. EPUB pageCount counts spine items. */
+  format?: 'pdf' | 'epub';
   title: string;
   author: string;
   driveFileId: string;
@@ -52,6 +54,21 @@ export interface Position extends SyncMeta {
   offset: number; // 0..1 within the page
   zoom: number;
   view: 'page' | 'reflow';
+  epub?: EpubLocation;
+}
+
+/** UTF-16 text offset in the sanitized spine item, before layout or annotations. */
+export interface EpubLocation {
+  version: 1;
+  path: string;
+  offset: number;
+}
+
+export interface EpubTextAnchor extends EpubLocation {
+  end: number;
+  quote: string;
+  prefix: string;
+  suffix: string;
 }
 
 export interface ReadMark extends SyncMeta {
@@ -84,6 +101,7 @@ export interface Annotation extends SyncMeta {
   page?: number; // all except summary
   color?: 'yellow' | 'green' | 'blue' | 'pink'; // highlight, area
   text?: TextAnchor; // highlight, note
+  epub?: EpubLocation | EpubTextAnchor;
   rect?: Rect; // area
   scope?: SummaryScope; // summary
   body?: string; // note text / summary text

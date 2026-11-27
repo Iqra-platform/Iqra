@@ -17,6 +17,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CatalogService } from '../../books/catalog.service';
 import { FilesService } from '../../books/files.service';
 import { ImportService } from '../../books/import/import.service';
+import { BOOK_FILE_ACCEPT, bookFileFormat } from '../../books/book-format';
 import { translate } from '../../core/app-language';
 import { isNativeApp } from '../../core/platform';
 import { ToastService } from '../../ui/toast.service';
@@ -83,10 +84,6 @@ function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
 }
 
-function isPdf(file: File): boolean {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-}
-
 /** The library: status tabs, filters, sort, the continue card, Up next and the grid. */
 @Component({
   selector: 'f-library-page',
@@ -117,7 +114,7 @@ function isPdf(file: File): boolean {
           <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()" [disabled]="picking()">
             <span [innerHTML]="uploadIcon"></span>{{ copy.add }}
           </button>
-          <input #fileInput type="file" accept="application/pdf" multiple hidden (change)="onPicked($event)" />
+          <input #fileInput type="file" [accept]="acceptedFiles" multiple hidden (change)="onPicked($event)" />
         </div>
       </div>
 
@@ -518,6 +515,7 @@ export class LibraryPage {
   private readonly uploads = inject(UploadQueue);
 
   protected readonly copy = COPY.library;
+  protected readonly acceptedFiles = BOOK_FILE_ACCEPT;
   protected readonly localFilesLabel = translate('Device files', 'ملفات الجهاز');
   protected readonly picking = signal(false);
   protected readonly importMenu = signal(false);
@@ -798,8 +796,8 @@ export class LibraryPage {
     e.preventDefault();
     this.dragDepth = 0;
     this.dropActive.set(false);
-    const pdfs = Array.from(e.dataTransfer?.files ?? []).filter(isPdf);
-    if (pdfs.length > 0) void this.importer.importFiles(pdfs);
+    const books = Array.from(e.dataTransfer?.files ?? []).filter(bookFileFormat);
+    if (books.length > 0) void this.importer.importFiles(books);
   }
 
   protected pickFiles(): void {

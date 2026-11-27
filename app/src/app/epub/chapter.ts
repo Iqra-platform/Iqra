@@ -1,0 +1,198 @@
+import type { EpubLocation, EpubTextAnchor } from '../core/models';
+import { epubTarget, type EpubPublication } from './publication';
+
+const ALLOWED = new Set('a abbr article aside b blockquote br caption cite code dd div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i kbd li ol p pre q rp rt ruby s samp section small span strong sub sup table tbody td th thead tr u ul var'.split(' '));
+const DROP = new Set('audio button canvas embed form iframe input link math meta noscript object script select source style textarea video'.split(' '));
+const BLOCK = new Set('article aside blockquote br dd div dl dt figcaption figure h1 h2 h3 h4 h5 h6 hr li ol p pre section table tr ul'.split(' '));
+const XHTML = 'http://www.w3.org/1999/xhtml';
+const SVG = 'http://www.w3.org/2000/svg';
+const XLINK = 'http://www.w3.org/1999/xlink';
+const XML = 'http://www.w3.org/XML/1998/namespace';
+
+interface Chapter {
+  main: HTMLElement;
+  images: { image: HTMLImageElement; path: string }[];
+}
+
+/** Rebuild an EPUB section in an inert document. No publication code, URLs or CSS reach the reader. */
+export function buildChapter(source: Element, path: string, language: string): Chapter {
+  const doc = document.implementation.createHTMLDocument('');
+  const main = doc.createElement('main');
+  main.dataset['epubReady'] = '';
+  const images: Chapter['images'] = [];
+
+  function attributes(from: Element, to: HTMLElement): void {
+    const id = from.getAttribute('id') ?? from.getAttributeNS(XML, 'id') ?? from.getAttribute('name');
+    if (id) to.id = id;
+    const dir = from.getAttribute('dir');
+    if (dir === 'ltr' || dir === 'rtl' || dir === 'auto') to.dir = dir;
+    const lang = from.getAttribute('lang') ?? from.getAttributeNS(XML, 'lang');
+    if (lang) to.lang = lang;
+  }
+
+  function append(node: Node, to: HTMLElement): void {
+    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
+      to.append(node.textContent ?? '');
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const old = node as Element;
+    const tag = old.localName;
+    if (DROP.has(tag)) return;
+    if ((old.namespaceURI === XHTML && tag === 'img') || (old.namespaceURI === SVG && tag === 'image')) {
+      const target = epubTarget(path, old.getAttribute('src') ?? old.getAttribute('href') ?? old.getAttributeNS(XLINK, 'href') ?? '');
+      if (!target) return;
+      const image = doc.createElement('img');
+      attributes(old, image);
+      image.alt = old.getAttribute('alt') ?? '';
+      images.push({ image, path: target.path });
+      to.append(image);
+      return;
+    }
+    const element = ALLOWED.has(tag) && old.namespaceURI === XHTML ? doc.createElement(tag) : to;
+    if (element !== to) {
+      attributes(old, element);
+      if (tag === 'a' && old.hasAttribute('href')) {
+        const target = epubTarget(path, old.getAttribute('href')!);
+        if (target) {
+          element.setAttribute('href', '#');
+          element.dataset['epubPath'] = target.path;
+          element.dataset['epubFragment'] = target.fragment;
+        }
+      }
+      to.append(element);
+    }
+    for (const child of old.childNodes) append(child, element);
+    if (element !== to && BLOCK.has(tag)) to.append('\n');
+  }
+
+  main.dir = /^ar(?:-|$)/i.test(language) ? 'rtl' : 'auto';
+  main.lang = language;
+  attributes(source.ownerDocument.documentElement, main);
+  attributes(source, main);
+  for (const child of source.childNodes) append(child, main);
+  return { main, images };
+}
+
+const FRAME_STYLE = `
+  :root { color-scheme: light; --paper: #fbf7ed; --ink: #252421; --link: #245a68; --size: 18px; --leading: 1.65; }
+  html { background: var(--paper); color: var(--ink); }
+  body { margin: 0; }
+  main { box-sizing: border-box; margin: auto; max-width: 45em; padding: 1.25rem clamp(1rem, 6vw, 3rem) 3rem;
+    font: var(--size)/var(--leading) Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+  main:lang(ar), [lang|=ar] { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', Arial, serif; }
+  img { height: auto; max-width: min(100%, 45em); object-fit: contain; }
+  a { color: var(--link); }
+  blockquote { margin-inline: 1em; padding-inline-start: 1em; border-inline-start: 2px solid; }
+  pre { white-space: pre-wrap; }
+  table { max-width: 100%; }
+  ::highlight(epub-highlight) { background: #f6d56d; color: #26211a; }
+  ::highlight(epub-note) { text-decoration: underline 2px #28a697; }
+  ::highlight(epub-target) { background: #86cfc7; color: #26211a; }
+`;
+
+/** The iframe grants DOM access to the application only. Both CSP and the frame disable active content. */
+export async function chapterDocument(book: EpubPublication, path: string, renderId: number, signal: AbortSignal): Promise<{ html: string; release(): void }> {
+  const chapter = buildChapter(await book.section(path, signal), path, book.language);
+  chapter.main.dataset['epubReady'] = String(renderId);
+  const urls = new Map<string, string | undefined>();
+  const release = () => { for (const url of urls.values()) if (url) URL.revokeObjectURL(url); };
+  try {
+    let bytes = 0;
+    for (const { image, path: src } of chapter.images) {
+      signal.throwIfAborted();
+      if (!urls.has(src)) {
+        const blob = await book.image(src, signal).catch(() => undefined);
+        signal.throwIfAborted();
+        const url = blob && bytes + blob.size <= 24 * 1024 * 1024 ? URL.createObjectURL(blob) : undefined;
+        if (url && blob) bytes += blob.size;
+        urls.set(src, url);
+      }
+      const url = urls.get(src);
+      if (url) image.src = url;
+    }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>${FRAME_STYLE}</style></head><body>${chapter.main.outerHTML}</body></html>`;
+    return { html, release };
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
+export class ChapterText {
+  readonly text: string;
+  private readonly nodes: { node: Text; start: number }[] = [];
+
+  constructor(readonly root: HTMLElement) {
+    const document = root.ownerDocument;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    let start = 0;
+    for (let next = walker.nextNode(); next; next = walker.nextNode()) {
+      const node = next as Text;
+      if (!node.length) continue;
+      this.nodes.push({ node, start });
+      start += node.length;
+      parts.push(node.data);
+    }
+    this.text = parts.join('');
+  }
+
+  range(start: number, end = start): Range {
+    const result = this.root.ownerDocument.createRange();
+    result.selectNodeContents(this.root);
+    if (!this.nodes.length) {
+      result.collapse(true);
+      return result;
+    }
+    const a = this.point(start);
+    const b = this.point(end);
+    result.setStart(a.node, a.offset);
+    result.setEnd(b.node, b.offset);
+    return result;
+  }
+
+  selection(path: string, range: Range): EpubTextAnchor | undefined {
+    if (!this.root.contains(range.startContainer) || !this.root.contains(range.endContainer)) return undefined;
+    const offset = this.offsetOf(range.startContainer, range.startOffset);
+    const quote = range.toString();
+    if (!quote.trim() || quote.length > 8_000) return undefined;
+    const end = offset + quote.length;
+    return { version: 1, path, offset, end, quote, prefix: this.text.slice(Math.max(0, offset - 32), offset), suffix: this.text.slice(end, end + 32) };
+  }
+
+  offsetOf(node: Node, offset = 0): number {
+    const head = this.root.ownerDocument.createRange();
+    head.selectNodeContents(this.root);
+    head.setEnd(node, offset);
+    return head.toString().length;
+  }
+
+  locate(anchor: EpubLocation | EpubTextAnchor): number {
+    const offset = Math.max(0, Math.min(anchor.offset, this.text.length));
+    if (!('quote' in anchor) || this.text.slice(offset, anchor.end) === anchor.quote) return offset;
+    let best = -1;
+    let score = Number.NEGATIVE_INFINITY;
+    for (let i = this.text.indexOf(anchor.quote); anchor.quote && i >= 0; i = this.text.indexOf(anchor.quote, i + anchor.quote.length)) {
+      const prefix = anchor.prefix && this.text.slice(Math.max(0, i - anchor.prefix.length), i) === anchor.prefix;
+      const end = i + anchor.quote.length;
+      const suffix = anchor.suffix && this.text.slice(end, end + anchor.suffix.length) === anchor.suffix;
+      const rank = (Number(!!prefix) + Number(!!suffix)) * (this.text.length + 1) - Math.abs(i - offset);
+      if (rank > score) { score = rank; best = i; }
+    }
+    return best;
+  }
+
+  private point(value: number): { node: Text; offset: number } {
+    const offset = Math.max(0, Math.min(this.text.length, value));
+    let left = 0;
+    let right = this.nodes.length - 1;
+    while (left < right) {
+      const middle = Math.ceil((left + right) / 2);
+      if (this.nodes[middle].start <= offset) left = middle;
+      else right = middle - 1;
+    }
+    const { node, start } = this.nodes[left];
+    return { node, offset: offset - start };
+  }
+}

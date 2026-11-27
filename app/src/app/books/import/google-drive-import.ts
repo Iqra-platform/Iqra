@@ -1,10 +1,12 @@
 import type { AuthApi } from '../../auth/auth.service';
 import { appLanguage } from '../../core/app-language';
 import type { DriveAdapter } from '../../sync/drive-adapter';
+import { BOOK_MIME_TYPES } from '../book-format';
 
 interface PickerDocument {
   id: string;
   name: string;
+  mimeType?: string;
   sizeBytes?: number;
   resourceKey?: string;
 }
@@ -82,11 +84,11 @@ export async function importFromGoogleDrive(
   const picker = await loadPicker();
   const selected = await new Promise<PickerDocument | undefined>((resolve, reject) => {
     const dialog = new picker.PickerBuilder()
-      .addView(new picker.DocsView().setMode(picker.DocsViewMode.LIST).setIncludeFolders(true).setMimeTypes('application/pdf'))
+      .addView(new picker.DocsView().setMode(picker.DocsViewMode.LIST).setIncludeFolders(true).setMimeTypes(BOOK_MIME_TYPES))
       .setAppId(projectNumber)
       .setDeveloperKey(apiKey)
       .setLocale(appLanguage)
-      .setSelectableMimeTypes('application/pdf')
+      .setSelectableMimeTypes(BOOK_MIME_TYPES)
       .setOAuthToken(token)
       .setCallback(({ action, docs }) => {
         if (action === 'loaded') return;
@@ -101,5 +103,5 @@ export async function importFromGoogleDrive(
   });
   if (!selected) return undefined;
   const blob = await drive.downloadBlob(selected.id, undefined, undefined, selected.sizeBytes, selected.resourceKey);
-  return new File([blob], selected.name, { type: 'application/pdf' });
+  return new File([blob], selected.name, { type: selected.mimeType ?? blob.type });
 }

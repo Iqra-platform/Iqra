@@ -92,26 +92,26 @@ export class UploadQueue {
     // Dropping the entry keeps it from blocking the entries behind it.
     if (!book || book.deleted || !blob) {
       console.warn('Dropped a pending upload with nothing to send', entry);
-    } else if (entry.kind === 'pdf') {
-      await this.uploadPdf(book, blob);
+    } else if (entry.kind !== 'cover') {
+      await this.uploadBook(book, blob);
     } else {
       await this.uploadCover(book, blob);
     }
     await this.db.pendingUploads.delete(entry.id);
-    if (entry.kind === 'pdf' && book && !book.deleted && blob) this.quotaSignal.set(false);
+    if (entry.kind !== 'cover' && book && !book.deleted && blob) this.quotaSignal.set(false);
   }
 
   private async localBlob(entry: PendingUpload): Promise<Blob | undefined> {
-    if (entry.kind === 'pdf') return (await this.db.pdfFiles.get(entry.bookId))?.blob;
+    if (entry.kind !== 'cover') return (await this.db.bookFiles.get(entry.bookId))?.blob;
     return (await this.db.covers.get(entry.bookId))?.blob;
   }
 
-  private async uploadPdf(book: Book, blob: Blob): Promise<void> {
+  private async uploadBook(book: Book, blob: Blob): Promise<void> {
     if (book.driveFileId) return;
     this.booksFolderId ??= await this.drive.ensureBooksFolder();
     this.setProgress(book.id, 0);
     try {
-      const info = await this.drive.uploadPdf(blob, book.fileName, this.booksFolderId, book.id, (fraction) =>
+      const info = await this.drive.uploadBook(blob, book.fileName, this.booksFolderId, book.id, (fraction) =>
         this.setProgress(book.id, fraction),
       );
       await this.saveFileIds(book.id, { driveFileId: info.id });

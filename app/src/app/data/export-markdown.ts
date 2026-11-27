@@ -1,4 +1,5 @@
 import type { Annotation, Book, OutlineNode, ReviewItem } from '../core/models';
+import { annotationQuote } from '../annotations/annotation-quote';
 
 const MAX_NAME = 80;
 const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
@@ -53,7 +54,8 @@ function noteBlock(a: Annotation): string {
     parts.push(`*Area highlight on p. ${a.page}*`);
     if (body) parts.push(body);
   } else {
-    if (a.text?.quote) parts.push(quote(a.text.quote));
+    const selected = annotationQuote(a);
+    if (selected) parts.push(quote(selected));
     if (body) parts.push(body);
   }
   if (a.tags.length > 0) parts.push(tagLine(a.tags));
@@ -78,7 +80,7 @@ export function bookMarkdown(book: Book, anns: Annotation[], bookmarks = true): 
     for (const a of notes) {
       if (a.page !== page) {
         page = a.page;
-        sections.push(`### Page ${page}`);
+        sections.push(`### ${book.format === 'epub' ? 'Section' : 'Page'} ${page}`);
       }
       sections.push(noteBlock(a));
     }
@@ -101,7 +103,8 @@ export function bookMarkdown(book: Book, anns: Annotation[], bookmarks = true): 
       marks
         .map((a) => {
           const chapter = chapterAt(book.outline, a.page ?? 0);
-          return chapter ? `- p. ${a.page} · ${oneLine(chapter)}` : `- p. ${a.page}`;
+          const location = book.format === 'epub' ? `Section ${a.page}` : `p. ${a.page}`;
+          return chapter ? `- ${location} · ${oneLine(chapter)}` : `- ${location}`;
         })
         .join('\n'),
     );

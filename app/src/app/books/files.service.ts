@@ -7,6 +7,7 @@ import { newId } from '../core/ids';
 import type { Book, ID, SyncMeta, TableName, UpNext } from '../core/models';
 import { Repo } from '../core/repo';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
+import { shardFor } from '../sync/shards';
 import { COPY } from '../ui/copy';
 import { ToastService } from '../ui/toast.service';
 
@@ -31,7 +32,7 @@ export class FilesService {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
-  private readonly downloadedIds = this.repo.live(() => this.db.pdfFiles.toCollection().primaryKeys());
+  private readonly downloadedIds = this.repo.live(() => this.db.bookFiles.toCollection().primaryKeys());
   /** Book ids with a PDF kept on this device. */
   readonly downloaded: Signal<Set<ID>> = computed(() => new Set(this.downloadedIds() ?? []));
 
@@ -74,7 +75,7 @@ export class FilesService {
   }
 
   private async resolveOpen(b: Book, request: number): Promise<void> {
-    const file = await this.db.pdfFiles.get(b.id);
+    const file = await this.db.bookFiles.get(b.id);
     if (request !== this.openRequest) return;
     if (file) {
       this.navigateToBook(b.id);
@@ -101,7 +102,7 @@ export class FilesService {
       if (await import('../core/network-gate').then((g) => g.blockedOnMobile(this.toast, false), () => false)) return;
       operationStarted('download');
       const blob = await this.drive.downloadBlob(b.driveFileId, (fraction) => this.setProgress(b.id, fraction), undefined, b.sizeBytes);
-      await this.db.pdfFiles.put({ bookId: b.id, blob, sizeBytes: blob.size, savedAt: this.clock.now() });
+      await this.db.bookFiles.put({ bookId: b.id, blob, sizeBytes: blob.size, savedAt: this.clock.now() });
     } catch (error) {
       operationFailed('download', networkReason(error));
       this.toast.show(COPY.open.failed);
@@ -137,7 +138,7 @@ export class FilesService {
         this.toast.show(COPY.remove.stillUploading);
         return;
       }
-      await this.db.pdfFiles.delete(b.id);
+      await this.db.bookFiles.delete(b.id);
       this.toast.show(COPY.remove.removedDevice);
     } finally {
       this.removing.delete(b.id);
@@ -180,7 +181,7 @@ export class FilesService {
       });
     }
 
-    const shard = await db.syncState.get(`book-${b.id}.json`);
+    const shard = await db.syncState.get(shardFor('annotations', { ...b, bookId: b.id }));
     const fileIds = [b.driveFileId, b.coverFileId, shard?.remoteId].filter((id): id is string => !!id);
     const notBefore = this.clock.now() + UNDO_MS + UNDO_MARGIN_MS;
     await db.pendingDriveDeletes.bulkPut(fileIds.map((fileId) => ({ fileId, notBefore })));
@@ -188,7 +189,7 @@ export class FilesService {
     let settled = false;
     const expiry = setTimeout(() => {
       settled = true;
-      void db.pdfFiles.delete(b.id);
+      void db.bookFiles.delete(b.id);
     }, UNDO_MS);
     this.toast.show(COPY.remove.deleted(b.title), {
       durationMs: UNDO_MS,
@@ -236,8 +237,8 @@ export class FilesService {
     const book = await this.db.books.get(bookId);
     if (!book) return;
     const existing = await this.db.pendingUploads.where('bookId').equals(bookId).toArray();
-    const wanted: ('pdf' | 'cover')[] = [];
-    if (book.driveFileId === '' && (await this.db.pdfFiles.get(bookId))) wanted.push('pdf');
+    const wanted: ('pdf' | 'epub' | 'cover')[] = [];
+    if (book.driveFileId === '' && (await this.db.bookFiles.get(bookId))) wanted.push(book.format ?? 'pdf');
     if (!book.coverFileId && (await this.db.covers.get(bookId))) wanted.push('cover');
     for (const kind of wanted) {
       if (!existing.some((u) => u.kind === kind)) {

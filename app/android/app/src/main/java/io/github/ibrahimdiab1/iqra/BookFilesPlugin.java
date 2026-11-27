@@ -21,12 +21,14 @@ import java.util.Queue;
 public class BookFilesPlugin extends Plugin {
 
     private static final String PDF = "application/pdf";
+    private static final String EPUB = "application/epub+zip";
     private final Queue<Uri> pending = new ArrayDeque<>();
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
-        if (intent.getType() != null && !PDF.equalsIgnoreCase(intent.getType())) return;
+        String mime = intent.getType();
+        if (mime != null && !PDF.equalsIgnoreCase(mime) && !EPUB.equalsIgnoreCase(mime)) return;
         Uri uri = intent.getData();
         if (!isContentUri(uri)) return;
         synchronized (pending) {
@@ -50,7 +52,8 @@ public class BookFilesPlugin extends Plugin {
     public void pick(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(PDF);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { PDF, EPUB });
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try {
             startActivityForResult(call, intent, "picked");
@@ -90,7 +93,13 @@ public class BookFilesPlugin extends Plugin {
     }
 
     private JSObject describe(Uri uri) {
-        String name = "Book.pdf";
+        String mime = null;
+        try {
+            mime = getContext().getContentResolver().getType(uri);
+        } catch (RuntimeException ignored) {
+            // The file extension can identify the format when the provider omits metadata.
+        }
+        String name = EPUB.equalsIgnoreCase(mime) ? "Book.epub" : "Book.pdf";
         try (Cursor cursor = getContext().getContentResolver().query(
             uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null
         )) {
@@ -101,6 +110,7 @@ public class BookFilesPlugin extends Plugin {
         JSObject file = new JSObject();
         file.put("uri", uri.toString());
         file.put("name", name);
+        if (mime != null) file.put("mimeType", mime);
         return file;
     }
 }

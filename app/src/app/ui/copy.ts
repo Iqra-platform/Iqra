@@ -4,8 +4,8 @@ export const COPY = {
   welcome: {
     title: translate('Your library, in your own Google Drive', 'مكتبتك في Google Drive الخاص بك'),
     body: translate(
-      'Read PDFs on your phone and your PC. Your page, highlights and notes follow you everywhere, and everything works offline.',
-      'اقرأ ملفات PDF على هاتفك وحاسوبك. تظل صفحتك وتظليلاتك وملاحظاتك معك، ويمكنك القراءة دون اتصال.',
+      'Read PDFs and EPUBs on your phone and your PC. Your place, highlights and notes follow you across devices.',
+      'اقرأ ملفات PDF وEPUB على هاتفك وحاسوبك. يظل موضع القراءة وتظليلاتك وملاحظاتك معك على أجهزتك.',
     ),
     cta: translate('Continue with Google', 'المتابعة باستخدام Google'),
     downloadAndroid: translate('Download for Android', 'التنزيل لنظام Android'),
@@ -32,8 +32,8 @@ export const COPY = {
         icon: 'cloud',
         title: translate('Your Drive, your books', 'كتبك على Google Drive'),
         text: translate(
-          'PDFs are stored in your own Google Drive. No new storage to pay for.',
-          'تُحفظ ملفات PDF على Google Drive الخاص بك.',
+          'Books are stored in your own Google Drive.',
+          'تُحفظ الكتب على Google Drive الخاص بك.',
         ),
       },
       {
@@ -99,7 +99,7 @@ export const COPY = {
   },
   library: {
     title: translate('Library', 'المكتبة'),
-    add: translate('Import PDF', 'استيراد PDF'),
+    add: translate('Import book', 'استيراد كتاب'),
     tabs: {
       reading: translate('Reading', 'قيد القراءة'),
       'to-read': translate('To read', 'للقراءة لاحقًا'),
@@ -115,13 +115,13 @@ export const COPY = {
     sort: translate('Sort', 'فرز'),
     emptyTitle: translate('Your library is empty', 'مكتبتك فارغة'),
     emptyBody: translate(
-      'Add a PDF and Iqra saves it to your Drive and opens it on every device.',
-      'استورد ملف PDF ليحفظه اقرأ في Google Drive ويتيحه على أجهزتك.',
+      'Import a PDF or EPUB to read it on your devices.',
+      'استورد ملف PDF أو EPUB لقراءته على أجهزتك.',
     ),
-    addFirst: translate('Add your first PDF', 'استورد أول ملف PDF'),
+    addFirst: translate('Import your first book', 'استورد كتابك الأول'),
     emptyDropHint: translate(
-      'You can also drop PDF files anywhere on this page.',
-      'يمكنك أيضًا إسقاط ملفات PDF في أي مكان في هذه الصفحة.',
+      'You can also drop PDF and EPUB files anywhere on this page.',
+      'يمكنك أيضًا إسقاط ملفات PDF وEPUB في أي مكان في هذه الصفحة.',
     ),
     emptyFiltered: translate('No books match these filters.', 'لا توجد كتب تطابق عوامل التصفية.'),
     clearFilters: translate('Clear filters', 'مسح عوامل التصفية'),
@@ -136,8 +136,8 @@ export const COPY = {
       translate(`Remove filter ${name}`, `إزالة عامل التصفية ${name}`),
     sortBy: translate('Sort by', 'الفرز حسب'),
     dropHint: translate(
-      'Drop PDFs to add them to your library',
-      'أسقط ملفات PDF لإضافتها إلى مكتبتك',
+      'Drop PDF or EPUB files to add them to your library',
+      'أسقط ملفات PDF أو EPUB لإضافتها إلى مكتبتك',
     ),
   },
   sort: {
@@ -236,8 +236,8 @@ export const COPY = {
     ),
     everywhere: translate('Delete everywhere', 'الحذف من كل الأجهزة'),
     everywhereHint: translate(
-      'Removes the book, its notes and the PDF in Google Drive from all your devices.',
-      'يزيل الكتاب وملاحظاته من جميع أجهزتك، ويحذف ملف PDF من Google Drive.',
+      'Removes the book and its notes from your devices and deletes its file from Google Drive.',
+      'يزيل الكتاب وملاحظاته من أجهزتك ويحذف ملفه من Google Drive.',
     ),
     removedDevice: translate('Removed from this device', 'تمت الإزالة من هذا الجهاز'),
     stillUploading: translate(

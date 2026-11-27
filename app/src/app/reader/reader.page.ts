@@ -456,7 +456,7 @@ export class ReaderPage implements OnDestroy {
       if (!book || book.deleted) throw new ReaderOpenError('corrupt');
 
       let src: PdfSource;
-      const file = await this.db.pdfFiles.get(bookId);
+      const file = await this.db.bookFiles.get(bookId);
       if (file) {
         src = { kind: 'local', blob: file.blob };
       } else if (streaming) {

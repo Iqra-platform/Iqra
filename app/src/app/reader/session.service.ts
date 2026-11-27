@@ -31,6 +31,7 @@ class Run {
     page: number,
     private readonly db: IqraDb,
     private readonly repo: Repo,
+    private readonly countPages: boolean,
   ) {
     this.tracker = new SessionTracker(now, page);
   }
@@ -43,6 +44,7 @@ class Run {
   }
 
   private async persist(snap: SessionSnapshot, final: boolean): Promise<void> {
+    if (!this.countPages) snap = { ...snap, pagesRead: [] };
     if (snap.activeMs <= 0 && snap.pagesRead.length === 0) return;
     if (!final && snap.activeMs < FIRST_WRITE_MS) return;
     if (this.written?.activeMs === snap.activeMs && this.written.pages === snap.pagesRead.length && !final) return;
@@ -86,7 +88,7 @@ export class SessionService {
 
     const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const begin = () => {
-      run = new Run(book.id, this.clock.now(), current, this.db, this.repo);
+      run = new Run(book.id, this.clock.now(), current, this.db, this.repo, book.format !== 'epub');
     };
     const finishRun = async () => {
       const r = run;

@@ -19,7 +19,7 @@ function book(driveFileId: string): Book {
 describe('RemoveBookSheetComponent', () => {
   async function render(b: Book): Promise<HTMLElement> {
     const db = new IqraDb(`iqra-test-${newId()}`);
-    await db.pdfFiles.put({ bookId: b.id, blob: new Blob(['x']), sizeBytes: 1, savedAt: 1 });
+    await db.bookFiles.put({ bookId: b.id, blob: new Blob(['x']), sizeBytes: 1, savedAt: 1 });
     TestBed.configureTestingModule({
       providers: [
         { provide: DB, useValue: db },

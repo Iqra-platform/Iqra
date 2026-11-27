@@ -9,7 +9,7 @@
   "file_handlers": [
     {
       "action": "./",
-      "accept": { "application/pdf": [".pdf"] }
+      "accept": { "application/pdf": [".pdf"], "application/epub+zip": [".epub"] }
     }
   ],
   "icons": [
