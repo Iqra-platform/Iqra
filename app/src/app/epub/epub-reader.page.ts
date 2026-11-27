@@ -1,8 +1,9 @@
-import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, effect, inject, signal, viewChild, type Signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, effect, inject, signal, untracked, viewChild, type Signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { AnnotationService, HIGHLIGHT_COLORS, type HighlightColor } from '../annotations/annotation.service';
-import { annotationQuote } from '../annotations/annotation-quote';
+import { hasDetail } from '../annotations/anchor';
+import { findSummary } from '../annotations/summary-scope';
 import { NoteSheetComponent } from '../annotations/note-sheet.component';
 import { TextEditorSheet } from '../annotations/text-editor.sheet';
 import { removalCommand } from '../annotations/edit-undo';
@@ -12,21 +13,25 @@ import { translate } from '../core/app-language';
 import { DB } from '../core/db';
 import { newId } from '../core/ids';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
-import type { Annotation, Book, EpubLocation, EpubTextAnchor, ID, Settings } from '../core/models';
+import type { Annotation, Book, EpubLocation, EpubTextAnchor, ID, OutlineNode, Settings, SummaryScope } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { BookCompletionService } from '../progress/book-completion.service';
 import { PositionService } from '../reader/position.service';
 import { SessionService, type ReaderSessionHandle } from '../reader/session.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
-import { SheetComponent } from '../ui/sheet.component';
+import { ReadingSettingsSheetComponent } from '../reader/reading-settings.sheet';
 import { ReaderHeaderComponent } from '../reader/reader-header.component';
 import { ReaderToolbarComponent, TOOLBAR_NEAR_PX, type ToolbarAction } from '../reader/reader-toolbar.component';
 import { SelectionToolbarComponent } from '../reader/selection-toolbar.component';
-import { DrawerComponent } from '../reader/drawer.component';
+import { BookPanelDrawerComponent, type PanelTab } from '../reader/book-panel.drawer';
 import { ContextMenuComponent } from '../reader/context-menu.component';
 import { contextMenuModel, type ContextActionId } from '../reader/context-menu';
 import { CHROME_COPY } from '../reader/chrome-copy';
-import { JumpHistory } from '../reader/jump-history';
+import { JumpHistory, type Place } from '../reader/jump-history';
+import { isReaderKeyIgnored } from '../reader/keys';
+import { NOTE_MARKER_SIZE, noteMarkerPosition } from '../reader/note-marker-position';
+import { chapterAt } from '../reader/outline';
+import type { SearchSource } from '../reader/search.service';
 import { UndoStack, recordCommand } from '../reader/undo-stack';
 import { shortcutFor } from '../reader/shortcuts';
 import { ShortcutHelpComponent } from '../reader/shortcut-help.component';
@@ -34,15 +39,17 @@ import { contextSentence, detectLang } from '../review/review-logic';
 import { speak, stopSpeaking } from '../review/translation';
 import { TranslateSheet, type TranslateTarget } from '../review/translate.sheet';
 import { COPY } from '../ui/copy';
+import { icon } from '../ui/icons';
 import { ToastService } from '../ui/toast.service';
 import { buildChapter, ChapterText, chapterDocument } from './chapter';
 import { EpubError, epubErrorMessage } from './epub-error';
 import { EpubPublication, type EpubNav, type EpubTarget } from './publication';
 
-type Panel = 'contents' | 'search' | 'notes' | 'bookmarks';
 type Destination = EpubTarget & { offset?: number; anchor?: EpubLocation | EpubTextAnchor; length?: number };
 type Render = { id: number; target: Destination; record: boolean };
-type SearchHit = Destination & { excerpt: string };
+const DEFAULT_TEXT_SIZE = 18;
+const MIN_TEXT_SIZE = 14;
+const MAX_TEXT_SIZE = 34;
 const themes = {
   paper: ['light', '#245a68'],
   sepia: ['sepia', '#695026'],
@@ -51,7 +58,7 @@ const themes = {
 
 @Component({
   selector: 'iqra-epub-reader',
-  imports: [ReaderHeaderComponent, ReaderToolbarComponent, SelectionToolbarComponent, DrawerComponent, ContextMenuComponent, SheetComponent, NoteSheetComponent, TextEditorSheet, TranslateSheet, ShortcutHelpComponent],
+  imports: [ReaderHeaderComponent, ReaderToolbarComponent, SelectionToolbarComponent, BookPanelDrawerComponent, ContextMenuComponent, ReadingSettingsSheetComponent, NoteSheetComponent, TextEditorSheet, TranslateSheet, ShortcutHelpComponent],
   providers: [UndoStack],
   templateUrl: './epub-reader.page.html',
   styleUrl: './epub-reader.page.css',
@@ -76,8 +83,10 @@ export class EpubReaderPage {
   private openRequest?: AbortController;
   private openingId?: ID;
   private chapterRequest?: AbortController;
-  private searchRequest?: AbortController;
   private releaseChapter?: () => void;
+  private markerLayer?: HTMLElement;
+  private lastPointerType = 'mouse';
+  private readonly tocTargets = new Map<string, EpubTarget>();
   private render?: Render;
   private renderId = 0;
   private scrollEnabled = false;
@@ -85,28 +94,37 @@ export class EpubReaderPage {
   private suppressScroll = 0;
   private readonly bookAnnotations = signal<Signal<Annotation[] | undefined> | undefined>(undefined);
 
-  protected readonly translate = translate;
   protected readonly copy = COPY;
-  protected readonly chrome = CHROME_COPY;
   protected readonly undo = inject(UndoStack);
   protected readonly tagSuggestions = inject(TagCatalog).tags;
   protected readonly book = signal<Book | undefined>(undefined);
-  protected readonly toc = signal<(EpubNav & { depth: number })[]>([]);
+  private readonly outline = signal<OutlineNode[]>([]);
+  protected readonly panelBook = computed(() => {
+    const book = this.book();
+    return book && { ...book, outline: this.outline(), pageCount: this.total() };
+  });
+  protected readonly searchSource = signal<SearchSource | undefined>(undefined);
   protected readonly total = signal(0);
   protected readonly sectionIndex = signal(0);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly needsFile = signal(false);
-  protected readonly panel = signal<Panel | undefined>(undefined);
+  protected readonly panel = signal<PanelTab | undefined>(undefined);
   protected readonly settingsOpen = signal(false);
   protected readonly helpOpen = signal(false);
   protected readonly gotoOpen = signal(false);
   protected readonly canBack = signal(false);
   protected readonly canForward = signal(false);
   protected readonly fullscreen = signal(!!document.fullscreenElement);
-  protected readonly fontSize = signal(this.pref('epubFontSize', 18, 14, 34));
+  private readonly fontSize = signal(this.pref('epubFontSize', DEFAULT_TEXT_SIZE, MIN_TEXT_SIZE, MAX_TEXT_SIZE));
   protected readonly leading = signal(this.pref('epubLineSpacing', 1.65, 1.25, 2.25));
   protected readonly theme = computed(() => this.settings.settings().readerTheme);
+  protected readonly appearance = computed(() => ({
+    percent: Math.round(this.fontSize() / DEFAULT_TEXT_SIZE * 100),
+    canIn: this.fontSize() < MAX_TEXT_SIZE,
+    canOut: this.fontSize() > MIN_TEXT_SIZE,
+    lineSpacing: this.leading(),
+  }));
   protected readonly selection = signal<{ anchor: EpubTextAnchor; rect: DOMRect } | null>(null);
   protected readonly note = signal<Annotation | null>(null);
   protected readonly textNote = signal<Annotation | null>(null);
@@ -115,14 +133,8 @@ export class EpubReaderPage {
   protected readonly translateTarget = signal<TranslateTarget | null>(null);
   protected readonly listening = signal(false);
   protected readonly menuAt = signal<{ x: number; y: number; keyboard?: boolean } | null>(null);
-  protected readonly searchTerm = signal('');
-  protected readonly searchHits = signal<SearchHit[]>([]);
-  protected readonly searching = signal(false);
-  protected readonly searched = signal(false);
   protected readonly rows = computed(() => this.bookAnnotations()?.() ?? []);
-  protected readonly notes = computed(() => this.rows().filter((a) => a.epub && a.type !== 'bookmark'));
-  protected readonly bookmarks = computed(() => this.rows().filter((a) => a.epub && a.type === 'bookmark'));
-  protected readonly chapterTitle = computed(() => this.toc().find((item) => item.path === this.publication?.spine[this.sectionIndex()]?.path)?.title ?? null);
+  protected readonly chapterTitle = computed(() => chapterAt(this.outline(), this.sectionIndex() + 1)?.title ?? null);
   protected readonly currentBookmark = computed(() => this.rows().find((a) => a.type === 'bookmark' && a.page === this.sectionIndex() + 1));
   protected readonly menuModel = computed(() => {
     const model = contextMenuModel({ page: this.sectionIndex() + 1, bookmarked: !!this.currentBookmark(), pageMarked: false, markedMode: false, hasSelection: !!this.selection(), reflow: true });
@@ -145,14 +157,17 @@ export class EpubReaderPage {
     router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationEnd) void this.openRoute();
     });
-    effect(() => this.applyAppearance(this.theme(), this.fontSize(), this.leading()));
+    effect(() => {
+      this.applyAppearance(this.theme(), this.fontSize(), this.leading());
+      untracked(() => this.drawAnnotations(this.rows()));
+    });
     effect(() => this.drawAnnotations(this.rows()));
     this.undo.onConflict = () => this.toast.show(CHROME_COPY.changedElsewhere);
     destroy.onDestroy(() => this.closeBook());
   }
 
-  protected togglePanel(panel: Panel): void {
-    this.panel.update((current) => current === panel ? undefined : panel);
+  protected openPanel(panel: PanelTab): void {
+    this.panel.set(panel);
     this.tracking?.activity();
   }
 
@@ -187,7 +202,8 @@ export class EpubReaderPage {
     this.error.set('');
     this.needsFile.set(false);
     this.loading.set(true);
-    this.toc.set([]);
+    this.outline.set([]);
+    this.searchSource.set(undefined);
     this.total.set(0);
     this.panel.set(undefined);
     try {
@@ -210,10 +226,15 @@ export class EpubReaderPage {
       if (abort.signal.aborted) { await bookFile.close(); return; }
       this.publication = bookFile;
       this.total.set(bookFile.spine.length);
-      const toc = this.flatten(bookFile.contents);
-      this.toc.set(toc.length ? toc : bookFile.spine.map((item, i) => ({
-        path: item.path, title: translate(`Section ${i + 1}`, `القسم ${i + 1}`), depth: 0, fragment: '', children: [],
-      })));
+      this.setOutline(bookFile);
+      this.searchSource.set({
+        numPages: bookFile.spine.length,
+        includeOffsets: true,
+        pageText: async (page, signal) => {
+          const { path } = bookFile.spine[page - 1];
+          return new ChapterText(buildChapter(await bookFile.section(path, signal), path, bookFile.language).main).text;
+        },
+      });
       const restored = await this.positions.restore(book);
       abort.signal.throwIfAborted();
       const fallback = bookFile.spine[Math.max(0, Math.min(restored.place.page - 1, bookFile.spine.length - 1))].path;
@@ -233,8 +254,22 @@ export class EpubReaderPage {
     }
   }
 
-  private flatten(nodes: readonly EpubNav[], depth = 0): (EpubNav & { depth: number })[] {
-    return nodes.flatMap((node) => [{ ...node, depth }, ...this.flatten(node.children, depth + 1)]);
+  private setOutline(publication: EpubPublication): void {
+    this.tocTargets.clear();
+    // The first entry for each file keeps its path as the key for existing section summaries.
+    const outlineOf = (nodes: readonly EpubNav[], parent = ''): OutlineNode[] => nodes.flatMap((node, index) => {
+      const order = publication.indexOf(node.path);
+      const entry = `${parent}.${index}`;
+      const childrenOf = () => outlineOf(node.children, entry);
+      if (order < 0) return childrenOf();
+      const key = this.tocTargets.has(node.path) ? `#toc${entry}` : node.path;
+      this.tocTargets.set(key, node);
+      return [{ key, title: node.title, page: order + 1, children: childrenOf() }];
+    });
+    const items = publication.contents.length ? publication.contents : publication.spine.map((item, i) => ({
+      path: item.path, title: translate(`Section ${i + 1}`, `القسم ${i + 1}`), fragment: '', children: [],
+    }));
+    this.outline.set(outlineOf(items));
   }
 
   private async queryDestination(id: ID, annotationId: string | null, page: number): Promise<Destination | undefined> {
@@ -261,6 +296,18 @@ export class EpubReaderPage {
     void this.show(target, true);
   }
 
+  protected jump(place: Place): void {
+    const annotation = place.annotationId ? this.rows().find((item) => item.id === place.annotationId) : undefined;
+    if (annotation?.epub) {
+      this.follow({ path: annotation.epub.path, fragment: '', anchor: annotation.epub });
+      return;
+    }
+    const outlineTarget = place.outlineKey ? this.tocTargets.get(place.outlineKey) : undefined;
+    const section = this.publication?.spine[place.page - 1];
+    if (outlineTarget) this.follow(outlineTarget);
+    else if (section) this.follow({ path: section.path, fragment: '', offset: place.offset, length: place.matchLength });
+  }
+
   protected turn(step: -1 | 1): void {
     const item = this.publication?.spine[this.sectionIndex() + step];
     if (!item || this.loading()) return;
@@ -272,6 +319,7 @@ export class EpubReaderPage {
     const publication = this.publication;
     if (!publication) return;
     this.chapterRequest?.abort();
+    this.markerLayer = undefined;
     const abort = new AbortController();
     this.chapterRequest = abort;
     this.selection.set(null);
@@ -306,6 +354,10 @@ export class EpubReaderPage {
     const index = this.publication?.indexOf(render.target.path) ?? -1;
     if (index >= 0) this.sectionIndex.set(index);
     this.text = new ChapterText(main);
+    const markers = doc.createElement('div');
+    main.after(markers);
+    this.markerLayer = markers;
+    this.addSectionNavigation(main);
     this.applyAppearance(this.theme(), this.fontSize(), this.leading());
     this.drawAnnotations(this.rows());
     this.loading.set(false);
@@ -337,13 +389,16 @@ export class EpubReaderPage {
     });
     doc.addEventListener('selectionchange', () => this.updateSelection());
     doc.addEventListener('contextmenu', (event) => {
+      if (this.lastPointerType === 'touch' || (event as PointerEvent).pointerType === 'touch') return;
       event.preventDefault();
       this.updateSelection();
       const frame = this.frame().nativeElement.getBoundingClientRect();
       this.menuAt.set({ x: frame.left + event.clientX, y: frame.top + event.clientY });
     });
     doc.addEventListener('keydown', (event) => this.onReadingKey(event));
-    viewport.addEventListener('pointerdown', () => {
+    viewport.addEventListener('touchstart', () => { this.lastPointerType = 'touch'; }, { passive: true });
+    viewport.addEventListener('pointerdown', (event) => {
+      this.lastPointerType = event.pointerType || 'mouse';
       this.menuAt.set(null);
       this.toolbar()?.reveal();
       this.tracking?.activity();
@@ -353,9 +408,13 @@ export class EpubReaderPage {
       if (event.pointerType !== 'touch' && event.clientY + frame.top >= innerHeight - TOOLBAR_NEAR_PX) this.toolbar()?.reveal();
     }, { passive: true });
     viewport.addEventListener('resize', () => {
-      if (!this.scrollEnabled || render !== this.render) return;
-      this.suppressScroll = performance.now() + 250;
-      this.scrollToOffset(this.currentOffset);
+      if (render !== this.render) return;
+      if (this.scrollEnabled) {
+        this.suppressScroll = performance.now() + 250;
+        this.scrollToOffset(this.currentOffset);
+        this.updateSelection();
+      }
+      this.drawAnnotations(this.rows());
     });
     viewport.addEventListener('scroll', () => {
       if (this.scrollEnabled && performance.now() >= this.suppressScroll) {
@@ -368,16 +427,52 @@ export class EpubReaderPage {
     }, { passive: true });
   }
 
+  private addSectionNavigation(main: HTMLElement): void {
+    const index = this.sectionIndex();
+    const button = (label: string, action: () => void) => {
+      const element = main.ownerDocument.createElement('button');
+      element.type = 'button';
+      element.className = 'nav';
+      element.textContent = label;
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        action();
+      });
+      return element;
+    };
+    if (index > 0) main.before(button(COPY.reader.prevPage, () => this.turn(-1)));
+    if (index + 1 < this.total()) main.after(button(COPY.reader.nextPage, () => this.turn(1)));
+    else if (this.book()?.status !== 'finished') {
+      const finish = button(translate('Finish book', 'إنهاء الكتاب'), () => {
+        void this.finish().then(() => {
+          if (this.book()?.status === 'finished') finish.remove();
+        });
+      });
+      main.after(finish);
+    }
+  }
+
   private updateSelection(): void {
     const text = this.text;
     const path = this.render?.target.path;
     const selected = text?.root.ownerDocument.getSelection();
     const range = selected?.rangeCount ? selected.getRangeAt(0) : null;
     const anchor = path && range ? text?.selection(path, range) : undefined;
-    if (!anchor || !range) { this.selection.set(null); return; }
-    const box = range.getBoundingClientRect();
+    if (!text || !anchor) { this.selection.set(null); return; }
     const frame = this.frame().nativeElement.getBoundingClientRect();
-    this.selection.set({ anchor, rect: new DOMRect(frame.left + box.left, frame.top + box.top, box.width, box.height) });
+    let left = frame.width;
+    let top = frame.height;
+    let right = 0;
+    let bottom = 0;
+    for (const box of text.textRects(anchor.offset, anchor.end)) {
+      if (box.bottom <= 0 || box.top >= frame.height || box.right <= 0 || box.left >= frame.width) continue;
+      left = Math.min(left, Math.max(0, box.left));
+      top = Math.min(top, Math.max(0, box.top));
+      right = Math.max(right, Math.min(frame.width, box.right));
+      bottom = Math.max(bottom, Math.min(frame.height, box.bottom));
+    }
+    if (right <= left || bottom <= top) { this.selection.set(null); return; }
+    this.selection.set({ anchor, rect: new DOMRect(frame.left + left, frame.top + top, right - left, bottom - top) });
   }
 
   private applyAppearance(theme: Settings['readerTheme'], size: number, leading: number): void {
@@ -389,6 +484,7 @@ export class EpubReaderPage {
     style.setProperty('--paper', appTheme.getPropertyValue(`--paper-${tone}`));
     style.setProperty('--ink', appTheme.getPropertyValue(`--ink-${tone}`));
     for (const color of HIGHLIGHT_COLORS) style.setProperty(`--hl-${color}`, appTheme.getPropertyValue(`--hl-${color}`));
+    for (const token of ['--accent', '--accent-fg', '--radius-control', '--ui']) style.setProperty(token, appTheme.getPropertyValue(token));
     style.setProperty('--link', link);
     style.setProperty('--size', `${size}px`);
     style.setProperty('--leading', String(leading));
@@ -399,8 +495,8 @@ export class EpubReaderPage {
     }
   }
 
-  protected setSize(value: string | number): void {
-    const size = Math.min(34, Math.max(14, Number(value)));
+  protected stepTextSize(increase: boolean): void {
+    const size = Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, this.fontSize() + (increase ? 2 : -2)));
     this.fontSize.set(size);
     setDevicePref('epubFontSize', size);
   }
@@ -409,10 +505,6 @@ export class EpubReaderPage {
     const spacing = Number(value);
     this.leading.set(spacing);
     setDevicePref('epubLineSpacing', spacing);
-  }
-
-  protected setTheme(theme: Settings['readerTheme']): void {
-    void this.settings.update({ readerTheme: theme }).catch(() => this.toast.show(COPY.annotations.saveFailed));
   }
 
   private pref(key: string, fallback: number, min: number, max: number): number {
@@ -476,15 +568,14 @@ export class EpubReaderPage {
 
   @HostListener('window:keydown', ['$event'])
   protected onReadingKey(event: KeyboardEvent): void {
-    const tag = (event.target as Element | null)?.tagName ?? '';
-    if (event.defaultPrevented || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) return;
+    if (event.defaultPrevented || isReaderKeyIgnored(event)) return;
     if (event.key === 'Escape' && this.menuAt()) { this.menuAt.set(null); return; }
     if (this.panel() || this.settingsOpen() || this.helpOpen() || this.note() || this.textNote() || this.translateTarget()) return;
     const shortcut = shortcutFor(event);
     switch (shortcut) {
       case 'contents': case 'search': case 'bookmark': case 'undo': case 'redo': case 'fullscreen':
         event.preventDefault(); this.onToolbar(shortcut); return;
-      case 'notes': event.preventDefault(); this.togglePanel('notes'); return;
+      case 'notes': event.preventDefault(); this.openPanel('notes'); return;
       case 'help': event.preventDefault(); this.helpOpen.set(true); return;
       case 'goto': event.preventDefault(); this.gotoOpen.set(true); return;
       case 'historyBack': case 'historyForward': event.preventDefault(); this.navigateHistory(shortcut === 'historyBack'); return;
@@ -506,15 +597,11 @@ export class EpubReaderPage {
 
   protected onToolbar(action: ToolbarAction): void {
     switch (action) {
-      case 'previousSection': this.turn(-1); break;
-      case 'nextSection': this.turn(1); break;
-      case 'finishBook': void this.finish(); break;
       case 'contents': this.panel.set(this.panel() ? undefined : 'contents'); break;
-      case 'search': this.togglePanel('search'); break;
+      case 'search': this.openPanel('search'); break;
       case 'bookmark': void this.bookmark(); break;
       case 'settings': this.panel.set(undefined); this.settingsOpen.set(true); break;
-      case 'zoomOut': this.setSize(this.fontSize() - 2); break;
-      case 'zoomIn': this.setSize(this.fontSize() + 2); break;
+      case 'zoomOut': case 'zoomIn': this.stepTextSize(action === 'zoomIn'); break;
       case 'undo': case 'redo':
         void this.undo[action]().then((command) => {
           if (command) this.toast.show((action === 'undo' ? CHROME_COPY.undid : CHROME_COPY.redid)(command.label));
@@ -552,46 +639,12 @@ export class EpubReaderPage {
       case 'copySelection': void this.copyText(this.selection()?.anchor.quote); break;
       case 'translate': this.translateSelection(); break;
       case 'sideNote': void this.sectionNote(); break;
-      case 'summary': void this.sectionNote(true); break;
+      case 'summary': this.editSectionSummary(); break;
       case 'bookmark': void this.bookmark(); break;
       case 'goto': this.gotoOpen.set(true); break;
       case 'copyPage': void this.copyText(this.text?.text); break;
     }
   }
-
-  protected async search(): Promise<void> {
-    this.searchRequest?.abort();
-    const book = this.publication;
-    const query = this.searchTerm().trim();
-    this.searchHits.set([]);
-    this.searching.set(false);
-    this.searched.set(false);
-    if (!book || query.length < 2) return;
-    const abort = new AbortController();
-    this.searchRequest = abort;
-    this.searching.set(true);
-    try {
-      const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-      const hits: SearchHit[] = [];
-      for (const { path } of book.spine) {
-        if (abort.signal.aborted || hits.length >= 200) break;
-        const body = await book.section(path, abort.signal);
-        const text = buildChapter(body, path, book.language).main.textContent ?? '';
-        for (const match of text.matchAll(pattern)) {
-          const offset = match.index;
-          hits.push({ path, fragment: '', offset, length: match[0].length, excerpt: text.slice(Math.max(0, offset - 52), offset + query.length + 52).trim() });
-          if (hits.length >= 200) break;
-        }
-      }
-      if (!abort.signal.aborted) this.searchHits.set(hits);
-    } catch {
-      if (!abort.signal.aborted) this.toast.show(COPY.reader.failed);
-    } finally {
-      if (!abort.signal.aborted) { this.searching.set(false); this.searched.set(true); }
-    }
-  }
-
-  protected readonly quote = annotationQuote;
 
   protected async bookmark(): Promise<void> {
     const path = this.render?.target.path;
@@ -621,24 +674,65 @@ export class EpubReaderPage {
     if (anchor) void this.saveAnnotation('note', anchor);
   }
 
-  protected async sectionNote(summary: boolean | 'book' = false): Promise<void> {
-    const book = this.book();
+  protected readonly currentLocation = (): EpubLocation | undefined => {
     const path = this.render?.target.path;
+    if (!path || this.loading() || !this.text) return undefined;
+    return { version: 1, path, offset: this.currentOffset };
+  };
+
+  protected async sectionNote(): Promise<void> {
+    const location = this.currentLocation();
+    if (location) await this.saveAnnotation('side-note', location);
+  }
+
+  protected editSectionSummary(): void {
+    const location = this.currentLocation();
     const page = this.sectionIndex() + 1;
-    if (!book || !path || this.loading()) return;
+    if (!location) return;
+    const chapter = this.outline();
+    const title = chapterAt(chapter, page)?.title ?? translate(`Section ${page}`, `القسم ${page}`);
+    this.editSummary({ kind: 'outline', nodeKey: location.path, title, fromPage: page, toPage: page });
+  }
+
+  protected editSummary(requested: SummaryScope): void {
+    const book = this.book();
+    const location = this.currentLocation();
+    if (!book || !location) return;
+    if (requested.kind === 'pages') { this.editSectionSummary(); return; }
+    const target = requested.kind === 'outline' ? this.tocTargets.get(requested.nodeKey) : undefined;
+    const epub: EpubLocation = target ? { version: 1, path: target.path, offset: target.path === location.path ? location.offset : 0 } : location;
     this.panel.set(undefined);
-    const epub: EpubLocation = { version: 1, path, offset: this.currentOffset };
-    if (summary) {
-      const existing = this.rows().find((a) => a.type === 'summary' && (summary === 'book' ? a.scope?.kind === 'book' : a.scope?.kind === 'outline' && a.scope.nodeKey === path));
-      if (existing) { this.beginNote(existing); return; }
-      this.textDraft.set(true);
-      this.newNoteId.set(undefined);
-      this.textNote.set({ id: newId(), updatedAt: 0, deviceId: '', bookId: book.id, type: 'summary', tags: [], createdAt: 0, epub,
-        scope: summary === 'book' ? { kind: 'book' } : { kind: 'outline', nodeKey: path, title: this.chapterTitle() ?? translate(`Section ${page}`, `القسم ${page}`), fromPage: page, toPage: page },
-      });
-    } else {
-      await this.saveAnnotation('side-note', epub);
+    const existing = findSummary(this.rows(), requested);
+    if (existing) { this.beginNote(existing); return; }
+    this.textDraft.set(true);
+    this.newNoteId.set(undefined);
+    this.textNote.set({ id: newId(), updatedAt: 0, deviceId: '', bookId: book.id, type: 'summary', tags: [], createdAt: 0, epub, scope: requested });
+  }
+
+  protected startSideNote(a: Annotation): void {
+    this.beginNote(a);
+    this.newNoteId.set(a.id);
+    this.recordCreation(a);
+  }
+
+  protected closeText(empty: boolean): void {
+    const a = this.textNote();
+    this.textNote.set(null);
+    if (a?.id !== this.newNoteId()) return;
+    this.newNoteId.set(undefined);
+    if (a && empty) {
+      this.undo.discardSubject(a.id);
+      void this.annotations.remove(a.id).catch(() => this.toast.show(COPY.annotations.saveFailed));
     }
+  }
+
+  private recordCreation(a: Annotation): () => void {
+    const action = a.type === 'bookmark' ? 'addBookmark' : a.type === 'side-note' ? 'sideNote' : a.type === 'note' ? 'note' : 'highlight';
+    return recordCommand(this.undo, {
+      label: CHROME_COPY.actions[action], subject: a.id,
+      undo: () => this.annotations.removeIfOurs(a.id),
+      redo: () => this.annotations.restoreIfOurs(a),
+    });
   }
 
   private async saveAnnotation(type: 'bookmark' | 'highlight' | 'note' | 'side-note', epub: EpubLocation, color?: HighlightColor): Promise<void> {
@@ -648,12 +742,11 @@ export class EpubReaderPage {
     try {
       const saved = await this.annotations.create({ bookId: book.id, page: section === -1 ? this.sectionIndex() + 1 : section + 1, type, epub, ...(color && { color }) });
       this.clearSelection();
-      const label = CHROME_COPY.actions[type === 'bookmark' ? 'addBookmark' : type === 'side-note' ? 'sideNote' : type];
-      const undo = recordCommand(this.undo, { label, subject: saved.id, undo: () => this.annotations.removeIfOurs(saved.id), redo: () => this.annotations.restoreIfOurs(saved) });
-      if (type === 'note' || type === 'side-note') {
+      if (type === 'side-note') { this.startSideNote(saved); return; }
+      const undo = this.recordCreation(saved);
+      if (type === 'note') {
         this.newNoteId.set(saved.id);
-        if (type === 'side-note') { this.textDraft.set(false); this.textNote.set(saved); }
-        else this.note.set(saved);
+        this.note.set(saved);
       } else {
         this.toast.show(type === 'bookmark' ? COPY.annotations.bookmarkAdded : COPY.annotations.highlightSaved, { undo });
       }
@@ -686,10 +779,6 @@ export class EpubReaderPage {
     if (text && speak(text, detectLang(text), ended, ended)) this.listening.set(true);
   }
 
-  protected openAnnotation(a: Annotation): void {
-    if (a.epub) this.follow({ path: a.epub.path, fragment: '', anchor: a.epub });
-  }
-
   protected async removeAnnotation(a: Annotation): Promise<void> {
     try {
       const removed = await this.annotations.remove(a.id);
@@ -698,16 +787,43 @@ export class EpubReaderPage {
   }
 
   private drawAnnotations(annotations: Annotation[]): void {
-    if (!this.text) return;
+    const text = this.text;
+    const layer = this.markerLayer;
+    const view = layer?.ownerDocument.defaultView;
+    if (!text || !layer || !view) return;
     const ranges = { yellow: [] as Range[], green: [] as Range[], blue: [] as Range[], pink: [] as Range[], note: [] as Range[] };
+    const markers = layer.ownerDocument.createDocumentFragment();
     for (const annotation of annotations) {
       const anchor = annotation.epub;
       if ((annotation.type !== 'highlight' && annotation.type !== 'note') || !anchor || !('quote' in anchor) || anchor.path !== this.render?.target.path) continue;
-      const start = this.text.locate(anchor);
-      if (start >= 0) ranges[annotation.type === 'note' ? 'note' : annotation.color ?? 'yellow'].push(this.text.range(start, start + anchor.quote.length));
+      const start = text.locate(anchor);
+      if (start < 0) continue;
+      const range = text.range(start, start + anchor.quote.length);
+      ranges[annotation.type === 'note' ? 'note' : annotation.color ?? 'yellow'].push(range);
+      if (!hasDetail(annotation)) continue;
+      const first = text.textRects(start, start + anchor.quote.length)[0];
+      if (!first) continue;
+      const documentBox = (box: DOMRect) => ({ x: box.left + view.scrollX, y: box.top + view.scrollY, w: box.width, h: box.height });
+      const lines = text.textRects(start - 320, start + 120).map(documentBox);
+      const position = noteMarkerPosition(documentBox(first), lines);
+      const marker = layer.ownerDocument.createElement('button');
+      marker.type = 'button';
+      marker.className = 'note-marker';
+      marker.setAttribute('aria-label', translate('Open note', 'فتح الملاحظة'));
+      if (annotation.body) marker.dataset['notePreview'] = annotation.body;
+      marker.style.setProperty('--note-x', `${position.x}px`);
+      marker.style.setProperty('--note-y', `${position.y}px`);
+      marker.innerHTML = icon('note', NOTE_MARKER_SIZE);
+      marker.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.clearSelection();
+        this.beginNote(annotation);
+      });
+      markers.append(marker);
     }
     for (const color of HIGHLIGHT_COLORS) this.paint(color === 'yellow' ? 'epub-highlight' : `epub-${color}`, ranges[color]);
     this.paint('epub-note', ranges.note);
+    layer.replaceChildren(markers);
   }
 
   private annotationAt(x: number, y: number): Annotation | undefined {
@@ -717,7 +833,7 @@ export class EpubReaderPage {
     return this.rows().find((a) => {
       if (!a.epub || a.epub.path !== path || !('quote' in a.epub)) return false;
       const start = text.locate(a.epub);
-      return start >= 0 && Array.from(text.range(start, start + a.epub.quote.length).getClientRects()).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+      return start >= 0 && text.textRects(start, start + a.epub.quote.length).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
     });
   }
 
@@ -729,7 +845,8 @@ export class EpubReaderPage {
   private closeBook(): void {
     this.openRequest?.abort();
     this.chapterRequest?.abort();
-    this.searchRequest?.abort();
+    this.markerLayer = undefined;
+    this.lastPointerType = 'mouse';
     this.releaseChapter?.();
     this.releaseChapter = undefined;
     this.scrollEnabled = false;

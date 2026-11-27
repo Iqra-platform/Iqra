@@ -22,6 +22,7 @@ import { isReaderKeyIgnored } from './keys';
 import type { PageTheme } from './page-view.component';
 import type { PageRenderer } from './pdf-session';
 import { splitPageRuns, type RunMark } from './reflow-highlights';
+import { REFLOW_NAVIGATION_STYLES } from './reflow-navigation';
 import { buildReflow, hasSelectableText, isArabicParagraph, type Paragraph, type TextItem } from './text';
 
 const BASE_FONT_PX = 17;
@@ -107,20 +108,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     @media (prefers-reduced-motion: reduce) { mark.flash { animation: none; outline: 2px solid var(--accent); } }
     .message { max-width: 560px; margin: 48px auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; }
     .message p { margin: 0; opacity: 0.8; }
-    .nav {
-      display: block;
-      min-height: 40px;
-      min-width: 40px;
-      margin: 16px auto;
-      padding: 0 16px;
-      border: 1px solid currentColor;
-      border-radius: var(--radius-control);
-      background: transparent;
-      color: inherit;
-      font: 15px var(--ui, inherit);
-      cursor: pointer;
-    }
-    .nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    ${REFLOW_NAVIGATION_STYLES}
   `,
 })
 export class ReflowViewComponent {

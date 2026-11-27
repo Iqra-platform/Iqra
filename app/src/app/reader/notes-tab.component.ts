@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AnnotationService } from '../annotations/annotation.service';
 import { scopeLabel } from '../annotations/summary-scope';
-import type { Annotation, Book, SummaryScope } from '../core/models';
+import type { Annotation, Book, EpubLocation, SummaryScope } from '../core/models';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
 import { ToastService } from '../ui/toast.service';
@@ -47,8 +47,8 @@ function sortPage(a: Annotation): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <div class="actions scroll-rail">
-    <button type="button" class="act" (click)="addSideNote()">{{ ann.sideNoteOn(page()) }}</button>
-    <button type="button" class="act" (click)="addRangeSummary()">{{ ann.pageRangeSummary }}</button>
+    <button type="button" class="act" (click)="addSideNote()">{{ sideNoteLabel() }}</button>
+    <button type="button" class="act" (click)="addRangeSummary()">{{ book().format === 'epub' ? translate('Section summary', 'ملخّص القسم') : ann.pageRangeSummary }}</button>
   </div>
   <div class="chips scroll-rail" role="group" [attr.aria-label]="translate('Note types', 'أنواع الملاحظات')">
     @for (f of filters; track f) {
@@ -114,6 +114,7 @@ export class NotesTabComponent {
   protected readonly translate = translate;
   readonly book = input.required<Book>();
   readonly page = input<number>(1);
+  readonly epubLocation = input<(() => EpubLocation | undefined) | undefined>();
   /** This book's live annotations. */
   readonly annotations = input<Annotation[]>([]);
   /** The active filter; the panel owns it so it survives a tab switch. */
@@ -135,6 +136,9 @@ export class NotesTabComponent {
 
   protected readonly ann = COPY.annotations;
   protected readonly filters = FILTERS;
+  protected readonly sideNoteLabel = computed(() => this.book().format === 'epub'
+    ? translate(`Side note on section ${this.page()}`, `ملاحظة جانبية في القسم ${this.page()}`)
+    : this.ann.sideNoteOn(this.page()));
 
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly icons = { edit: this.sanitizer.bypassSecurityTrustHtml(icon('edit', 18)) };
@@ -155,7 +159,7 @@ export class NotesTabComponent {
     const here = rows.filter((r) => r.a.type !== 'summary' && r.a.page === this.page());
     const rest = rows.filter((r) => !here.includes(r));
     return [
-      { id: 'here', title: this.ann.onThisPage, rows: here },
+      { id: 'here', title: this.book().format === 'epub' ? translate('On this section', 'في هذا القسم') : this.ann.onThisPage, rows: here },
       { id: 'rest', title: this.ann.restOfBook, rows: rest },
     ].filter((g) => g.rows.length > 0);
   });
@@ -173,7 +177,8 @@ export class NotesTabComponent {
       icon: this.sanitizer.bypassSecurityTrustHtml(icon(ROW_ICONS[a.type], 18)),
       preview,
       tags: a.tags,
-      where: a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : this.ann.pageShort(a.page ?? 0),
+      where: a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : a.epub
+        ? translate(`Section ${a.page}`, `القسم ${a.page}`) : this.ann.pageShort(a.page ?? 0),
       editable: a.type === 'highlight' || a.type === 'note' || a.type === 'area',
     };
   }
@@ -182,8 +187,10 @@ export class NotesTabComponent {
   protected openNote(a: Annotation): void {
     if (a.type === 'highlight' || a.type === 'note' || a.type === 'area') {
       const y = (a.type === 'area' ? a.rect?.y : a.text?.rects[0]?.y) ?? 0;
-      this.jump.emit({ page: a.page ?? 1, offset: Math.max(0, y - JUMP_MARGIN) });
-      this.flash.emit(a.id);
+      this.jump.emit(a.epub
+        ? { page: a.page ?? 1, offset: a.epub.offset, annotationId: a.id }
+        : { page: a.page ?? 1, offset: Math.max(0, y - JUMP_MARGIN) });
+      if (!a.epub) this.flash.emit(a.id);
     } else {
       this.edit.emit(a);
     }
@@ -197,7 +204,9 @@ export class NotesTabComponent {
 
   protected async addSideNote(): Promise<void> {
     try {
-      const rec = await this.service.create({ bookId: this.book().id, type: 'side-note', page: this.page() });
+      const epub = this.epubLocation()?.();
+      if (this.book().format === 'epub' && !epub) return;
+      const rec = await this.service.create({ bookId: this.book().id, type: 'side-note', page: this.page(), ...(epub && { epub }) });
       this.sideNote.emit(rec);
       this.done.emit();
     } catch (err) {

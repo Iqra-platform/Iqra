@@ -4,7 +4,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import type { Annotation, Rect } from '../core/models';
 import { hasDetail } from '../annotations/anchor';
 import { icon } from '../ui/icons';
-import { NOTE_MARKER_LINE_GAP, NOTE_MARKER_SIZE, type NoteMarkerPosition } from './note-marker-position';
+import { NOTE_MARKER_GLYPH_STYLE, NOTE_MARKER_LINE_GAP, NOTE_MARKER_SIZE, NOTE_MARKER_STYLES, type NoteMarkerPosition } from './note-marker-position';
 
 interface Mark {
   key: string;
@@ -51,16 +51,8 @@ interface Mark {
     .fill { mix-blend-mode: multiply; }
     :host-context([data-rt='night']) .fill { mix-blend-mode: normal; }
     .underline::after { content: ''; position: absolute; inset-inline: 0; top: calc(100% + 1px); height: 1px; border-radius: 1px; background: var(--accent); }
-    .note-marker {
-      position: absolute; z-index: 2; pointer-events: auto; display: grid; place-items: center;
-      width: 28px; height: 24px; padding: 0; border: 0; background: none; color: var(--accent-fg); cursor: pointer;
-      left: var(--note-x); top: var(--note-y); transform: translate(-50%, -50%);
-    }
-    .note-marker ::ng-deep svg {
-      width: ${NOTE_MARKER_SIZE}px; height: ${NOTE_MARKER_SIZE}px; box-sizing: border-box;
-      padding: 1px; border-radius: 2px; background: var(--accent);
-    }
-    .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    ${NOTE_MARKER_STYLES}
+    .note-marker ::ng-deep svg { ${NOTE_MARKER_GLYPH_STYLE} }
     .flash { animation: flash 900ms ease-out; }
     @keyframes flash { 0%, 60% { outline: 2px solid var(--accent); outline-offset: 1px; } 100% { outline: 2px solid transparent; } }
     @media (prefers-reduced-motion: reduce) { .flash { animation: none; outline: 2px solid var(--accent); } }

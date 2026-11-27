@@ -111,7 +111,7 @@ export class SelectionToolbarComponent {
   protected readonly isArea = computed(() => (this.selection() as PendingArea | null)?.kind === 'area');
   protected readonly pos = computed(() => {
     const sel = this.selection();
-    const r = sel && 'anchor' in sel ? sel.anchor : sel?.rect;
+    const r = sel && 'kind' in sel ? sel.anchor : sel?.rect;
     if (!r) return { left: 0, top: 0 };
     const vw = typeof innerWidth === 'number' ? innerWidth : 1024;
     const vh = typeof innerHeight === 'number' ? innerHeight : 768;

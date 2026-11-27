@@ -16,15 +16,15 @@ import {
 } from '@angular/core';
 import { findSummary } from '../annotations/summary-scope';
 import { isRtl } from '../core/direction';
-import type { Annotation, Book, SummaryScope } from '../core/models';
+import type { Annotation, Book, EpubLocation, SummaryScope } from '../core/models';
 import { COPY } from '../ui/copy';
 import { CHROME_COPY } from './chrome-copy';
 import { DrawerComponent } from './drawer.component';
 import type { Place } from './jump-history';
 import { BookmarksTabComponent } from './bookmarks-tab.component';
 import { NotesTabComponent, type NotesFilter } from './notes-tab.component';
-import type { PageRenderer } from './pdf-session';
-import { SearchService, type SearchHit } from './search.service';
+import { SearchService, type SearchHit, type SearchSource } from './search.service';
+import { translate } from '../core/app-language';
 import { TocTreeComponent } from './toc-tree.component';
 
 export type PanelTab = 'contents' | 'notes' | 'bookmarks' | 'search';
@@ -65,7 +65,7 @@ const MIN_QUERY = 2;
           [marked]="marked()"
           [page]="page()"
           [active]="open() && tab() === 'contents'"
-          (jump)="go($event.page)"
+          (jump)="go($event)"
           (summary)="summarize($event)"
         />
       } @else if (tab() === 'notes') {
@@ -73,6 +73,7 @@ const MIN_QUERY = 2;
           [book]="book()"
           [page]="page()"
           [annotations]="annotations()"
+          [epubLocation]="epubLocation()"
           [filter]="filter()"
           (filterChange)="filter.set($event)"
           (jump)="jump.emit($event)"
@@ -110,8 +111,8 @@ const MIN_QUERY = 2;
           <ul class="list">
             @for (h of hits(); track $index) {
               <li>
-                <button type="button" class="hit" (click)="go(h.page)">
-                  <span class="pnum">p. {{ h.page }}</span>
+                <button type="button" class="hit" (click)="goHit(h)">
+                  <span class="pnum">{{ book().format === 'epub' ? sectionLabel(h.page) : 'p. ' + h.page }}</span>
                   <span class="snip" dir="auto">{{ h.before }} <mark>{{ h.match }}</mark> {{ h.after }}</span>
                 </button>
               </li>
@@ -154,8 +155,9 @@ export class BookPanelDrawerComponent implements OnDestroy {
   readonly initialTab = input<PanelTab>('contents', { alias: 'tab' });
   readonly book = input.required<Book>();
   protected readonly rtl = computed(() => isRtl(this.book()));
-  readonly renderer = input.required<PageRenderer>();
+  readonly renderer = input.required<SearchSource>();
   readonly page = input<number>(1);
+  readonly epubLocation = input<(() => EpubLocation | undefined) | undefined>();
   /** This book's live annotations. */
   readonly annotations = input<Annotation[]>([]);
   /** The pages marked read in this book (marked mode). */
@@ -238,9 +240,19 @@ export class BookPanelDrawerComponent implements OnDestroy {
     this.closed.emit();
   }
 
-  protected go(page: number): void {
-    this.jump.emit({ page, offset: 0 });
+  protected go(place: Place): void {
+    this.jump.emit(place);
     this.close();
+  }
+
+  protected goHit(hit: SearchHit): void {
+    this.go(hit.location
+      ? { page: hit.page, offset: hit.location.offset, matchLength: hit.location.length }
+      : { page: hit.page, offset: 0 });
+  }
+
+  protected sectionLabel(page: number): string {
+    return translate(`Section ${page}`, `القسم ${page}`);
   }
 
   protected summarize(scope: SummaryScope): void {

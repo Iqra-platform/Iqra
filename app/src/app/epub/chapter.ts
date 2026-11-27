@@ -1,4 +1,6 @@
 import type { EpubLocation, EpubTextAnchor } from '../core/models';
+import { NOTE_MARKER_GLYPH_STYLE, NOTE_MARKER_STYLES } from '../reader/note-marker-position';
+import { REFLOW_NAVIGATION_STYLES } from '../reader/reflow-navigation';
 import { epubTarget, type EpubPublication } from './publication';
 
 const ALLOWED = new Set('a abbr article aside b blockquote br caption cite code dd div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i kbd li ol p pre q rp rt ruby s samp section small span strong sub sup table tbody td th thead tr u ul var'.split(' '));
@@ -77,8 +79,8 @@ export function buildChapter(source: Element, path: string, language: string): C
 const FRAME_STYLE = `
   :root { color-scheme: light; --paper: #fbf7ed; --ink: #252421; --link: #245a68; --size: 18px; --leading: 1.65; }
   html { background: var(--paper); color: var(--ink); }
-  body { margin: 0; }
-  main { box-sizing: border-box; margin: auto; max-width: 45em; padding: 1.25rem clamp(1rem, 6vw, 3rem) 4.5rem;
+  body { margin: 0; padding-block: 1.25rem 4.5rem; }
+  main { box-sizing: border-box; margin: auto; max-width: 45em; padding-inline: clamp(1rem, 6vw, 3rem);
     font: var(--size)/var(--leading) Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
   main:lang(ar), [lang|=ar] { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', Arial, serif; }
   img { height: auto; max-width: min(100%, 45em); object-fit: contain; }
@@ -86,11 +88,14 @@ const FRAME_STYLE = `
   blockquote { margin-inline: 1em; padding-inline-start: 1em; border-inline-start: 2px solid; }
   pre { white-space: pre-wrap; }
   table { max-width: 100%; }
+  ${REFLOW_NAVIGATION_STYLES}
+  ${NOTE_MARKER_STYLES}
+  .note-marker svg { ${NOTE_MARKER_GLYPH_STYLE} }
   ::highlight(epub-highlight) { background: var(--hl-yellow, #f6d56d); }
   ::highlight(epub-green) { background: var(--hl-green, #a7d7a2); }
   ::highlight(epub-blue) { background: var(--hl-blue, #a9c9fa); }
   ::highlight(epub-pink) { background: var(--hl-pink, #f0b4ce); }
-  ::highlight(epub-note) { text-decoration: underline 2px #28a697; }
+  ::highlight(epub-note) { text-decoration: underline 1px var(--accent); text-underline-offset: 2px; }
   ::highlight(epub-target) { background: #86cfc7; color: #26211a; }
 `;
 
@@ -155,6 +160,27 @@ export class ChapterText {
     return result;
   }
 
+  /** Text fragments only, excluding the boxes of fully selected paragraphs or inline elements. */
+  textRects(start: number, end: number): DOMRect[] {
+    if (!this.nodes.length || end <= start) return [];
+    const from = this.point(start);
+    const to = this.point(end);
+    const range = this.root.ownerDocument.createRange();
+    const rects: DOMRect[] = [];
+    for (let i = from.index; i <= to.index; i++) {
+      const { node } = this.nodes[i];
+      const first = i === from.index ? from.offset : 0;
+      const last = i === to.index ? to.offset : node.length;
+      if (last <= first) continue;
+      range.setStart(node, first);
+      range.setEnd(node, last);
+      for (const rect of range.getClientRects()) {
+        if (rect.width > 0 && rect.height > 0) rects.push(rect);
+      }
+    }
+    return rects;
+  }
+
   selection(path: string, range: Range): EpubTextAnchor | undefined {
     if (!this.root.contains(range.startContainer) || !this.root.contains(range.endContainer)) return undefined;
     const offset = this.offsetOf(range.startContainer, range.startOffset);
@@ -186,7 +212,7 @@ export class ChapterText {
     return best;
   }
 
-  private point(value: number): { node: Text; offset: number } {
+  private point(value: number): { node: Text; offset: number; index: number } {
     const offset = Math.max(0, Math.min(this.text.length, value));
     let left = 0;
     let right = this.nodes.length - 1;
@@ -196,6 +222,6 @@ export class ChapterText {
       else right = middle - 1;
     }
     const { node, start } = this.nodes[left];
-    return { node, offset: offset - start };
+    return { node, offset: offset - start, index: left };
   }
 }

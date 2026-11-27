@@ -30,6 +30,16 @@ async function installBook(page: Page, arabic = false): Promise<void> {
   await expect(readerFrame(page).getByRole('heading', { name: title })).toBeVisible();
 }
 
+async function selectPassage(page: Page): Promise<void> {
+  await readerFrame(page).locator('#passage em').evaluate((element) => {
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    const selection = element.ownerDocument.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+}
+
 test('imports an Arabic EPUB, embeds local images, and isolates publication content', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (request) => { if (request.url().includes('example.invalid')) requests.push(request.url()); });
@@ -37,10 +47,26 @@ test('imports an Arabic EPUB, embeds local images, and isolates publication cont
   const frame = readerFrame(page);
   await expect(frame.locator('main')).toHaveAttribute('dir', 'rtl');
   await expect.poll(() => frame.getByRole('img', { name: 'Embedded illustration' }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
-  await expect(frame.locator('script, form, img[alt="Remote image"], body[data-untrusted-script]')).toHaveCount(0);
+  await expect(frame.locator('main').locator('script, form, img[alt="Remote image"]')).toHaveCount(0);
+  await expect(frame.locator('body[data-untrusted-script]')).toHaveCount(0);
   expect(requests).toEqual([]);
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByText('Section 2 of 2')).toBeVisible();
+});
+
+test('uses the PDF reading-mode page controls and contents drawer', async ({ page }) => {
+  await installBook(page);
+  const frame = readerFrame(page);
+  await expect(tools(page).getByRole('button', { name: /Previous|Next/ })).toHaveCount(0);
+  await frame.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Section 2 of 2')).toBeVisible();
+  await frame.getByRole('button', { name: 'Previous page' }).click();
+  await expect(page.getByText('Section 1 of 2')).toBeVisible();
+  await tool(page, 'Contents & notes');
+  const contents = page.getByRole('dialog', { name: 'Contents', exact: true });
+  await contents.getByRole('tab', { name: 'Contents', exact: true }).click();
+  await contents.getByRole('button', { name: /Second chapter/ }).click();
+  await expect(frame.getByText('unique passage')).toBeInViewport();
 });
 
 test('opens links and search results, saves EPUB notes and restores the location offline', async ({ page, context }) => {
@@ -51,33 +77,35 @@ test('opens links and search results, saves EPUB notes and restores the location
 
   await tool(page, 'Search');
   await page.getByRole('searchbox', { name: 'Search this book' }).fill('unique passage');
-  await page.getByRole('searchbox').press('Enter');
-  await page.getByRole('button', { name: /unique passage/ }).click();
+  await page.getByRole('dialog', { name: 'Search', exact: true }).getByRole('button', { name: /unique passage/ }).click();
   await expect(frame.getByText('unique passage')).toBeInViewport();
 
-  await frame.locator('#passage em').evaluate((element) => {
-    const range = element.ownerDocument.createRange();
-    range.selectNodeContents(element);
-    const selection = element.ownerDocument.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-  });
+  await frame.locator('#passage em').scrollIntoViewIfNeeded();
+  await selectPassage(page);
+  const selection = page.getByRole('toolbar', { name: 'Highlight', exact: true });
+  await expect(selection).toBeVisible();
+  const passageBox = (await frame.locator('#passage em').boundingBox())!;
+  const selectionBox = (await selection.boundingBox())!;
+  const gap = selectionBox.y > passageBox.y
+    ? selectionBox.y - (passageBox.y + passageBox.height)
+    : passageBox.y - (selectionBox.y + selectionBox.height);
+  expect(gap).toBeGreaterThanOrEqual(4);
+  expect(gap).toBeLessThan(16);
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByRole('textbox', { name: 'Note', exact: true }).fill('My EPUB note');
   await page.getByRole('dialog', { name: 'Note', exact: true }).getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog', { name: 'Note', exact: true })).toBeHidden();
-  await frame.locator('#passage em').evaluate((element) => {
-    const range = element.ownerDocument.createRange();
-    range.selectNodeContents(element);
-    element.ownerDocument.getSelection()!.addRange(range);
-  });
+  const marker = frame.getByRole('button', { name: 'Open note' });
+  await expect(marker).toHaveAttribute('data-note-preview', 'My EPUB note');
+  expect((await marker.locator('svg').boundingBox())!.y).toBeLessThan((await frame.locator('#passage em').boundingBox())!.y);
+  await selectPassage(page);
   await page.getByRole('toolbar', { name: 'Highlight', exact: true }).getByRole('button', { name: 'Green' }).click();
   await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-green')?.size)).toBe(1);
   await tool(page, 'Undo');
   await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-green')?.size)).toBe(0);
   await tool(page, 'Redo');
   await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-green')?.size)).toBe(1);
-  await frame.getByText('unique passage').click();
+  await marker.click();
   const note = page.getByRole('dialog', { name: 'Note', exact: true });
   await note.getByRole('button', { name: 'Add to Review' }).click();
   await expect(note.getByRole('button', { name: 'In Review' })).toBeDisabled();
@@ -88,31 +116,70 @@ test('opens links and search results, saves EPUB notes and restores the location
   const summary = page.getByRole('dialog', { name: /Summary/ });
   await summary.getByRole('textbox', { name: 'Summary' }).fill('Closing section summary');
   await summary.getByRole('button', { name: 'Close' }).click();
-  await tool(page, 'Bookmark this section');
+  await tool(page, 'Bookmark this page');
 
   await tool(page, 'Reading settings');
-  await page.getByRole('slider', { name: 'Text size' }).press('End');
+  const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  const increase = settings.getByRole('group', { name: 'Text size' }).getByRole('button', { name: 'A+', exact: true });
+  await expect(settings.getByRole('radio', { name: 'Paper' })).toBeChecked();
+  for (let i = 0; i < 8; i++) await increase.click();
+  await expect(increase).toBeDisabled();
   await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
-  await page.getByRole('dialog', { name: 'Reading settings' }).getByRole('button', { name: 'Close' }).click();
+  await settings.getByRole('button', { name: 'Close' }).click();
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await page.setViewportSize({ width: 620, height: 850 });
   await expect(frame.getByText('unique passage')).toBeInViewport();
+  await expect.poll(async () => (await marker.locator('svg').boundingBox())!.y < (await frame.locator('#passage em').boundingBox())!.y).toBe(true);
   await page.getByRole('link', { name: 'Back to library' }).click();
   await context.setOffline(true);
   await page.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
   await expect(page.getByText('Section 2 of 2')).toBeVisible();
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await tool(page, 'Contents & notes');
-  await page.getByRole('dialog', { name: 'Contents & notes' }).getByRole('button', { name: 'Notes', exact: true }).click();
-  await expect(page.getByText('My EPUB note')).toBeVisible();
-  await expect(page.getByText('Closing section summary')).toBeVisible();
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+  const notes = page.getByRole('dialog', { name: 'Notes', exact: true });
+  await expect(notes.getByText('My EPUB note')).toBeVisible();
+  await expect(notes.getByText('Closing section summary')).toBeVisible();
+  await notes.getByRole('listitem').filter({ hasText: 'My EPUB note' }).getByRole('button', { name: 'Edit' }).click();
+  await expect(note.getByRole('textbox', { name: 'Note', exact: true })).toHaveValue('My EPUB note');
+  await note.getByRole('button', { name: 'Close' }).click();
+  await tool(page, 'Contents & notes');
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+  await notes.getByRole('button', { name: 'Side note on section 2' }).click();
+  const sideNote = page.getByRole('dialog', { name: /Side note/i });
+  await expect(sideNote.getByRole('textbox', { name: 'Side note' })).toBeVisible();
+  await sideNote.getByRole('button', { name: 'Close' }).click();
+  await tool(page, 'Contents & notes');
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+  await expect(notes.locator('.nrow')).toHaveCount(3);
+});
+
+test.describe('touch EPUB selection', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('keeps the selection toolbar and leaves touch context events to the system', async ({ page }) => {
+    await installBook(page);
+    const frame = readerFrame(page);
+    await frame.getByRole('link', { name: 'Jump to the passage' }).tap();
+    await expect(frame.locator('#passage em')).toBeInViewport();
+    await frame.locator('#passage em').dispatchEvent('pointerdown', { pointerType: 'touch', bubbles: true });
+    await selectPassage(page);
+    await expect(page.getByRole('toolbar', { name: 'Highlight', exact: true })).toBeVisible();
+    const unhandled = await frame.locator('#passage em').evaluate((element) =>
+      element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+    );
+    expect(unhandled).toBe(true);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.getByRole('toolbar', { name: 'Highlight', exact: true }).getByRole('button', { name: 'Note', exact: true }).tap();
+    await expect(page.getByRole('dialog', { name: 'Note', exact: true })).toBeVisible();
+  });
 });
 
 test('downloads an EPUB from synced Drive data and resumes on a second device', async ({ page, browser }) => {
   await installBook(page);
   await readerFrame(page).getByRole('link', { name: 'Jump to the passage' }).click();
   await expect(readerFrame(page).getByText('unique passage')).toBeInViewport();
-  await tool(page, 'Bookmark this section');
+  await tool(page, 'Bookmark this page');
   await expect(page.getByText('Bookmarked')).toBeVisible();
   await page.getByRole('link', { name: 'Back to library' }).click();
   await sync(page);
@@ -128,8 +195,8 @@ test('downloads an EPUB from synced Drive data and resumes on a second device', 
     await second.getByRole('button', { name: 'Download to this device' }).click();
     await expect(readerFrame(second).getByText('unique passage')).toBeInViewport();
     await tool(second, 'Contents & notes');
-    await second.getByRole('dialog', { name: 'Contents & notes' }).getByRole('button', { name: 'Bookmarks', exact: true }).click();
-    await expect(second.getByRole('region', { name: 'Bookmarks', exact: true }).getByRole('button', { name: 'Section 2', exact: true })).toBeVisible();
+    await second.getByRole('tab', { name: 'Bookmarks', exact: true }).click();
+    await expect(second.getByRole('dialog', { name: 'Bookmarks', exact: true }).getByRole('button', { name: /Section 2/ })).toBeVisible();
   } finally {
     await second.close();
   }

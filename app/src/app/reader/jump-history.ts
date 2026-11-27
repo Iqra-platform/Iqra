@@ -1,6 +1,9 @@
 export interface Place {
   page: number;
   offset: number;
+  outlineKey?: string;
+  annotationId?: string;
+  matchLength?: number;
 }
 
 const MAX_ENTRIES = 50;

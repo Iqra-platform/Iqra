@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DB } from '../core/db';
+import { translate } from '../core/app-language';
 import type { Book } from '../core/models';
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
@@ -21,34 +22,36 @@ interface Choice<T> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <f-sheet [open]="open()" [title]="copy.settings" (closed)="closed.emit()">
-      <section class="group">
-        <h4 id="rs-view">{{ copy.view }}</h4>
-        <div class="seg" role="radiogroup" aria-labelledby="rs-view">
-          @for (c of views; track c.value) {
-            <button type="button" role="radio" [attr.aria-checked]="state().view() === c.value" [class.on]="state().view() === c.value" (click)="state().setView(c.value)">{{ c.label }}</button>
-          }
-        </div>
-      </section>
+      @if (state(); as pdf) {
+        <section class="group">
+          <h4 id="rs-view">{{ copy.view }}</h4>
+          <div class="seg" role="radiogroup" aria-labelledby="rs-view">
+            @for (c of views; track c.value) {
+              <button type="button" role="radio" [attr.aria-checked]="pdf.view() === c.value" [class.on]="pdf.view() === c.value" (click)="pdf.setView(c.value)">{{ c.label }}</button>
+            }
+          </div>
+        </section>
 
-      <section class="group">
-        <h4 id="rs-mode">{{ copy.pageMode }}</h4>
-        <div class="seg" role="radiogroup" aria-labelledby="rs-mode">
-          @for (c of modes; track c.value) {
-            <button type="button" role="radio" [attr.aria-checked]="book().pageMode === c.value" [class.on]="book().pageMode === c.value" (click)="setPageMode(c.value)">{{ c.label }}</button>
-          }
-        </div>
-      </section>
+        <section class="group">
+          <h4 id="rs-mode">{{ copy.pageMode }}</h4>
+          <div class="seg" role="radiogroup" aria-labelledby="rs-mode">
+            @for (c of modes; track c.value) {
+              <button type="button" role="radio" [attr.aria-checked]="book().pageMode === c.value" [class.on]="book().pageMode === c.value" (click)="setPageMode(c.value)">{{ c.label }}</button>
+            }
+          </div>
+        </section>
 
-      @if (book().pageMode === 'swipe') {
-      <section class="group">
-        <h4 id="rs-dir">{{ chrome.textDirection }}</h4>
-        <div class="seg" role="radiogroup" aria-labelledby="rs-dir">
-          @for (c of directions; track c.value) {
-            <button type="button" role="radio" [attr.aria-checked]="textDirection() === c.value" [class.on]="textDirection() === c.value" (click)="setDirection(c.value)">{{ c.label }}</button>
-          }
-        </div>
-        <p class="hint">{{ chrome.textDirectionHint }}</p>
-      </section>
+        @if (book().pageMode === 'swipe') {
+          <section class="group">
+            <h4 id="rs-dir">{{ chrome.textDirection }}</h4>
+            <div class="seg" role="radiogroup" aria-labelledby="rs-dir">
+              @for (c of directions; track c.value) {
+                <button type="button" role="radio" [attr.aria-checked]="textDirection() === c.value" [class.on]="textDirection() === c.value" (click)="setDirection(c.value)">{{ c.label }}</button>
+              }
+            </div>
+            <p class="hint">{{ chrome.textDirectionHint }}</p>
+          </section>
+        }
       }
 
       <section class="group">
@@ -60,23 +63,32 @@ interface Choice<T> {
         </div>
       </section>
 
-      <section class="group">
-        <h4 id="rs-progress">{{ details.progressMode }}</h4>
-        <div class="seg" role="radiogroup" aria-labelledby="rs-progress">
-          @for (c of progressModes; track c.value) {
-            <button type="button" role="radio" [attr.aria-checked]="book().progressMode === c.value" [class.on]="book().progressMode === c.value" (click)="pickProgress(c.value)">{{ c.label }}</button>
-          }
-        </div>
-      </section>
+      @if (state()) {
+        <section class="group">
+          <h4 id="rs-progress">{{ details.progressMode }}</h4>
+          <div class="seg" role="radiogroup" aria-labelledby="rs-progress">
+            @for (c of progressModes; track c.value) {
+              <button type="button" role="radio" [attr.aria-checked]="book().progressMode === c.value" [class.on]="book().progressMode === c.value" (click)="pickProgress(c.value)">{{ c.label }}</button>
+            }
+          </div>
+        </section>
+      }
 
       <section class="group">
-        <h4 id="rs-zoom">{{ state().view() === 'page' ? copy.zoom : copy.textSize }}</h4>
+        <h4 id="rs-zoom">{{ state()?.view() === 'page' ? copy.zoom : copy.textSize }}</h4>
         <div class="stepper" role="group" aria-labelledby="rs-zoom">
-          <button type="button" data-step="out" [disabled]="!canOut()" (click)="state().setZoom(out())">A−</button>
+          <button type="button" data-step="out" [disabled]="!canOut()" (click)="step(false)">A−</button>
           <span class="pct">{{ percent() }}%</span>
-          <button type="button" data-step="in" [disabled]="!canIn()" (click)="state().setZoom(next())">A+</button>
+          <button type="button" data-step="in" [disabled]="!canIn()" (click)="step(true)">A+</button>
         </div>
       </section>
+      @if (epub(); as reading) {
+        <section class="group">
+          <h4 id="rs-spacing">{{ lineSpacing }}</h4>
+          <input class="spacing" #spacing type="range" min="1.25" max="2.25" step="0.05" [value]="reading.lineSpacing"
+            aria-labelledby="rs-spacing" (input)="spacingChange.emit(spacing.value)" />
+        </section>
+      }
     </f-sheet>
   `,
   styles: `
@@ -90,13 +102,17 @@ interface Choice<T> {
     .stepper button { min-width: 56px; min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 16px var(--ui); cursor: pointer; }
     .stepper button:disabled { opacity: 0.4; cursor: default; }
     .pct { flex: 1; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .spacing { width: 100%; accent-color: var(--accent); }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
 })
 export class ReadingSettingsSheetComponent {
   readonly open = input(false);
   readonly book = input.required<Book>();
-  readonly state = input.required<ReaderState>();
+  readonly state = input<ReaderState>();
+  readonly epub = input<{ percent: number; canIn: boolean; canOut: boolean; lineSpacing: number }>();
+  readonly textStep = output<boolean>();
+  readonly spacingChange = output<string>();
   readonly closed = output<void>();
   /** Emits the saved book after the page mode changes. */
   readonly bookChange = output<Book>();
@@ -104,6 +120,7 @@ export class ReadingSettingsSheetComponent {
   readonly progressModeChange = output<Book['progressMode']>();
 
   protected readonly copy = COPY.reader;
+  protected readonly lineSpacing = translate('Line spacing', 'تباعد الأسطر');
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;
   protected readonly progressModes: Choice<Book['progressMode']>[] = [
@@ -135,11 +152,23 @@ export class ReadingSettingsSheetComponent {
 
   protected readonly theme = computed(() => this.settings.settings().readerTheme);
   protected readonly textDirection = computed(() => this.book().textDirection ?? 'auto');
-  protected readonly percent = computed(() => Math.round(this.state().zoom() * 100));
-  protected readonly next = computed(() => zoomIn(this.state().zoom(), this.state().view()));
-  protected readonly out = computed(() => zoomOut(this.state().zoom(), this.state().view()));
-  protected readonly canIn = computed(() => this.next() !== this.state().zoom());
-  protected readonly canOut = computed(() => this.out() !== this.state().zoom());
+  protected readonly percent = computed(() => this.epub()?.percent ?? Math.round((this.state()?.zoom() ?? 1) * 100));
+  protected readonly next = computed(() => {
+    const pdf = this.state();
+    return pdf ? zoomIn(pdf.zoom(), pdf.view()) : 1;
+  });
+  protected readonly out = computed(() => {
+    const pdf = this.state();
+    return pdf ? zoomOut(pdf.zoom(), pdf.view()) : 1;
+  });
+  protected readonly canIn = computed(() => this.epub()?.canIn ?? (this.next() !== this.state()?.zoom()));
+  protected readonly canOut = computed(() => this.epub()?.canOut ?? (this.out() !== this.state()?.zoom()));
+
+  protected step(increase: boolean): void {
+    const pdf = this.state();
+    if (pdf) pdf.setZoom(increase ? this.next() : this.out());
+    else this.textStep.emit(increase);
+  }
 
   protected pickProgress(mode: Book['progressMode']): void {
     if (mode !== this.book().progressMode) this.progressModeChange.emit(mode);

@@ -6,87 +6,36 @@
 
   @if (total() && !needsFile()) {
     <iqra-reader-toolbar [epub]="true" view="reflow" [bookmarked]="!!currentBookmark()"
-      [sections]="{ previous: sectionIndex() > 0, next: sectionIndex() + 1 < total(), rtl: book()?.direction === 'rtl', finished: book()?.status === 'finished' }"
       [hold]="!!panel() || !!menuAt() || settingsOpen()" [fullscreen]="fullscreen()"
-      [canZoomIn]="fontSize() < 34" [canZoomOut]="fontSize() > 14"
+      [canZoomIn]="appearance().canIn" [canZoomOut]="appearance().canOut"
       [canUndo]="undo.canUndo()" [canRedo]="undo.canRedo()" (action)="onToolbar($event)" />
   }
 
-  <iqra-drawer [open]="!!panel()" [title]="chrome.contentsNotes" (closed)="panel.set(undefined)">
-  <nav class="drawer-tabs" [attr.aria-label]="chrome.contentsNotes">
-    <button type="button" [attr.aria-pressed]="panel() === 'contents'" (click)="panel.set('contents')">{{ copy.reader.contents }}</button>
-    <button type="button" [attr.aria-pressed]="panel() === 'notes'" (click)="panel.set('notes')">{{ copy.reader.notes }}</button>
-    <button type="button" [attr.aria-pressed]="panel() === 'bookmarks'" (click)="panel.set('bookmarks')">{{ copy.reader.bookmarks }}</button>
-    <button type="button" [attr.aria-pressed]="panel() === 'search'" (click)="panel.set('search')">{{ copy.reader.search }}</button>
-  </nav>
-  @switch (panel()) {
-    @case ('contents') {
-      <div class="panel" role="region" [attr.aria-label]="copy.reader.contents">
-        @for (item of toc(); track $index) {
-          <button class="result" type="button" [style.padding-inline-start.rem]="0.65 + item.depth * 0.6" (click)="follow(item)"><span dir="auto">{{ item.title }}</span></button>
-        }
-      </div>
-    }
-    @case ('search') {
-      <div class="panel" role="region" [attr.aria-label]="copy.reader.search">
-        <form (submit)="$event.preventDefault(); search()">
-          <input #query type="search" dir="auto" [value]="searchTerm()" [attr.aria-label]="copy.reader.searchPlaceholder" (input)="searchTerm.set(query.value)" />
-          <button type="submit" [disabled]="searchTerm().trim().length < 2">{{ copy.reader.search }}</button>
-        </form>
-        @if (searching()) {
-          <p role="status">{{ translate('Searching…', 'جارٍ البحث…') }}</p>
-        } @else if (searched() && !searchHits().length) {
-          <p role="status">{{ copy.reader.noResults }}</p>
-        }
-        @for (hit of searchHits(); track $index) {
-          <button class="result" type="button" (click)="follow(hit)"><span dir="auto">{{ hit.excerpt }}</span></button>
-        }
-      </div>
-    }
-    @case ('notes') {
-      <div class="panel" role="region" [attr.aria-label]="copy.reader.notes">
-        <div class="actions">
-          <button type="button" (click)="sectionNote()">{{ copy.annotations.sideNote }}</button>
-          <button type="button" (click)="sectionNote(true)">{{ chrome.addSummary }}</button>
-          <button type="button" (click)="sectionNote('book')">{{ copy.annotations.bookSummary }}</button>
-        </div>
-        @for (item of notes(); track item.id) {
-            <div class="annotation">
-              <button type="button" class="result" (click)="openAnnotation(item)"><span dir="auto">{{ quote(item) }}<small>{{ item.body }}</small></span></button>
-              <button type="button" (click)="beginNote(item)">{{ copy.annotations.edit }}</button>
-              <button type="button" (click)="removeAnnotation(item)">{{ copy.annotations.delete }}</button>
-            </div>
-        } @empty {
-          <p>{{ copy.annotations.noNotes }}</p>
-        }
-      </div>
-    }
-    @case ('bookmarks') {
-      <div class="panel" role="region" [attr.aria-label]="copy.reader.bookmarks">
-        @for (item of bookmarks(); track item.id) {
-            <div class="annotation">
-              <button type="button" class="result" (click)="openAnnotation(item)">{{ translate('Section', 'القسم') }} {{ item.page }}</button>
-              <button type="button" (click)="removeAnnotation(item)">{{ copy.annotations.delete }}</button>
-            </div>
-        } @empty {
-          <p>{{ copy.annotations.noBookmarks }}</p>
-        }
-      </div>
+  @if (panelBook(); as item) {
+    @if (searchSource(); as source) {
+      <iqra-book-panel-drawer
+        [open]="panel() !== undefined"
+        [tab]="panel() ?? 'contents'"
+        [book]="item"
+        [renderer]="source"
+        [page]="sectionIndex() + 1"
+        [annotations]="rows()"
+        [epubLocation]="currentLocation"
+        (closed)="panel.set(undefined)"
+        (tabChange)="panel.set($event)"
+        (jump)="jump($event)"
+        (summary)="editSummary($event)"
+        (edit)="beginNote($event)"
+        (note)="beginNote($event)"
+        (sideNote)="startSideNote($event)"
+      />
     }
   }
-  </iqra-drawer>
 
-  <f-sheet [open]="settingsOpen()" [title]="copy.reader.settings" (closed)="settingsOpen.set(false)">
-      <div class="preferences">
-        <label>{{ copy.reader.textSize }} <input #size type="range" min="14" max="34" step="1" [value]="fontSize()" (input)="setSize(size.value)" /></label>
-        <label>{{ translate('Line spacing', 'تباعد الأسطر') }} <input #spacing type="range" min="1.25" max="2.25" step="0.05" [value]="leading()" (input)="setSpacing(spacing.value)" /></label>
-        <div class="actions" role="group" [attr.aria-label]="copy.reader.pageColor">
-          <button type="button" [attr.aria-pressed]="theme() === 'paper'" (click)="setTheme('paper')">{{ copy.reader.paper }}</button>
-          <button type="button" [attr.aria-pressed]="theme() === 'sepia'" (click)="setTheme('sepia')">{{ copy.reader.sepia }}</button>
-          <button type="button" [attr.aria-pressed]="theme() === 'night'" (click)="setTheme('night')">{{ copy.reader.night }}</button>
-        </div>
-      </div>
-  </f-sheet>
+  @if (book(); as item) {
+    <iqra-reading-settings-sheet [open]="settingsOpen()" [book]="item" [epub]="appearance()"
+      (textStep)="stepTextSize($event)" (spacingChange)="setSpacing($event)" (closed)="settingsOpen.set(false)" />
+  }
 
   <main [attr.aria-busy]="loading()">
     @if (loading()) {
@@ -105,7 +54,7 @@
   <iqra-shortcut-help [epub]="true" [open]="helpOpen()" (closed)="helpOpen.set(false)" />
   <iqra-note-sheet [annotation]="note()" [isNew]="note()?.id === newNoteId()" [tagSuggestions]="tagSuggestions()" (closed)="note.set(null)" />
   <iqra-text-editor-sheet [annotation]="textNote()" [draft]="textDraft()" [isNew]="textNote()?.id === newNoteId()"
-    [tagSuggestions]="tagSuggestions()" [pageCount]="total()" (closed)="textNote.set(null)" />
+    [tagSuggestions]="tagSuggestions()" [pageCount]="total()" (closed)="closeText($event.empty)" />
   @if (book(); as item) {
     <iqra-translate-sheet [target]="translateTarget()" [bookId]="item.id" (closed)="translateTarget.set(null)" />
   }

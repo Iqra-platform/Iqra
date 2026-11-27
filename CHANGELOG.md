@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.11.1 (2026-11-27)
+
+- Use the PDF reader’s Contents, Notes, Bookmarks, Search, and Reading settings in EPUB. Put Previous page and Next page beside the text, as in PDF Reading mode.
+- Place EPUB selection actions beside the selected text on the web. Keep the app’s right-click menu closed during touch selection.
+- Show the same tappable note icon above annotated EPUB text.
+
 ## 1.11.0 (2026-11-27)
 
 - EPUB uses the same reader toolbar, contents drawer, text selection controls, and note editor as PDF.

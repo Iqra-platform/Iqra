@@ -5,12 +5,10 @@ import { isNativeApp } from '../core/platform';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
 import { CHROME_COPY } from './chrome-copy';
-import { translate } from '../core/app-language';
 
 /** The toolbar buttons; each reports a plain press. */
 export type ToolbarAction =
-  | 'contents' | 'search' | 'bookmark' | 'mark' | 'area' | 'mode' | 'settings' | 'zoomOut' | 'zoomIn' | 'undo' | 'redo' | 'fullscreen'
-  | 'previousSection' | 'nextSection' | 'finishBook';
+  | 'contents' | 'search' | 'bookmark' | 'mark' | 'area' | 'mode' | 'settings' | 'zoomOut' | 'zoomIn' | 'undo' | 'redo' | 'fullscreen';
 
 /** How long the toolbar stays after the last touch, the mouse leaving, or focus and holds ending. */
 export const TOOLBAR_HIDE_MS = 3000;
@@ -111,7 +109,6 @@ interface Item {
 export class ReaderToolbarComponent implements OnDestroy {
   readonly view = input<'page' | 'reflow'>('page');
   readonly epub = input(false);
-  readonly sections = input<{ previous: boolean; next: boolean; rtl: boolean; finished: boolean } | null>(null);
   readonly tool = input<'none' | 'area'>('none');
   readonly bookmarked = input(false);
   /** Only decides whether Mark page read is available; the mode itself is set in the reading settings. */
@@ -168,24 +165,7 @@ export class ReaderToolbarComponent implements OnDestroy {
       { id: 'redo', label: CHROME_COPY.redo, icon: 'redo', shortcut: 'Ctrl+Shift+Z', off: !this.canRedo(), group: 4 },
       { id: 'fullscreen', label: this.fullscreen() ? CHROME_COPY.exitFullScreen : CHROME_COPY.fullScreen, icon: 'fullscreen', shortcut: 'F', pressed: this.fullscreen(), group: 4 },
     ];
-    if (!this.epub()) return items;
-    const available = items.filter((item) => !['mark', 'area', 'mode'].includes(item.id)).map((item) => {
-      switch (item.id) {
-        case 'bookmark': return { ...item, label: bookmarked ? a.removeBookmark : translate('Bookmark this section', 'إضافة إشارة مرجعية لهذا القسم') };
-        case 'zoomIn': return { ...item, label: translate('Increase text size', 'تكبير النص') };
-        case 'zoomOut': return { ...item, label: translate('Decrease text size', 'تصغير النص') };
-        default: return item;
-      }
-    });
-    const sections = this.sections();
-    if (!sections) return available;
-    return [
-      { id: 'previousSection', label: translate('Previous section', 'القسم السابق'), icon: sections.rtl ? 'chevR' : 'chevL', off: !sections.previous, group: -1 },
-      ...available,
-      sections.next
-        ? { id: 'nextSection', label: translate('Next section', 'القسم التالي'), icon: sections.rtl ? 'chevL' : 'chevR', group: 5 }
-        : { id: 'finishBook', label: translate('Finish book', 'إنهاء الكتاب'), icon: 'checkCircle', off: sections.finished, group: 5 },
-    ];
+    return this.epub() ? items.filter((item) => item.id !== 'mark' && item.id !== 'area' && item.id !== 'mode') : items;
   });
 
   constructor() {

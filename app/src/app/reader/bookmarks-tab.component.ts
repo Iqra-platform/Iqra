@@ -9,6 +9,7 @@ import { icon } from '../ui/icons';
 import { ToastService } from '../ui/toast.service';
 import type { Place } from './jump-history';
 import { chapterAt } from './outline';
+import { translate } from '../core/app-language';
 
 /** The Bookmarks tab of the book panel. */
 @Component({
@@ -21,8 +22,8 @@ import { chapterAt } from './outline';
     <ul class="list">
       @for (b of bookmarks(); track b.a.id) {
         <li class="item">
-          <button type="button" class="row bm" (click)="go(b.page)">
-            <span class="num">{{ ann.pageShort(b.page) }}</span>
+          <button type="button" class="row bm" (click)="go(b.a, b.page)">
+            <span class="num">{{ locationLabel(b.page) }}</span>
             <span class="title" dir="auto">{{ b.chapter }}</span>
           </button>
           <button type="button" class="tool" [attr.aria-label]="ann.removeBookmark" (click)="removeBookmark(b.a)" [innerHTML]="icons.trash"></button>
@@ -64,8 +65,12 @@ export class BookmarksTabComponent {
       .sort((x, y) => x.page - y.page || x.a.createdAt - y.a.createdAt),
   );
 
-  protected go(page: number): void {
-    this.jump.emit({ page, offset: 0 });
+  protected locationLabel(page: number): string {
+    return this.book().format === 'epub' ? translate(`Section ${page}`, `القسم ${page}`) : this.ann.pageShort(page);
+  }
+
+  protected go(a: Annotation, page: number): void {
+    this.jump.emit(a.epub ? { page, offset: a.epub.offset, annotationId: a.id } : { page, offset: 0 });
     this.done.emit();
   }
 

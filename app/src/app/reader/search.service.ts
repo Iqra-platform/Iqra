@@ -7,6 +7,12 @@ export interface SearchHit {
   before: string;
   match: string;
   after: string;
+  location?: { offset: number; length: number };
+}
+
+export interface SearchSource extends Pick<PageRenderer, 'numPages' | 'orderChoice'> {
+  pageText(page: number, signal?: AbortSignal): Promise<string>;
+  includeOffsets?: boolean;
 }
 
 const DEFAULT_MAX = 300;
@@ -19,7 +25,7 @@ export class SearchService {
    * A query under two characters resolves at once with no hits.
    */
   async search(
-    r: PageRenderer,
+    r: SearchSource,
     query: string,
     o: {
       max?: number;
@@ -36,13 +42,15 @@ export class SearchService {
       if (o.signal.aborted) break;
       let text = '';
       try {
-        text = await r.pageText(page);
+        text = await r.pageText(page, o.signal);
       } catch {
         // A page whose text cannot be read is skipped.
       }
       if (o.signal.aborted) break;
       for (const m of findMatches(text, query, max - found, r.orderChoice?.())) {
-        o.onHit({ page, ...snippet(text, m) });
+        const hit: SearchHit = { page, ...snippet(text, m) };
+        if (r.includeOffsets) hit.location = { offset: m.index, length: m.length };
+        o.onHit(hit);
         found++;
       }
       o.onProgress(page, total);

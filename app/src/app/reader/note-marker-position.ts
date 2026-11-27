@@ -9,6 +9,20 @@ export interface NoteMarkerPosition {
 export const NOTE_MARKER_SIZE = 10;
 export const NOTE_MARKER_LINE_GAP = 1;
 
+export const NOTE_MARKER_STYLES = `
+  .note-marker {
+    position: absolute; z-index: 2; pointer-events: auto; display: grid; place-items: center;
+    width: 28px; height: 24px; padding: 0; border: 0; background: none; color: var(--accent-fg); cursor: pointer;
+    left: var(--note-x); top: var(--note-y); transform: translate(-50%, -50%);
+  }
+  .note-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+`;
+
+export const NOTE_MARKER_GLYPH_STYLE = `
+  width: ${NOTE_MARKER_SIZE}px; height: ${NOTE_MARKER_SIZE}px; box-sizing: border-box;
+  padding: 1px; border-radius: 2px; background: var(--accent);
+`;
+
 /** Place the marker over the first selected fragment, in pixels relative to the page. */
 export function noteMarkerPosition(anchor: Rect, text: Rect[]): NoteMarkerPosition {
   const x = anchor.x + anchor.w / 2;

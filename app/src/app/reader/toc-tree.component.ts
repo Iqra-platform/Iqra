@@ -132,7 +132,9 @@ export function runsOf(pages: readonly number[]): [number, number][] {
                 class="row"
                 [class.current]="e.node.key === currentKey()"
                 [attr.data-key]="e.node.key"
-                (click)="jump.emit({ page: e.node.page, offset: 0 })"
+                (click)="jump.emit(book().format === 'epub'
+                  ? { page: e.node.page, offset: 0, outlineKey: e.node.key }
+                  : { page: e.node.page, offset: 0 })"
               >
                 <span class="title" dir="auto">{{ e.node.title }}</span>
                 <span class="num">{{ e.node.page }}</span>
