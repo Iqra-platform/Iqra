@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK } from '../../core/clock';
 import { DB, IqraDb } from '../../core/db';
@@ -10,6 +9,7 @@ import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
 import { FakeDrive } from '../../sync/fake-drive';
 import { SyncEngine } from '../../sync/sync-engine';
 import { buildBackup, parseBackup } from '../backup';
+import { zipFiles } from '../zip';
 import { parseKindleClippings, parseKindleNotebook, readReaderExport } from './formats';
 import { groupItems, identifyEntries, ReadingImportService } from './reading-import.service';
 
@@ -51,10 +51,12 @@ describe('reading export formats', () => {
   });
 
   it('extracts the Play Books HTML and ignores unrelated files and audiobook activity', async () => {
-    const archive = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
-    await archive.add('Takeout/Google Play Books/Example/Example.html', new TextReader(playBooks));
-    await archive.add('Takeout/Drive/Example/Example.html', new TextReader(playBooks));
-    const file = new File([await archive.close()], 'takeout.zip', { type: 'application/zip' });
+    const data = new TextEncoder().encode(playBooks);
+    const archive = zipFiles([
+      { name: 'Takeout/Google Play Books/Example/Example.html', data },
+      { name: 'Takeout/Drive/Example/Example.html', data },
+    ]);
+    const file = new File([new Uint8Array(archive)], 'takeout.zip', { type: 'application/zip' });
     const result = await readReaderExport(file, 'play-books');
     expect(result.skipped).toBe(1);
     expect(result.entries).toMatchObject([

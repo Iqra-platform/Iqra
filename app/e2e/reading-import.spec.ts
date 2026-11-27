@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { zipFiles } from '../src/app/data/zip';
 import { EPUB_MIME, epubFixture } from './fixtures/epub.fixture';
 
 const exportPicker = (page: Page) => page.getByTestId('reading-import-files');
@@ -71,12 +72,13 @@ test('opens the Play Books importer from Profile and respects each book’s keep
   await page.getByRole('link', { name: 'Import from another reader' }).click();
   await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('play-books');
   const takeoutBook = (title: string, quote: string) => ({
-    name: title + '.html', mimeType: 'text/html', buffer: Buffer.from(
+    name: 'Takeout/Google Play Books/' + title + '/' + title + '.html', data: new TextEncoder().encode(
       '<div class="header"><h1>' + title + '</h1></div><div class="annotations"><h2>My notes</h2>'
       + '<div class="annotation"><div class="book-text">' + quote + '</div></div></div>',
     ),
   });
-  await exportPicker(page).setInputFiles([takeoutBook('كتاب نموذجي', 'عبارة عربية'), takeoutBook('Skipped book', 'Excluded phrase')]);
+  const archive = zipFiles([takeoutBook('كتاب نموذجي', 'عبارة عربية'), takeoutBook('Skipped book', 'Excluded phrase')]);
+  await exportPicker(page).setInputFiles({ name: 'Takeout.zip', mimeType: 'application/zip', buffer: Buffer.from(archive) });
   const keptBook = page.locator('article').filter({ has: page.getByRole('heading', { name: 'كتاب نموذجي' }) });
   await keptBook.getByLabel('Items Iqra could not link').selectOption('keep');
   await page.getByRole('button', { name: 'Save import' }).click();
