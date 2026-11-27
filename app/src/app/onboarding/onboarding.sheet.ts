@@ -1,130 +1,136 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector,
+  afterNextRender, computed, effect, inject, input, output, signal, viewChild,
+} from '@angular/core';
 import { SettingsService } from '../core/settings.service';
-import type { Goal } from '../core/models';
-import { GOAL_PERIODS, type GoalPeriod } from '../stats/goal-period';
-import { GoalService } from '../stats/goal.service';
-import { SheetComponent } from '../ui/sheet.component';
 import { ONBOARDING_COPY } from './onboarding-copy';
 
-/**
- * The first-run intro: a few short steps (what Iqra does, where books live, adding the first book, an optional goal).
- * Skippable at any point. Finishing or skipping records the flag in settings so it is shown once; Profile can open it again.
- */
+const EDGE = 12;
+const GAP = 10;
+
+/** A short, nonmodal tour anchored to controls the reader can use immediately. */
 @Component({
   selector: 'iqra-onboarding-sheet',
-  imports: [SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <f-sheet [open]="open()" [title]="step().title" (closed)="finish()">
-      <div class="step" data-testid="onboarding-step" [attr.data-step]="index()">
-        <p class="body">{{ step().body }}</p>
-        @switch (step().id) {
-          @case ('book') {
-            <button type="button" class="btn-primary" data-testid="onboarding-add" (click)="addBook()">{{ c.addAction }}</button>
+    @if (open()) {
+      @if (anchor(); as rect) {
+        <div class="spotlight" aria-hidden="true" [style.left.px]="rect.left" [style.top.px]="rect.top"
+          [style.width.px]="rect.width" [style.height.px]="rect.height"></div>
+      }
+      <section #card class="card" role="dialog" aria-labelledby="onboarding-title"
+        [style.left.px]="position()?.x" [style.top.px]="position()?.y">
+        <div data-testid="onboarding-step" [attr.data-step]="index()" aria-live="polite">
+          <h3 id="onboarding-title">{{ step().title }}</h3>
+          <p>{{ step().body }}</p>
+        </div>
+        <div class="actions">
+          <button type="button" data-testid="onboarding-skip" (click)="finish()">{{ c.skip }}</button>
+          <span class="spacer"></span>
+          @if (index() > 0) {
+            <button type="button" data-testid="onboarding-back" (click)="index.set(index() - 1)">{{ c.back }}</button>
           }
-          @case ('goal') {
-            <div class="seg" role="group" [attr.aria-label]="c.goalMeasure">
-              <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ c.pages }}</button>
-              <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ c.time }}</button>
-            </div>
-            <div class="seg" role="group" [attr.aria-label]="c.goalPeriod">
-              @for (p of periods; track p) {
-                <button type="button" [attr.data-period]="p" [attr.aria-pressed]="period() === p" (click)="period.set(p)">{{ periodLabel(p) }}</button>
-              }
-            </div>
-            <label class="lbl" for="onb-target">{{ measure() === 'time' ? c.minutes : c.pagesCount }}</label>
-            <input id="onb-target" class="field" type="text" inputmode="numeric" autocomplete="off" [value]="target()" (input)="onTarget($event)" />
-            <button type="button" class="btn-primary" [disabled]="targetValue() === null" (click)="saveGoal()">{{ goalSaved() ? c.goalSaved : c.saveGoal }}</button>
-          }
-        }
-      </div>
-
-      <div sheet-foot class="foot-row">
-        <button type="button" class="btn-ghost" data-testid="onboarding-skip" (click)="finish()">{{ c.skip }}</button>
-        <span class="dots" role="img" [attr.aria-label]="c.progress(index() + 1, steps.length)">
-          @for (s of steps; track s.id; let i = $index) {
-            <span class="dot" [class.on]="i === index()"></span>
-          }
-        </span>
-        <span class="spacer"></span>
-        @if (index() > 0) {
-          <button type="button" class="btn-ghost" data-testid="onboarding-back" (click)="back()">{{ c.back }}</button>
-        }
-        <button type="button" class="btn-primary" data-testid="onboarding-next" (click)="next()">{{ last() ? c.done : c.next }}</button>
-      </div>
-    </f-sheet>
+          <button #nextButton class="next" type="button" data-testid="onboarding-next" (click)="next()">
+            {{ last() ? c.done : c.next }}
+          </button>
+        </div>
+      </section>
+    }
   `,
   styles: `
-    .body { margin: 4px 0 14px; font-size: 15px; line-height: 1.55; color: var(--fg); }
-    .step { display: grid; gap: 10px; justify-items: start; min-height: 150px; }
-    .step > * { max-width: 100%; }
-    .lbl { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .seg { display: flex; align-self: stretch; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
-    .seg button { flex: 1; min-height: 40px; border: 0; background: none; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--muted); }
-    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-    .field { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; font: 16px var(--ui); background: var(--surface-2); color: var(--fg); }
-    button:focus-visible, .field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .btn-primary, .btn-ghost { min-height: 40px; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 600; }
-    .btn-primary { background: var(--accent); color: var(--accent-fg); }
-    .btn-primary:disabled { opacity: .55; }
-    .btn-ghost { background: none; color: var(--muted); }
-    .foot-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+    .spotlight { position: fixed; z-index: 28; border-radius: 10px; box-shadow: 0 0 0 3px var(--accent); pointer-events: none; }
+    .card {
+      position: fixed; z-index: 29; width: min(270px, calc(100vw - 24px)); box-sizing: border-box;
+      left: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+      height: max-content; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card);
+      background: var(--surface); color: var(--fg); box-shadow: var(--shadow);
+    }
+    h3, p { margin: 0; }
+    h3 { font-size: 16px; }
+    p { margin-top: 4px; line-height: 1.4; font-size: 14px; color: var(--muted); }
+    .actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
     .spacer { flex: 1; }
-    .dots { display: inline-flex; gap: 6px; margin-inline-start: 6px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
-    .dot.on { background: var(--accent); }
+    button { min-height: 40px; padding: 0 9px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 600 13px var(--ui); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .next { background: var(--accent); color: var(--accent-fg); }
   `,
 })
 export class OnboardingSheet {
   readonly open = input(false);
-  /** The intro was left, by Skip, Done, Esc or the close button. */
   readonly closed = output<void>();
-  /** The first-book step asked to add a book. */
-  readonly addBookRequested = output<void>();
 
   protected readonly c = ONBOARDING_COPY;
-  protected readonly steps = ONBOARDING_COPY.steps;
-  protected readonly periods = GOAL_PERIODS;
   protected readonly index = signal(0);
-  protected readonly step = computed(() => this.steps[this.index()]);
-  protected readonly last = computed(() => this.index() === this.steps.length - 1);
-
-  protected readonly measure = signal<Goal['measure']>('pages');
-  protected readonly period = signal<GoalPeriod>('day');
-  protected readonly target = signal('');
-  protected readonly goalSaved = signal(false);
-  protected readonly targetValue = computed(() => {
-    const t = this.target().trim();
-    return /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : null;
-  });
-
+  protected readonly step = computed(() => this.c.steps[this.index()]);
+  protected readonly last = computed(() => this.index() === this.c.steps.length - 1);
+  protected readonly anchor = signal<DOMRect | null>(null);
+  protected readonly position = signal<{ x: number; y: number } | null>(null);
+  private readonly card = viewChild<ElementRef<HTMLElement>>('card');
+  private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
+  private readonly injector = inject(Injector);
   private readonly settings = inject(SettingsService);
-  private readonly goals = inject(GoalService);
+  private leaving = false;
 
   constructor() {
-    // Each opening starts from the first step.
     effect(() => {
-      if (this.open()) {
-        untracked(() => {
-          this.index.set(0);
-          this.goalSaved.set(false);
-          this.target.set('');
-        });
-      }
+      if (!this.open()) return;
+      this.index.set(0);
+      this.leaving = false;
+      afterNextRender(() => this.nextButton()?.nativeElement.focus(), { injector: this.injector });
+    });
+    effect((cleanup) => {
+      if (!this.open()) return;
+      const id = this.step().id;
+      let observer: ResizeObserver | undefined;
+      const render = afterNextRender(() => {
+        const target = document.querySelector<HTMLElement>(`[data-tour-target="${id}"]`);
+        if (id === 'add-pdf') target?.scrollIntoView?.({ block: 'nearest' });
+        this.reposition();
+        const onLayout = this.updateLayout;
+        document.addEventListener('scroll', onLayout, { capture: true, passive: true });
+        window.addEventListener('resize', onLayout, { passive: true });
+        if (target && typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(onLayout);
+          observer.observe(target.closest('.page') ?? target);
+        }
+      }, { injector: this.injector });
+      cleanup(() => {
+        render.destroy();
+        observer?.disconnect();
+        document.removeEventListener('scroll', this.updateLayout, true);
+        window.removeEventListener('resize', this.updateLayout);
+      });
     });
   }
 
-  protected periodLabel(p: GoalPeriod): string {
-    return p === 'day' ? this.c.daily : p === 'week' ? this.c.weekly : this.c.monthly;
+  private readonly updateLayout = () => this.reposition();
+
+  private reposition(): void {
+    const card = this.card()?.nativeElement;
+    const rect = document.querySelector<HTMLElement>(`[data-tour-target="${this.step().id}"]`)?.getBoundingClientRect();
+    if (!rect?.width || !rect.height || !card || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+      this.anchor.set(null);
+      this.position.set(null);
+      return;
+    }
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    const x = Math.max(EDGE, Math.min(rect.left + (rect.width - width) / 2, window.innerWidth - width - EDGE));
+    const above = rect.top - height - GAP;
+    const below = rect.bottom + GAP;
+    const y = above >= EDGE ? above : Math.max(EDGE, Math.min(below, window.innerHeight - height - EDGE));
+    this.anchor.set(rect);
+    this.position.set({ x, y });
   }
 
-  protected onTarget(ev: Event): void {
-    this.target.set((ev.target as HTMLInputElement).value);
-    this.goalSaved.set(false);
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.open()) void this.finish();
   }
 
-  protected back(): void {
-    this.index.update((i) => Math.max(0, i - 1));
+  @HostListener('document:click', ['$event'])
+  protected onTargetClick(event: MouseEvent): void {
+    if (this.open() && (event.target as Element | null)?.closest?.(`[data-tour-target="${this.step().id}"]`)) void this.finish();
   }
 
   protected next(): void {
@@ -132,27 +138,13 @@ export class OnboardingSheet {
     else this.index.update((i) => i + 1);
   }
 
-  protected async saveGoal(): Promise<void> {
-    const target = this.targetValue();
-    if (target === null || this.goalSaved()) return;
-    try {
-      await this.goals.create({ categoryId: null, measure: this.measure(), target, period: this.period() });
-      this.goalSaved.set(true);
-    } catch (err) {
-      console.warn('Could not save the goal', err);
-    }
-  }
-
-  protected addBook(): void {
-    void this.finish().then(() => this.addBookRequested.emit());
-  }
-
-  /** Records that the intro was seen, then closes. A failed write only means it may show again. */
   protected async finish(): Promise<void> {
+    if (this.leaving) return;
+    this.leaving = true;
     try {
       if (!this.settings.settings().introSeen) await this.settings.update({ introSeen: true });
-    } catch (err) {
-      console.warn('Could not save that the intro was seen', err);
+    } catch (error) {
+      console.warn('Could not save that the intro was seen', error);
     }
     this.closed.emit();
   }

@@ -167,6 +167,29 @@ test('the Library home and Profile never scroll sideways, at 320, 390 and 1280 p
   }
 });
 
+test('adds and assigns a category inside Book Details on a phone viewport', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true });
+  try {
+    const page = await openDevice(context);
+    await page.locator('input[type="file"]').setInputFiles(SAMPLE);
+    await page.getByRole('tab', { name: /To read/ }).tap();
+    const card = bookCard(page, 'Sample Book');
+    const detailsButton = card.getByRole('button', { name: 'Book details: Sample Book' });
+    await detailsButton.tap();
+    const details = page.getByRole('dialog', { name: 'Book details' });
+    await details.getByRole('button', { name: '+ New category', exact: true }).tap();
+    await details.getByRole('textbox', { name: 'New category' }).fill('Science');
+    await details.getByRole('button', { name: 'Add category', exact: true }).tap();
+    await expect(details.getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
+    await details.getByRole('button', { name: 'Save', exact: true }).tap();
+    await expect(details).toBeHidden();
+    await detailsButton.tap();
+    await expect(details.getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await context.close();
+  }
+});
+
 test('first-run intro: skippable, shown once, reachable again from Profile', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
   try {
@@ -174,8 +197,14 @@ test('first-run intro: skippable, shown once, reachable again from Profile', asy
     await page.goto('/library?intro=1');
     const next = page.getByTestId('onboarding-next');
     await expect(next).toBeVisible();
+    const spotlight = page.locator('iqra-onboarding-sheet .spotlight');
+    const add = page.locator('[data-tour-target="add-pdf"]');
+    await expect(spotlight).toBeVisible();
+    expect((await spotlight.boundingBox())!.y).toBeCloseTo((await add.boundingBox())!.y, 0);
     await next.click();
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', '1');
+    const notes = page.getByRole('link', { name: 'Notes', exact: true });
+    await expect.poll(async () => (await spotlight.boundingBox())!.x).toBeCloseTo((await notes.boundingBox())!.x, 0);
     await page.getByTestId('onboarding-back').click();
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', '0');
     await page.getByTestId('onboarding-skip').click();
@@ -189,8 +218,13 @@ test('first-run intro: skippable, shown once, reachable again from Profile', asy
 
     await page.getByRole('link', { name: 'Profile' }).click();
     await page.getByTestId('show-intro').click();
+    await expect(page).toHaveURL(/\/library$/);
     await expect(next).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await next.click();
+    await notes.click();
+    await expect(page).toHaveURL(/\/notes$/);
+    await expect(next).toHaveCount(0);
   } finally {
     await context.close();
   }

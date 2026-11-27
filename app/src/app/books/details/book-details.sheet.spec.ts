@@ -109,6 +109,20 @@ describe('BookDetailsSheetComponent', () => {
     expect(stored?.title).toBe('كليلة ودمنة');
   });
 
+  it('adds a category using the form and saves it on the book', async () => {
+    click(buttonByText('+ ' + COPY.details.newCategory));
+    const field = el.querySelector<HTMLInputElement>('.category-entry input')!;
+    field.value = '  Science  ';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    click(buttonByText(COPY.categoryBar.add));
+    await waitFor(() => buttonByText('Science').getAttribute('aria-pressed') === 'true');
+    await save();
+    const category = (await db.categories.toArray())[0];
+    expect(category.name).toBe('Science');
+    expect((await db.books.get('book-1'))?.categoryIds).toEqual([category.id]);
+  });
+
   it('confirms before resetting a finished book and keeps its annotations and reading history', async () => {
     const bookId = 'book-1';
     const meta = { bookId, deviceId: 'remote', updatedAt: 1000 };

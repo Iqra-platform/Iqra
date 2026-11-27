@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.7.8
+
+- Keep PDF note icons close to the selected line when there is more room above it.
+- Shorten the intro tour and point to the real Add PDF, Notes, Review, and Stats controls.
+- Add a visible action to create and assign categories in Book Details.
+
 ## 1.7.7
 
 - Give PDF note icons a consistent size while keeping them centered above the selected text.

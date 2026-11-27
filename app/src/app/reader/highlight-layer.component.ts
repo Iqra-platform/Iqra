@@ -3,7 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import type { Annotation, Rect } from '../core/models';
 import { hasDetail } from '../annotations/anchor';
 import { icon } from '../ui/icons';
-import { NOTE_MARKER_SIZE, type NoteMarkerPosition } from './note-marker-position';
+import { NOTE_MARKER_LINE_GAP, NOTE_MARKER_SIZE, type NoteMarkerPosition } from './note-marker-position';
 
 interface Mark {
   key: string;
@@ -38,7 +38,7 @@ interface Mark {
             [attr.data-note-preview]="note.body || null"
             [style.--note-x]="note.text ? (position?.x ?? anchor.x + anchor.w / 2) * 100 + '%'
               : 'clamp(7px, ' + (m.rect.x + m.rect.w) * 100 + '%, 100% - 7px)'"
-            [style.--note-y]="position ? position.y * 100 + '%' : 'max(6px, ' + anchor.y * 100 + '% - 12px)'"
+            [style.--note-y]="position ? position.y * 100 + '%' : fallbackMarkerY(anchor)"
             (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(note)"></button>
         }
       }
@@ -72,6 +72,11 @@ export class HighlightLayerComponent {
   readonly markerPositions = input<ReadonlyMap<string, NoteMarkerPosition>>(new Map());
   readonly noteTap = output<Annotation>();
   protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', NOTE_MARKER_SIZE));
+
+  protected fallbackMarkerY(anchor: Rect): string {
+    const radius = NOTE_MARKER_SIZE / 2;
+    return `max(${radius}px, ${anchor.y * 100}% - ${radius + NOTE_MARKER_LINE_GAP}px)`;
+  }
 
   protected readonly marks = computed<Mark[]>(() => {
     const out: Mark[] = [];

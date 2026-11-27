@@ -781,7 +781,7 @@ test.describe('annotations', () => {
     const underline = (await page.locator('iqra-highlight-layer .underline').first().boundingBox())!;
     expect(glyph.width).toBeCloseTo(10, 0);
     expect(glyph.height).toBeCloseTo(10, 0);
-    expect(glyph.y + glyph.height).toBeLessThan(underline.y);
+    expect(underline.y - (glyph.y + glyph.height)).toBeCloseTo(1, 0);
     expect(glyph.x + glyph.width / 2).toBeCloseTo(underline.x + underline.width / 2, 0);
     await marker.hover();
     await expect(page.getByRole('tooltip')).toHaveText('keep my place');

@@ -97,14 +97,13 @@ function draftOf(b: Book): Draft {
                 </button>
               }
               @if (addingCategory()) {
-                <input
-                  #newCategory
-                  class="chip-input"
-                  dir="auto"
-                  [attr.aria-label]="copy.newCategory"
-                  (keydown.enter)="commitCategory(newCategory)"
-                  (keydown.escape)="addingCategory.set(false)"
-                />
+                <form class="category-entry" (submit)="submitCategory($event)" (keydown.escape)="cancelCategory($event)">
+                  <input #newCategory class="chip-input" dir="auto" enterkeyhint="done"
+                    [attr.aria-label]="copy.newCategory" [value]="categoryName()"
+                    (input)="categoryName.set(newCategory.value)" [readOnly]="categorySaving()" />
+                  <button type="submit" class="chip add" [disabled]="!categoryName().trim() || categorySaving()">{{ categoryCopy.add }}</button>
+                  <button type="button" class="chip" [disabled]="categorySaving()" (click)="cancelCategory()">{{ common.cancel }}</button>
+                </form>
               } @else {
                 <button type="button" class="chip add" (click)="startAddCategory()">+ {{ copy.newCategory }}</button>
               }
@@ -210,7 +209,7 @@ function draftOf(b: Book): Draft {
           <button type="button" class="btn-ghost danger" [disabled]="!b" (click)="removeBook()">{{ copy.remove }}</button>
           <span class="spacer"></span>
           <button type="button" class="btn-ghost" (click)="cancel()">{{ common.cancel }}</button>
-          <button #saveButton type="button" class="btn-primary" [disabled]="!canSave() || saving()" (click)="save()">{{ copy.save }}</button>
+          <button #saveButton type="button" class="btn-primary" [disabled]="!canSave() || saving() || categorySaving()" (click)="save()">{{ copy.save }}</button>
         }
       </div>
     </f-sheet>
@@ -275,6 +274,8 @@ function draftOf(b: Book): Draft {
       border-color: var(--fg);
     }
     .chip.add { color: var(--accent); border-style: dashed; }
+    .category-entry { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+    .category-entry button:disabled { opacity: .55; }
     .chip-input {
       min-height: 40px;
       width: 9em;
@@ -380,6 +381,9 @@ export class BookDetailsSheetComponent {
   protected readonly draft = signal<Draft | null>(null);
   protected readonly tab = signal<'details' | 'stats'>('details');
   protected readonly addingCategory = signal(false);
+  protected readonly categoryName = signal('');
+  protected readonly categorySaving = signal(false);
+  protected readonly categoryCopy = COPY.categoryBar;
   private readonly newCategoryInput = viewChild<ElementRef<HTMLInputElement>>('newCategory');
 
   protected readonly upNextOn = computed(() => {
@@ -434,6 +438,7 @@ export class BookDetailsSheetComponent {
         this.loadedId = b.id;
         this.tab.set(this.details.openTab());
         this.addingCategory.set(false);
+        this.categoryName.set('');
         this.draft.set(draftOf(b));
       });
     });
@@ -462,18 +467,40 @@ export class BookDetailsSheetComponent {
     afterNextRender(() => this.newCategoryInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** Creates the category (or finds the existing one), then selects it in the draft. */
-  protected async commitCategory(input: HTMLInputElement): Promise<void> {
-    const name = input.value.trim();
-    if (name === '') {
-      this.addingCategory.set(false);
-      return;
-    }
-    const category = await this.catalog.addCategory(name);
+  protected submitCategory(event: Event): void {
+    event.preventDefault();
+    void this.commitCategory();
+  }
+
+  protected cancelCategory(event?: Event): void {
+    event?.stopPropagation();
+    if (this.categorySaving()) return;
     this.addingCategory.set(false);
-    this.draft.update((d) =>
-      d && !d.categoryIds.includes(category.id) ? { ...d, categoryIds: [...d.categoryIds, category.id] } : d,
-    );
+    this.categoryName.set('');
+  }
+
+  /** Creates the category (or finds the existing one), then selects it for this book. */
+  private async commitCategory(): Promise<boolean> {
+    const bookId = this.book()?.id;
+    const name = this.categoryName().trim();
+    if (!bookId || !name || this.categorySaving()) return false;
+    this.categorySaving.set(true);
+    try {
+      const category = await this.catalog.addCategory(name);
+      if (this.book()?.id !== bookId) return false;
+      this.draft.update((d) =>
+        d && !d.categoryIds.includes(category.id) ? { ...d, categoryIds: [...d.categoryIds, category.id] } : d,
+      );
+      this.addingCategory.set(false);
+      this.categoryName.set('');
+      return true;
+    } catch (error) {
+      console.warn('Could not create the category', error);
+      this.toast.show(this.categoryCopy.saveFailed);
+      return false;
+    } finally {
+      this.categorySaving.set(false);
+    }
   }
 
   /** Tapping the chosen rating again clears it. */
@@ -510,8 +537,10 @@ export class BookDetailsSheetComponent {
 
   protected async save(resetConfirmed = false): Promise<void> {
     const b = this.book();
+    if (!b || this.saving() || this.categorySaving() || !this.canSave()) return;
+    if (this.addingCategory() && this.categoryName().trim() && !(await this.commitCategory())) return;
     const d = this.draft();
-    if (!b || !d || this.saving() || !this.canSave()) return;
+    if (!d || this.book()?.id !== b.id) return;
     this.saving.set(true);
     try {
       const upNext = this.upNextOn();

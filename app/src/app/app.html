@@ -22,6 +22,7 @@
   <nav class="tabbar" aria-label="Main">
     @for (tab of tabs; track tab.path) {
       <a class="tab" [routerLink]="tab.path"
+        [attr.data-tour-target]="tab.path.slice(1)"
         [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
         (pointerdown)="preloadTab(tab.path)"
         (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page">

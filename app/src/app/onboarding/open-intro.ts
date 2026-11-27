@@ -4,7 +4,7 @@ import { DestroyRef, ViewContainerRef } from '@angular/core';
  * Loads the intro's code on first need and shows it next to `host`. It removes itself when closed.
  * (Done by hand instead of `@defer`, which would add Angular's defer runtime to the initial bundle.)
  */
-export async function openIntro(host: ViewContainerRef, owner: DestroyRef, onAddBook: () => void): Promise<void> {
+export async function openIntro(host: ViewContainerRef, owner: DestroyRef): Promise<void> {
   let gone = false;
   owner.onDestroy(() => (gone = true));
   let OnboardingSheet: typeof import('./onboarding.sheet').OnboardingSheet;
@@ -20,8 +20,6 @@ export async function openIntro(host: ViewContainerRef, owner: DestroyRef, onAdd
   ref.setInput('open', true);
   const closed = ref.instance.closed.subscribe(() => {
     closed.unsubscribe();
-    adds.unsubscribe();
     ref.destroy();
   });
-  const adds = ref.instance.addBookRequested.subscribe(onAddBook);
 }

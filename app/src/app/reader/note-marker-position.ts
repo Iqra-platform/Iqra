@@ -7,6 +7,7 @@ export interface NoteMarkerPosition {
 
 /** Visible note icon including its background padding, in CSS pixels. */
 export const NOTE_MARKER_SIZE = 10;
+export const NOTE_MARKER_LINE_GAP = 1;
 
 /** Place the marker over the first selected fragment, in pixels relative to the page. */
 export function noteMarkerPosition(anchor: Rect, text: Rect[]): NoteMarkerPosition {
@@ -25,5 +26,6 @@ export function noteMarkerPosition(anchor: Rect, text: Rect[]): NoteMarkerPositi
   }
   const gap = Math.max(0, lineTop - previousBottom);
   // Keep the glyph visible at the top of the page, even when the text boxes touch.
-  return { x, y: Math.max(NOTE_MARKER_SIZE / 2, lineTop - Math.min(gap / 2, 12)) };
+  const offset = Math.min(gap / 2, NOTE_MARKER_SIZE / 2 + NOTE_MARKER_LINE_GAP);
+  return { x, y: Math.max(NOTE_MARKER_SIZE / 2, lineTop - offset) };
 }

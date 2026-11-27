@@ -9,7 +9,10 @@ import { ONBOARDING_COPY } from './onboarding-copy';
 
 @Component({
   imports: [OnboardingSheet],
-  template: `<iqra-onboarding-sheet [open]="open()" (closed)="closes = closes + 1; open.set(false)" (addBookRequested)="adds = adds + 1" />`,
+  template: `
+    <button type="button" data-tour-target="add-pdf" (click)="adds = adds + 1">Add PDF</button>
+    <iqra-onboarding-sheet [open]="open()" (closed)="closes = closes + 1; open.set(false)" />
+  `,
 })
 class Host {
   open = signal(true);
@@ -18,11 +21,9 @@ class Host {
 }
 
 describe('onboarding copy', () => {
-  it('uses everyday words and points to the book menu and Stats', () => {
-    const all = ONBOARDING_COPY.steps.map((s) => `${s.title} ${s.body}`).join(' ');
-    for (const word of ['server', 'JSON', 'appData', 'either direction']) expect(all).not.toContain(word);
-    expect(all).toContain('Right-click');
-    expect(all).toContain('Stats');
+  it('gives each control a short cue', () => {
+    expect(ONBOARDING_COPY.steps.map((step) => step.id)).toEqual(['add-pdf', 'notes', 'review', 'stats']);
+    for (const step of ONBOARDING_COPY.steps) expect(step.body.length).toBeLessThan(50);
   });
 });
 
@@ -49,16 +50,14 @@ describe('OnboardingSheet', () => {
     await db.delete();
   });
 
-  it('walks through the steps with Next and Back, and shows progress dots', () => {
+  it('walks through the steps with Next and Back', () => {
     expect(title()).toBe(c.steps[0].title);
-    expect(el.querySelectorAll('.dot')).toHaveLength(c.steps.length);
-    expect(el.querySelector('.dots')!.getAttribute('aria-label')).toBe(c.progress(1, c.steps.length));
     expect(tid('onboarding-back')).toBeNull();
     tid('onboarding-next')!.click();
     fixture.detectChanges();
     expect(stepIndex()).toBe('1');
     expect(tid('onboarding-back')).not.toBeNull();
-    expect(el.querySelectorAll('.dot.on')).toHaveLength(1);
+    expect(title()).toBe(c.steps[1].title);
     tid('onboarding-back')!.click();
     fixture.detectChanges();
     expect(stepIndex()).toBe('0');
@@ -81,29 +80,11 @@ describe('OnboardingSheet', () => {
     expect(fixture.componentInstance.closes).toBe(1);
   });
 
-  it('the book step offers to add a book and closes the intro first', async () => {
-    tid('onboarding-next')!.click();
-    tid('onboarding-next')!.click();
-    fixture.detectChanges();
-    tid('onboarding-add')!.click();
-    await vi.waitFor(() => expect(fixture.componentInstance.adds).toBe(1));
-    expect(fixture.componentInstance.closes).toBe(1);
-  });
-
-  it('the goal step saves an optional goal with the chosen period', async () => {
-    for (let i = 0; i < c.steps.length - 1; i++) {
-      tid('onboarding-next')!.click();
-      fixture.detectChanges();
-    }
-    const save = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === c.saveGoal)!;
-    expect(save.disabled).toBe(true);
-    el.querySelector<HTMLButtonElement>('[data-period=week]')!.click();
-    const input = el.querySelector<HTMLInputElement>('#onb-target')!;
-    input.value = '30';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    save.click();
-    await vi.waitFor(async () => expect(await db.goals.toArray()).toMatchObject([{ categoryId: null, measure: 'pages', target: 30, period: 'week' }]));
+  it('lets the reader use the highlighted Add PDF button and records that the tour was seen', async () => {
+    el.querySelector<HTMLButtonElement>('[data-tour-target=add-pdf]')!.click();
+    expect(fixture.componentInstance.adds).toBe(1);
+    await vi.waitFor(() => expect(fixture.componentInstance.closes).toBe(1));
+    expect((await db.settings.get('settings'))?.introSeen).toBe(true);
   });
 
   it('opens again from the first step', () => {
@@ -116,9 +97,4 @@ describe('OnboardingSheet', () => {
     expect(stepIndex()).toBe('0');
   });
 
-  it('a goal is not created unless the user chooses to: finishing without saving leaves none', async () => {
-    tid('onboarding-skip')!.click();
-    await vi.waitFor(() => expect(fixture.componentInstance.closes).toBe(1));
-    expect(await db.goals.count()).toBe(0);
-  });
 });

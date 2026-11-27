@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Directive, OnInit, View
 import { Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
 import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
-import { openIntro } from '../onboarding/open-intro';
 import { SETTINGS_COPY } from '../settings/settings-copy';
 
 interface SectionDef {
@@ -92,18 +91,12 @@ export class ProfilePage {
   private readonly auth = inject(AuthApi);
   private readonly router = inject(Router);
   protected readonly introLabel = ONBOARDING_COPY.showIntro;
-  private readonly vcr = inject(ViewContainerRef);
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly sections = SECTIONS;
   protected readonly name = computed(() => this.auth.profile()?.name ?? SETTINGS_COPY.title);
   protected readonly email = computed(() => this.auth.profile()?.email ?? '');
   protected readonly picture = computed(() => this.auth.profile()?.picture ?? null);
   protected showIntro(): void {
-    void openIntro(this.vcr, this.destroyRef, () => this.goToLibrary());
-  }
-
-  protected goToLibrary(): void {
-    void this.router.navigateByUrl('/library');
+    void this.router.navigate(['/library'], { queryParams: { tour: '1' } });
   }
   protected readonly initial = computed(() => (this.auth.profile()?.name ?? '?').trim().charAt(0).toUpperCase() || '?');
 }

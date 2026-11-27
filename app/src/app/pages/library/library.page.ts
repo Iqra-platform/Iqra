@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CatalogService } from '../../books/catalog.service';
 import { FilesService } from '../../books/files.service';
 import { ImportService } from '../../books/import/import.service';
@@ -105,7 +106,7 @@ function isPdf(file: File): boolean {
             (click)="toggleSearch()"
             [innerHTML]="searchIcon"
           ></button>
-          <button type="button" class="add" (click)="pickFiles()">
+          <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()">
             <span [innerHTML]="uploadIcon"></span>{{ copy.add }}
           </button>
           <input #fileInput type="file" accept="application/pdf" multiple hidden (change)="onPicked($event)" />
@@ -515,6 +516,8 @@ export class LibraryPage {
   /** A selected category chip is scrolled out of the bar's visible part. */
   protected readonly barHidden = signal(false);
   private readonly injector = inject(Injector);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private gone = false;
 
   private readonly booksRec = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
@@ -635,11 +638,16 @@ export class LibraryPage {
 
   /** Opens the intro for someone new. A failed read just leaves it closed; Profile can still open it. */
   private async checkIntro(): Promise<void> {
+    if (this.route.snapshot.queryParamMap.get('tour') === '1') {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { tour: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      void openIntro(this.vcr, this.destroyRef);
+      return;
+    }
     try {
       const settings = await this.db.settings.get('settings');
       const books = await this.db.books.filter((b) => !b.deleted).count();
       const suppressed = FAKE_DRIVE && !location.search.includes('intro=1');
-      if (!this.gone && introDue(settings?.introSeen, books, suppressed)) void openIntro(this.vcr, this.destroyRef, () => this.pickFiles());
+      if (!this.gone && introDue(settings?.introSeen, books, suppressed)) void openIntro(this.vcr, this.destroyRef);
     } catch (err) {
       console.warn('Could not check whether to show the intro', err);
     }
