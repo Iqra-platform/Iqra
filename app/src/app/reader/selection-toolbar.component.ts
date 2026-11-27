@@ -6,7 +6,6 @@ import { REVIEW_COPY } from '../review/review-copy';
 import { canSpeak } from '../review/translation';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
-import type { PendingSelection } from './selection.service';
 
 /** A drawn rectangle waiting for a color or a note. `anchor` is where it sits in the viewport, for placing the toolbar. */
 export interface PendingArea {
@@ -90,7 +89,7 @@ export function placeToolbar(o: { rect: DOMRect; touch: boolean; vw: number; vh:
   `,
 })
 export class SelectionToolbarComponent {
-  readonly selection = input<PendingSelection | PendingArea | null>(null);
+  readonly selection = input<{ rect: DOMRect } | PendingArea | null>(null);
   readonly color = output<HighlightColor>();
   readonly note = output<void>();
   readonly translate = output<void>();
@@ -112,7 +111,7 @@ export class SelectionToolbarComponent {
   protected readonly isArea = computed(() => (this.selection() as PendingArea | null)?.kind === 'area');
   protected readonly pos = computed(() => {
     const sel = this.selection();
-    const r = sel && 'anchor' in sel ? sel.anchor : (sel as PendingSelection | null)?.rect;
+    const r = sel && 'anchor' in sel ? sel.anchor : sel?.rect;
     if (!r) return { left: 0, top: 0 };
     const vw = typeof innerWidth === 'number' ? innerWidth : 1024;
     const vh = typeof innerHeight === 'number' ? innerHeight : 768;

@@ -78,7 +78,7 @@ const FRAME_STYLE = `
   :root { color-scheme: light; --paper: #fbf7ed; --ink: #252421; --link: #245a68; --size: 18px; --leading: 1.65; }
   html { background: var(--paper); color: var(--ink); }
   body { margin: 0; }
-  main { box-sizing: border-box; margin: auto; max-width: 45em; padding: 1.25rem clamp(1rem, 6vw, 3rem) 3rem;
+  main { box-sizing: border-box; margin: auto; max-width: 45em; padding: 1.25rem clamp(1rem, 6vw, 3rem) 4.5rem;
     font: var(--size)/var(--leading) Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
   main:lang(ar), [lang|=ar] { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', Arial, serif; }
   img { height: auto; max-width: min(100%, 45em); object-fit: contain; }
@@ -86,7 +86,10 @@ const FRAME_STYLE = `
   blockquote { margin-inline: 1em; padding-inline-start: 1em; border-inline-start: 2px solid; }
   pre { white-space: pre-wrap; }
   table { max-width: 100%; }
-  ::highlight(epub-highlight) { background: #f6d56d; color: #26211a; }
+  ::highlight(epub-highlight) { background: var(--hl-yellow, #f6d56d); }
+  ::highlight(epub-green) { background: var(--hl-green, #a7d7a2); }
+  ::highlight(epub-blue) { background: var(--hl-blue, #a9c9fa); }
+  ::highlight(epub-pink) { background: var(--hl-pink, #f0b4ce); }
   ::highlight(epub-note) { text-decoration: underline 2px #28a697; }
   ::highlight(epub-target) { background: #86cfc7; color: #26211a; }
 `;

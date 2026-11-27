@@ -10,11 +10,13 @@ export class JumpHistory {
   private backStack: Place[] = [];
   private forwardStack: Place[] = [];
 
+  constructor(private readonly distinguishOffsets = false) {}
+
   /** Records a place to return to. Clears the forward stack. Ignores a place on the same page as the top. */
   push(from: Place): void {
     this.forwardStack = [];
     const top = this.backStack[this.backStack.length - 1];
-    if (top && top.page === from.page) return;
+    if (top && top.page === from.page && (!this.distinguishOffsets || top.offset === from.offset)) return;
     this.backStack.push({ ...from });
     if (this.backStack.length > MAX_ENTRIES) this.backStack.shift();
   }

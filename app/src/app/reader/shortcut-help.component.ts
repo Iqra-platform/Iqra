@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { translate } from '../core/app-language';
 import { SheetComponent } from '../ui/sheet.component';
 import { CHROME_COPY } from './chrome-copy';
 import { SHORTCUT_LIST } from './shortcuts';
@@ -12,7 +13,7 @@ import { SHORTCUT_LIST } from './shortcuts';
     <f-sheet [open]="open()" [title]="chrome.shortcutsTitle" (closed)="closed.emit()">
       @if (open()) {
         <dl class="keys">
-          @for (row of rows; track row.label) {
+          @for (row of rows(); track row.label) {
             <div class="key-row">
               <dt>{{ row.label }}</dt>
               <dd><kbd>{{ row.keys }}</kbd></dd>
@@ -32,7 +33,17 @@ import { SHORTCUT_LIST } from './shortcuts';
 })
 export class ShortcutHelpComponent {
   readonly open = input(false);
+  readonly epub = input(false);
   readonly closed = output<void>();
   protected readonly chrome = CHROME_COPY;
-  protected readonly rows = SHORTCUT_LIST;
+  protected readonly rows = computed(() => !this.epub() ? SHORTCUT_LIST : SHORTCUT_LIST
+    .filter(({ action }) => action !== 'mark' && action !== 'area' && action !== 'mode')
+    .map((row) => {
+      switch (row.action) {
+        case 'turn': return { ...row, keys: '← →', label: translate('Change section', 'تغيير القسم') };
+        case 'goto': return { ...row, label: translate('Go to section', 'الانتقال إلى قسم') };
+        case 'bookmark': return { ...row, label: translate('Bookmark this section', 'إضافة إشارة مرجعية لهذا القسم') };
+        default: return row;
+      }
+    }));
 }

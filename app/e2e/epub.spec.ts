@@ -2,6 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { EPUB_MIME, epubFixture } from './fixtures/epub.fixture';
 
 const readerFrame = (page: Page) => page.frameLocator('iqra-epub-reader iframe');
+const tools = (page: Page) => page.getByRole('toolbar', { name: 'Reader tools' });
+
+async function tool(page: Page, label: string): Promise<void> {
+  await page.mouse.move(5, page.viewportSize()!.height - 5);
+  await tools(page).getByRole('button', { name: label, exact: true }).click();
+}
 
 interface E2eDrive {
   __iqraSync: { syncNow(): Promise<void> };
@@ -43,7 +49,7 @@ test('opens links and search results, saves EPUB notes and restores the location
   await frame.getByRole('link', { name: 'Jump to the passage' }).click();
   await expect(frame.getByText('unique passage')).toBeInViewport();
 
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await tool(page, 'Search');
   await page.getByRole('searchbox', { name: 'Search this book' }).fill('unique passage');
   await page.getByRole('searchbox').press('Enter');
   await page.getByRole('button', { name: /unique passage/ }).click();
@@ -58,21 +64,36 @@ test('opens links and search results, saves EPUB notes and restores the location
   });
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByRole('textbox', { name: 'Note', exact: true }).fill('My EPUB note');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Note', exact: true })).toHaveCount(0);
+  await page.getByRole('dialog', { name: 'Note', exact: true }).getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog', { name: 'Note', exact: true })).toBeHidden();
   await frame.locator('#passage em').evaluate((element) => {
     const range = element.ownerDocument.createRange();
     range.selectNodeContents(element);
     element.ownerDocument.getSelection()!.addRange(range);
   });
-  await page.getByRole('button', { name: 'Highlight', exact: true }).click();
-  await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-highlight')?.size)).toBe(1);
-  await page.getByRole('button', { name: 'Bookmark', exact: true }).click();
+  await page.getByRole('toolbar', { name: 'Highlight', exact: true }).getByRole('button', { name: 'Green' }).click();
+  await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-green')?.size)).toBe(1);
+  await tool(page, 'Undo');
+  await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-green')?.size)).toBe(0);
+  await tool(page, 'Redo');
+  await expect.poll(() => frame.locator('main').evaluate(() => CSS.highlights.get('epub-green')?.size)).toBe(1);
+  await frame.getByText('unique passage').click();
+  const note = page.getByRole('dialog', { name: 'Note', exact: true });
+  await note.getByRole('button', { name: 'Add to Review' }).click();
+  await expect(note.getByRole('button', { name: 'In Review' })).toBeDisabled();
+  await note.getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await frame.locator('#passage').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Write a section summary' }).click();
+  const summary = page.getByRole('dialog', { name: /Summary/ });
+  await summary.getByRole('textbox', { name: 'Summary' }).fill('Closing section summary');
+  await summary.getByRole('button', { name: 'Close' }).click();
+  await tool(page, 'Bookmark this section');
+
+  await tool(page, 'Reading settings');
   await page.getByRole('slider', { name: 'Text size' }).press('End');
   await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
-  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await page.getByRole('dialog', { name: 'Reading settings' }).getByRole('button', { name: 'Close' }).click();
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await page.setViewportSize({ width: 620, height: 850 });
   await expect(frame.getByText('unique passage')).toBeInViewport();
@@ -81,15 +102,17 @@ test('opens links and search results, saves EPUB notes and restores the location
   await page.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
   await expect(page.getByText('Section 2 of 2')).toBeVisible();
   await expect(frame.getByText('unique passage')).toBeInViewport();
-  await page.getByRole('button', { name: 'Notes and bookmarks' }).click();
+  await tool(page, 'Contents & notes');
+  await page.getByRole('dialog', { name: 'Contents & notes' }).getByRole('button', { name: 'Notes', exact: true }).click();
   await expect(page.getByText('My EPUB note')).toBeVisible();
+  await expect(page.getByText('Closing section summary')).toBeVisible();
 });
 
 test('downloads an EPUB from synced Drive data and resumes on a second device', async ({ page, browser }) => {
   await installBook(page);
   await readerFrame(page).getByRole('link', { name: 'Jump to the passage' }).click();
   await expect(readerFrame(page).getByText('unique passage')).toBeInViewport();
-  await page.getByRole('button', { name: 'Bookmark', exact: true }).click();
+  await tool(page, 'Bookmark this section');
   await expect(page.getByText('Bookmarked')).toBeVisible();
   await page.getByRole('link', { name: 'Back to library' }).click();
   await sync(page);
@@ -104,8 +127,9 @@ test('downloads an EPUB from synced Drive data and resumes on a second device', 
     await second.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
     await second.getByRole('button', { name: 'Download to this device' }).click();
     await expect(readerFrame(second).getByText('unique passage')).toBeInViewport();
-    await second.getByRole('button', { name: 'Notes and bookmarks' }).click();
-    await expect(second.getByRole('region', { name: 'Notes', exact: true }).getByRole('button', { name: 'Bookmark', exact: true })).toBeVisible();
+    await tool(second, 'Contents & notes');
+    await second.getByRole('dialog', { name: 'Contents & notes' }).getByRole('button', { name: 'Bookmarks', exact: true }).click();
+    await expect(second.getByRole('region', { name: 'Bookmarks', exact: true }).getByRole('button', { name: 'Section 2', exact: true })).toBeVisible();
   } finally {
     await second.close();
   }

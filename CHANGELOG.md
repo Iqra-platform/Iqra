@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.11.0 (2026-11-27)
+
+- EPUB uses the same reader toolbar, contents drawer, text selection controls, and note editor as PDF.
+- Highlight EPUB text in four colors, edit notes and section summaries, and add passages to Review. Undo and redo annotation changes.
+- Navigate by section, use reading history, and keep your place as EPUB text reflows.
+
 ## 1.10.0 (2026-11-27)
 
 - Import reading annotations from Amazon Kindle, Google Play Books Takeout, and PDFs with embedded highlights or comments.

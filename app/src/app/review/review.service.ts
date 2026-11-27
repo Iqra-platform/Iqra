@@ -1,4 +1,5 @@
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
+import { annotationQuote } from '../annotations/annotation-quote';
 import { Injectable, Injector, Signal, computed, inject, runInInjectionContext, signal } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -99,11 +100,12 @@ export class ReviewService {
     const area = a.type === 'area' ? a.rect : undefined;
     const textAnchor = a.type === 'highlight' || a.type === 'note' ? a.text : undefined;
     const page = a.page ?? textAnchor?.page;
-    if ((!area && !textAnchor) || page === undefined) return undefined;
+    const epubQuote = (a.type === 'highlight' || a.type === 'note') && a.epub && 'quote' in a.epub;
+    if ((!area && !textAnchor && !epubQuote) || page === undefined) return undefined;
     const same = (await this.db.review.where('bookId').equals(a.bookId).toArray()).find((r) => !r.deleted && r.annotationId === a.id);
     if (same) return { item: same, existed: true };
     const now = this.clock.now();
-    const text = normalizeSelection(textAnchor?.quote ?? '');
+    const text = normalizeSelection(area ? '' : annotationQuote(a));
     const note = a.type === 'note' || area ? (a.body ?? '').trim() : '';
     const item = await this.repo.put<ReviewItem>('review', {
       id: newId(),

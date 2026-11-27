@@ -293,7 +293,7 @@ export class ReviewPage {
   }
 
   protected open(book: Book, r: ReviewItem): void {
-    this.files.openBook(book, { page: r.page, ...(r.area && r.annotationId ? { a: r.annotationId } : {}) });
+    this.files.openBook(book, { page: r.page, ...((r.area || book.format === 'epub') && r.annotationId ? { a: r.annotationId } : {}) });
   }
 
   protected edit(r: ReviewItem): void {

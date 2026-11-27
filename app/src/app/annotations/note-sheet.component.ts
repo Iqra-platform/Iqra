@@ -24,6 +24,7 @@ import { CHROME_COPY } from '../reader/chrome-copy';
 import { UndoStack, recordCommand } from '../reader/undo-stack';
 import { FieldEdits, removalCommand } from './edit-undo';
 import { TagInputComponent } from './tag-input.component';
+import { annotationQuote } from './annotation-quote';
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -39,7 +40,7 @@ const SAVE_DEBOUNCE_MS = 400;
   template: `
     <f-sheet [open]="!!annotation()" [title]="title()" [tall]="true" [swipeToClose]="true" (closed)="close()">
       @if (annotation(); as a) {
-        @if (a.text?.quote; as quote) {
+        @if (quoteOf(a); as quote) {
           <div class="qwrap">
             <p class="quote" dir="auto" [class.clamp]="!expanded()">{{ readableQuote(quote) }}</p>
             @if (quote.length > 120) {
@@ -106,6 +107,7 @@ const SAVE_DEBOUNCE_MS = 400;
   `,
 })
 export class NoteSheetComponent {
+  protected readonly quoteOf = annotationQuote;
   protected readonly readableQuote = normalizeArabicForms;
   /** The record being edited; null keeps the sheet closed. */
   readonly annotation = input<Annotation | null>(null);
@@ -129,7 +131,7 @@ export class NoteSheetComponent {
   /** Highlights and notes (with their text) can be added to Review. */
   protected readonly canReview = computed(() => {
     const a = this.annotation();
-    return !!a && (a.type === 'area' ? !!a.rect : (a.type === 'highlight' || a.type === 'note') && !!a.text);
+    return !!a && (a.type === 'area' ? !!a.rect : (a.type === 'highlight' || a.type === 'note') && (!!a.text || (!!a.epub && 'quote' in a.epub)));
   });
   protected readonly inReview = computed(() => {
     const a = this.annotation();

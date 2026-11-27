@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, model, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, model, output, viewChild } from '@angular/core';
+import { translate } from '../core/app-language';
 import { DomSanitizer } from '@angular/platform-browser';
 import { BackLinkDirective } from '../ui/back-link.directive';
 import { COPY } from '../ui/copy';
@@ -39,15 +40,15 @@ import { CHROME_COPY } from './chrome-copy';
           min="1"
           [max]="numPages()"
           [value]="page()"
-          [attr.aria-label]="chrome.goToPage"
+          [attr.aria-label]="gotoLabel()"
           (keydown.escape)="closeGoto($event)"
           (blur)="gotoOpen.set(false)"
         />
         <span class="of" dir="ltr">/ {{ numPages() }}</span>
       </form>
     } @else {
-      <button type="button" class="pg" dir="ltr" [attr.aria-label]="chrome.goToPage + ', ' + chrome.pageIndicator(page(), numPages())" data-shortcut="G" (click)="gotoOpen.set(true)">
-        {{ chrome.pageIndicator(page(), numPages()) }}
+      <button type="button" class="pg" [attr.dir]="epub() ? 'auto' : 'ltr'" [attr.aria-label]="gotoLabel() + ', ' + locationLabel()" [disabled]="!numPages()" data-shortcut="G" (click)="gotoOpen.set(true)">
+        {{ numPages() ? locationLabel() : '' }}
       </button>
     }
   `,
@@ -87,6 +88,7 @@ export class ReaderHeaderComponent {
   readonly section = input<string | null>(null);
   readonly page = input.required<number>();
   readonly numPages = input.required<number>();
+  readonly epub = input(false);
   readonly canBack = input(false);
   readonly canForward = input(false);
   /** The area tool is on: a chip says so, so it never looks stuck. */
@@ -101,6 +103,10 @@ export class ReaderHeaderComponent {
 
   protected readonly copy = COPY.reader;
   protected readonly chrome = CHROME_COPY;
+  protected readonly gotoLabel = computed(() => this.epub() ? translate('Go to section', 'الانتقال إلى قسم') : CHROME_COPY.goToPage);
+  protected readonly locationLabel = computed(() => this.epub()
+    ? translate(`Section ${this.page()} of ${this.numPages()}`, `القسم ${this.page()} من ${this.numPages()}`)
+    : CHROME_COPY.pageIndicator(this.page(), this.numPages()));
   private readonly sanitizer = inject(DomSanitizer);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
 

@@ -1,21 +1,24 @@
-<section class="reader">
-  <header>
-    <a iqraBack="/library" [iqraBackBefore]="beforeBack">{{ copy.reader.back }}</a>
-    @if (book(); as item) {
-      <h1 dir="auto">{{ item.title }}</h1>
-    }
-  </header>
+<section class="reader" [attr.data-theme-reader]="theme()">
+  <iqra-reader-header [epub]="true" [title]="book()?.title ?? ''" [chapter]="chapterTitle()"
+    [page]="sectionIndex() + 1" [numPages]="total()" [beforeBack]="beforeBack" [(gotoOpen)]="gotoOpen"
+    [canBack]="canBack()" [canForward]="canForward()" (historyBack)="navigateHistory(true)" (historyForward)="navigateHistory(false)"
+    (goTo)="goToSection($event)" />
 
   @if (total() && !needsFile()) {
-    <nav [attr.aria-label]="translate('EPUB reader tools', 'أدوات قراءة EPUB')">
-      <button type="button" [attr.aria-expanded]="panel() === 'contents'" (click)="togglePanel('contents')">{{ copy.reader.contents }}</button>
-      <button type="button" [attr.aria-expanded]="panel() === 'search'" (click)="togglePanel('search')">{{ copy.reader.search }}</button>
-      <button type="button" [disabled]="loading() || !!error()" (click)="bookmark()">{{ copy.annotations.bookmark }}</button>
-      <button type="button" [attr.aria-expanded]="panel() === 'notes'" (click)="togglePanel('notes')">{{ translate('Notes and bookmarks', 'الملاحظات والإشارات المرجعية') }}</button>
-      <button type="button" [attr.aria-expanded]="panel() === 'settings'" (click)="togglePanel('settings')">{{ copy.reader.settings }}</button>
-    </nav>
+    <iqra-reader-toolbar [epub]="true" view="reflow" [bookmarked]="!!currentBookmark()"
+      [sections]="{ previous: sectionIndex() > 0, next: sectionIndex() + 1 < total(), rtl: book()?.direction === 'rtl', finished: book()?.status === 'finished' }"
+      [hold]="!!panel() || !!menuAt() || settingsOpen()" [fullscreen]="fullscreen()"
+      [canZoomIn]="fontSize() < 34" [canZoomOut]="fontSize() > 14"
+      [canUndo]="undo.canUndo()" [canRedo]="undo.canRedo()" (action)="onToolbar($event)" />
   }
 
+  <iqra-drawer [open]="!!panel()" [title]="chrome.contentsNotes" (closed)="panel.set(undefined)">
+  <nav class="drawer-tabs" [attr.aria-label]="chrome.contentsNotes">
+    <button type="button" [attr.aria-pressed]="panel() === 'contents'" (click)="panel.set('contents')">{{ copy.reader.contents }}</button>
+    <button type="button" [attr.aria-pressed]="panel() === 'notes'" (click)="panel.set('notes')">{{ copy.reader.notes }}</button>
+    <button type="button" [attr.aria-pressed]="panel() === 'bookmarks'" (click)="panel.set('bookmarks')">{{ copy.reader.bookmarks }}</button>
+    <button type="button" [attr.aria-pressed]="panel() === 'search'" (click)="panel.set('search')">{{ copy.reader.search }}</button>
+  </nav>
   @switch (panel()) {
     @case ('contents') {
       <div class="panel" role="region" [attr.aria-label]="copy.reader.contents">
@@ -42,23 +45,39 @@
     }
     @case ('notes') {
       <div class="panel" role="region" [attr.aria-label]="copy.reader.notes">
-        @for (item of rows(); track item.id) {
-          @if (item.epub) {
+        <div class="actions">
+          <button type="button" (click)="sectionNote()">{{ copy.annotations.sideNote }}</button>
+          <button type="button" (click)="sectionNote(true)">{{ chrome.addSummary }}</button>
+          <button type="button" (click)="sectionNote('book')">{{ copy.annotations.bookSummary }}</button>
+        </div>
+        @for (item of notes(); track item.id) {
             <div class="annotation">
-              <button type="button" class="result" (click)="openAnnotation(item)"><span dir="auto">{{ quote(item) || copy.annotations.bookmark }}<small>{{ item.body }}</small></span></button>
-              @if (item.type !== 'bookmark') {
-                <button type="button" (click)="beginNote(item)">{{ copy.annotations.edit }}</button>
-              }
+              <button type="button" class="result" (click)="openAnnotation(item)"><span dir="auto">{{ quote(item) }}<small>{{ item.body }}</small></span></button>
+              <button type="button" (click)="beginNote(item)">{{ copy.annotations.edit }}</button>
               <button type="button" (click)="removeAnnotation(item)">{{ copy.annotations.delete }}</button>
             </div>
-          }
         } @empty {
           <p>{{ copy.annotations.noNotes }}</p>
         }
       </div>
     }
-    @case ('settings') {
-      <div class="panel preferences" role="region" [attr.aria-label]="copy.reader.settings">
+    @case ('bookmarks') {
+      <div class="panel" role="region" [attr.aria-label]="copy.reader.bookmarks">
+        @for (item of bookmarks(); track item.id) {
+            <div class="annotation">
+              <button type="button" class="result" (click)="openAnnotation(item)">{{ translate('Section', 'القسم') }} {{ item.page }}</button>
+              <button type="button" (click)="removeAnnotation(item)">{{ copy.annotations.delete }}</button>
+            </div>
+        } @empty {
+          <p>{{ copy.annotations.noBookmarks }}</p>
+        }
+      </div>
+    }
+  }
+  </iqra-drawer>
+
+  <f-sheet [open]="settingsOpen()" [title]="copy.reader.settings" (closed)="settingsOpen.set(false)">
+      <div class="preferences">
         <label>{{ copy.reader.textSize }} <input #size type="range" min="14" max="34" step="1" [value]="fontSize()" (input)="setSize(size.value)" /></label>
         <label>{{ translate('Line spacing', 'تباعد الأسطر') }} <input #spacing type="range" min="1.25" max="2.25" step="0.05" [value]="leading()" (input)="setSpacing(spacing.value)" /></label>
         <div class="actions" role="group" [attr.aria-label]="copy.reader.pageColor">
@@ -67,8 +86,7 @@
           <button type="button" [attr.aria-pressed]="theme() === 'night'" (click)="setTheme('night')">{{ copy.reader.night }}</button>
         </div>
       </div>
-    }
-  }
+  </f-sheet>
 
   <main [attr.aria-busy]="loading()">
     @if (loading()) {
@@ -81,32 +99,15 @@
     <iframe sandbox="allow-same-origin" #frame [title]="book()?.title || 'EPUB'" [class.waiting]="loading() || !!error() || needsFile()" (load)="frameLoaded()"></iframe>
   </main>
 
-  @if (draft(); as note) {
-    <form class="annotation-editor" (submit)="$event.preventDefault(); commitNote()">
-      <label>{{ copy.annotations.note }}
-        <textarea #body dir="auto" rows="3" [value]="note.body" (input)="draft.set({ anchor: note.anchor, annotation: note.annotation, body: body.value })"></textarea>
-      </label>
-      <div class="actions">
-        <button type="button" (click)="draft.set(undefined)">{{ copy.common.cancel }}</button>
-        <button type="submit" [disabled]="!note.body.trim()">{{ copy.annotations.save }}</button>
-      </div>
-    </form>
-  } @else if (selection()) {
-    <div class="actions selection" role="group" [attr.aria-label]="translate('Selected text', 'النص المحدد')">
-      <button type="button" (pointerdown)="$event.preventDefault()" (click)="highlight()">{{ copy.annotations.highlight }}</button>
-      <button type="button" (pointerdown)="$event.preventDefault()" (click)="beginNote()">{{ copy.annotations.note }}</button>
-    </div>
+  <iqra-selection-toolbar [selection]="menuAt() ? null : selection()" (color)="highlight($event)"
+    (note)="beginNote()" (copy)="copyText()" (translate)="translateSelection()" (listen)="listenSelection()" [listening]="listening()" />
+  <iqra-context-menu [at]="menuAt()" [model]="menuModel()" (pick)="pickAction($event)" (color)="highlight($event)" (closed)="menuAt.set(null)" />
+  <iqra-shortcut-help [epub]="true" [open]="helpOpen()" (closed)="helpOpen.set(false)" />
+  <iqra-note-sheet [annotation]="note()" [isNew]="note()?.id === newNoteId()" [tagSuggestions]="tagSuggestions()" (closed)="note.set(null)" />
+  <iqra-text-editor-sheet [annotation]="textNote()" [draft]="textDraft()" [isNew]="textNote()?.id === newNoteId()"
+    [tagSuggestions]="tagSuggestions()" [pageCount]="total()" (closed)="textNote.set(null)" />
+  @if (book(); as item) {
+    <iqra-translate-sheet [target]="translateTarget()" [bookId]="item.id" (closed)="translateTarget.set(null)" />
   }
 
-  @if (total() && !loading() && !error() && !needsFile()) {
-    <footer [attr.dir]="book()?.direction">
-      <button type="button" [disabled]="sectionIndex() === 0" (click)="turn(-1)">{{ translate('Previous section', 'القسم السابق') }}</button>
-      <output>{{ sectionLabel() }}</output>
-      @if (sectionIndex() + 1 < total()) {
-        <button type="button" (click)="turn(1)">{{ translate('Next section', 'القسم التالي') }}</button>
-      } @else {
-        <button type="button" [disabled]="book()?.status === 'finished'" (click)="finish()">{{ translate('Finish book', 'إنهاء الكتاب') }}</button>
-      }
-    </footer>
-  }
 </section>

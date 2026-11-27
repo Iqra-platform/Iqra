@@ -9,6 +9,7 @@ import { CHROME_COPY } from '../reader/chrome-copy';
 import { UndoStack, recordCommand } from '../reader/undo-stack';
 import { FieldEdits, removalCommand } from './edit-undo';
 import { TagInputComponent } from './tag-input.component';
+import { translate } from '../core/app-language';
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -92,7 +93,7 @@ export class TextEditorSheet {
     if (s?.kind === 'book') label = this.copy.scopeBook;
     else if (s?.kind === 'outline') label = s.title;
     else if (s?.kind === 'pages') label = this.copy.pageRange(s.fromPage, s.toPage);
-    else if (a.page !== undefined) label = this.copy.pageShort(a.page);
+    else if (a.page !== undefined) label = a.epub ? translate(`Section ${a.page}`, `القسم ${a.page}`) : this.copy.pageShort(a.page);
     return label ? `${base} · ${label}` : base;
   });
 
@@ -234,6 +235,7 @@ export class TextEditorSheet {
             bookId: a.bookId,
             type: a.type,
             ...(a.page !== undefined ? { page: a.page } : {}),
+            ...(a.epub ? { epub: a.epub } : {}),
             ...(this.scope() ? { scope: this.scope() } : {}),
             body: this.body(),
             tags: this.tags(),
