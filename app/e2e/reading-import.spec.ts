@@ -80,6 +80,8 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   await card.getByRole('button', { name: 'Open in book' }).click();
   const mark = page.locator('iqra-highlight-layer .embedded');
   await expect(mark).toBeVisible();
+  await mark.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center' }));
+  await mark.scrollIntoViewIfNeeded();
   const rect = (await mark.boundingBox())!;
   await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
   const sheet = page.locator('iqra-note-sheet');
