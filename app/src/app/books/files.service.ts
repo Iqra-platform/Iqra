@@ -166,7 +166,7 @@ export class FilesService {
     const current = await db.books.get(b.id);
     if (!current || current.deleted) return;
     const targets: SoftDeleted[] = [{ table: 'books', id: b.id }];
-    for (const table of ['annotations', 'positions', 'readMarks'] as const) {
+    for (const table of ['annotations', 'positions', 'readMarks', 'readingImports'] as const) {
       const rows = (await db.table<SyncMeta>(table).where('bookId').equals(b.id).toArray()).filter((r) => !r.deleted);
       targets.push(...rows.map((r) => ({ table, id: r.id })));
     }

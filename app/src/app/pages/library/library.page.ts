@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CatalogService } from '../../books/catalog.service';
 import { FilesService } from '../../books/files.service';
 import { ImportService } from '../../books/import/import.service';
@@ -88,6 +88,7 @@ function hasFiles(e: DragEvent): boolean {
 @Component({
   selector: 'f-library-page',
   imports: [
+    RouterLink,
     BookCardComponent,
     FilterSheetComponent,
     SortMenuComponent,
@@ -229,6 +230,7 @@ function hasFiles(e: DragEvent): boolean {
             <span [innerHTML]="uploadIcon"></span>{{ copy.addFirst }}
           </button>
           <p class="hint">{{ copy.emptyDropHint }}</p>
+          <a class="link" routerLink="/import-reading">{{ readingImportLabel }}</a>
         </div>
       } @else if (noMatches()) {
         <div class="empty">
@@ -502,6 +504,7 @@ function hasFiles(e: DragEvent): boolean {
   `,
 })
 export class LibraryPage {
+  protected readonly readingImportLabel = COPY.import.readingData;
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
   private readonly completion = inject(BookCompletionService);

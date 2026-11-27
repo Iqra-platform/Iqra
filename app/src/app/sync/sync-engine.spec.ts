@@ -6,7 +6,7 @@ import { FakeAuthService } from '../auth/fake-auth.service';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
 import { DEVICE_ID } from '../core/ids';
-import type { Annotation, Book, Category, Goal, ID, Position, ReadMark, ReadingSession, ReviewItem, Settings } from '../core/models';
+import type { Annotation, Book, Category, Goal, ID, Position, ReadingImport, ReadMark, ReadingSession, ReviewItem, Settings } from '../core/models';
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { DRIVE_ADAPTER, DriveAuthError } from './drive-adapter';
@@ -123,6 +123,25 @@ describe('SyncEngine', () => {
     const onB = await b.db.books.get('b1');
     expect(onB?.title).toBe('Sample');
     expect(onB?.updatedAt).toBe(10);
+  });
+
+  it('syncs kept imports in their own shard and retains deletion receipts for future imports', async () => {
+    await a.repo.put<ReadingImport>('readingImports', {
+      id: 'import-test', source: 'kindle', sourceBook: 'source-book', title: 'Unlinked title', kind: 'note', body: 'Kept note',
+    });
+    await a.engine.syncNow();
+    expect((await remoteShard(drive, 'reading-imports.json')).tables.readingImports?.[0]?.['body']).toBe('Kept note');
+    await b.engine.syncNow();
+    expect(await b.db.readingImports.get('import-test')).toMatchObject({ title: 'Unlinked title' });
+    b.clock.t = 2000;
+    await b.repo.put<ReadingImport>('readingImports', {
+      id: 'import-test', source: 'kindle', sourceBook: '', title: '', kind: 'note', deleted: true,
+    });
+    await b.engine.syncNow();
+    a.clock.t = 200 * 864e5;
+    await a.engine.syncNow();
+    expect(await a.db.readingImports.get('import-test')).toMatchObject({ deleted: true, title: '' });
+    expect((await remoteShard(drive, 'reading-imports.json')).tables.readingImports).toMatchObject([{ deleted: true }]);
   });
 
   it('syncs EPUB data between new clients while a PDF-only client edits its library', async () => {

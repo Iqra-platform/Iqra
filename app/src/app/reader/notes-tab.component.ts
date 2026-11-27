@@ -1,5 +1,6 @@
 import { translate } from '../core/app-language';
 import { normalizeArabicForms } from './arabic-text';
+import { annotationQuote } from '../annotations/annotation-quote';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AnnotationService } from '../annotations/annotation.service';
@@ -160,7 +161,7 @@ export class NotesTabComponent {
   });
 
   private toRow(a: Annotation): NoteRow {
-    const quote = normalizeArabicForms(a.text?.quote ?? '');
+    const quote = normalizeArabicForms(annotationQuote(a));
     const body = (a.body ?? '').trim();
     const preview =
       a.type === 'highlight' ? quote || body

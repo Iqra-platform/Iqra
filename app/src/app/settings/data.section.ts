@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { BACKUP_TABLES, buildBackup, mergeInto, parseBackup, type BackupTables } from '../data/backup';
 import { exportNotes, exportReview } from '../data/export-markdown';
 import { zipFiles } from '../data/zip';
@@ -9,11 +10,12 @@ import { Repo } from '../core/repo';
 import { shardFor } from '../sync/shards';
 import { SyncEngine } from '../sync/sync-engine';
 import { SheetComponent } from '../ui/sheet.component';
+import { COPY } from '../ui/copy';
 import { ToastService } from '../ui/toast.service';
 import { SETTINGS_COPY } from './settings-copy';
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const COUNTED = ['books', 'annotations', 'categories', 'goals', 'sessions', 'review'] as const;
+const COUNTED = ['books', 'annotations', 'categories', 'goals', 'sessions', 'review', 'readingImports'] as const;
 
 /** Local calendar date as YYYY-MM-DD. */
 function dateStamp(ms: number): string {
@@ -37,9 +39,12 @@ function saveFile(name: string, blob: Blob): void {
 /** Export notes as Markdown, back up everything, and restore from a backup file. */
 @Component({
   selector: 'iqra-data-section',
-  imports: [SheetComponent],
+  imports: [SheetComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="row">
+      <a class="btn route-btn" routerLink="/import-reading">{{ readingImportLabel }}</a>
+    </div>
     <div class="row">
       <div class="grow">
         <span class="lbl">{{ c.exportNotes }}</span>
@@ -85,6 +90,7 @@ function saveFile(name: string, blob: Blob): void {
     .err { color: var(--danger); margin-top: 4px; }
     .btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; flex: none; }
     .btn:disabled { opacity: .55; cursor: default; }
+    .route-btn { box-sizing: border-box; display: inline-flex; align-items: center; text-decoration: none; }
     .btn.solid { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .body { margin: 0; font-size: 15px; }
@@ -94,6 +100,7 @@ function saveFile(name: string, blob: Blob): void {
   `,
 })
 export class DataSection {
+  protected readonly readingImportLabel = COPY.import.readingData;
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
   private readonly clock = inject(CLOCK);

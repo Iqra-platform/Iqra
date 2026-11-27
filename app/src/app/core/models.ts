@@ -105,8 +105,41 @@ export interface Annotation extends SyncMeta {
   rect?: Rect; // area
   scope?: SummaryScope; // summary
   body?: string; // note text / summary text
+  /** The backing PDF already paints this markup. The record adds it to Iqra's Notes. */
+  embeddedPdf?: boolean;
+  importedQuote?: string;
   tags: string[];
   createdAt: number;
+}
+
+export type ReadingImportSource = 'kindle' | 'play-books' | 'pdf';
+
+export interface ReadingImportEntry {
+  source: ReadingImportSource;
+  sourceBook: string;
+  title: string;
+  author?: string;
+  kind: 'highlight' | 'note' | 'bookmark' | 'progress';
+  sourceItem?: string;
+  quote?: string;
+  body?: string;
+  color?: Annotation['color'];
+  locator?: string;
+  sourceDate?: number;
+  sourceDateLabel?: string;
+  /** A numeric page is usable for navigation only with this exact file hash. */
+  sha256?: string;
+  sourcePage?: number;
+  percent?: number;
+  status?: Book['status'];
+  finishedAt?: number;
+}
+
+/** Imported history, saved unlinked items and receipts for linked annotations. */
+export interface ReadingImport extends ReadingImportEntry, SyncMeta {
+  bookId?: ID;
+  annotationId?: ID;
+  resumePage?: number;
 }
 
 export interface Category extends SyncMeta {
@@ -204,6 +237,7 @@ export type TableName =
   | 'positions'
   | 'readMarks'
   | 'sessions'
+  | 'readingImports'
   | 'review';
 
 export type SyncRecord = SyncMeta & Record<string, unknown>;

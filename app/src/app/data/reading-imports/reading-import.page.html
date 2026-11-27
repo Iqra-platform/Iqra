@@ -1,0 +1,125 @@
+<section class="page" [attr.aria-busy]="!!busy()">
+  <a class="back" [iqraBack]="savedId() ? '/notes' : '/library'">{{ t('Back', 'رجوع') }}</a>
+  <h1>{{ savedId() ? t('Link imported item', 'ربط عنصر مستورد') : title }}</h1>
+
+  @if (!savedId() && !report()) {
+    <div class="source">
+      <label>
+        {{ t('Source', 'المصدر') }}
+        <select [value]="source()" (change)="sourceChanged($event)" [disabled]="!!busy()">
+          @for (id of sourceOptions; track id) {
+            <option [value]="id">{{ sources[id].name }}</option>
+          }
+        </select>
+      </label>
+      <p class="muted">
+        {{ sources[source()].guide }}
+        @if (sources[source()].helpUrl; as url) {
+          <a class="help" [href]="url" target="_blank" rel="noopener noreferrer">{{ t('Export instructions', 'تعليمات التصدير') }}</a>
+        }
+      </p>
+      <input #exportFiles type="file" hidden multiple [accept]="sources[source()].accept" (change)="read($event)" data-testid="reading-import-files" />
+      <button type="button" class="control" (click)="exportFiles.click()" [disabled]="!!busy()">
+        {{ t('Choose export files', 'اختيار ملفات التصدير') }}
+      </button>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="message" role="alert">{{ message }}</p>
+  }
+  @if (busy(); as operation) {
+    <p class="muted" role="status">
+      {{ operation === 'read' ? t('Reading exports…', 'جارٍ قراءة الملفات…')
+        : operation === 'verify' ? t('Checking the book…', 'جارٍ التحقق من الكتاب…')
+        : t('Saving import…', 'جارٍ حفظ الاستيراد…') }}
+    </p>
+  }
+
+  @if (report(); as result) {
+    <section class="result" aria-labelledby="import-result">
+      <h2 id="import-result">{{ t('Import results', 'نتائج الاستيراد') }}</h2>
+      <p class="summary" role="status" data-testid="reading-import-result">{{ summary(result) }}</p>
+      @if (result.duplicates || result.unavailable || reportedGroups().length) {
+        <details>
+          <summary>{{ t('Details', 'التفاصيل') }}</summary>
+          @if (result.duplicates) {
+            <p>{{ result.duplicates }} {{ t('already imported', 'مستوردة من قبل') }}</p>
+          }
+          @if (result.unavailable) {
+            <p>{{ result.unavailable }} {{ t('unreadable or unsupported', 'غير قابلة للقراءة أو غير مدعومة') }}</p>
+          }
+          @for (group of reportedGroups(); track group.key) {
+            @if (result.books.get(group.key); as counts) {
+              <p><strong dir="auto">{{ group.items[0].title }}</strong><br>{{ summary(counts) }}</p>
+            }
+          }
+        </details>
+      }
+      <a class="control primary" routerLink="/notes">{{ t('Open Notes', 'فتح الملاحظات') }}</a>
+      @if (!savedId()) {
+        <button type="button" class="control" (click)="reset()">{{ t('Import more', 'استيراد المزيد') }}</button>
+      }
+    </section>
+  } @else if (groups().length) {
+    <section class="preview" aria-labelledby="import-preview">
+      <h2 id="import-preview">{{ t('Preview', 'معاينة') }}</h2>
+      <p class="summary" aria-live="polite" data-testid="reading-import-preview">{{ summary(preview()) }}</p>
+      @if (invalid()) {
+        <p class="muted">{{ invalid() }} {{ t('unreadable or unsupported', 'غير قابلة للقراءة أو غير مدعومة') }}</p>
+      }
+      @for (group of groups(); track group.key) {
+        <article class="book">
+          <h3 dir="auto">{{ group.items[0].title }}</h3>
+          @if (group.items[0].author; as author) {
+            <p class="muted" dir="auto">{{ author }}</p>
+          }
+          <p class="muted">
+            {{ group.verified?.size ?? 0 }} / {{ group.items.length }} {{ t('verified for this book', 'تم التحقق من موضعها في الكتاب') }}
+          </p>
+          <div class="fields">
+            <label>
+              {{ t('Link to an Iqra book', 'الربط بكتاب في اقرأ') }}
+              <select [value]="group.bookId ?? ''" [disabled]="!!busy()" (change)="choose(group, $event)">
+                <option value="">{{ t('Choose a book', 'اختر كتابًا') }}</option>
+                @for (book of books(); track book.id) {
+                  <option [value]="book.id">{{ book.title }}{{ book.author ? ' · ' + book.author : '' }}</option>
+                }
+              </select>
+            </label>
+            @if (!group.bookId && suggested(group); as book) {
+              <button type="button" class="control" [disabled]="!!busy()" (click)="verify(group, book)">
+                {{ t('Check suggested book', 'تحقّق من الكتاب المقترح') }} <span dir="auto">{{ book.title }}</span>
+              </button>
+            }
+            @if (hasPdf(group)) {
+              <button type="button" class="control" [disabled]="!!busy()" (click)="add(group)">
+                {{ t('Add this PDF to Iqra', 'أضف ملف PDF هذا إلى اقرأ') }}
+              </button>
+            } @else {
+              <input #bookFile type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" hidden (change)="add(group, $event)" />
+              <button type="button" class="control" [disabled]="!!busy()" (click)="bookFile.click()">
+                {{ t('Add a book file', 'إضافة ملف كتاب') }}
+              </button>
+            }
+          </div>
+          @if (!savedId() && group.verified?.size !== group.items.length) {
+            <label>
+              {{ t('Items Iqra could not link', 'العناصر التي تعذّر ربطها') }}
+              <select [value]="group.keepUnlinked ? 'keep' : 'skip'" [disabled]="!!busy()" (change)="keep(group, $event)">
+                <option value="skip">{{ t('Skip', 'تخطٍّ') }}</option>
+                <option value="keep">{{ t('Keep in Notes', 'حفظ في الملاحظات') }}</option>
+              </select>
+            </label>
+          }
+        </article>
+      }
+      <button type="button" class="control primary" data-testid="save-reading-import"
+        [disabled]="!!busy() || (!!savedId() && !preview().linked)" (click)="confirm()">
+        {{ savedId() ? t('Save link', 'حفظ الرابط') : t('Save import', 'حفظ الاستيراد') }}
+      </button>
+    </section>
+  } @else if (savedId() && savedLoaded()) {
+    <p class="muted">{{ t('This item is no longer available to link.', 'لم يعد هذا العنصر متاحًا للربط.') }}</p>
+  }
+</section>

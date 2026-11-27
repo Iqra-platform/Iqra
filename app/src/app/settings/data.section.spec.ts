@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
@@ -61,6 +62,7 @@ describe('DataSection', () => {
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: DB, useValue: db },
         { provide: CLOCK, useValue: { now: () => new Date(2026, 10, 19, 12).getTime() } },
         { provide: SyncEngine, useValue: { syncNow, status: signal('synced') } },

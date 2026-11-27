@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.10.0 (2026-11-27)
+
+- Import reading annotations from Amazon Kindle, Google Play Books Takeout, and PDFs with embedded highlights or comments.
+- Preview what Iqra can link to each book. Keep unmatched items searchable in Notes, link them later, or skip them.
+- Include saved imports in Drive sync and Iqra backups. Reimporting the same export avoids duplicates and preserves edits and deletions.
+
 ## 1.9.0 (2026-11-27)
 
 - Import and read DRM-free, reflowable EPUB books. Browse contents, search for text, and adjust text size, line spacing, and color.

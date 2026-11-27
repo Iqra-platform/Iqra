@@ -7,7 +7,7 @@ const EPUB_BACKUP_VERSION = 2;
 const MAX_BACKUP_CHARS = 50 * 1024 * 1024;
 
 export const BACKUP_TABLES: readonly TableName[] = [
-  'books', 'categories', 'upNext', 'goals', 'settings', 'annotations', 'positions', 'readMarks', 'sessions', 'review',
+  'books', 'categories', 'upNext', 'goals', 'settings', 'annotations', 'positions', 'readMarks', 'sessions', 'review', 'readingImports',
 ];
 
 export type BackupTables = Partial<Record<TableName, SyncRecord[]>>;
@@ -39,6 +39,7 @@ type Check = (v: unknown) => boolean;
 const str: Check = (v) => typeof v === 'string';
 const num: Check = (v) => typeof v === 'number' && Number.isFinite(v);
 const nonNeg: Check = (v) => num(v) && (v as number) >= 0;
+const positiveInt: Check = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 const bool: Check = (v) => typeof v === 'boolean';
 const list = (item: Check): Check => (v) => Array.isArray(v) && v.every(item);
 const oneOf = (...allowed: unknown[]): Check => (v) => allowed.includes(v);
@@ -89,6 +90,7 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
     bookId: str, createdAt: num, tags: list(str),
     type: oneOf('highlight', 'note', 'area', 'side-note', 'summary', 'bookmark'),
     page: opt(num), color: opt(oneOf('yellow', 'green', 'blue', 'pink')), text: opt(textAnchor), epub: opt(epubAnchor), rect: opt(rect), scope: opt(scope), body: opt(str),
+    embeddedPdf: opt(bool), importedQuote: opt(str),
   },
   positions: { bookId: str, page: num, offset: num, zoom: num, view: oneOf('page', 'reflow'), epub: opt(epubLocation) },
   readMarks: { bookId: str, page: num, read: bool },
@@ -98,6 +100,15 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
     srs: shape({ due: num, intervalDays: nonNeg, ease: num, reps: nonNeg, lapses: nonNeg }),
   },
   sessions: { bookId: str, startedAt: num, endedAt: num, activeMs: nonNeg, pagesRead: list(num) },
+  readingImports: {
+    source: oneOf('kindle', 'play-books', 'pdf'), sourceBook: str, title: str, author: opt(str),
+    kind: oneOf('highlight', 'note', 'bookmark', 'progress'), sourceItem: opt(str),
+    quote: opt(str), body: opt(str), color: opt(oneOf('yellow', 'green', 'blue', 'pink')), locator: opt(str),
+    sourceDate: opt(num), sourceDateLabel: opt(str), sha256: opt(str), sourcePage: opt(positiveInt),
+    percent: opt((v) => nonNeg(v) && (v as number) <= 100),
+    status: opt(oneOf('to-read', 'reading', 'paused', 'finished')), finishedAt: opt(num),
+    bookId: opt(str), annotationId: opt(str), resumePage: opt(positiveInt),
+  },
 };
 
 const MAX_FUTURE_MS = 24 * 60 * 60 * 1000;

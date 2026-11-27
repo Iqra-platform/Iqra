@@ -185,6 +185,7 @@ export const COPY = {
     ),
   },
   import: {
+    readingData: translate('Import from another reader', 'استيراد من تطبيق قراءة آخر'),
     duplicate: (n: string) =>
       translate(`${n} is already in your library`, `${n} موجود بالفعل في مكتبتك`),
     unreadable: (n: string) =>

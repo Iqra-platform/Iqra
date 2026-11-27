@@ -13,6 +13,8 @@ export interface ShardDoc {
 export function shardFor(table: TableName, rec: SyncRecord): string {
   const epub = String(rec['bookId'] ?? rec.id).startsWith(EPUB_ID_PREFIX);
   switch (table) {
+    case 'readingImports':
+      return 'reading-imports.json';
     case 'books':
       return epub ? 'epub-library.json' : 'library.json';
     case 'categories':

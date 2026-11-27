@@ -252,6 +252,7 @@ export const SETTINGS_COPY = {
         translate('reading sessions', 'جلسات قراءة'),
       ],
       review: [translate('saved word', 'كلمة محفوظة'), translate('saved words', 'كلمات محفوظة')],
+      readingImports: [translate('imported item', 'عنصر مستورد'), translate('imported items', 'عناصر مستوردة')],
     },
   },
 } as const;

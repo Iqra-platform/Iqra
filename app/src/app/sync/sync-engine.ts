@@ -6,7 +6,7 @@ import { AuthApi } from '../auth/auth.service';
 import { CLOCK } from '../core/clock';
 import { withTimeout } from '../core/timeout';
 import { DB, SyncState } from '../core/db';
-import type { Annotation, Book, ID, Position, ReadMark, ReadingSession, SyncRecord, TableName } from '../core/models';
+import type { Annotation, Book, ID, Position, ReadMark, ReadingImport, ReadingSession, SyncRecord, TableName } from '../core/models';
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { COPY } from '../ui/copy';
@@ -28,10 +28,11 @@ const TABLES: TableName[] = [
   'positions',
   'readMarks',
   'sessions',
+  'readingImports',
   'review',
 ];
 /** Drive files in appDataFolder that are sync shards. Covers and anything else are ignored. */
-const SHARD_NAME = /^(?:epub-)?(library|review|book-.+|sessions-\d{4}-\d{2})\.json$/;
+const SHARD_NAME = /^(?:(?:epub-)?(?:library|review|book-.+|sessions-\d{4}-\d{2})|reading-imports)\.json$/;
 /** A deleted book's local files are removed once its tombstone is this old. */
 const LOCAL_SWEEP_MS = 15_000;
 const DEBOUNCE_MS = 5000;
@@ -348,15 +349,18 @@ export class SyncEngine implements OnDestroy {
     const merged: ShardTables = {};
     let needsPush = false;
     for (const table of TABLES) {
+      if (table === 'readingImports' && shard !== 'reading-imports.json') continue;
       const remoteRecs = remote.tables[table] ?? [];
       const remoteIds = new Set(remoteRecs.map((r) => r.id));
       const local = ((await this.db.table(table).toArray()) as SyncRecord[]).filter(
         (r) => shardFor(table, r) === shard || remoteIds.has(r.id),
       );
-      const result = mergeTable(pruneTombstones(local, now), remoteRecs);
+      // An old vendor export can be imported years later. Keep its redacted deletion receipt.
+      const retain = table === 'readingImports' ? (records: SyncRecord[]) => records : (records: SyncRecord[]) => pruneTombstones(records, now);
+      const result = mergeTable(retain(local), remoteRecs);
       await this.applyRemote(table, result.toLocal);
       needsPush ||= result.needsPush;
-      const kept = pruneTombstones(result.merged, now);
+      const kept = retain(result.merged);
       if (kept.length > 0) merged[table] = kept;
     }
     return { merged, needsPush };
@@ -407,6 +411,10 @@ export class SyncEngine implements OnDestroy {
   }
 
   private async moveBookRecords(drop: ID, keep: ID): Promise<void> {
+    const imports = await this.db.readingImports.where('bookId').equals(drop).toArray();
+    for (const entry of imports) {
+      await this.repo.put<ReadingImport>('readingImports', { ...entry, bookId: keep });
+    }
     const annotations = await this.db.annotations.where('bookId').equals(drop).toArray();
     for (const annotation of annotations) {
       await this.repo.put<Annotation>('annotations', { ...annotation, bookId: keep });

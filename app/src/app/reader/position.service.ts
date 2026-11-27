@@ -59,8 +59,13 @@ export class PositionService {
     const newest = live[0];
 
     if (!newest) {
+      const imported = book.lastPageReached === 0
+        ? (await this.db.readingImports.where('bookId').equals(book.id).toArray())
+          .filter((entry) => !entry.deleted && entry.kind === 'progress' && entry.sha256 === book.sha256 && entry.resumePage)
+          .sort((a, b) => (b.sourceDate ?? b.updatedAt) - (a.sourceDate ?? a.updatedAt))[0]
+        : undefined;
       return {
-        place: { page: clampPage(Math.max(1, book.lastPageReached), book), offset: 0 },
+        place: { page: clampPage(imported?.resumePage ?? Math.max(1, book.lastPageReached), book), offset: 0 },
         zoom: 1,
         view: 'page',
         fromOtherDevice: false,

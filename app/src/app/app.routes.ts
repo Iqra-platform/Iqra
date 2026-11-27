@@ -30,6 +30,7 @@ export const routes: Routes = [
   { path: 'welcome', loadComponent: () => import('./pages/welcome.component').then((m) => m.WelcomePage), canActivate: [signedOutGuard] },
   { path: 'library', component: LibraryPage, canActivate: [signedInGuard] },
   { path: 'notes', loadComponent: loadNotesPage, canActivate: [signedInGuard] },
+  { path: 'import-reading', loadComponent: () => import('./data/reading-imports/reading-import.page').then((m) => m.ReadingImportPage), canActivate: [signedInGuard] },
   { path: 'review', loadComponent: loadReviewPage, canActivate: [signedInGuard] },
   { path: 'stats', loadComponent: () => import('./stats/stats.page').then((m) => m.StatsPage), canActivate: [signedInGuard] },
   { path: 'profile', loadComponent: () => import('./profile/profile.page').then((m) => m.ProfilePage), canActivate: [signedInGuard] },

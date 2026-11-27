@@ -8,6 +8,7 @@ import type {
   ID,
   Position,
   ReadMark,
+  ReadingImport,
   ReadingSession,
   Settings,
   ReviewItem,
@@ -68,6 +69,7 @@ export class IqraDb extends Dexie {
   declare annotations: Table<Annotation, ID>;
   declare positions: Table<Position, ID>;
   declare readMarks: Table<ReadMark, ID>;
+  declare readingImports: Table<ReadingImport, ID>;
   declare sessions: Table<ReadingSession, ID>;
   declare review: Table<ReviewItem, ID>;
   declare bookFiles: Table<BookFile, ID>;
@@ -129,6 +131,7 @@ export class IqraDb extends Dexie {
       }
     });
     this.version(4).stores({ pdfFiles: null });
+    this.version(5).stores({ readingImports: 'id, bookId, sourceBook' });
   }
 }
 

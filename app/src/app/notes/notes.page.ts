@@ -2,9 +2,9 @@ import { annotationQuote } from '../annotations/annotation-quote';
 import { appLanguage, translate } from '../core/app-language';
 import { BookPickerComponent } from '../books/library/book-picker.component';
 import { normalizeArabicForms } from '../reader/arabic-text';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AnnotationService } from '../annotations/annotation.service';
 import { searchNotes } from '../annotations/notes-search';
@@ -15,7 +15,9 @@ import { TextEditorSheet } from '../annotations/text-editor.sheet';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
-import type { Annotation, Book } from '../core/models';
+import type { Annotation, Book, ReadingImport } from '../core/models';
+import { importedStatus, readingImportSources } from '../data/reading-imports/reading-import-copy';
+import { normalizeWithMap } from '../reader/text';
 import { Repo } from '../core/repo';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
@@ -47,7 +49,7 @@ interface Row {
 /** Every highlight, note, summary and bookmark from all books, newest first, searchable and filterable. */
 @Component({
   selector: 'iqra-notes-page',
-  imports: [TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective],
+  imports: [TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -66,7 +68,7 @@ interface Row {
         </div>
         <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
           [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
-        @if (rows().length === 0) {
+        @if (rows().length === 0 && importedRows().length === 0) {
           <p class="empty">{{ copy.hubNoResults }}</p>
         }
         <ul class="list">
@@ -104,6 +106,36 @@ interface Row {
             </li>
           }
         </ul>
+        @if (importedRows().length) {
+          <h2 class="imports-title">{{ translate('Imported reading data', 'بيانات القراءة المستوردة') }}</h2>
+          <ul class="list" data-testid="unlinked-imports">
+            @for (entry of importedRows(); track entry.id) {
+              <li class="card" iqraExpandableCard>
+                <div class="meta">
+                  <span class="book" dir="auto">{{ entry.title }}</span>
+                  <span>{{ importSources[entry.source].name }}</span>
+                </div>
+                @if (entry.quote) { <iqra-expandable-text class="text quote" [text]="entry.quote" /> }
+                @if (entry.body) { <iqra-expandable-text class="text" [text]="entry.body" /> }
+                @if (entry.locator || entry.sourcePage) {
+                  <p class="text" dir="auto">{{ entry.locator || copy.pageShort(entry.sourcePage ?? 1) }}</p>
+                }
+                @if (entry.kind === 'progress') {
+                  <p class="text">{{ importProgress(entry) }}</p>
+                }
+                @if (importDate(entry); as date) {
+                  <span class="when" dir="auto">{{ date }}</span>
+                }
+                <div class="actions">
+                  @if (!entry.bookId) {
+                    <a class="act imported-link" routerLink="/import-reading" [queryParams]="{ link: entry.id }">{{ translate('Link to a book', 'ربط بكتاب') }}</a>
+                  }
+                  <button type="button" class="act del" (click)="removeImport(entry)">{{ copy.delete }}</button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
       }
       <iqra-text-editor-sheet
         [annotation]="textTarget()"
@@ -143,6 +175,8 @@ interface Row {
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .act { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
     .num { margin-inline-start: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .imports-title { margin: 18px 0 0; font: 600 20px var(--book); }
+    .imported-link { display: inline-flex; align-items: center; }
     @media (prefers-reduced-motion: no-preference) { .chip { transition: background-color 0.12s; } }
   `,
 })
@@ -152,6 +186,7 @@ export class NotesPage {
   protected readonly nc = NOTES_COPY;
   protected readonly title = COPY.placeholder.notesTitle;
   protected readonly filters = FILTERS;
+  protected readonly importSources = readingImportSources;
 
   private readonly toast = inject(ToastService);
   private readonly service = inject(AnnotationService);
@@ -160,9 +195,15 @@ export class NotesPage {
   private readonly clock = inject(CLOCK);
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
+  private readonly injector = inject(Injector);
   private readonly bookRecs = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
   private readonly categoryRecs = this.repo.live(() => this.db.categories.filter((c) => !c.deleted).sortBy('order'));
   private readonly anns = this.service.all();
+  private readonly imported = this.repo.live(async () => {
+    const entries = await this.db.readingImports.filter((entry) => !entry.deleted && !entry.annotationId).toArray();
+    const annotations = await this.db.annotations.bulkGet(entries.map(({ id }) => id));
+    return entries.filter((_, index) => !annotations[index]);
+  });
 
   private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
   /** Set by `?book=` (a book's own Notes link): starts the book filter with that book. */
@@ -192,7 +233,7 @@ export class NotesPage {
     return this.allTags().filter((tag) => inNotes.has(tag));
   });
   /** Annotations of live books that can be listed: the page shows the empty state when there are none. */
-  protected readonly total = computed(() => searchNotes(this.anns() ?? [], this.bookRecs() ?? [], { query: '', types: [], tags: [], includeBookmarks: true }).length);
+  protected readonly total = computed(() => searchNotes(this.anns() ?? [], this.bookRecs() ?? [], { query: '', types: [], tags: [], includeBookmarks: true }).length + (this.imported()?.length ?? 0));
 
   private readonly matches = computed(() => {
     const picked = this.bookIds();
@@ -205,11 +246,33 @@ export class NotesPage {
     }).flatMap((g) => g.items.map((a) => ({ a, book: g.book })));
   });
 
+  private readonly importedMatches = computed(() => {
+    if (this.tags().length) return [];
+    const picked = this.bookIds();
+    const terms = normalizeWithMap(this.query()).text.split(' ').filter(Boolean);
+    const books = new Set((this.bookRecs() ?? []).map((book) => book.id));
+    return (this.imported() ?? []).filter((entry) => {
+      if (picked.length && (!entry.bookId || !picked.includes(entry.bookId))) return false;
+      if (entry.bookId && !books.has(entry.bookId)) return false;
+      const text = normalizeWithMap([entry.title, entry.author, entry.quote, entry.body, entry.locator].filter(Boolean).join(' ')).text;
+      return terms.every((term) => text.includes(term));
+    }).sort((a, b) => (b.sourceDate ?? b.updatedAt) - (a.sourceDate ?? a.updatedAt));
+  });
+
+  protected readonly importedRows = computed(() => this.importedMatches().filter((entry) => {
+    const type = entry.kind === 'progress' ? undefined : TYPE_PRESETS[entry.kind];
+    return this.types().length === 0 || (type !== undefined && this.types().includes(type));
+  }));
+
   protected readonly counts = computed(() => {
     const counts: Record<Filter | 'all', number> = { all: this.matches().length, highlights: 0, notes: 0, summaries: 0, bookmarks: 0 };
     for (const { a } of this.matches()) {
       const type = TYPE_PRESETS[a.type];
       counts[type]++;
+    }
+    for (const entry of this.importedMatches()) {
+      counts.all++;
+      if (entry.kind !== 'progress') counts[TYPE_PRESETS[entry.kind]]++;
     }
     return counts;
   });
@@ -247,11 +310,30 @@ export class NotesPage {
     }
   }
 
+  protected importProgress(entry: ReadingImport): string {
+    const percent = entry.percent === undefined ? '' : (entry.percent / 100).toLocaleString(appLanguage, { style: 'percent', maximumFractionDigits: 1 });
+    const finished = entry.finishedAt === undefined ? '' : new Date(entry.finishedAt).toLocaleDateString(appLanguage);
+    return [importedStatus(entry.status), percent, finished].filter(Boolean).join(' · ');
+  }
+
+  protected importDate(entry: ReadingImport): string {
+    return entry.sourceDate === undefined ? entry.sourceDateLabel ?? '' : new Date(entry.sourceDate).toLocaleDateString(appLanguage);
+  }
+
+  protected async removeImport(entry: ReadingImport): Promise<void> {
+    try {
+      const { ReadingImportService } = await import('../data/reading-imports/reading-import.service');
+      await this.injector.get(ReadingImportService).removeSaved(entry.id);
+    } catch {
+      this.toast.show(this.copy.saveFailed);
+    }
+  }
+
   private toRow(a: Annotation, book: Book, now: number): Row {
     const quote = normalizeArabicForms(annotationQuote(a));
     const body = (a.body ?? '').trim();
     const text =
-      a.type === 'highlight' || a.type === 'note' ? body
+      a.type === 'highlight' || a.type === 'note' ? body || (a.embeddedPdf && !quote ? translate('PDF highlight', 'تمييز في ملف PDF') : '')
       : a.type === 'area' ? body || this.copy.area
       : a.type === 'bookmark' ? this.copy.bookmark
       : body || (a.scope ? scopeLabel(a.scope) : this.copy.summary);
