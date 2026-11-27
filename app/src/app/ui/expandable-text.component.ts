@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, Directive, ElementRef, computed, inject, input, signal } from '@angular/core';
+import { COPY } from './copy';
 
 @Component({
   selector: 'iqra-expandable-text',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p dir="auto" [attr.lang]="lang()">{{ expanded() ? text() : preview() }}@if (preview() !== text()) {
-      <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? 'Show less' : 'Show more' }}</button>
+      <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? copy.showLess : copy.showMore }}</button>
     }</p>
   `,
   styles: `
@@ -15,6 +16,7 @@ import { ChangeDetectionStrategy, Component, Directive, ElementRef, computed, in
   `,
 })
 export class ExpandableTextComponent {
+  protected readonly copy = COPY.annotations;
   readonly text = input.required<string>();
   readonly lang = input<string>();
   protected readonly expanded = signal(false);

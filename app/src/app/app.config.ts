@@ -4,6 +4,8 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { environment, FAKE_DRIVE } from '../environments/environment';
 import { AuthApi } from './auth/auth.service';
 import { AUTH_IMPL } from './auth/auth-impl';
+import { isNativeApp } from './core/platform';
+import { OpenFromDevice } from './books/import/open-from-device';
 import { FakeAuthService } from './auth/fake-auth.service';
 import { routes } from './app.routes';
 import { DRIVE_ADAPTER } from './sync/drive-adapter';
@@ -36,6 +38,7 @@ export const appConfig: ApplicationConfig = {
       const auth = inject(AuthApi);
       const sync = inject(SyncEngine);
       const scheduler = inject(SyncScheduler);
+      if (isNativeApp() || 'launchQueue' in window) inject(OpenFromDevice);
       if (FAKE_DRIVE) {
         // e2e only: start signed in, and expose the engine and fake Drive to the tests.
         // ?signed-out leaves it signed out so /welcome can be opened.

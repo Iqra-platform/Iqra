@@ -1,3 +1,4 @@
+import { translate } from '../../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
 import { UNCATEGORIZED, foldText } from './library-query';
 import type { Book, Category, ID } from '../../core/models';
@@ -16,14 +17,14 @@ import { STATS_COPY } from '../../stats/stats-copy';
       </button>
       <ng-content select="[book-pick-filters]" />
       @if (multiple() && (bookIds().length || tagIds().length)) {
-        <div class="book-chips scroll-rail" data-testid="book-chips" role="group" [attr.aria-label]="combined() ? 'Selected filters' : 'Selected books'">
+        <div class="book-chips scroll-rail" data-testid="book-chips" role="group" [attr.aria-label]="combined() ? translate('Selected filters', 'عوامل التصفية المحددة') : translate('Selected books', 'الكتب المحددة')">
           @for (id of bookIds(); track id) {
-            <button type="button" class="chip selected" [attr.aria-label]="(combined() ? 'Remove book ' : 'Remove ') + bookTitle(id)" (click)="removeBook(id)">
+            <button type="button" class="chip selected" [attr.aria-label]="(combined() ? translate('Remove book ', 'إزالة الكتاب ') : translate('Remove ', 'إزالة ')) + bookTitle(id)" (click)="removeBook(id)">
               <span class="nm" dir="auto">{{ bookTitle(id) }}</span><span aria-hidden="true">&times;</span>
             </button>
           }
           @for (tag of tagIds(); track tag) {
-            <button type="button" class="chip selected" [attr.aria-label]="'Remove tag ' + tag" (click)="removeTag(tag)">
+            <button type="button" class="chip selected" [attr.aria-label]="translate('Remove tag ', 'إزالة الوسم ') + tag" (click)="removeTag(tag)">
               <span class="nm" dir="auto">{{ tag }}</span><span aria-hidden="true">&times;</span>
             </button>
           }
@@ -37,20 +38,20 @@ import { STATS_COPY } from '../../stats/stats-copy';
       <!-- Rendered only while open, so a long library is not drawn for nothing. -->
       @if (pickerOpen()) {
         @if (combined()) {
-          <div class="filter-tabs" role="group" aria-label="Filter by">
+          <div class="filter-tabs" role="group" [attr.aria-label]="translate('Filter by', 'التصفية حسب')">
             <button type="button" class="chip" [attr.aria-pressed]="section() === 'books'" (click)="section.set('books')">Books{{ count(pendingBooks().length) }}</button>
             <button type="button" class="chip" [attr.aria-pressed]="section() === 'tags'" (click)="section.set('tags')">Tags{{ count(pendingTags().length) }}</button>
           </div>
         }
         @if (combined() && section() === 'tags') {
-          <input class="search" type="search" autocomplete="off" dir="auto" aria-label="Search tags" placeholder="Search tags" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
+          <input class="search" type="search" autocomplete="off" dir="auto" [attr.aria-label]="translate('Search tags', 'البحث في الوسوم')" [placeholder]="translate('Search tags', 'البحث في الوسوم')" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
           <ul class="options">
             @for (tag of matchingTags(); track tag) {
               <li><button type="button" class="opt" dir="auto" [attr.aria-pressed]="pendingTags().includes(tag)" (click)="toggleTag(tag)">{{ tag }}</button></li>
             }
           </ul>
           @if (matchingTags().length === 0) {
-            <p class="none">{{ tagQuery() ? 'No matching tags.' : 'No tags yet.' }}</p>
+            <p class="none">{{ tagQuery() ? translate('No matching tags.', 'لا توجد وسوم مطابقة.') : translate('No tags yet.', 'لا توجد وسوم بعد.') }}</p>
           }
         } @else {
         <input
@@ -65,7 +66,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
           (input)="query.set($any($event.target).value)"
         />
         @if (multiple() && categories() !== null) {
-          <div class="category-rail scroll-rail" role="group" aria-label="Filter books by category">
+          <div class="category-rail scroll-rail" role="group" [attr.aria-label]="translate('Filter books by category', 'تصفية الكتب حسب التصنيف')">
             <button type="button" class="chip" [attr.aria-pressed]="categoryIds().length === 0" (click)="categoryIds.set([])">{{ f.allBooks }}</button>
             @for (c of categories(); track c.id) {
               <button type="button" class="chip" [attr.aria-pressed]="categoryIds().includes(c.id)" (click)="toggleCategory(c.id)">
@@ -74,12 +75,12 @@ import { STATS_COPY } from '../../stats/stats-copy';
               </button>
             }
             @if (hasUncategorized()) {
-              <button type="button" class="chip" [attr.aria-pressed]="categoryIds().includes(uncategorized)" (click)="toggleCategory(uncategorized)">Uncategorized</button>
+              <button type="button" class="chip" [attr.aria-pressed]="categoryIds().includes(uncategorized)" (click)="toggleCategory(uncategorized)">{{ translate('Uncategorized', 'غير مصنّف') }}</button>
             }
           </div>
           <div class="batch">
-            <button type="button" class="select-all" [disabled]="pickedBooks().length === 0" (click)="setBooks([])">Clear selection</button>
-            <button type="button" class="select-all" [disabled]="allShownSelected()" (click)="selectShown()">Select all shown</button>
+            <button type="button" class="select-all" [disabled]="pickedBooks().length === 0" (click)="setBooks([])">{{ translate('Clear selection', 'مسح التحديد') }}</button>
+            <button type="button" class="select-all" [disabled]="allShownSelected()" (click)="selectShown()">{{ translate('Select all shown', 'تحديد جميع النتائج الظاهرة') }}</button>
           </div>
         }
         <ul class="options">
@@ -98,9 +99,9 @@ import { STATS_COPY } from '../../stats/stats-copy';
       @if (multiple() && pickerOpen()) {
         <div sheet-foot class="filter-foot">
           @if (combined()) {
-            <button type="button" class="select-all" [disabled]="pendingBooks().length + pendingTags().length === 0" (click)="clearAll()">Clear all</button>
+            <button type="button" class="select-all" [disabled]="pendingBooks().length + pendingTags().length === 0" (click)="clearAll()">{{ translate('Clear all', 'مسح الكل') }}</button>
           }
-          <button type="button" class="done" (click)="apply()">Done</button>
+          <button type="button" class="done" (click)="apply()">{{ translate('Done', 'تم') }}</button>
         </div>
       }
     </f-sheet>
@@ -139,6 +140,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
   `,
 })
 export class BookPickerComponent {
+  protected readonly translate = translate;
   readonly books = input<readonly Book[]>([]);
   readonly bookIds = model<ID[]>([]);
   readonly multiple = input(false);

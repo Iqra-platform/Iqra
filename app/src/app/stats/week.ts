@@ -30,7 +30,7 @@ export function formatRange(from: number, to: number, locale?: string): string {
   const last = new Date(to - 1);
   const first = new Date(from);
   if (first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear()) {
-    return `${short.format(first)} – ${last.getDate()}`;
+    return `${short.format(first)} – ${new Intl.NumberFormat(locale).format(last.getDate())}`;
   }
   return `${short.format(first)} – ${short.format(last)}`;
 }

@@ -1,3 +1,4 @@
+import { appLanguage } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
@@ -100,7 +101,7 @@ export class AccountSection {
   protected readonly lastSyncedText = computed(() => {
     const at = this.sync.lastSyncedAt();
     if (at === null) return this.c.neverSynced;
-    return this.c.lastSynced(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(at));
+    return this.c.lastSynced(new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium', timeStyle: 'short' }).format(at));
   });
 
   protected async syncNow(): Promise<void> {

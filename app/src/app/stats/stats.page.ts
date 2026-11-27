@@ -1,3 +1,4 @@
+import { appLanguage } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -364,11 +365,11 @@ export class StatsPage {
     const current = this.isCurrent();
     switch (this.period()) {
       case 'week': {
-        const range = formatRange(from, to);
+        const range = formatRange(from, to, appLanguage);
         return current ? L.thisWeek(range) : range;
       }
       case 'month': {
-        const name = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(from);
+        const name = new Intl.DateTimeFormat(appLanguage, { month: 'long', year: 'numeric' }).format(from);
         return current ? L.thisMonth(name) : name;
       }
       case 'year': {
@@ -465,8 +466,8 @@ export class StatsPage {
 
   protected readonly bars = computed<ChartBar[]>(() => {
     const byDay = new Map(this.periodDays().map((d) => [d.day, d]));
-    const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
-    const long = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+    const weekday = new Intl.DateTimeFormat(appLanguage, { weekday: 'narrow' });
+    const long = new Intl.DateTimeFormat(appLanguage, { weekday: 'long' });
     return weekRange(this.shown(), this.weekStartsOn()).days.map((day) => {
       const [y, m, d] = day.split('-').map(Number);
       const date = new Date(y, m - 1, d);
@@ -485,7 +486,7 @@ export class StatsPage {
     heatmapDays(this.sessions(), this.books(), this.categories(), this.bounds(), this.measure(), this.filter()),
   );
   protected readonly selectedDay = signal<string | null>(null);
-  protected readonly selectedLabel = computed(() => dayLabel(this.selectedDay() ?? ''));
+  protected readonly selectedLabel = computed(() => dayLabel(this.selectedDay() ?? '', appLanguage));
 
   /** Clicking the selected day again closes its list. */
   protected pickDay(day: string): void {

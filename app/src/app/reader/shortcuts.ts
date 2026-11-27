@@ -1,3 +1,7 @@
+import { translate } from '../core/app-language';
+import { COPY } from '../ui/copy';
+import { CHROME_COPY } from './chrome-copy';
+
 /** What a reader key press asks for. */
 export type ShortcutAction =
   | 'bookmark'
@@ -18,21 +22,21 @@ export type ShortcutAction =
 
 /** The cheat-sheet: one row per action, in the order the toolbar shows them. */
 export const SHORTCUT_LIST: readonly { action: ShortcutAction | 'turn'; keys: string; label: string }[] = [
-  { action: 'turn', keys: '← → / PgUp PgDn / Space', label: 'Turn the page' },
-  { action: 'contents', keys: 'C', label: 'Contents' },
-  { action: 'notes', keys: 'N', label: 'Notes' },
-  { action: 'search', keys: '/ or Ctrl+F', label: 'Search' },
-  { action: 'goto', keys: 'G', label: 'Go to page' },
-  { action: 'bookmark', keys: 'B', label: 'Bookmark this page' },
-  { action: 'mark', keys: 'M', label: 'Mark page read' },
-  { action: 'area', keys: 'A', label: 'Highlight an area' },
-  { action: 'mode', keys: 'R', label: 'Reading mode' },
-  { action: 'fullscreen', keys: 'F', label: 'Full screen' },
-  { action: 'undo', keys: 'Ctrl+Z', label: 'Undo' },
-  { action: 'redo', keys: 'Ctrl+Shift+Z / Ctrl+Y', label: 'Redo' },
-  { action: 'historyBack', keys: 'Alt+← / Alt+→', label: 'Back / forward through jumps' },
-  { action: 'menu', keys: 'Shift+F10 / Menu key', label: 'Page actions menu' },
-  { action: 'help', keys: '?', label: 'This list' },
+  { action: 'turn', keys: '← → / PgUp PgDn / Space', label: translate('Turn the page', 'تقليب الصفحة') },
+  { action: 'contents', keys: 'C', label: COPY.reader.contents },
+  { action: 'notes', keys: 'N', label: COPY.reader.notes },
+  { action: 'search', keys: '/ or Ctrl+F', label: COPY.reader.search },
+  { action: 'goto', keys: 'G', label: CHROME_COPY.goToPage },
+  { action: 'bookmark', keys: 'B', label: COPY.annotations.addBookmark },
+  { action: 'mark', keys: 'M', label: CHROME_COPY.markPageRead },
+  { action: 'area', keys: 'A', label: COPY.annotations.area },
+  { action: 'mode', keys: 'R', label: COPY.reader.readingMode },
+  { action: 'fullscreen', keys: 'F', label: CHROME_COPY.fullScreen },
+  { action: 'undo', keys: 'Ctrl+Z', label: CHROME_COPY.undo },
+  { action: 'redo', keys: 'Ctrl+Shift+Z / Ctrl+Y', label: CHROME_COPY.redo },
+  { action: 'historyBack', keys: 'Alt+← / Alt+→', label: translate('Back / forward through jumps', 'الرجوع أو التقدّم بين مواضع القراءة') },
+  { action: 'menu', keys: 'Shift+F10 / Menu key', label: translate('Page actions menu', 'قائمة إجراءات الصفحة') },
+  { action: 'help', keys: '?', label: translate('This list', 'هذه القائمة') },
 ];
 
 /**

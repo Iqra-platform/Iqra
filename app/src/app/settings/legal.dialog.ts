@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 
 export type LegalDocument = 'privacy' | 'terms';
@@ -8,17 +9,17 @@ export type LegalDocument = 'privacy' | 'terms';
   template: `
     <dialog #dialog aria-labelledby="legal-title" (click)="$event.target === dialog && dialog.close()" (close)="!dialog.open && documentType.set(null)">
       <header>
-        <h2 id="legal-title">{{ documentType() === 'terms' ? 'Terms of use' : 'Privacy policy' }}</h2>
-        <button type="button" class="close" autofocus (click)="dialog.close()">Close</button>
+        <h2 id="legal-title">{{ documentType() === 'terms' ? translate('Terms of use', 'شروط الاستخدام') : translate('Privacy policy', 'سياسة الخصوصية') }}</h2>
+        <button type="button" class="close" autofocus (click)="dialog.close()">{{ translate('Close', 'إغلاق') }}</button>
       </header>
-      <div class="body" #body tabindex="0" role="region" aria-label="Legal document">
+      <div class="body" #body tabindex="0" role="region" [attr.aria-label]="translate('Legal document', 'المستند القانوني')">
         @if (content(); as policy) {
-          <div class="policy" [innerHTML]="policy" (click)="followPolicyLink($event)"></div>
+          <div class="policy" lang="en" dir="ltr" [innerHTML]="policy" (click)="followPolicyLink($event)"></div>
         } @else if (failed()) {
-          <p role="alert">This document couldn&rsquo;t load.</p>
-          <button type="button" (click)="retry.update(n => n + 1)">Try again</button>
+          <p role="alert">{{ translate('This document couldn’t load.', 'تعذّر تحميل هذا المستند.') }}</p>
+          <button type="button" (click)="retry.update(n => n + 1)">{{ translate('Try again', 'حاول مرة أخرى') }}</button>
         } @else {
-          <p role="status">Loading&hellip;</p>
+          <p role="status">{{ translate('Loading…', 'جارٍ التحميل…') }}</p>
         }
       </div>
     </dialog>
@@ -42,6 +43,7 @@ export type LegalDocument = 'privacy' | 'terms';
   `,
 })
 export class LegalDialog {
+  protected readonly translate = translate;
   private readonly doc = inject(DOCUMENT);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');

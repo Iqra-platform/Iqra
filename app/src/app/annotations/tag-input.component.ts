@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, signal, viewChild } from '@angular/core';
 import { COPY } from '../ui/copy';
 
@@ -46,15 +47,15 @@ function normalizeTag(raw: string): string {
         type="text"
         dir="auto"
         autocomplete="off"
-        placeholder="Add tags"
-        aria-label="Add tags"
+        [placeholder]="translate('Add tags', 'إضافة وسوم')"
+        [attr.aria-label]="translate('Add tags', 'إضافة وسوم')"
         [value]="text()"
         (input)="text.set(field.value); open.set(true)"
         (keydown)="onKey($event)"
       />
     </div>
     @if (open() && (shown().length || createTag())) {
-      <ul class="sugs" aria-label="Tag suggestions">
+      <ul class="sugs" [attr.aria-label]="translate('Tag suggestions', 'الوسوم المقترحة')">
         @for (s of shown(); track s) {
           <li><button type="button" class="sug" dir="auto" (mousedown)="$event.preventDefault()" (click)="add(s)">{{ s }}</button></li>
         }
@@ -80,6 +81,7 @@ function normalizeTag(raw: string): string {
   `,
 })
 export class TagInputComponent {
+  protected readonly translate = translate;
   readonly tags = model<string[]>([]);
   readonly suggestions = input<string[]>([]);
 

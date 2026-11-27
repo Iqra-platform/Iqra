@@ -1,3 +1,4 @@
+import { appLanguage } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { BackLinkDirective } from '../ui/back-link.directive';
@@ -103,7 +104,7 @@ export class DownloadsPage {
   protected readonly totalBytes = computed(() => this.rows().reduce((n, b) => n + (Number.isFinite(b.sizeBytes) ? b.sizeBytes : 0), 0));
 
   protected opened(b: Book): string {
-    return b.lastOpenedAt ? this.c.lastOpened(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(b.lastOpenedAt)) : this.c.neverOpened;
+    return b.lastOpenedAt ? this.c.lastOpened(new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium' }).format(b.lastOpenedAt)) : this.c.neverOpened;
   }
 
   /**

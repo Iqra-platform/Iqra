@@ -91,6 +91,25 @@ describe('ImportService', () => {
     expect(await db.books.count()).toBe(1);
   });
 
+  it('reopens an existing PDF from the supplied bytes and preserves its library entry', async () => {
+    const [id] = (await service.importFiles([pdf('first.pdf', 'same PDF')])).added;
+    await db.books.put({ ...(await db.books.get(id))!, title: 'My title', lastPageReached: 3 });
+    await db.pdfFiles.delete(id);
+
+    expect(await service.importForReading(pdf('another name.pdf', 'same PDF'))).toBe(id);
+    expect(await db.pdfFiles.get(id)).toMatchObject({ bookId: id, sizeBytes: 8 });
+    expect(await db.books.toArray()).toMatchObject([{ id, title: 'My title', lastPageReached: 3 }]);
+    expect(inspector.readMeta).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses one library entry when the same new file arrives through two import paths', async () => {
+    const file = pdf('book.pdf', 'same PDF');
+    const [opened] = await Promise.all([service.importForReading(file), service.importFiles([file])]);
+
+    expect(await db.books.toArray()).toMatchObject([{ id: opened }]);
+    expect(await db.pendingUploads.count()).toBe(2);
+  });
+
   it('ignores deleted books when checking for duplicates', async () => {
     const first = await service.importFiles([pdf('one.pdf', 'bytes')]);
     const book = await db.books.get(first.added[0]);

@@ -1,3 +1,4 @@
+import { translate } from '../../core/app-language';
 import { Component, inject, input } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { FilesService } from '../../books/files.service';
@@ -77,7 +78,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
               <i class="dot" aria-hidden="true" [style.background]="'var(--cat-' + cat.hue + ')'"></i>
               <span class="cn" dir="auto">{{ cat.name }}</span>
             } @else {
-              <span class="cn">Uncategorized</span>
+              <span class="cn">{{ translate('Uncategorized', 'غير مصنّف') }}</span>
             }
           </span>
           <span class="bs">{{ line() }}</span>
@@ -87,7 +88,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
         }
       </button>
       <div class="cover-actions">
-        <button type="button" class="details" [attr.aria-label]="'Book details: ' + view().book.title"
+        <button type="button" class="details" [attr.aria-label]="translate('Book details: ', 'تفاصيل الكتاب: ') + view().book.title"
         aria-haspopup="dialog" (click)="openDetails()" [innerHTML]="moreIcon"></button>
       </div>
     </div>
@@ -175,6 +176,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
   `,
 })
 export class BookCardComponent {
+  protected readonly translate = translate;
   readonly view = input.required<BookView>();
 
   private readonly files = inject(FilesService);

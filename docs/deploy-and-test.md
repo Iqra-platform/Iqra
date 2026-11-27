@@ -238,3 +238,10 @@ Real-device checks for the reader and library overhaul. Use an Android phone (Ch
 - W8: highlight some text: the toast has Undo and "Add to Review". Tap a highlight or note: "Add to Review" sits next to Delete and becomes "In Review" once added (never twice). On Review, the chips All, Words, Sentences, Notes, Highlights can be combined (All clears the others); there is no search box and no direction choice. In Practice, words and sentences show the saved text and flip to the translation; notes and highlights show the quote, your note and the book and page at once, with only Again, Hard, Good, Easy.
 - W9: Book details, Stats tab: "Chapter progress" starts closed, and each chapter's sections start closed too.
 - W10: the Library category bar hides "Uncategorized" while no book is uncategorized (it shows again as soon as one is, or while it is the chosen filter).
+
+## Language and PDF opening
+
+- Start with clean app data on an Arabic-language device. The welcome page, library, and Profile should use Arabic and right-to-left layout. Try **English** and then **System language** in Profile → Appearance. Restart the app and verify it follows the saved setting.
+- In Android Files, open a PDF with **Iqra** while the app is closed and again while it is running. Iqra should open the reader, preserve the existing entry and its progress on repeat opens, and wait for sign-in on a fresh install.
+- In the Android library, tap **Import PDF** and select a book from Google Drive in the system picker. Also test a device file, multiple files, and cancellation. On the configured web deployment, use **Import PDF → Google Drive** and check that cancellation returns to the library.
+- Install the web app on a desktop browser that supports file handling and choose Iqra from the file manager’s **Open with** menu for a PDF. Confirm the browser’s file-access prompt and check that the reader opens.

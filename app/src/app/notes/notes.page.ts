@@ -1,3 +1,4 @@
+import { appLanguage, translate } from '../core/app-language';
 import { BookPickerComponent } from '../books/library/book-picker.component';
 import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
@@ -79,7 +80,7 @@ interface Row {
                 <iqra-expandable-text class="text quote" [text]="r.quote" />
               }
               @if (r.text) {
-                @if (r.quote) { <span class="note-label">Note</span> }
+                @if (r.quote) { <span class="note-label">{{ translate('Note', 'ملاحظة') }}</span> }
                 <iqra-expandable-text class="text" [text]="r.text" />
               }
               @if (r.a.tags.length > 0) {
@@ -145,6 +146,7 @@ interface Row {
   `,
 })
 export class NotesPage {
+  protected readonly translate = translate;
   protected readonly copy = COPY.annotations;
   protected readonly nc = NOTES_COPY;
   protected readonly title = COPY.placeholder.notesTitle;
@@ -259,8 +261,8 @@ export class NotesPage {
       quote,
       text,
       where: a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : this.copy.pageShort(a.page ?? 0),
-      added: relativeTime(a.createdAt, now, NOTES_COPY.justNow),
-      addedFull: new Date(a.createdAt).toLocaleString(),
+      added: relativeTime(a.createdAt, now, NOTES_COPY.justNow, appLanguage),
+      addedFull: new Date(a.createdAt).toLocaleString(appLanguage),
       addedIso: new Date(a.createdAt).toISOString(),
     };
   }

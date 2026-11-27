@@ -2,13 +2,13 @@
 
 @if (showTabs() && updates.show()) {
   @if (updates.update(); as update) {
-    <aside class="update-banner" aria-label="App update">
-      <p role="status">{{ update.kind === 'android' ? 'Iqra ' + update.version + ' is available' : 'An Iqra update is ready' }}</p>
-      <button type="button" class="update-later" (click)="updates.later()">Later</button>
+    <aside class="update-banner" [attr.aria-label]="translate('App update', 'تحديث التطبيق')">
+      <p role="status">{{ update.kind === 'android' ? translate('Iqra ' + update.version + ' is available', 'يتوفر اقرأ ' + update.version) : translate('An Iqra update is ready', 'يتوفر تحديث لتطبيق اقرأ') }}</p>
+      <button type="button" class="update-later" (click)="updates.later()">{{ translate('Later', 'لاحقًا') }}</button>
       @if (update.kind === 'web') {
-        <button type="button" class="update-action" (click)="update.install()">Update now</button>
+        <button type="button" class="update-action" (click)="update.install()">{{ translate('Update now', 'التحديث الآن') }}</button>
       } @else {
-        <a class="update-action" [href]="androidRelease">Get update</a>
+        <a class="update-action" [href]="androidRelease">{{ translate('Get update', 'الحصول على التحديث') }}</a>
       }
     </aside>
   }
@@ -19,7 +19,7 @@
 </div>
 
 @if (showTabs()) {
-  <nav class="tabbar" aria-label="Main">
+  <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
     @for (tab of tabs; track tab.path) {
       <a class="tab" [routerLink]="tab.path"
         [attr.data-tour-target]="tab.path.slice(1)"

@@ -17,6 +17,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CatalogService } from '../../books/catalog.service';
 import { FilesService } from '../../books/files.service';
 import { ImportService } from '../../books/import/import.service';
+import { translate } from '../../core/app-language';
+import { isNativeApp } from '../../core/platform';
+import { ToastService } from '../../ui/toast.service';
 import {
   activeFilterCount,
   bookProgress,
@@ -31,7 +34,11 @@ import {
   type SortKey,
 } from '../../books/library/library-query';
 import { UploadQueue } from '../../books/upload-queue';
-import { FAKE_DRIVE } from '../../../environments/environment';
+import { environment, FAKE_DRIVE } from '../../../environments/environment';
+import { AuthApi, AuthCancelledError } from '../../auth/auth.service';
+import { drivePickerKey, importFromGoogleDrive } from '../../books/import/google-drive-import';
+import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
+import { SheetComponent } from '../../ui/sheet.component';
 import { introDue } from '../../onboarding/intro-due';
 import { openIntro } from '../../onboarding/open-intro';
 import { DB } from '../../core/db';
@@ -88,6 +95,7 @@ function isPdf(file: File): boolean {
     FilterSheetComponent,
     SortMenuComponent,
     UpNextComponent,
+    SheetComponent,
   ],
   template: `
     <section class="page">
@@ -106,7 +114,7 @@ function isPdf(file: File): boolean {
             (click)="toggleSearch()"
             [innerHTML]="searchIcon"
           ></button>
-          <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()">
+          <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()" [disabled]="picking()">
             <span [innerHTML]="uploadIcon"></span>{{ copy.add }}
           </button>
           <input #fileInput type="file" accept="application/pdf" multiple hidden (change)="onPicked($event)" />
@@ -220,7 +228,7 @@ function isPdf(file: File): boolean {
           </svg>
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
-          <button type="button" class="add big" (click)="pickFiles()">
+          <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
             <span [innerHTML]="uploadIcon"></span>{{ copy.addFirst }}
           </button>
           <p class="hint">{{ copy.emptyDropHint }}</p>
@@ -235,6 +243,15 @@ function isPdf(file: File): boolean {
       }
       </section>
     </section>
+
+    @if (driveKey()) {
+      <f-sheet [title]="copy.add" [open]="importMenu()" (closed)="importMenu.set(false)">
+        <div class="import-sources">
+          <button type="button" class="add" (click)="pickLocalFiles()">{{ localFilesLabel }}</button>
+          <button type="button" class="add" (click)="pickDriveFile()">Google Drive</button>
+        </div>
+      </f-sheet>
+    }
 
     @if (dropActive()) {
       <div class="drop" aria-hidden="true">{{ copy.dropHint }}</div>
@@ -278,6 +295,7 @@ function isPdf(file: File): boolean {
       color: var(--fg);
     }
     .icon-btn:hover, .icon-btn[aria-pressed='true'] { background: var(--surface-2); }
+    .import-sources { display: flex; gap: 8px; flex-wrap: wrap; }
     .add {
       display: inline-flex;
       align-items: center;
@@ -494,9 +512,16 @@ export class LibraryPage {
   protected readonly files = inject(FilesService);
   private readonly catalog = inject(CatalogService);
   private readonly importer = inject(ImportService);
+  private readonly auth = inject(AuthApi);
+  private readonly drive = inject(DRIVE_ADAPTER);
+  private readonly toast = inject(ToastService);
   private readonly uploads = inject(UploadQueue);
 
   protected readonly copy = COPY.library;
+  protected readonly localFilesLabel = translate('Device files', 'ملفات الجهاز');
+  protected readonly picking = signal(false);
+  protected readonly importMenu = signal(false);
+  protected readonly driveKey = signal('');
   protected readonly barCopy = COPY.categoryBar;
   protected readonly tabs = TABS;
   protected readonly sortHasDirection = sortHasDirection;
@@ -654,6 +679,7 @@ export class LibraryPage {
   }
 
   constructor() {
+    if (!FAKE_DRIVE && !isNativeApp()) void drivePickerKey().then((key) => this.driveKey.set(key));
     effect(() => {
       const counts = this.markedCounts();
       for (const book of this.books()) {
@@ -777,7 +803,59 @@ export class LibraryPage {
   }
 
   protected pickFiles(): void {
+    if (isNativeApp()) {
+      void this.pickAndroidFiles();
+    } else if (this.driveKey()) {
+      this.importMenu.set(true);
+    } else {
+      this.pickLocalFiles();
+    }
+  }
+
+  protected pickLocalFiles(): void {
+    this.importMenu.set(false);
     this.fileInput().nativeElement.click();
+  }
+
+  protected async pickDriveFile(): Promise<void> {
+    if (this.picking()) return;
+    this.importMenu.set(false);
+    this.picking.set(true);
+    try {
+      const projectNumber = environment.googleClientId.split('-')[0];
+      const file = await importFromGoogleDrive(this.driveKey(), projectNumber, this.auth, this.drive);
+      if (file && this.auth.state() !== 'signed-out') await this.importer.importFiles([file]);
+    } catch (error) {
+      if (!(error instanceof AuthCancelledError)) {
+        this.toast.show(translate('Couldn’t import from Google Drive. Try again.', 'تعذّر الاستيراد من Google Drive. حاول مرة أخرى.'));
+      }
+    } finally {
+      this.picking.set(false);
+    }
+  }
+
+  private async pickAndroidFiles(): Promise<void> {
+    if (this.picking()) return;
+    this.picking.set(true);
+    try {
+      const { androidBookFiles, readAndroidBook } = await import('../../books/import/android-book-files');
+      const { files } = await androidBookFiles.pick();
+      const readable: File[] = [];
+      const failed: string[] = [];
+      for (const file of files) {
+        try {
+          readable.push(await readAndroidBook(file));
+        } catch {
+          failed.push(file.name);
+        }
+      }
+      if (readable.length) await this.importer.importFiles(readable);
+      if (failed.length) this.toast.show(COPY.import.importFailedMany(failed));
+    } catch {
+      this.toast.show(translate('Couldn’t open the file picker.', 'تعذّر فتح منتقي الملفات.'));
+    } finally {
+      this.picking.set(false);
+    }
   }
 
   protected onPicked(e: Event): void {

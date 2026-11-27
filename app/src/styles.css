@@ -25,6 +25,9 @@ body {
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
+
+:root:lang(ar) { --ui: var(--ar); }
+[lang='ar'] { font-family: var(--ar); }
 @media (pointer: coarse) {
   button, a, [role="button"] { -webkit-tap-highlight-color: transparent; user-select: none; }
 }

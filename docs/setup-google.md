@@ -27,6 +27,12 @@ Google access tokens last one hour. Iqra renews the token in the background abou
 
 Browsers that block third-party cookies, or a Google session that has ended, can make the silent renewal fail; that is when the bar appears.
 
+## Import from Google Drive
+
+On Android, choose **Import PDF**, open the system picker’s locations menu, and select Google Drive. Google Drive must be installed and signed in on the device.
+
+To show Google Drive in the web app’s import menu, enable **Google Picker API** in the same Cloud project as the web OAuth client. Create a browser API key restricted to the Google Picker API and to the app’s origins and `https://docs.google.com/*`. Put the key in `app/public/drive-picker.json` for local builds or set the `GOOGLE_PICKER_API_KEY` repository variable for GitHub Pages builds. The browser key is public and uses the existing `drive.file` scope. [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker)
+
 ## The Android app (one-time, about 5 minutes)
 
 The Android app cannot use the web sign-in: Google blocks web OAuth inside a WebView. Inside the app, Iqra asks the phone's own Google account system for Drive access (and Calendar access, if you use Calendar reminders), so there is no popup and no repeated login. The browser keeps the web sign-in described above.

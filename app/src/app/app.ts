@@ -11,6 +11,7 @@ import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
 import { loadNotesPage, loadReviewPage } from './app.routes';
 import { ANDROID_RELEASE } from './core/app-version';
+import { translate } from './core/app-language';
 import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
 import { COPY } from './ui/copy';
@@ -45,6 +46,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
   templateUrl: './app.html',
 })
 export class App {
+  protected readonly translate = translate;
   private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly history = inject(NavHistory);
@@ -121,7 +123,7 @@ export class App {
   }
 
   protected dueLabel(n: number): string {
-    return `${n} due today`;
+    return translate(`${n} due today`, `البطاقات المستحقة اليوم: ${n}`);
   }
 
   /** Icon markup comes from the static ICON table in icons.ts, so it is safe to trust. */

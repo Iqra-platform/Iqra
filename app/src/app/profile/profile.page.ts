@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, Directive, OnInit, ViewContainerRef, computed, inject, input, type Type } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
+import { translate } from '../core/app-language';
 import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
 import { SETTINGS_COPY } from '../settings/settings-copy';
 
@@ -17,7 +18,7 @@ const SECTIONS: readonly SectionDef[] = [
   { id: 'storage', title: SETTINGS_COPY.sections.storage, load: () => import('../settings/storage.section').then((m) => m.StorageSection) },
   { id: 'reminders', title: SETTINGS_COPY.sections.reminders, load: () => import('../settings/reminders.section').then((m) => m.RemindersSection) },
   { id: 'data', title: SETTINGS_COPY.sections.data, load: () => import('../settings/data.section').then((m) => m.DataSection) },
-  { id: 'about', title: 'About Iqra', load: () => import('../settings/about.section').then((m) => m.AboutSection) },
+  { id: 'about', title: translate('About Iqra', 'عن اقرأ'), load: () => import('../settings/about.section').then((m) => m.AboutSection) },
 ];
 
 /** Loads a section's code on demand and renders it in place. */

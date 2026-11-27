@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.8.0 (2026-11-27)
+
+- Choose Arabic, English, or System language in Profile. Iqra follows the device language on first launch.
+- Open PDFs from Android Files and supported installed desktop web apps. Reopening a PDF keeps its library entry and reading progress.
+- Import PDFs from device storage or Google Drive through Android’s system picker. Web deployments can enable a Google Drive picker.
+- Document the EPUB implementation plan for offline reading, annotations, and sync.
+
 ## 1.7.8
 
 - Keep PDF note icons close to the selected line when there is more room above it.

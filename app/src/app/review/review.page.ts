@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -85,10 +86,10 @@ import { canSpeak, speak } from './translation';
                 </details>
               }
               @if (r.note) {
-                <div class="note"><span>Note</span><iqra-expandable-text class="ctx" [text]="r.note" /></div>
+                <div class="note"><span>{{ translate('Note', 'ملاحظة') }}</span><iqra-expandable-text class="ctx" [text]="r.note" /></div>
               }
               @if (tagCatalog.tagsFor(r).length) {
-                <div class="tags" role="group" aria-label="Tags">
+                <div class="tags" role="group" [attr.aria-label]="translate('Tags', 'الوسوم')">
                   @for (tag of tagCatalog.tagsFor(r); track tag) {
                     <span class="tag" dir="auto">{{ tag }}</span>
                   }
@@ -103,7 +104,7 @@ import { canSpeak, speak } from './translation';
               }
               <div class="actions">
                 @if (speech && r.text) {
-                  <button type="button" class="act" [attr.aria-label]="'Listen: ' + r.text" (click)="say(r)" [innerHTML]="speakerIcon"></button>
+                  <button type="button" class="act" [attr.aria-label]="translate('Listen: ', 'استمع: ') + r.text" (click)="say(r)" [innerHTML]="speakerIcon"></button>
                 }
                 <button type="button" class="act" (click)="edit(r)">{{ l.edit }}</button>
                 @if (bookOf(r.bookId); as b) {
@@ -119,7 +120,7 @@ import { canSpeak, speak } from './translation';
       <f-sheet [open]="editing() !== null" [title]="l.edit" [swipeToClose]="true" (closed)="editing.set(null)">
         @if (editing(); as r) {
           @if (!whole(r)) {
-            <label class="field">Translation<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>
+            <label class="field">{{ translate('Translation', 'الترجمة') }}<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>
           }
           <label class="field">{{ l.noteLabel }}<textarea #n dir="auto" rows="4" [value]="r.note ?? ''" (input)="draftNote = n.value"></textarea></label>
           <iqra-tag-input [(tags)]="draftTags" [suggestions]="tagCatalog.tags()" />
@@ -188,6 +189,7 @@ import { canSpeak, speak } from './translation';
   `,
 })
 export class ReviewPage {
+  protected readonly translate = translate;
   protected readonly c = REVIEW_COPY;
   protected readonly l = REVIEW_COPY.list;
   protected readonly e = REVIEW_COPY.empty;

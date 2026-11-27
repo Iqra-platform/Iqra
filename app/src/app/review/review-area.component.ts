@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
 import { FilesService } from '../books/files.service';
 import { DB } from '../core/db';
@@ -13,23 +14,23 @@ let previewQueue = Promise.resolve();
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (image(); as src) {
-      <button type="button" class="preview" aria-label="Enlarge selected area" (click)="viewer.showModal()">
-        <img class="crop" [src]="src" alt="Saved portion of the PDF page" />
+      <button type="button" class="preview" [attr.aria-label]="translate('Enlarge selected area', 'تكبير المنطقة المحددة')" (click)="viewer.showModal()">
+        <img class="crop" [src]="src" [alt]="translate('Saved portion of the PDF page', 'الجزء المحفوظ من صفحة PDF')" />
       </button>
-      <dialog #viewer aria-label="Selected area" (click)="$event.target === viewer && viewer.close()">
+      <dialog #viewer [attr.aria-label]="translate('Selected area', 'المنطقة المحددة')" (click)="$event.target === viewer && viewer.close()">
         <div class="viewer">
           <header>
-            <h3>Selected area</h3>
-            <button type="button" class="action" autofocus (click)="viewer.close()">Close</button>
+            <h3>{{ translate('Selected area', 'المنطقة المحددة') }}</h3>
+            <button type="button" class="action" autofocus (click)="viewer.close()">{{ translate('Close', 'إغلاق') }}</button>
           </header>
-          <img [src]="src" alt="Saved portion of the PDF page" />
+          <img [src]="src" [alt]="translate('Saved portion of the PDF page', 'الجزء المحفوظ من صفحة PDF')" />
         </div>
       </dialog>
     } @else if (attempted() && !failed()) {
-      <p role="status">Loading selected area...</p>
+      <p role="status">{{ translate('Loading selected area...', 'جارٍ تحميل المنطقة المحددة…') }}</p>
     } @else {
-      @if (failed()) { <p role="status">Could not load the selected area. Open the book or try again.</p> }
-      <button type="button" class="action" (click)="load()">{{ failed() ? 'Try again' : 'Load selected area' }}</button>
+      @if (failed()) { <p role="status">{{ translate('Could not load the selected area. Open the book or try again.', 'تعذّر تحميل المنطقة المحددة. افتح الكتاب أو حاول مجددًا.') }}</p> }
+      <button type="button" class="action" (click)="load()">{{ failed() ? translate('Try again', 'حاول مرة أخرى') : translate('Load selected area', 'تحميل المنطقة المحددة') }}</button>
     }
   `,
   styles: `
@@ -48,6 +49,7 @@ let previewQueue = Promise.resolve();
   `,
 })
 export class ReviewAreaComponent {
+  protected readonly translate = translate;
   readonly item = input.required<ReviewItem>();
   readonly auto = input(false);
 

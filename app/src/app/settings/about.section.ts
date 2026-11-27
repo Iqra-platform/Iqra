@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, afterNextRender, inject, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { analyticsConsent, setAnalyticsConsent } from '../analytics/events';
@@ -18,25 +19,25 @@ import { LegalDialog } from './legal.dialog';
     </div>
     @if (updates.update(); as update) {
       <div class="row">
-        <span>Update available</span>
+        <span>{{ translate('Update available', 'يتوفر تحديث') }}</span>
         @if (update.kind === 'web') {
-          <button type="button" class="link" (click)="update.install()">Update now</button>
+          <button type="button" class="link" (click)="update.install()">{{ translate('Update now', 'التحديث الآن') }}</button>
         } @else {
-          <a [href]="androidRelease">Get update</a>
+          <a [href]="androidRelease">{{ translate('Get update', 'الحصول على التحديث') }}</a>
         }
       </div>
     }
     <label class="row analytics">
       <span>
-        <strong id="usage-analytics-label">Share usage analytics</strong>
-        <small id="usage-analytics-description" class="sub">Share app activity and failures to help improve Iqra. Analytics exclude book content and notes.</small>
+        <strong id="usage-analytics-label">{{ translate('Share usage analytics', 'مشاركة إحصاءات الاستخدام') }}</strong>
+        <small id="usage-analytics-description" class="sub">{{ translate('Share app activity and failures to help improve Iqra. Analytics exclude book content and notes.', 'شارك نشاط التطبيق وأخطاءه للمساعدة في تحسين اقرأ. تبقى محتويات الكتب والملاحظات خاصة.') }}</small>
       </span>
       <input type="checkbox" role="switch" aria-labelledby="usage-analytics-label" aria-describedby="usage-analytics-description"
         [checked]="consent()" (change)="setConsent($any($event.target).checked)" />
     </label>
     <div class="row legal">
-      <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('privacy')">Privacy policy</button>
-      <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('terms')">Terms of use</button>
+      <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('privacy')">{{ translate('Privacy policy', 'سياسة الخصوصية') }}</button>
+      <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('terms')">{{ translate('Terms of use', 'شروط الاستخدام') }}</button>
     </div>
     <iqra-legal-dialog />
   `,
@@ -57,6 +58,7 @@ import { LegalDialog } from './legal.dialog';
   `,
 })
 export class AboutSection {
+  protected readonly translate = translate;
   protected readonly legal = viewChild.required(LegalDialog);
   protected readonly consent = analyticsConsent;
   protected readonly setConsent = setAnalyticsConsent;

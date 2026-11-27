@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { Notifier } from './phone-notifications';
 
@@ -17,7 +18,7 @@ export const localNotifier: Notifier = {
     await this.cancelAll();
     if (!items.length) return;
     // Android 8 and later need a channel; creating it again is harmless.
-    await LocalNotifications.createChannel({ id: CHANNEL_ID, name: 'Reading reminders', importance: 3, visibility: 1 });
+    await LocalNotifications.createChannel({ id: CHANNEL_ID, name: translate('Reading reminders', 'تذكيرات القراءة'), importance: 3, visibility: 1 });
     await LocalNotifications.schedule({
       notifications: items.map((n) => ({
         id: n.id,

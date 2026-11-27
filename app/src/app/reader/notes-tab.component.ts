@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { normalizeArabicForms } from './arabic-text';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
@@ -48,7 +49,7 @@ function sortPage(a: Annotation): number {
     <button type="button" class="act" (click)="addSideNote()">{{ ann.sideNoteOn(page()) }}</button>
     <button type="button" class="act" (click)="addRangeSummary()">{{ ann.pageRangeSummary }}</button>
   </div>
-  <div class="chips scroll-rail" role="group" aria-label="Note types">
+  <div class="chips scroll-rail" role="group" [attr.aria-label]="translate('Note types', 'أنواع الملاحظات')">
     @for (f of filters; track f) {
       <button type="button" class="chip" [class.on]="filter() === f" [attr.aria-pressed]="filter() === f" (click)="filterChange.emit(f)">{{ ann.filters[f] }}</button>
     }
@@ -109,6 +110,7 @@ function sortPage(a: Annotation): number {
   `,
 })
 export class NotesTabComponent {
+  protected readonly translate = translate;
   readonly book = input.required<Book>();
   readonly page = input<number>(1);
   /** This book's live annotations. */

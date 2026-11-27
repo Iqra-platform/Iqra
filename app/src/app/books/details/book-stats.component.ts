@@ -1,3 +1,4 @@
+import { appLanguage } from '../../core/app-language';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, computed, inject, input, runInInjectionContext, signal, untracked, type Signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AnnotationService } from '../../annotations/annotation.service';
@@ -230,7 +231,7 @@ export class BookStatsComponent {
       days.push(stats.get(key) ?? { day: key, pages: 0, ms: 0 });
     }
     const weekly = days.length > 60;
-    const fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+    const fmt = new Intl.DateTimeFormat(appLanguage, { month: 'short', day: 'numeric' });
     const at = (day: string) => {
       const [yy, mm, dd] = day.split('-').map(Number);
       return new Date(yy, mm - 1, dd);
@@ -279,7 +280,7 @@ export class BookStatsComponent {
 
   protected date(ms: number | undefined): string {
     if (ms === undefined || !Number.isFinite(ms)) return STATS_COPY.notYet;
-    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(ms);
+    return new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium' }).format(ms);
   }
 
   private sessionsOf(bookId: ID): Signal<ReadingSession[] | undefined> {

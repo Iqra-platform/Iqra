@@ -3,6 +3,7 @@ import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { buildAnchor, type MeasureText } from '../annotations/anchor';
 import { AnnotationService, type HighlightColor } from '../annotations/annotation.service';
 import { findSummary } from '../annotations/summary-scope';
+import { translate } from '../core/app-language';
 import { newId } from '../core/ids';
 import type { Annotation, Book, Rect, SummaryScope } from '../core/models';
 import { ReadMarkService } from '../progress/read-mark.service';
@@ -373,7 +374,11 @@ export class ReaderActions {
     const sel = this.selection.pending();
     if (!sel || !canSpeak()) return;
     const done = () => this.listening.set(false);
-    if (speak(normalizeArabicForms(sel.quote), detectLang(sel.quote), done, () => this.toast.show("Could not play this selection. Try a shorter passage or check your device voices."))) this.listening.set(true);
+    const failed = () => this.toast.show(translate(
+      'Could not play this selection. Try a shorter passage or check your device voices.',
+      'تعذّرت قراءة النص صوتيًا. جرّب مقطعًا أقصر أو تحقّق من إعدادات الصوت في جهازك.',
+    ));
+    if (speak(normalizeArabicForms(sel.quote), detectLang(sel.quote), done, failed)) this.listening.set(true);
   }
 
   async copySelection(): Promise<void> {

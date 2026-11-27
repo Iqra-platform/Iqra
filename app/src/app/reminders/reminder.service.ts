@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { Injectable, inject, signal } from '@angular/core';
 import { FAKE_DRIVE } from '../../environments/environment';
 import { AuthApi, AuthCancelledError } from '../auth/auth.service';
@@ -295,7 +296,9 @@ export class ReminderService {
       id: eventId(slot),
       startsAt: isoWithOffset(slot),
       endsAt: isoWithOffset(new Date(slot.getTime() + EVENT_MINUTES * 60_000)),
-      title: ctx.reading ? `Time to read · ${ctx.reading.title}` : 'Time to read',
+      title: ctx.reading
+        ? translate(`Time to read · ${ctx.reading.title}`, `حان وقت القراءة · ${ctx.reading.title}`)
+        : translate('Time to read', 'حان وقت القراءة'),
       description: lines.join('\n'),
     };
   }

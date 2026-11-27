@@ -135,10 +135,11 @@ export class GoogleDrive implements DriveAdapter {
   }
 
   /** The response may take up to 60 s to start, and each read may wait up to 60 s for more bytes. */
-  async downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal, expectedBytes = 0): Promise<Blob> {
+  async downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal, expectedBytes = 0, resourceKey?: string): Promise<Blob> {
+    const headers = resourceKey ? { 'X-Goog-Drive-Resource-Keys': `${fileId}/${resourceKey}` } : undefined;
     const res = await withDeadline(
       REQUEST_TIMEOUT_MS,
-      (deadlineSignal) => this.request(`${BASE}/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, { signal: deadlineSignal }),
+      (deadlineSignal) => this.request(`${BASE}/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers, signal: deadlineSignal }),
       signal,
     );
     await ensureOk(res, 'download');

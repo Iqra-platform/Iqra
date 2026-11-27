@@ -1,3 +1,4 @@
+import { appLanguage } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import type { ReminderSettings } from '../core/models';
@@ -143,7 +144,7 @@ export class RemindersSection implements OnDestroy {
   protected readonly nextText = computed(() => {
     const slot = reminderSlots(new Date(this.clock.now()), { ...this.merged(), ...this.view() })[0];
     if (!slot) return this.c.none;
-    const day = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(slot);
+    const day = new Intl.DateTimeFormat(appLanguage, { weekday: 'short' }).format(slot);
     const two = (n: number) => String(n).padStart(2, '0');
     return this.c.next(`${day} ${two(slot.getHours())}:${two(slot.getMinutes())}`);
   });

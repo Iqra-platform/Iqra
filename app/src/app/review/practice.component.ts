@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { practiceCompleted, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
@@ -24,7 +25,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
   imports: [ReviewAreaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="practice" aria-label="Practice">
+    <section class="practice" [attr.aria-label]="translate('Practice', 'تدرّب')">
       <header class="top">
         <button type="button" class="link" data-testid="exit-practice" (click)="exit.emit()">{{ c.exit }}</button>
         <span class="count" data-testid="progress">{{ c.progress(done(), total()) }}</span>
@@ -71,7 +72,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
           <button type="button" class="flip" data-testid="flip" (click)="flip()">{{ c.flip }}</button>
           <p class="hint">{{ c.flipHint }}</p>
         } @else {
-          <div class="grades" role="group" aria-label="Grade">
+          <div class="grades" role="group" [attr.aria-label]="translate('Grade', 'التقييم')">
             @for (g of grades; track g; let i = $index) {
               <button type="button" class="grade" [attr.data-grade]="g" (click)="grade(g)"><span>{{ c.grades[g] }}</span><kbd>{{ i + 1 }}</kbd></button>
             }
@@ -119,6 +120,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
   `,
 })
 export class PracticeComponent {
+  protected readonly translate = translate;
   protected readonly readableQuote = normalizeArabicForms;
   readonly cards = input.required<ReviewItem[]>();
   readonly exit = output<void>();

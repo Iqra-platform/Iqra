@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const FIXTURES = join(__dirname, 'fixtures');
 const SAMPLE = join(FIXTURES, 'sample.pdf');
@@ -31,6 +32,31 @@ async function syncTwice(page: Page): Promise<void> {
 function bookCard(page: Page, title: string): Locator {
   return page.locator('[data-grid="main"] li').filter({ hasText: title });
 }
+
+test('a desktop file launch waits for sign-in and opens the PDF without duplicating it', async ({ page }) => {
+  await page.addInitScript((bytes) => {
+    const file = new File([Uint8Array.from(bytes)], 'sample.pdf', { type: 'application/pdf' });
+    const launch = { files: [{ getFile: async () => file }] };
+    Object.defineProperty(window, 'launchQueue', {
+      value: {
+        setConsumer(consume: (params: typeof launch) => void) {
+          consume(launch);
+          window.addEventListener('open-sample-pdf', () => consume(launch));
+        },
+      },
+    });
+  }, [...readFileSync(SAMPLE)]);
+
+  await page.goto('/welcome?signed-out');
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  await expect(page).toHaveURL(/\/read\//);
+  await expect(page.getByText('p. 1 / 5')).toBeVisible();
+  const readerUrl = page.url();
+  await page.getByRole('link', { name: 'Back to library' }).click();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('open-sample-pdf')));
+  await expect(page).toHaveURL(readerUrl);
+});
 
 test('library syncs between devices', async ({ browser }) => {
   const contextA = await browser.newContext();

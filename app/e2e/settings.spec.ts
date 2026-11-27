@@ -59,6 +59,38 @@ test('Appearance persists an explicit theme and System follows the device', asyn
   await expect(root).toHaveCSS('color-scheme', 'dark');
 });
 
+test.describe('Arabic system language', () => {
+  test.use({ locale: 'ar-EG' });
+
+  test('starts in Arabic and persists a language override until System is selected', async ({ page }) => {
+    const root = page.locator('html');
+    await page.goto('/welcome?signed-out');
+    await expect(root).toHaveAttribute('lang', 'ar');
+    await expect(root).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'مكتبتك في Google Drive الخاص بك' })).toBeVisible();
+
+    await page.goto('/settings');
+    await expect(page.getByRole('radio', { name: 'لغة النظام' })).toBeChecked();
+    await page.getByRole('radio', { name: 'English' }).press('Space');
+    await expect(root).toHaveAttribute('lang', 'en');
+    await expect(root).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('group', { name: 'App language' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
+    await page.getByRole('radio', { name: 'System language' }).press('Space');
+    await expect(root).toHaveAttribute('lang', 'ar');
+    await expect(page.getByRole('radio', { name: 'لغة النظام' })).toBeChecked();
+
+    await page.getByRole('link', { name: 'المكتبة' }).click();
+    await page.locator('input[type="file"]').setInputFiles(SAMPLE);
+    await bookCard(page).locator('button.book').click();
+    await expect(page.getByText('ص. 1 من 5')).toBeVisible();
+    await expect(page.locator('iqra-pager .viewport')).toHaveCSS('direction', 'ltr');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText('ص. 2 من 5')).toBeVisible();
+  });
+});
+
 test('a single touch opens Notes or Review and tapping PDF text dismisses a selection', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   try {

@@ -44,6 +44,7 @@ interface Slot {
     <div
       #viewport
       class="viewport"
+      dir="ltr"
       [class.zoomed]="zoomed()"
       (pointerdown)="down($event)"
       (pointermove)="move($event)"

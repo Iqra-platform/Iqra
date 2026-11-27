@@ -1,3 +1,4 @@
+import { translate } from '../../core/app-language';
 import {
   Component,
   ComponentRef,
@@ -73,7 +74,7 @@ function draftOf(b: Book): Draft {
 
         @if (tab() === 'details') {
           <section class="detail-card" aria-labelledby="bd-info">
-            <h4 id="bd-info">Book information</h4>
+            <h4 id="bd-info">{{ translate('Book information', 'معلومات الكتاب') }}</h4>
             <label class="lbl" for="bd-title">{{ copy.titleLabel }}</label>
             <input id="bd-title" class="field" dir="auto" [value]="d.title" (input)="setText('title', $event)" />
 
@@ -111,7 +112,7 @@ function draftOf(b: Book): Draft {
 
           </section>
           <section class="detail-card" aria-labelledby="bd-impressions">
-            <h4 id="bd-impressions">Rating and review</h4>
+            <h4 id="bd-impressions">{{ translate('Rating and review', 'التقييم والانطباع') }}</h4>
             <span class="lbl" id="bd-rating-lbl">{{ copy.rating }}</span>
             <div class="rating" role="group" aria-labelledby="bd-rating-lbl">
               @for (n of ratings; track n) {
@@ -135,7 +136,7 @@ function draftOf(b: Book): Draft {
 
           </section>
           <section class="detail-card" aria-labelledby="bd-reading">
-            <h4 id="bd-reading">Reading settings</h4>
+            <h4 id="bd-reading">{{ translate('Reading settings', 'إعدادات القراءة') }}</h4>
             <div class="switch-row">
               <span id="bd-upnext-lbl">{{ copy.upNext }}</span>
               <button
@@ -176,7 +177,7 @@ function draftOf(b: Book): Draft {
                 <div>{{ copy.fileInfo(sizeMb(b), b.pageCount) }}</div>
                 <div class="sub">{{ fileStatus(b) }}</div>
                 @if (files.downloadProgress().has(b.id)) {
-                  <progress max="1" aria-label="Download progress" [attr.value]="files.downloadProgress().get(b.id) ?? null"></progress>
+                  <progress max="1" [attr.aria-label]="translate('Download progress', 'تقدّم التنزيل')" [attr.value]="files.downloadProgress().get(b.id) ?? null"></progress>
                 }
               </div>
               @if (files.downloaded().has(b.id) && b.driveFileId === '') {
@@ -362,6 +363,7 @@ function draftOf(b: Book): Draft {
   `,
 })
 export class BookDetailsSheetComponent {
+  protected readonly translate = translate;
   protected readonly details = inject(BookDetailsService);
   protected readonly files = inject(FilesService);
   private readonly catalog = inject(CatalogService);

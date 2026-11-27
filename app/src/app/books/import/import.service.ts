@@ -45,16 +45,29 @@ export class ImportService {
    * or a summary naming the failed files. A success count is prefixed when anything was added.
    */
   async importFiles(files: File[]): Promise<ImportResult> {
+    const { added, skipped } = await this.importBatch(files, false);
+    return { added, skipped };
+  }
+
+  /** Opening a file from the OS also restores the local copy of an existing library entry. */
+  async importForReading(file: File): Promise<ID | undefined> {
+    const result = await this.importBatch([file], true);
+    return result.added[0] ?? result.existing[0];
+  }
+
+  private async importBatch(files: File[], openExisting: boolean): Promise<ImportResult & { existing: ID[] }> {
     const settings = await this.db.settings.get('settings');
     const added: ID[] = [];
+    const existing: ID[] = [];
     const skipped: string[] = [];
     const failures: { name: string; message: string }[] = [];
 
     for (const file of files) {
       operationStarted('import');
       try {
-        const id = await this.importOne(file, settings);
-        if (id) added.push(id);
+        const book = await this.importOne(file, settings, openExisting);
+        if (book.added) added.push(book.id);
+        else if (openExisting) existing.push(book.id);
         else {
           failures.push({ name: file.name, message: COPY.import.duplicate(file.name) });
           skipped.push(file.name);
@@ -75,21 +88,30 @@ export class ImportService {
       this.toast.show(COPY.import.added(added.length));
     }
     if (added.length > 0) void this.uploads.run();
-    return { added, skipped };
+    return { added, skipped, existing };
   }
 
-  /** Returns the new book id, or undefined when the file is a duplicate. */
-  private async importOne(file: File, settings: Settings | undefined): Promise<ID | undefined> {
+  private async importOne(file: File, settings: Settings | undefined, openExisting: boolean): Promise<{ id: ID; added: boolean }> {
     const sha256 = await sha256Hex(file);
-    const existing = await this.db.books.where('sha256').equals(sha256).filter((b) => !b.deleted).first();
-    if (existing) return undefined;
+    const findExisting = () => this.db.books.where('sha256').equals(sha256).filter((b) => !b.deleted).first();
+    const known = await this.db.transaction('rw', [this.db.books, this.db.pdfFiles], async () => {
+      const book = await findExisting();
+      if (book && openExisting) await this.keepLocalCopy(book.id, file, this.clock.now());
+      return book;
+    });
+    if (known) return { id: known.id, added: false };
 
     const meta = await this.inspector.readMeta(file);
     const cover = await this.inspector.renderCover(file);
 
     const bookId = newId();
     const now = this.clock.now();
-    await this.db.transaction('rw', [this.db.books, this.db.pdfFiles, this.db.covers, this.db.pendingUploads], async () => {
+    return this.db.transaction('rw', [this.db.books, this.db.pdfFiles, this.db.covers, this.db.pendingUploads], async () => {
+      const existing = await findExisting();
+      if (existing) {
+        if (openExisting) await this.keepLocalCopy(existing.id, file, now);
+        return { id: existing.id, added: false };
+      }
       await this.repo.put<Book>('books', {
         id: bookId,
         title: cleanTitle(meta.title, file.name),
@@ -116,7 +138,13 @@ export class ImportService {
         { id: newId(), bookId, kind: 'pdf', attempts: 0 },
         { id: newId(), bookId, kind: 'cover', attempts: 0 },
       ]);
+      return { id: bookId, added: true };
     });
-    return bookId;
+  }
+
+  private async keepLocalCopy(bookId: ID, file: File, now: number): Promise<void> {
+    if (!(await this.db.pdfFiles.get(bookId))) {
+      await this.db.pdfFiles.put({ bookId, blob: file, sizeBytes: file.size, savedAt: now });
+    }
   }
 }

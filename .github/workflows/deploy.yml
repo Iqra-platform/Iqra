@@ -38,6 +38,11 @@ jobs:
       - name: Build
         run: npx ng build --configuration production --base-href /${{ github.event.repository.name }}/
 
+      - name: Configure Google Drive import
+        env:
+          GOOGLE_PICKER_API_KEY: ${{ vars.GOOGLE_PICKER_API_KEY }}
+        run: node -e 'const apiKey = process.env.GOOGLE_PICKER_API_KEY; if (apiKey) require("node:fs").writeFileSync("dist/app/browser/drive-picker.json", JSON.stringify({apiKey}));'
+
       - name: Create SPA fallback for GitHub Pages
         run: cp dist/app/browser/index.html dist/app/browser/404.html
 

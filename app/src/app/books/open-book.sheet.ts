@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { FilesService } from './files.service';
@@ -37,7 +38,7 @@ const MIB = 1024 * 1024;
                   role="progressbar"
                   aria-valuemin="0"
                   aria-valuemax="100"
-                  aria-label="Download progress"
+                  [attr.aria-label]="translate('Download progress', 'تقدّم التنزيل')"
                   [attr.aria-valuenow]="p === undefined ? null : percent(p)"
                   [class.indeterminate]="p === undefined"
                 >
@@ -92,6 +93,7 @@ const MIB = 1024 * 1024;
   `,
 })
 export class OpenBookSheetComponent {
+  protected readonly translate = translate;
   protected readonly files = inject(FilesService);
   protected readonly copy = COPY.open;
   protected readonly book = this.files.openSheetBook;

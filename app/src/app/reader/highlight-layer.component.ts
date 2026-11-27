@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import type { Annotation, Rect } from '../core/models';
@@ -34,7 +35,7 @@ interface Mark {
         @if (interactive()) {
           @let position = markerPositions().get(note.id);
           @let anchor = note.text?.rects?.[0] ?? m.rect;
-          <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
+          <button type="button" class="note-marker" [attr.aria-label]="translate('Open note', 'فتح الملاحظة')" [innerHTML]="noteIcon"
             [attr.data-note-preview]="note.body || null"
             [style.--note-x]="note.text ? (position?.x ?? anchor.x + anchor.w / 2) * 100 + '%'
               : 'clamp(7px, ' + (m.rect.x + m.rect.w) * 100 + '%, 100% - 7px)'"
@@ -66,6 +67,7 @@ interface Mark {
   `,
 })
 export class HighlightLayerComponent {
+  protected readonly translate = translate;
   readonly annotations = input<Annotation[]>([]);
   readonly flashId = input<string | null>(null);
   readonly interactive = input(true);

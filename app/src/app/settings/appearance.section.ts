@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { appLanguage, languagePreference, saveLanguage, translate, type LanguagePreference } from '../core/app-language';
+import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
 
 @Component({
@@ -6,7 +8,7 @@ import { SettingsService } from '../core/settings.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset>
-      <legend>Theme</legend>
+      <legend>{{ themeLabel }}</legend>
       <div class="options">
         @for (option of themes; track option.value) {
           <label class="option" [class.selected]="theme() === option.value">
@@ -17,9 +19,22 @@ import { SettingsService } from '../core/settings.service';
         }
       </div>
     </fieldset>
+    <fieldset>
+      <legend>{{ languageLabel }}</legend>
+      <div class="options">
+        @for (option of languages; track option.value) {
+          <label class="option" [class.selected]="language() === option.value">
+            <input type="radio" name="iqra-language" [value]="option.value" [checked]="language() === option.value"
+              (change)="setLanguage(option.value)" />
+            <span [lang]="option.value === 'system' ? currentLanguage : option.value">{{ option.label }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
   `,
   styles: `
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    fieldset + fieldset { margin-top: 16px; }
     legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
     .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px;
       background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control); }
@@ -33,15 +48,32 @@ import { SettingsService } from '../core/settings.service';
 })
 export class AppearanceSection {
   private readonly settings = inject(SettingsService);
+  private readonly reload = inject(PAGE_RELOAD);
   protected readonly theme = computed(() => this.settings.settings().appTheme ?? 'system');
+  protected readonly language = signal(languagePreference());
+  protected readonly currentLanguage = appLanguage;
+  protected readonly themeLabel = translate('Theme', 'المظهر');
+  protected readonly languageLabel = translate('App language', 'لغة التطبيق');
 
   protected readonly themes = [
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-    { value: 'system', label: 'System' },
+    { value: 'light', label: translate('Light', 'فاتح') },
+    { value: 'dark', label: translate('Dark', 'داكن') },
+    { value: 'system', label: translate('System', 'النظام') },
+  ] as const;
+
+  protected readonly languages = [
+    { value: 'system', label: translate('System language', 'لغة النظام') },
+    { value: 'ar', label: 'العربية' },
+    { value: 'en', label: 'English' },
   ] as const;
 
   protected setTheme(appTheme: 'light' | 'dark' | 'system'): void {
     void this.settings.update({ appTheme });
+  }
+
+  protected setLanguage(preference: LanguagePreference): void {
+    const changed = saveLanguage(preference);
+    this.language.set(languagePreference());
+    if (changed) this.reload();
   }
 }

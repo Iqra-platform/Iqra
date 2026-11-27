@@ -16,6 +16,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { hasDetail, occurrenceOf, quoteOf } from '../annotations/anchor';
 import { icon } from '../ui/icons';
 import type { Annotation } from '../core/models';
+import { translate } from '../core/app-language';
 import { COPY } from '../ui/copy';
 import { isReaderKeyIgnored } from './keys';
 import type { PageTheme } from './page-view.component';
@@ -60,7 +61,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
                       [class.underline]="!!r.underline"
                       [class.flash]="r.annotationId === flashId()"
                     >{{ r.text }}</mark>@if (r.dot) {
-                      <button type="button" class="note-marker" aria-label="Open note" [innerHTML]="noteIcon"
+                      <button type="button" class="note-marker" [attr.aria-label]="openNoteLabel" [innerHTML]="noteIcon"
                         [attr.data-note-preview]="noteFor(r.annotationId)?.body || null"
                         (click)="openNote(r.annotationId)"></button>
                     }
@@ -123,6 +124,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
   `,
 })
 export class ReflowViewComponent {
+  protected readonly openNoteLabel = translate('Open note', 'فتح الملاحظة');
   readonly renderer = input.required<PageRenderer>();
   readonly page = input.required<number>();
   readonly zoom = input<number>(1);

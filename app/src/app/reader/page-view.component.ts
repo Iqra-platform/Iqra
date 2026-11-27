@@ -1,3 +1,4 @@
+import { translate } from '../core/app-language';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -67,7 +68,7 @@ const FILTERS: Record<PageTheme, string> = {
       ></div>
       @if (interactive() && withText() && !areaTool() && painted() && !failed()) {
         @for (link of links(); track $index) {
-          <button type="button" class="pdf-link" aria-label="Go to linked page"
+          <button type="button" class="pdf-link" [attr.aria-label]="translate('Go to linked page', 'الانتقال إلى الصفحة المرتبطة')"
             [style.left.%]="link.rect.x * 100" [style.top.%]="link.rect.y * 100"
             [style.width.%]="link.rect.w * 100" [style.height.%]="link.rect.h * 100"
             (pointerdown)="$event.stopPropagation()" (click)="followLink(link)"></button>
@@ -149,6 +150,7 @@ const FILTERS: Record<PageTheme, string> = {
   `,
 })
 export class PageViewComponent implements OnDestroy {
+  protected readonly translate = translate;
   readonly renderer = input.required<PageRenderer>();
   readonly page = input.required<number>();
   readonly fitWidthPx = input.required<number>();

@@ -1,3 +1,4 @@
+import { appLanguage } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, viewChild } from '@angular/core';
 import type { Category } from '../core/models';
 import { formatDuration } from './format';
@@ -140,7 +141,7 @@ export class HeatmapComponent {
       col.map((cell) => {
         if (cell.day === null) return null;
         const reading = byDay.get(cell.day);
-        const date = dayLabel(cell.day);
+        const date = dayLabel(cell.day, appLanguage);
         if (!reading) return { day: cell.day, level: 0, hue: 'var(--accent)', label: `${date} · ${H.none}` };
         const category = reading.categoryId === null ? undefined : categories.get(reading.categoryId);
         const hue = category ? `var(--cat-${categoryHue(category.order)})` : 'var(--accent)';
@@ -155,7 +156,7 @@ export class HeatmapComponent {
 
   /** The month name above the column that holds the 1st of that month, blank elsewhere. */
   protected readonly monthLabels = computed(() => {
-    const format = new Intl.DateTimeFormat(undefined, { month: 'short' });
+    const format = new Intl.DateTimeFormat(appLanguage, { month: 'short' });
     return this.grid().map((col) => {
       const first = col.find((c) => c.day?.endsWith('-01'));
       if (!first?.day) return '';
@@ -217,7 +218,7 @@ export class HeatmapComponent {
     if (this.period() === 'year' && row % 2 === 0) return '';
     const dow = (this.weekStartsOn() + row) % 7;
     // 4 Jan 2026 is a Sunday.
-    return new Intl.DateTimeFormat(undefined, { weekday: this.period() === 'year' ? 'short' : 'narrow' }).format(new Date(2026, 0, 4 + dow));
+    return new Intl.DateTimeFormat(appLanguage, { weekday: this.period() === 'year' ? 'short' : 'narrow' }).format(new Date(2026, 0, 4 + dow));
   }
 
   /** Up and Down step one day, Left and Right one week; Home and End go to the first and last day. Never leaves the period. */

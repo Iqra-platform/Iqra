@@ -35,6 +35,7 @@ const DEFAULT_RATIO = 1.414;
     <div
       #viewport
       class="viewport"
+      dir="ltr"
       iqraZoomGestures
       [zoom]="zoom()"
       view="page"
