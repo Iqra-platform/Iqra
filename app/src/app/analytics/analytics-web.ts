@@ -11,7 +11,7 @@ const firebaseConfig = {
   appId: '1:579477628500:web:a129fa928171f3e2a66fc1',
   measurementId: 'G-CYPLV893LL',
 };
-const safePage = { page_location: 'https://ibrahimdiab1.github.io/Iqra/', page_referrer: '', page_title: 'Iqra' };
+const safePage = { page_location: new URL('/', location.origin).href, page_referrer: '', page_title: 'Iqra' };
 
 export async function webTransport(allowed: () => boolean): Promise<AnalyticsTransport | null> {
   if (!await isSupported() || !allowed()) return null;
