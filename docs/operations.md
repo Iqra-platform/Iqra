@@ -2,17 +2,17 @@
 
 ## Cloudflare web
 
-Production uses Worker `iqra` and branch `main`. Pilot uses a dedicated Worker `iqra-pilot` and branch `pilot`. Set each Worker’s root directory to `app` and disable its non-production branch builds. Enable Cloudflare Access for all traffic on the Pilot Worker. Keep the production Worker public.
+Production uses Worker `iqra` and branch `main`. The `pilot` branch uses the same Worker’s branch preview at `https://pilot-iqra.ibrahim0diab.workers.dev/`. Set the Worker’s root directory to `app`. In Worker Access, select **Previews only** after completing Cloudflare Zero Trust setup. This protects all branch previews and keeps the production Worker public. The pilot is for acceptance testing. Other branch previews can be used for review.
 
 | Setting | Production | Pilot |
 | --- | --- | --- |
 | Build | `npm run build -- --configuration production --base-href /` | Same |
-| Deploy | `npx --yes wrangler@4.169.0 deploy` | `npx --yes wrangler@4.169.0 deploy --config wrangler.pilot.jsonc` |
+| Deploy | `npx --yes wrangler@4.169.0 deploy` | `npx --yes wrangler@4.169.0 preview` |
 | Node | `NODE_VERSION=24.22.3` | Same |
 | OAuth | `IQRA_GOOGLE_CLIENT_ID` for the live hostname | Separate web client authorized for the pilot hostname |
 | Downloads | `IQRA_ANDROID_ORIGIN` when public distribution is live | Omit until needed |
 
-If Cloudflare’s Git integration requires a default Wrangler file matching the Worker name, select the pilot config with its Deploy command or use a dedicated pilot Wrangler environment. Confirm the deploy check and open the pilot URL in a private browser before enabling the promotion workflow.
+Set the preview OAuth ID in the Preview build configuration and allow the stable pilot origin on that Google client. Once Access is enabled, check that the pilot prompts for Access and production opens directly. Use test accounts on the pilot.
 
 Public OAuth IDs are centralized as defaults in `app/src/environments/deployment.ts`. The build wrapper validates environment overrides. Provide public origins with HTTPS and no trailing slash. Keep R2, signing, and service credentials in platform secret stores. Configure Cloudflare Access separately from Google sign-in.
 

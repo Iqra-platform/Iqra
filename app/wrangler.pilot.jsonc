@@ -1,8 +1,0 @@
-{
-  "name": "iqra-pilot",
-  "compatibility_date": "2026-11-27",
-  "assets": {
-    "directory": "./dist/app/browser",
-    "not_found_handling": "single-page-application"
-  }
-}
