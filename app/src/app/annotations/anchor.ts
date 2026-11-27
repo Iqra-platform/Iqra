@@ -197,8 +197,8 @@ export function hitTest(anns: Annotation[], page: number, x: number, y: number):
       a.type === 'area'
         ? a.page === page && !!a.rect && contains(a.rect, x, y)
         : (a.type === 'highlight' || a.type === 'note') &&
-          a.text?.page === page &&
-          a.text.rects.some((r) => contains(r, x, y));
+          (a.text?.page ?? a.page) === page &&
+          (a.text?.rects ?? a.embeddedRects)?.some((r) => contains(r, x, y));
     if (hit && (!best || a.createdAt > best.createdAt)) best = a;
   }
   return best;

@@ -83,7 +83,9 @@ interface Row {
                 <iqra-expandable-text class="text quote" [text]="r.quote" />
               }
               @if (r.text) {
-                @if (r.quote) { <span class="note-label">{{ translate('Note', 'ملاحظة') }}</span> }
+                @if (r.quote || (r.a.embeddedPdf && r.a.type === 'highlight' && r.a.body)) {
+                  <span class="note-label">{{ translate('Note', 'ملاحظة') }}</span>
+                }
                 <iqra-expandable-text class="text" [text]="r.text" />
               }
               @if (r.a.tags.length > 0) {

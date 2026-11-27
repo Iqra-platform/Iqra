@@ -11,7 +11,7 @@ import { COPY } from '../../ui/copy';
 import { ReadingImportError, readReaderExport } from './formats';
 import { suggestBook } from './match';
 import { readingImportSources } from './reading-import-copy';
-import { emptyCounts, groupItems, identifyEntries, ReadingImportService, type ImportCounts, type ImportReport, type ImportSelection } from './reading-import.service';
+import { canRepairEmbeddedHighlight, emptyCounts, groupItems, identifyEntries, ReadingImportService, type ImportCounts, type ImportReport, type ImportSelection } from './reading-import.service';
 
 @Component({
   selector: 'iqra-reading-import-page',
@@ -137,7 +137,6 @@ export class ReadingImportPage {
       const items = await identifyEntries(entries);
       const ids = items.map(({ id }) => id);
       const [saved, annotations] = await Promise.all([this.db.readingImports.bulkGet(ids), this.db.annotations.bulkGet(ids)]);
-      this.alreadyImported.set(new Set(ids.filter((_, index) => saved[index] || annotations[index])));
       const groups = groupItems(items);
       const books = await this.db.books.filter((book) => !book.deleted).toArray();
       for (const group of groups) {
@@ -148,6 +147,12 @@ export class ReadingImportPage {
           group.verified = await this.importer.verify(group.items, sameFile, this.abort.signal);
         }
       }
+      const verified = new Map(groups.flatMap((group) => [...(group.verified ?? [])]));
+      this.alreadyImported.set(new Set(ids.filter((id, index) => {
+        const annotation = annotations[index];
+        if (annotation && verified.get(id)?.book.id === annotation.bookId && canRepairEmbeddedHighlight(annotation, items[index])) return false;
+        return !!(saved[index] || annotation);
+      })));
       this.selections.set(groups);
       if (!groups.length) {
         this.error.set(translate('No supported notes, highlights or bookmarks were found in these files.', 'لم يُعثر على ملاحظات أو تمييزات أو إشارات مرجعية مدعومة في هذه الملفات.'));

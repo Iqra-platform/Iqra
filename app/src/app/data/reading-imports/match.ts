@@ -8,7 +8,7 @@ import { importedText } from './formats';
 
 export interface VerifiedImportLink {
   book: Book;
-  annotation?: Pick<Annotation, 'type' | 'page' | 'text' | 'epub' | 'embeddedPdf' | 'importedQuote'>;
+  annotation?: Pick<Annotation, 'type' | 'page' | 'text' | 'epub' | 'embeddedPdf' | 'embeddedRects' | 'importedQuote'>;
   resumePage?: number;
 }
 
@@ -27,7 +27,7 @@ function exactFileLink(entry: ReadingImportEntry, book: Book): VerifiedImportLin
   const page = entry.sourcePage;
   if (entry.kind === 'progress') return { book, resumePage: page };
   const type = entry.kind === 'note' ? 'side-note' : entry.kind;
-  return { book, annotation: { type, page, embeddedPdf: entry.source === 'pdf', importedQuote: entry.quote } };
+  return { book, annotation: { type, page, embeddedPdf: entry.source === 'pdf', embeddedRects: entry.embeddedRects, importedQuote: entry.quote } };
 }
 
 function quoteType(entry: ReadingImportEntry): 'highlight' | 'note' | 'bookmark' {

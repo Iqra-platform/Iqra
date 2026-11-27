@@ -132,6 +132,25 @@ describe('saving imported data', () => {
     expect(await db.annotations.get(group.items[0].id)).toMatchObject({ page: 4, type: 'side-note' });
   });
 
+  it('repairs an older embedded highlight in place and preserves edits on re-import', async () => {
+    const [group] = groupItems(await identifyEntries([{
+      ...base, source: 'pdf', kind: 'highlight', sourceBook: book.sha256, sha256: book.sha256,
+      sourceItem: '4:7R', sourcePage: 4, body: 'Original PDF comment', quote: 'Passage from the page',
+    }]));
+    group.verified = await service.verify(group.items, book);
+    await service.save([group], 0);
+    const [item] = group.items;
+    await db.annotations.update(item.id, { body: 'Edited in Iqra', updatedAt: 101 });
+    item.embeddedRects = [{ x: 0.1, y: 0.2, w: 0.3, h: 0.02 }];
+    group.verified = await service.verify(group.items, book);
+    await expect(service.save([group], 0)).resolves.toMatchObject({ linked: 1 });
+    expect(await db.annotations.count()).toBe(1);
+    expect(await db.annotations.get(item.id)).toMatchObject({
+      body: 'Edited in Iqra', importedQuote: 'Passage from the page', embeddedRects: item.embeddedRects,
+    });
+    await expect(service.save([group], 0)).resolves.toMatchObject({ linked: 0, duplicates: 1 });
+  });
+
   it('uses an exact imported resume page as a fallback without creating reading sessions or replacing native progress', async () => {
     const [group] = groupItems(await identifyEntries([{ ...base, kind: 'progress', status: 'reading', percent: 42,
       sha256: book.sha256, sourcePage: 4, sourceDate: 50 }]));

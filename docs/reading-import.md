@@ -10,7 +10,7 @@ The final report counts linked, kept unlinked, and skipped items. **Details** sh
 | --- | --- | --- |
 | Amazon Kindle | Notebook HTML attachment or device My Clippings text file | Highlights, typed notes, and bookmarks present in the file. Kindle locations are retained as references. Iqra can place an item if its quote matches a unique passage in the selected edition. |
 | Google Play Books | Takeout ZIP or an individual Play Books HTML file extracted from it | Highlights, notes, bookmarks, and any explicitly labeled ebook reading position as source history. The ZIP reader reads Play Books HTML entries. It skips audiobook listening activity and leaves books in the archive for the reader to add separately. |
-| Annotated PDF | PDF saved with embedded markup | Highlights, sticky notes, and free-text comments. The original file supplies the page and preserves the original markup. Highlight text is available when the PDF’s text runs can be read from within the highlight. |
+| Annotated PDF | PDF saved with embedded markup | Tap an imported highlight in its original PDF to open the passage and any attached comments. Quote recovery uses the PDF’s selectable text. Reimport the same PDF to make older imported highlights tappable while keeping edits made in Iqra. |
 
 Kindle and Google can limit which passages appear in their exports. The number in Iqra’s report reflects the supplied file. [Amazon export instructions](https://www.aboutamazon.co.uk/news/devices/7-things-you-can-do-on-a-kindle-you-may-not-know-about) · [Google export instructions](https://support.google.com/googleplay/answer/3165868?co=GENIE.Platform%3DDesktop&hl=en)
 

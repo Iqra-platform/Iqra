@@ -532,7 +532,7 @@ export class ReaderPage implements OnDestroy {
     const id = params.get('a');
     const ann = id ? await this.db.annotations.get(id) : undefined;
     if (!ann || ann.deleted || ann.bookId !== bookId || ann.page !== page) return { place: { page, offset: 0 } };
-    const y = (ann.type === 'area' ? ann.rect?.y : ann.text?.rects[0]?.y) ?? 0;
+    const y = (ann.type === 'area' ? ann.rect?.y : ann.text?.rects[0]?.y ?? ann.embeddedRects?.[0]?.y) ?? 0;
     return { place: { page, offset: Math.max(0, y - ANNOTATION_JUMP_MARGIN) }, flashId: ann.id };
   }
 

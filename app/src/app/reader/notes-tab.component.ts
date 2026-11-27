@@ -168,7 +168,7 @@ export class NotesTabComponent {
     const quote = normalizeArabicForms(annotationQuote(a));
     const body = (a.body ?? '').trim();
     const preview =
-      a.type === 'highlight' ? quote || body
+      a.type === 'highlight' ? quote || (a.embeddedPdf ? this.ann.highlight : body)
       : a.type === 'note' ? body || quote
       : a.type === 'area' ? body || this.ann.area
       : body || (a.scope ? scopeLabel(a.scope) : this.ann.summary);
@@ -186,7 +186,7 @@ export class NotesTabComponent {
   /** A highlight, note or area row jumps to it and flashes; a side note or summary opens its editor. */
   protected openNote(a: Annotation): void {
     if (a.type === 'highlight' || a.type === 'note' || a.type === 'area') {
-      const y = (a.type === 'area' ? a.rect?.y : a.text?.rects[0]?.y) ?? 0;
+      const y = (a.type === 'area' ? a.rect?.y : a.text?.rects[0]?.y ?? a.embeddedRects?.[0]?.y) ?? 0;
       this.jump.emit(a.epub
         ? { page: a.page ?? 1, offset: a.epub.offset, annotationId: a.id }
         : { page: a.page ?? 1, offset: Math.max(0, y - JUMP_MARGIN) });

@@ -9,7 +9,7 @@ import { NOTE_MARKER_GLYPH_STYLE, NOTE_MARKER_LINE_GAP, NOTE_MARKER_SIZE, NOTE_M
 interface Mark {
   key: string;
   id: string;
-  kind: 'fill' | 'underline';
+  kind: 'fill' | 'underline' | 'embedded';
   color: string;
   rect: Rect;
   note: Annotation | null;
@@ -47,7 +47,7 @@ interface Mark {
   `,
   styles: `
     :host { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-    .fill, .underline { position: absolute; }
+    .fill, .underline, .embedded { position: absolute; }
     .fill { mix-blend-mode: multiply; }
     :host-context([data-rt='night']) .fill { mix-blend-mode: normal; }
     .underline::after { content: ''; position: absolute; inset-inline: 0; top: calc(100% + 1px); height: 1px; border-radius: 1px; background: var(--accent); }
@@ -75,9 +75,9 @@ export class HighlightLayerComponent {
   protected readonly marks = computed<Mark[]>(() => {
     const out: Mark[] = [];
     for (const a of this.annotations()) {
-      const rects =
-        a.type === 'area' ? (a.rect ? [a.rect] : []) : a.type === 'highlight' || a.type === 'note' ? (a.text?.rects ?? []) : [];
-      const kind = a.type === 'note' ? 'underline' : 'fill';
+      const rects = a.embeddedRects ?? (
+        a.type === 'area' ? (a.rect ? [a.rect] : []) : a.type === 'highlight' || a.type === 'note' ? (a.text?.rects ?? []) : []);
+      const kind = a.embeddedRects ? 'embedded' : a.type === 'note' ? 'underline' : 'fill';
       const color = `var(--hl-${a.color ?? 'yellow'})`;
       const detail = hasDetail(a);
       rects.forEach((rect, i) => {

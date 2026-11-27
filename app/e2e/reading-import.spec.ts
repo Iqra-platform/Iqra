@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import { zipFiles } from '../src/app/data/zip';
 import { EPUB_MIME, epubFixture } from './fixtures/epub.fixture';
 
@@ -48,15 +48,23 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   const document = await PDFDocument.create();
   document.setTitle('Annotated PDF fixture');
   const pdfPage = document.addPage([612, 792]);
-  pdfPage.drawText('Portable passage', { x: 72, y: 700, size: 12 });
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  pdfPage.drawText('Before Portable passage after', { x: 72, y: 700, size: 12, font });
+  const left = 72 + font.widthOfTextAtSize('Before ', 12);
+  const right = left + font.widthOfTextAtSize('Portable passage', 12);
   const highlight = document.context.register(document.context.obj({
-    Type: 'Annot', Subtype: 'Highlight', Rect: [72, 698, 169, 713],
-    QuadPoints: [72, 713, 169, 713, 72, 698, 169, 698], C: [1, 1, 0],
+    Type: 'Annot', Subtype: 'Highlight', Rect: [left, 698, right, 713],
+    QuadPoints: [left, 713, right, 713, left, 698, right, 698], C: [1, 1, 0],
+    Contents: PDFString.of('Comment on highlighted text'),
+  }));
+  const reply = document.context.register(document.context.obj({
+    Type: 'Annot', Subtype: 'Text', Rect: [right, 700, right + 20, 720], IRT: highlight, RT: 'R',
+    Contents: PDFString.of('An attached reply'),
   }));
   const note = document.context.register(document.context.obj({
     Type: 'Annot', Subtype: 'Text', Rect: [175, 700, 195, 720], Contents: PDFString.of('Original sticky note'),
   }));
-  pdfPage.node.set(PDFName.of('Annots'), document.context.obj([highlight, note]));
+  pdfPage.node.set(PDFName.of('Annots'), document.context.obj([highlight, reply, note]));
   await exportPicker(page).setInputFiles({ name: 'annotated.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await document.save()) });
   await page.getByRole('button', { name: 'Add this PDF to Iqra' }).click();
   await expect(page.getByTestId('reading-import-preview')).toHaveText('2 linked · 0 kept unlinked · 0 skipped');
@@ -65,6 +73,18 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   await page.getByRole('link', { name: 'Open Notes' }).click();
   await expect(page.getByText('Original sticky note', { exact: true })).toBeVisible();
   await expect(page.getByText('Portable passage', { exact: true })).toBeVisible();
+  const card = page.locator('li.card').filter({ hasText: 'Portable passage' });
+  await expect(card.locator('.quote')).toHaveText('Portable passage');
+  await expect(card).toContainText('Comment on highlighted text');
+  await expect(card).toContainText('An attached reply');
+  await card.getByRole('button', { name: 'Open in book' }).click();
+  const mark = page.locator('iqra-highlight-layer .embedded');
+  await expect(mark).toBeVisible();
+  const rect = (await mark.boundingBox())!;
+  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const sheet = page.locator('iqra-note-sheet');
+  await expect(sheet.locator('.quote')).toHaveText('Portable passage');
+  await expect(sheet.getByRole('textbox', { name: 'Note', exact: true })).toHaveValue('Comment on highlighted text\n\nAn attached reply');
 });
 
 test('opens the Play Books importer from Profile and respects each book’s keep or skip choice', async ({ page }) => {

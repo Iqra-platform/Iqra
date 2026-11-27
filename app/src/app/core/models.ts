@@ -107,6 +107,7 @@ export interface Annotation extends SyncMeta {
   body?: string; // note text / summary text
   /** The backing PDF already paints this markup. The record adds it to Iqra's Notes. */
   embeddedPdf?: boolean;
+  embeddedRects?: Rect[];
   importedQuote?: string;
   tags: string[];
   createdAt: number;
@@ -130,6 +131,7 @@ export interface ReadingImportEntry {
   /** A numeric page is usable for navigation only with this exact file hash. */
   sha256?: string;
   sourcePage?: number;
+  embeddedRects?: Rect[];
   percent?: number;
   status?: Book['status'];
   finishedAt?: number;

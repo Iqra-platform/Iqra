@@ -2,3 +2,6 @@
 node_modules/
 *.jks
 *.keystore
+
+# Marketing workspace: kept out of the public app repo (own private repo)
+marketing/

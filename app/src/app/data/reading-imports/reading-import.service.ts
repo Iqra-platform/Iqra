@@ -69,6 +69,11 @@ export function groupItems(items: ImportItem[]): ImportSelection[] {
   return [...groups.values()].sort((a, b) => a.items[0].title.localeCompare(b.items[0].title));
 }
 
+export function canRepairEmbeddedHighlight(annotation: Annotation | undefined, item: ImportItem): boolean {
+  return !!annotation?.embeddedPdf && !annotation.deleted && annotation.type === 'highlight'
+    && !annotation.embeddedRects?.length && item.source === 'pdf' && !!item.embeddedRects?.length;
+}
+
 /** A durable receipt and a native annotation share the same ID, including when a saved note is linked later. */
 @Injectable({ providedIn: 'root' })
 export class ReadingImportService {
@@ -103,15 +108,26 @@ export class ReadingImportService {
           signal?.throwIfAborted();
           const old = await this.db.readingImports.get(item.id);
           const existing = item.kind === 'progress' ? undefined : await this.db.annotations.get(item.id);
+          const candidate = selection.verified?.get(item.id);
+          const live = candidate && await this.db.books.get(candidate.book.id);
+          const verified = live && !live.deleted && live.sha256 === candidate?.book.sha256
+            && live.textDirection === candidate.book.textDirection ? candidate : undefined;
+          if (!seen.has(item.id) && !old?.deleted && existing && verified?.book.id === existing.bookId && canRepairEmbeddedHighlight(existing, item)) {
+            const original = old?.updatedAt === existing.updatedAt && old.deviceId === existing.deviceId;
+            const repaired: Annotation = { ...existing, embeddedRects: item.embeddedRects,
+              importedQuote: item.quote ?? existing.importedQuote,
+              body: original ? item.body ?? existing.body : existing.body, updatedAt: now, deviceId: this.device };
+            await this.db.annotations.put(repaired);
+            dirty.add(shardFor('annotations', repaired as unknown as SyncRecord));
+            seen.add(item.id);
+            counts.linked++;
+            continue;
+          }
           if (seen.has(item.id) || existing || old?.deleted || old?.annotationId || (old && (!linkSaved || old.bookId)) || (linkSaved && !old)) {
             counts.duplicates++;
             continue;
           }
           seen.add(item.id);
-          const candidate = selection.verified?.get(item.id);
-          const live = candidate && await this.db.books.get(candidate.book.id);
-          const verified = live && !live.deleted && live.sha256 === candidate?.book.sha256
-            && live.textDirection === candidate.book.textDirection ? candidate : undefined;
           if ((!verified && !selection.keepUnlinked) || (!verified && old)) {
             counts.skipped++;
             continue;

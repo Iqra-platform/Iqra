@@ -125,8 +125,8 @@ export class NoteSheetComponent {
   protected readonly color = signal<HighlightColor | undefined>(undefined);
   protected readonly expanded = signal(false);
   protected readonly hasColor = computed(() => {
-    const t = this.annotation()?.type;
-    return t === 'highlight' || t === 'area';
+    const a = this.annotation();
+    return !!a && !a.embeddedPdf && (a.type === 'highlight' || a.type === 'area');
   });
   /** Highlights and notes (with their text) can be added to Review. */
   protected readonly canReview = computed(() => {
