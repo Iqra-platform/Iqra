@@ -1,0 +1,34 @@
+# Operations and configuration
+
+## Cloudflare web
+
+Production uses Worker `iqra` and branch `main`. The `pilot` branch uses the same Worker’s branch preview at `https://pilot-iqra.ibrahim0diab.workers.dev/`. Set the Worker’s root directory to `app`. In Worker Access, select **Previews only** after completing Cloudflare Zero Trust setup. This protects all branch previews and keeps the production Worker public. The pilot is for acceptance testing. Other branch previews can be used for review.
+
+| Setting | Production | Pilot |
+| --- | --- | --- |
+| Build | `npm run build -- --configuration production --base-href /` | Same |
+| Deploy | `npx --yes wrangler@4.169.0 deploy` | `npx --yes wrangler@4.169.0 preview` |
+| Node | `NODE_VERSION=24.22.3` | Same |
+| OAuth | `IQRA_GOOGLE_CLIENT_ID` for the live hostname | Separate web client authorized for the pilot hostname |
+| Downloads | `IQRA_ANDROID_ORIGIN` when public distribution is live | Omit until needed |
+
+Set the preview OAuth ID in the Preview build configuration and allow the stable pilot origin on that Google client. Once Access is enabled, check that the pilot prompts for Access and production opens directly. Use test accounts on the pilot.
+
+Public OAuth IDs are centralized as defaults in `app/src/environments/deployment.ts`. The build wrapper validates environment overrides. Provide public origins with HTTPS and no trailing slash. Keep R2, signing, and service credentials in platform secret stores. Configure Cloudflare Access separately from Google sign-in.
+
+## Android signing and public delivery
+
+The Android workflow builds debug APKs for relevant PRs and signs production tags. Configure the GitHub `production` environment.
+
+- Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The package ID and signing certificate must match the Android OAuth registration.
+- Variables `IQRA_GOOGLE_CLIENT_ID`, `IQRA_ANDROID_ORIGIN`, `ANDROID_VERSION_CODE_BASE`, `R2_ENDPOINT`, and `R2_BUCKET`. The base is 36, the last legacy workflow run number. Keep it fixed or raise it deliberately if CI is migrated again.
+- R2 secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` scoped to the downloads bucket. Attach a public custom hostname to that bucket and use it as `IQRA_ANDROID_ORIGIN`. Allow public GETs for the update manifest from the Capacitor origin through R2 CORS.
+- A successful release creates a private GitHub release record and uploads `/android/<version>/iqra.apk`, `/android/iqra.apk`, and finally `/android/latest.json`. The manifest contains version, version code, and SHA-256. The site hides the APK link when its build has no downloads origin.
+
+## Verify and roll back
+
+After web deployment, verify the entry page, direct routes, Google sign-in, opening and resuming a sample book, and offline reload. Check the relevant scenarios in the feature index. Roll back a web regression from Cloudflare Deployments, then revert or repair `main`. For a bad Android release, publish a corrected build with a higher version code and retain the previous versioned APK for diagnosis.
+
+## Paused feedback service
+
+The reader currently hides the feedback form. Before enabling it, configure the Worker email binding and rate limit, and set `FEEDBACK_FROM`, `FEEDBACK_TO`, and comma-separated `FEEDBACK_ALLOWED_ORIGINS` in Cloudflare. Use an exact allowlist for the environments that should send feedback. Run `node --test services/feedback/worker.test.mjs` from the repository root.

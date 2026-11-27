@@ -1,51 +1,33 @@
 # Iqra
 
-Iqra (اقرأ) is a personal PDF and EPUB reader for the web and Android. It works offline with downloaded books and syncs your library, reading progress, highlights, and notes through your own Google Drive. The reader and Drive sync work without an Iqra application server.
+Iqra (اقرأ) is an offline-capable PDF and EPUB reader for the web and Android. It keeps a local library and can sync books, reading progress, highlights, and notes with the reader's Google Drive.
 
-[Open the web app](https://ibrahimdiab1.github.io/Iqra/) · [Download the Android APK](https://github.com/IbrahimDiab1/Iqra/releases/tag/android-latest) · [Changelog](CHANGELOG.md)
+[Open Iqra](https://iqra.ibrahim0diab.workers.dev/) · [Roadmap](https://github.com/orgs/Iqra-eReader/projects/1) · [Changelog](CHANGELOG.md)
 
-## What you can do
+## Getting started
 
-- Import PDFs, organize them with categories and tags, and download books for offline reading.
-- Read in scroll, swipe, or reflow mode, with Arabic and right-to-left support.
-- Search within a book, jump to chapters, and resume from your last reading position.
-- Save highlights, notes, bookmarks, and summaries. Review saved translations and annotations with spaced repetition.
-- Choose a light or dark appearance, or follow your device’s theme.
-- Set reading goals, track your progress, and schedule reminders through Google Calendar or Android notifications.
+Install Node 24 and run the following from the repository root.
 
-PDFs uploaded by Iqra live in `My Drive/Iqra/Books`. Reading data is stored locally in IndexedDB and synced through Iqra’s private Drive app data folder. The Android app supports Android 7.0 and later.
-
-## Run locally
-
-Use Node.js 22.22.3 or newer within the Node 22 series, as used in CI.
-
-~~~sh
+```sh
 cd app
 npm ci
 npm start
-~~~
+```
 
-Open `http://localhost:4200`. For real Google sign-in in your own deployment, follow the [Google Cloud setup](docs/setup-google.md).
+Open `http://localhost:4200`. See [Contributing](CONTRIBUTING.md) for Google setup, tests, and the branch workflow.
 
-~~~sh
-npm test -- --watch=false
-npm run build
-npm run e2e
-~~~
+## Explore the project
 
-Run these commands from `app/`. Playwright uses Chromium and fake Google services, so its tests do not require access to your Drive.
-
-## Project layout
-
-| Path | Contents |
+| Section | What it covers |
 | --- | --- |
-| [app/](app/) | Angular PWA, tests, and Capacitor Android project |
-| [docs/](docs/README.md) | Architecture, deployment, and verification |
-| [brand/](brand/) | Logos and brand assets |
-| [.github/workflows/](.github/workflows/) | GitHub Pages deployment and Android APK builds |
+| [Feature index](docs/features.md) | User capabilities, source entry points, and tests |
+| [High-level design](docs/architecture/high-level.md) | Platforms, infrastructure, data boundaries, and repo ownership |
+| [Low-level design](docs/architecture/low-level.md) | Storage, sync, reader, imports, and authentication internals |
+| [Operations](docs/operations.md) | Cloudflare, configuration, Android delivery, and rollback |
+| [Release process](docs/releasing.md) | Promotion from development to pilot and production |
+| [Brand and product assets](brand/README.md) | Logos, screenshots, and product reference |
+| [Documentation index](docs/README.md) | All engineering references and entry points |
 
-See [Contributing](CONTRIBUTING.md) for development and testing, and [Releasing](docs/releasing.md) for versioning and deployment. The [handoff](HANDOFF.md) records the state at the end of Plan 10.
+`app/` contains the Angular PWA, Capacitor Android project, and tests. `docs/` contains versioned engineering documentation. `brand/` contains product assets. `.github/` contains CI and release workflows. `services/` currently contains the paused feedback Worker.
 
-See the [Analytics and Drive readiness plan](docs/analytics-and-drive-readiness.md).
-
-[Privacy policy](https://ibrahimdiab1.github.io/Iqra/privacy.html) · [Terms of use](https://ibrahimdiab1.github.io/Iqra/terms.html) · [MIT license](LICENSE)
+[Privacy](https://iqra.ibrahim0diab.workers.dev/privacy.html) · [Terms](https://iqra.ibrahim0diab.workers.dev/terms.html) · [License](LICENSE)

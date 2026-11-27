@@ -1,4 +1,5 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
+import { androidArtifact } from '../../environments/deployment';
 import { Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import type { Subscription } from 'rxjs';
@@ -15,8 +16,6 @@ const CHECK_EVERY_MS = 30_000;
 const READER_URL = /^\/read(?:[/?#]|$)/;
 
 const ANDROID_CHECK_MS = 6 * 60 * 60 * 1000;
-// This moving tag points to the last published signed APK. Raw content is CDN-cached and supports CORS.
-const ANDROID_VERSION_URL = 'https://raw.githubusercontent.com/IbrahimDiab1/Iqra/android-latest/app/package.json';
 
 /** Finds updates quietly. Service-worker recovery still reloads an unrecoverable app once. */
 @Injectable({ providedIn: 'root' })
@@ -82,12 +81,14 @@ export class AppUpdateService implements OnDestroy {
   }
 
   private async checkAndroid(): Promise<void> {
+    const versionUrl = androidArtifact('/android/latest.json');
+    if (!versionUrl) return;
     const now = this.clock.now();
     if (this.androidLastCheck > 0 && now - this.androidLastCheck < ANDROID_CHECK_MS) return;
     this.androidLastCheck = now;
     setDevicePref('android-update-checked', now);
     try {
-      const res = await fetch(ANDROID_VERSION_URL, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(versionUrl, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) return;
       const release = await res.json() as { version?: unknown };
       if (this.started && isNewerRelease(release.version)) {

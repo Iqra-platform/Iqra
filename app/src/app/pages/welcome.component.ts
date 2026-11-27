@@ -51,7 +51,7 @@ import { icon, type IconName } from '../ui/icons';
 
           <p class="trust"><span [innerHTML]="lockIcon"></span>{{ copy.trust }}</p>
 
-          @if (!native) {
+          @if (!native && androidDownload) {
             <a class="download" [href]="androidDownload">
               <span [innerHTML]="downloadIcon"></span>{{ copy.downloadAndroid }}
             </a>

@@ -177,6 +177,7 @@ describe('AppUpdateService', () => {
     localStorage.removeItem('iqra.device.android-update-checked');
     localStorage.removeItem('iqra.device.android-available-version');
     vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    vi.stubGlobal('IQRA_ANDROID_ORIGIN', 'https://downloads.example.test');
     const fetchRelease = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ version: '99.0.0' }) });
     vi.stubGlobal('fetch', fetchRelease);
     try {
