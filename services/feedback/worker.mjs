@@ -1,12 +1,11 @@
-const RECIPIENT = 'ibrahim.diab@gmail.com';
-const ALLOWED_ORIGINS = new Set(['https://ibrahimdiab1.github.io', 'https://localhost']);
 const SUBJECTS = { bug: '[Iqra] Bug report', suggestion: '[Iqra] Suggestion' };
 const MAX_BODY_BYTES = 16_384;
 
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
-    if (!origin || !ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403 });
+    const allowedOrigins = (env.FEEDBACK_ALLOWED_ORIGINS ?? '').split(',').map((value) => value.trim());
+    if (!origin || !allowedOrigins.includes(origin)) return new Response(null, { status: 403 });
 
     const headers = {
       'Access-Control-Allow-Origin': origin,
@@ -30,7 +29,7 @@ export default {
       if (!isFeedback(data)) return response(400);
 
       await env.FEEDBACK_EMAIL.send({
-        to: RECIPIENT,
+        to: env.FEEDBACK_TO,
         from: env.FEEDBACK_FROM,
         subject: SUBJECTS[data.kind],
         text: [

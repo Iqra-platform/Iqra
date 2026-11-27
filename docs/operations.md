@@ -28,3 +28,7 @@ The Android workflow builds debug APKs for relevant PRs and signs production tag
 ## Verify and roll back
 
 After web deployment, verify the entry page, direct routes, Google sign-in, opening and resuming a sample book, and offline reload. Check the relevant scenarios in the feature index. Roll back a web regression from Cloudflare Deployments, then revert or repair `main`. For a bad Android release, publish a corrected build with a higher version code and retain the previous versioned APK for diagnosis.
+
+## Paused feedback service
+
+The reader currently hides the feedback form. Before enabling it, configure the Worker email binding and rate limit, and set `FEEDBACK_FROM`, `FEEDBACK_TO`, and comma-separated `FEEDBACK_ALLOWED_ORIGINS` in Cloudflare. Use an exact allowlist for the environments that should send feedback. Run `node --test services/feedback/worker.test.mjs` from the repository root.
