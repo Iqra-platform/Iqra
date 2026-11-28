@@ -14,7 +14,7 @@ Production uses Worker `iqra` and branch `main`. Acceptance testing uses the sam
 
 Set the preview OAuth ID in the Preview build configuration and allow the stable `develop` origin on that Google client. Check that the preview prompts for Access and production opens directly. Use test accounts on the preview.
 
-Set the root directory to `app` in **Builds → Previews Base** as well as in **Builds → Production**. After changing build settings, trigger a fresh build from Git. Retrying an earlier Cloudflare build can reuse its original root and commands.
+Set the root directory to `app` in **Builds → Previews Base** as well as in **Builds → Production**. If a branch preview already exists, select it in the Worker’s environment menu and check **Settings → Builds** for its own root and preview command. After changing build settings, trigger a fresh build from Git. Retrying an earlier Cloudflare build can reuse its original root and commands.
 
 When switching from the old `pilot` branch, add the `develop` origin to the existing preview OAuth client in Google Cloud and to the Picker API key’s website restrictions if Picker is enabled. Trigger a `develop` preview build and verify the deployed commit, Access, and Google sign-in. Once the replacement preview is verified and any open promotion PR from `pilot` is superseded, retire the old branch, its preview build filter if configured, and its old allowed origin.
 
