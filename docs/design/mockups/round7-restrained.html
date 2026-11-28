@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra redesign, round 7: restrained palettes</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Geologica:wght@400;500;600;700&family=Albert+Sans:wght@400;500;600;700&family=Onest:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Golos+Text:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,500;1,7..72,400&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+  /* One structure (close to today's app). Each variant = neutrals + ONE accent + one font + ONE small touch. */
+  .v1 { --font:"Schibsted Grotesk"; --bg:#F4F5F7; --surface:#FFFFFF; --line:#E3E6EB; --fg:#161B24; --muted:#5E6673; --accent:#2F55B5; --on-accent:#fff; --soft:#E7EDFA;
+        --c1:#2F55B5; --c2:#1E2B48; --c3:#8FA3D4; --c4:#DDE3EE; }
+  .v2 { --font:"Albert Sans"; --bg:#F5F4F2; --surface:#FFFFFF; --line:#E6E3DF; --fg:#1D1A18; --muted:#6A635D; --accent:#A63A2B; --on-accent:#fff; --soft:#F6E5E1;
+        --c1:#A63A2B; --c2:#3B2E29; --c3:#D9A89D; --c4:#EAE4DE; }
+  .v3 { --font:"Hanken Grotesk"; --bg:#F5F3F5; --surface:#FFFFFF; --line:#E6E1E6; --fg:#1E1820; --muted:#685E69; --accent:#6B2D5C; --on-accent:#fff; --soft:#F1E4EE;
+        --c1:#6B2D5C; --c2:#2A2030; --c3:#C7A3BE; --c4:#ECE4EA; }
+  .v4 { --font:"Public Sans"; --bg:#F3F4EF; --surface:#FFFFFF; --line:#E1E3DA; --fg:#1A1D15; --muted:#60665A; --accent:#4F6B1E; --on-accent:#fff; --soft:#E8EFD9;
+        --c1:#4F6B1E; --c2:#25301A; --c3:#A9BA86; --c4:#E7EAE0; }
+  .v5 { --font:"Geologica"; --bg:#101410; --surface:#191E19; --line:#2A312A; --fg:#E7ECE5; --muted:#99A397; --accent:#A6CF84; --on-accent:#10200A; --soft:#22301C;
+        --c1:#3F5E36; --c2:#26322A; --c3:#A6CF84; --c4:#3A423A; }
+  .v6 { --font:"Onest"; --bg:#121315; --surface:#1B1C1F; --line:#2B2D31; --fg:#ECEBE8; --muted:#9C9DA2; --accent:#F2B33D; --on-accent:#1E1503; --soft:#2E2718;
+        --c1:#5A4A2A; --c2:#2C2E33; --c3:#F2B33D; --c4:#40434A; }
+  .v7 { --font:"Golos Text"; --bg:#0E1524; --surface:#172032; --line:#263149; --fg:#E7ECF5; --muted:#97A2B8; --accent:#7FB0FF; --on-accent:#0B1730; --soft:#1C2C4A;
+        --c1:#2F4F86; --c2:#1E2A40; --c3:#7FB0FF; --c4:#34405A; }
+  .v8 { --font:"Atkinson Hyperlegible Next"; --bg:#17120F; --surface:#221B17; --line:#352B25; --fg:#F0E8E1; --muted:#A89A8F; --accent:#E9876A; --on-accent:#2A0F06; --soft:#3A251D;
+        --c1:#7A3E2C; --c2:#3A2C25; --c3:#E9876A; --c4:#4A3C33; }
+
+  * { box-sizing:border-box; }
+  body { margin:0; background:#D2D4D0; padding:32px; font-family:"Schibsted Grotesk",sans-serif; }
+  .grid { display:grid; grid-template-columns:repeat(4, 390px); gap:56px 40px; }
+  .col h2 { font:600 17px/1.3 "Schibsted Grotesk"; margin:0 0 4px; color:#1B1F24; }
+  .col p { font:400 12.5px/1.45 "Schibsted Grotesk"; margin:0 0 10px; color:#454B52; min-height:72px; }
+  .sw { display:flex; gap:6px; margin-bottom:14px; } .sw i { width:34px; height:20px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
+  .phone { width:390px; height:844px; overflow:hidden; position:relative; border-radius:30px; box-shadow:0 0 0 9px #17191C;
+           background:var(--bg); color:var(--fg); font-family:var(--font),sans-serif; font-size:14px; }
+  svg.ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .ar { font-family:"IBM Plex Sans Arabic",sans-serif; }
+
+  header { padding:52px 20px 0; display:flex; align-items:center; gap:10px; }
+  header .mark { width:30px; height:30px; border-radius:8px; background:var(--accent); color:var(--on-accent); font:600 12px/30px "IBM Plex Sans Arabic"; text-align:center; }
+  header .name { font-weight:700; font-size:18px; }
+  header .sp { margin-left:auto; display:flex; gap:6px; }
+  header .btn-i { width:44px; height:44px; display:grid; place-items:center; border-radius:12px; color:var(--fg); }
+  header .av { width:34px; height:34px; border-radius:50%; background:var(--soft); color:var(--accent); display:grid; place-items:center; font-weight:700; margin:5px; }
+
+  .hello { padding:14px 20px 0; }
+  .hello h1 { margin:0; font-weight:700; font-size:25px; line-height:1.2; letter-spacing:-.01em; }
+  .hello .sub { margin-top:4px; font-size:14px; color:var(--muted); }
+
+  .cont { margin:16px 20px 0; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .cont .top { display:flex; gap:14px; }
+  .cont .cover { width:72px; height:106px; font-size:10px; padding:8px 6px; }
+  .cont .lbl { font-size:12.5px; font-weight:600; color:var(--accent); }
+  .cont h3 { margin:4px 0 2px; font-size:18px; line-height:1.25; font-weight:700; }
+  .cont .by { font-size:13.5px; color:var(--muted); }
+  .cont .prog { margin-top:12px; height:6px; border-radius:3px; background:var(--line); overflow:hidden; } .cont .prog i { display:block; height:100%; width:33%; background:var(--accent); border-radius:3px; }
+  .cont .pg { margin-top:6px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; }
+  .cta { margin-top:14px; height:48px; border-radius:12px; background:var(--accent); color:var(--on-accent); display:flex; align-items:center; justify-content:center; gap:8px; font-weight:700; font-size:15.5px; }
+
+  .libh { margin:24px 20px 0; display:flex; align-items:center; justify-content:space-between; }
+  .libh h2 { margin:0; font-size:19px; font-weight:700; color:var(--fg); }
+  .libh .add { height:40px; padding:0 14px; border-radius:10px; border:1.5px solid var(--line); display:flex; align-items:center; gap:6px; font-weight:600; font-size:14px; color:var(--fg); }
+  .tabs { margin:12px 20px 0; display:flex; gap:4px; background:var(--soft); border-radius:12px; padding:4px; }
+  .tabs span { flex:1; height:36px; display:grid; place-items:center; border-radius:9px; font-size:13.5px; color:var(--muted); font-weight:500; }
+  .tabs .on { background:var(--surface); color:var(--fg); font-weight:700; box-shadow:0 0 0 1px var(--line); }
+  .books { margin:14px 20px 0; display:grid; grid-template-columns:repeat(3,1fr); gap:16px 12px; }
+  .books .cover { height:150px; }
+  .books .t { margin-top:8px; font-size:13.5px; font-weight:600; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .books .m { margin-top:2px; font-size:12px; color:var(--muted); }
+  .books .bar { margin-top:6px; height:4px; border-radius:2px; background:var(--line); overflow:hidden; } .books .bar i { display:block; height:100%; background:var(--accent); }
+
+  .cover { position:relative; border-radius:4px; overflow:hidden; background:var(--cc); color:#fff; padding:9px 8px; display:flex; flex-direction:column; justify-content:space-between; font:500 11.5px/1.15 "Literata",serif; }
+  .cover small { font:500 8px/1 var(--font),sans-serif; opacity:.85; }
+  .cover.lt { color:var(--fg); }
+  .cover::after { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:rgba(0,0,0,.14); }
+
+  nav { position:absolute; left:0; right:0; bottom:0; height:80px; background:var(--surface); border-top:1px solid var(--line); display:flex; justify-content:space-around; padding-top:10px; }
+  nav span { width:64px; display:grid; justify-items:center; gap:4px; font-size:11.5px; color:var(--muted); font-weight:500; }
+  nav .on { color:var(--accent); font-weight:700; }
+
+  /* ---- one small creative touch per variant ---- */
+  /* v1: bookmark ribbon on books in progress */
+  .v1 .rib::before { content:""; position:absolute; top:-2px; right:10px; width:10px; height:26px; background:var(--accent); clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); z-index:2; box-shadow:0 0 0 2px #fff; }
+  .v1 .rib.cover { overflow:visible; padding-right:24px; }
+  /* v2: page edges: the right edge shows how much is left */
+  .v2 .edge { overflow:visible; box-shadow:3px 0 0 -1px #fff, 4px 0 0 -1px var(--line), 6px 0 0 -2px #fff, 7px 0 0 -2px var(--line); }
+  /* v3: active tab underlined with a hand-drawn marker stroke */
+  .v3 .tabs { background:none; padding:0; gap:18px; border-bottom:1px solid var(--line); border-radius:0; }
+  .v3 .tabs span { flex:none; height:38px; border-radius:0; background:none; box-shadow:none; }
+  .v3 .tabs .on { box-shadow:none; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6C25 3 50 8 75 4S96 5 98 6' stroke='%236B2D5C' stroke-width='3.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat bottom 4px center/100% 8px; }
+  /* v4: greeting shows today's reading as a tiny 7-day row */
+  .v4 .week { display:inline-flex; gap:4px; margin-left:8px; vertical-align:middle; } .v4 .week i { width:8px; height:14px; border-radius:2px; background:var(--line); } .v4 .week i.d { background:var(--accent); }
+  /* v5: the continue card's cover lies on a tilted angle, like a book on the desk */
+  .v5 .cont .cover { transform:rotate(-4deg); box-shadow:4px 6px 0 rgba(0,0,0,.35); }
+  /* v6: progress written as big numerals on the continue card */
+  .v6 .big { font:500 34px/1 "Literata",serif; color:var(--accent); } .v6 .big small { font:400 15px var(--font); color:var(--muted); }
+  /* v7: a highlighted line from the current book under the greeting */
+  .v7 .quote { margin-top:10px; font:italic 400 15px/1.45 "Literata",serif; color:var(--fg); } .v7 .quote span { background:linear-gradient(transparent 55%, rgba(127,176,255,.28) 55%); }
+  /* v8: handwritten "your note" sticker on the continue card */
+  .v8 .cont { position:relative; } .v8 .note { position:absolute; right:12px; top:-14px; transform:rotate(4deg); background:#F4D8C8; color:#3A1F14; font:600 15px/1.1 "Caveat"; padding:6px 8px; border-radius:3px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 5l4 15"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="13" rx="1.5"/><path d="M8 4h10.5A1.5 1.5 0 0 1 20 5.5V17"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V13M12 20V5M19 20v-9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M4 5.5C4 5 4.5 4.5 5 4.6 8 5 10 6 12 7.5 14 6 16 5 19 4.6c.5-.1 1 .4 1 .9V18c0 .5-.4.9-.9.9-3 .2-5 1-7.1 2.6C9.9 19.9 7.9 19.1 4.9 18.9 4.4 18.9 4 18.5 4 18z"/><path d="M12 7.5v14"/></symbol>
+</svg>
+<div class="grid" id="grid"></div>
+<script>
+const V = [
+  ['v1','1. Ink Blue','Cool, clear and trustworthy. One confident blue, crisp grotesque type (Schibsted Grotesk). Touch: books in progress carry a small bookmark ribbon.', ['#F4F5F7','#FFFFFF','#161B24','#2F55B5']],
+  ['v2','2. Brick & Stone','Warm neutral stone with one brick red. Albert Sans. Touch: covers show page edges on the right, so you can sense how much of a book is left.', ['#F5F4F2','#FFFFFF','#1D1A18','#A63A2B']],
+  ['v3','3. Plum','Soft grey-violet neutrals with one deep plum. Hanken Grotesk. Touch: the active filter is underlined with a hand-drawn marker stroke.', ['#F5F3F5','#FFFFFF','#1E1820','#6B2D5C']],
+  ['v4','4. Olive','Calm, natural olive on soft stone. Public Sans, very legible. Touch: a tiny seven-day row next to the greeting shows which days you read.', ['#F3F4EF','#FFFFFF','#1A1D15','#4F6B1E']],
+  ['v5','5. Night Garden','Dark green-black with one soft leaf green. Geologica. Touch: the book you\'re reading lies slightly tilted, like a book left on a desk.', ['#101410','#191E19','#E7ECE5','#A6CF84']],
+  ['v6','6. Graphite & Saffron','Neutral graphite dark with one saffron accent. Onest. Touch: progress on the current book is written in large serif numerals.', ['#121315','#1B1C1F','#ECEBE8','#F2B33D']],
+  ['v7','7. Midnight Blue','Deep navy with one airy sky blue. Golos Text. Touch: a line you highlighted sits under the greeting, as if marked with a pen.', ['#0E1524','#172032','#E7ECF5','#7FB0FF']],
+  ['v8','8. Ember','Warm dark brown with one ember coral. Atkinson Hyperlegible Next. Touch: your last note sits on the continue card as a small handwritten sticker.', ['#17120F','#221B17','#F0E8E1','#E9876A']],
+];
+const nav = `<nav>${[['profile','Profile'],['lib','Library'],['notes','Notes'],['review','Review'],['stats','Stats']].map(([i,l])=>`<span class="${i==='lib'?'on':''}"><svg class="ic"><use href="#i-${i}"/></svg>${l}</span>`).join('')}</nav>`;
+const phone = v => {
+  const k = v;
+  const sub = k==='v4' ? `12 min today <span class="week"><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></span>`
+            : '12 min read today, 7-day streak';
+  const quote = k==='v7' ? `<div class="quote"><span>"Observation begins with making time to notice."</span></div>` : '';
+  const prog = k==='v6' ? `<div style="margin-top:10px" class="big">4<small> / 12 pages</small></div>` : `<div class="prog"><i></i></div><div class="pg"><span>Page 4 of 12</span><span>8 min left</span></div>`;
+  const note = k==='v8' ? `<div class="note">find the café!</div>` : '';
+  const prgCls = k==='v1' ? 'rib' : k==='v2' ? 'edge' : '';
+  return `
+<div class="phone ${k}">
+  <header><div class="mark">اقرأ</div><span class="name">Iqra</span><div class="sp"><span class="btn-i"><svg class="ic"><use href="#i-search"/></svg></span><span class="av">S</span></div></header>
+  <div class="hello"><h1>Good evening, Sara</h1><div class="sub">${sub}</div>${quote}</div>
+  <div class="cont">${note}
+    <div class="top"><div class="cover ${prgCls}" style="--cc:var(--c1)">The Art of Observation<small>Maya Ellis</small></div>
+      <div style="flex:1;min-width:0"><div class="lbl">Continue reading</div><h3>The Art of Observation</h3><div class="by">Maya Ellis</div>${prog}</div></div>
+    <div class="cta"><svg class="ic"><use href="#i-play"/></svg>Continue reading</div>
+  </div>
+  <div class="libh"><h2>Your books</h2><span class="add"><svg class="ic" style="width:18px;height:18px"><use href="#i-plus"/></svg>Add book</span></div>
+  <div class="tabs"><span class="on">All 6</span><span>Reading 3</span><span>To read 2</span><span>Done 1</span></div>
+  <div class="books">
+    <div><div class="cover ${prgCls}" style="--cc:var(--c2)">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="t">A Field Guide to the Night Sky</div><div class="bar"><i style="width:50%"></i></div><div class="m">50%</div></div>
+    <div><div class="cover lt" style="--cc:var(--c4)"><span class="ar" style="text-align:right;font-size:14px">كليلة ودمنة</span><small>Ibn al-Muqaffa</small></div><div class="t ar">كليلة ودمنة</div><div class="m">Not started</div></div>
+    <div><div class="cover ${prgCls}" style="--cc:var(--c3);color:var(--on-accent)">Notes on Attention<small>R. Okafor</small></div><div class="t">Notes on Attention</div><div class="bar"><i style="width:12%"></i></div><div class="m">12%</div></div>
+    <div><div class="cover" style="--cc:var(--c2)">Letters from the Coast<small>Lina Moreno</small></div><div class="t">Letters from the Coast</div><div class="m">Finished</div></div>
+    <div><div class="cover" style="--cc:var(--c1)">The Salt Road<small>Amina Farouk</small></div><div class="t">The Salt Road</div><div class="m">Not started</div></div>
+  </div>
+  ${nav}
+</div>`;
+};
+document.getElementById('grid').innerHTML = V.map(([k,n,d,sw]) => `<div class="col"><h2>${n}</h2><p>${d}</p><div class="sw">${sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div>${phone(k)}</div>`).join('');
+</script>
+</body>
+</html>
