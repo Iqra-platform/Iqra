@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra redesign, round 4: palettes and hoopoe</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
+<style>
+  /* Layout is a replica of the current app (brand/product/resources). Only the tokens differ per column. */
+  .now { --ui:"Instrument Sans",sans-serif; --head:var(--ui); --headw:700;
+    --bg:#E9ECEA; --surface:#FBFCFB; --surface-2:#F0F3F1; --line:#DCE2DF; --fg:#19211F; --muted:#5D6A66;
+    --accent:#1E6B64; --accent-fg:#fff; --accent-soft:#DCEDEA; --brand:#F7CD46; --paper:#F7F3E8;
+    --hl:#BFD9D3; --pop-bg:#FFFFFF; --pop-fg:#19211F; --sw:#F2C94C,#6CC383,#6AA8E8,#E989AE;
+    --c1:#1F4B44; --c2:#1E2E4F; --c3:#7A3B44; --cat1:#3A6FB0; --cat2:#C25A10; --cat3:#8A5BB5; }
+  .d { --ui:"Readex Pro",sans-serif; --head:var(--ui); --headw:600;
+    --bg:#EDEDE6; --surface:#FBFBF7; --surface-2:#F1F1EA; --line:#DADBCF; --fg:#1E211A; --muted:#5E6356;
+    --accent:#55652A; --accent-fg:#fff; --accent-soft:#E6EAD6; --brand:#F0A35E; --paper:#FAF8F2;
+    --hl:rgba(240,163,94,.38); --c1:#55652A; --c2:#2F3B48; --c3:#8A5A2B; --cat1:#55652A; --cat2:#C8742F; --cat3:#4E6F8C; }
+  .e { --ui:"IBM Plex Sans","IBM Plex Sans Arabic",sans-serif; --head:"Literata",serif; --headw:600;
+    --bg:#EFECEE; --surface:#FDFCFD; --surface-2:#F3F0F2; --line:#DED8DC; --fg:#221A20; --muted:#675C64;
+    --accent:#6E2A4E; --accent-fg:#fff; --accent-soft:#F0E2EA; --brand:#8FCFB5; --paper:#FAF8F5;
+    --hl:rgba(143,207,181,.5); --c1:#6E2A4E; --c2:#24404A; --c3:#8A6B2E; --cat1:#6E2A4E; --cat2:#2F7A66; --cat3:#B0802A; }
+  .f { --ui:"Atkinson Hyperlegible Next",sans-serif; --head:var(--ui); --headw:700;
+    --bg:#EDEDEB; --surface:#FCFCFB; --surface-2:#F1F1EF; --line:#DADAD6; --fg:#1C1D1E; --muted:#5D6062;
+    --accent:#2E3233; --accent-fg:#fff; --accent-soft:#E4E5E5; --brand:#E9B949; --paper:#F9F8F4;
+    --hl:rgba(233,185,73,.42); --c1:#2E3233; --c2:#5B6B4F; --c3:#8E5A3C; --cat1:#3F6B8C; --cat2:#B07A1E; --cat3:#5B6B4F; }
+
+  /* Hoopoe placeholder (sketch only; final art from an illustrator) */
+  .L .card { position:relative; }
+  .perch { position:absolute; bottom:40px; right:14px; width:132px; height:110px; }
+  .R .toast { position:absolute; left:22px; right:22px; bottom:78px; background:var(--fg); color:var(--surface); border-radius:12px; display:flex; align-items:center; gap:10px; padding:8px 12px 8px 8px; font:400 13px/1.35 var(--ui); }
+  .R .toast svg { width:54px; height:46px; flex:none; }
+  .R .toast b { display:block; font-weight:600; }
+  .tag { position:absolute; top:-58px; right:8px; font:400 9px/1 "IBM Plex Sans"; color:var(--muted); }
+
+  * { box-sizing:border-box; }
+  body { margin:0; background:#D3D5D1; padding:32px; font-family:"IBM Plex Sans",sans-serif; color:#1B1F24; }
+  .row { display:flex; gap:36px; align-items:flex-start; }
+  .col > h2 { font:600 18px/1.3 "IBM Plex Sans"; margin:0 0 4px; }
+  .col > p { font:400 13px/1.45 "IBM Plex Sans"; margin:0 0 10px; color:#4A5058; width:390px; min-height:58px; }
+  .sw-row { display:flex; gap:6px; margin-bottom:14px; }
+  .sw-row i { width:36px; height:22px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
+  .phones { display:grid; gap:24px; }
+  .phone { width:390px; height:780px; overflow:hidden; position:relative; border-radius:26px; box-shadow:0 0 0 9px #1B1F24;
+    background:var(--bg); color:var(--fg); font-family:var(--ui); font-size:14px; }
+  svg.ic { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* Library (current layout) */
+  .L .top { padding:44px 14px 8px; display:flex; align-items:center; gap:8px; font:700 17px/1 var(--ui); color:var(--accent); }
+  .L .top i { width:24px; height:24px; border-radius:6px; background:var(--brand); color:var(--fg); font:700 11px/24px "IBM Plex Sans Arabic"; text-align:center; font-style:normal; }
+  .L .card { margin:0 10px 10px; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:14px; }
+  .L h1 { margin:0 0 8px; font:var(--headw) 23px/1.15 var(--head); }
+  .L .pill { display:inline-flex; gap:5px; align-items:center; border:1px solid var(--line); border-radius:999px; padding:4px 9px; font-size:12px; color:var(--muted); }
+  .L .meta { font-size:12.5px; color:var(--muted); margin-left:8px; }
+  .L .synced { margin-top:9px; font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .L .synced b { width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  .L h3 { margin:0 0 10px; font:var(--headw) 16px/1 var(--head); display:flex; justify-content:space-between; align-items:center; }
+  .L .add { display:inline-flex; gap:5px; align-items:center; background:var(--accent); color:var(--accent-fg); border-radius:12px; padding:8px 11px; font:600 12.5px/1 var(--ui); }
+  .L .cont { display:flex; gap:10px; }
+  .L .cont .bk { width:72px; }
+  .L .cv { border-radius:5px; color:#fff; padding:7px 6px; display:flex; flex-direction:column; justify-content:space-between; font:500 9.5px/1.15 "Literata",serif; }
+  .L .cv small { font:400 6.5px/1 var(--ui); opacity:.85; }
+  .L .cont .cv { height:104px; }
+  .L .t { font:600 11.5px/1.2 var(--ui); margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .L .pct { font-size:10.5px; color:var(--muted); }
+  .L .bar { height:3px; background:var(--surface-2); margin-top:3px; border-radius:2px; }
+  .L .bar i { display:block; height:3px; background:var(--accent); border-radius:2px; }
+  .L .seg { display:flex; background:var(--surface-2); border-radius:12px; padding:3px; font-size:12px; color:var(--muted); }
+  .L .seg span { flex:1; text-align:center; padding:7px 0; border-radius:9px; }
+  .L .seg .on { background:var(--surface); color:var(--fg); font-weight:600; }
+  .L .chips { display:flex; gap:5px; margin:10px 0; font-size:11.5px; white-space:nowrap; }
+  .L .chips span { border:1px solid var(--line); border-radius:999px; padding:5px 9px; }
+  .L .chips .on { background:var(--fg); color:var(--surface); border-color:var(--fg); }
+  .L .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .L .grid .cv { height:128px; }
+  .L .dot { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:4px; }
+  .L .sub { font-size:10.5px; color:var(--muted); }
+  .nav { position:absolute; bottom:0; left:0; right:0; height:64px; background:var(--surface); border-top:1px solid var(--line); display:flex; justify-content:space-around; padding-top:9px; font-size:10.5px; color:var(--muted); }
+  .nav span { display:grid; justify-items:center; gap:3px; }
+  .nav .on { color:var(--accent); font-weight:600; }
+
+  /* Reader (current layout) + dark selection toolbar */
+  .R { background:var(--paper); }
+  .R .hd { padding:44px 14px 10px; display:flex; align-items:center; gap:10px; background:var(--surface); border-bottom:1px solid var(--line); }
+  .R .hd .tt { flex:1; } .R .hd b { font:600 13px/1.2 var(--ui); display:block; } .R .hd small { font-size:11px; color:var(--muted); }
+  .R .hd .pg { font-size:11.5px; color:var(--muted); }
+  .R .pgx { padding:30px 26px 0; font-family:"Literata",serif; color:#23261F; }
+  .R .ch { font:500 14px/1 var(--ui); color:var(--accent); letter-spacing:.02em; }
+  .R h1 { font:500 30px/1.12 "Literata",serif; margin:10px 0 16px; }
+  .R .rule { height:2px; background:var(--accent); opacity:.85; margin-bottom:22px; }
+  .R p { font-size:18px; line-height:1.6; margin:0 0 16px; }
+  .R .sel { background:var(--hl); }
+  .R .pop { position:absolute; left:24px; top:288px; background:#17201E; color:#F2F4F1; border-radius:10px; display:flex; align-items:center; gap:4px; padding:6px 8px; font:400 13px/1 var(--ui); }
+  .R .pop .s { width:21px; height:21px; border-radius:50%; border:2px solid rgba(255,255,255,.15); }
+  .R .pop .s.on { border-color:#fff; }
+  .R .pop .sep { width:1px; height:20px; background:#3A4442; margin:0 4px; }
+  .R .pop span { padding:4px 6px; }
+  .R .tools { position:absolute; bottom:18px; left:30px; right:30px; height:46px; background:var(--surface); border:1px solid var(--line); border-radius:23px; display:flex; justify-content:space-around; align-items:center; color:var(--fg); box-shadow:0 10px 30px rgba(0,0,0,.08); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 5l4 15"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="13" rx="1.5"/><path d="M8 4h10.5A1.5 1.5 0 0 1 20 5.5V17"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V13M12 20V5M19 20v-9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7M4 4v4.7h4.7M12 8v4l3 2"/></symbol>
+  <symbol id="i-toc" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-bm" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol>
+  <symbol id="i-aa" viewBox="0 0 24 24"><path d="M3 19l5-13 5 13M5 14h6M15 19l3.5-8 3.5 8M16 16.5h5"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</svg>
+
+<svg width="0" height="0" style="position:absolute">
+  <!-- Hoopoe, perched with a small open book -->
+  <symbol id="hoopoe" viewBox="0 0 120 100">
+    <path d="M30 70 L6 84 L10 88 L36 76 Z" fill="#1F1B18"/>
+    <path d="M14 80 L22 75 L24 79 L16 84 Z" fill="#F4EFE6"/>
+    <ellipse cx="52" cy="62" rx="27" ry="19" fill="#E3A574"/>
+    <path d="M30 58 C40 48 62 50 70 64 C60 76 40 78 30 70 Z" fill="#1F1B18"/>
+    <path d="M38 58 L44 56 L48 72 L42 74 Z M50 57 L56 58 L58 73 L52 74 Z M61 61 L66 64 L64 72 L60 72 Z" fill="#F4EFE6"/>
+    <circle cx="78" cy="42" r="14" fill="#E8AE7E"/>
+    <g fill="#E3A574" stroke="#E3A574">
+      <path d="M70 32 L58 10 L64 9 L74 30 Z"/><path d="M74 30 L68 4 L74 4 L78 29 Z"/>
+      <path d="M78 29 L80 2 L86 4 L82 30 Z"/><path d="M82 30 L92 6 L97 10 L86 32 Z"/>
+    </g>
+    <g fill="#1F1B18"><path d="M58 10 L64 9 L62 14 L59 14 Z"/><path d="M68 4 L74 4 L73 9 L69 9 Z"/><path d="M80 2 L86 4 L84 8 L80 7 Z"/><path d="M92 6 L97 10 L94 13 L90 10 Z"/></g>
+    <g fill="#F4EFE6"><path d="M59 14 L62 14 L63 17 L60 17 Z"/><path d="M69 9 L73 9 L73 12 L70 12 Z"/><path d="M80 7 L84 8 L83 11 L80 10 Z"/><path d="M90 10 L94 13 L92 15 L89 13 Z"/></g>
+    <circle cx="83" cy="40" r="2.6" fill="#1F1B18"/><circle cx="83.8" cy="39.2" r=".8" fill="#fff"/>
+    <path d="M90 43 C100 44 108 48 116 56 C106 52 98 49 90 47 Z" fill="#2B2420"/>
+    <path d="M48 80 L46 92 M58 80 L60 92" stroke="#6B5A4E" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M70 86 L88 80 L106 86 L106 96 L88 90 L70 96 Z" fill="#FBFAF6" stroke="#6B5A4E" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M88 80 L88 90" stroke="#6B5A4E" stroke-width="1.2"/>
+  </symbol>
+  <!-- Hoopoe, crest fanned up (pleased) -->
+  <symbol id="hoopoe-up" viewBox="0 0 120 100">
+    <path d="M30 70 L6 80 L9 85 L36 76 Z" fill="#1F1B18"/>
+    <ellipse cx="52" cy="66" rx="27" ry="19" fill="#E3A574"/>
+    <path d="M30 62 C40 52 62 54 70 68 C60 80 40 82 30 74 Z" fill="#1F1B18"/>
+    <path d="M38 62 L44 60 L48 76 L42 78 Z M50 61 L56 62 L58 77 L52 78 Z" fill="#F4EFE6"/>
+    <circle cx="78" cy="48" r="14" fill="#E8AE7E"/>
+    <g fill="#E3A574"><path d="M68 40 L46 24 L50 20 L72 36 Z"/><path d="M71 37 L56 10 L61 8 L75 35 Z"/><path d="M76 35 L74 4 L80 4 L80 35 Z"/><path d="M81 35 L92 6 L97 9 L85 37 Z"/><path d="M85 38 L106 18 L109 23 L88 41 Z"/></g>
+    <g fill="#1F1B18"><circle cx="48" cy="22" r="3"/><circle cx="58.5" cy="9" r="3"/><circle cx="77" cy="4" r="3"/><circle cx="94.5" cy="7.5" r="3"/><circle cx="107.5" cy="20.5" r="3"/></g>
+    <path d="M80 47 Q83 44 86 47" stroke="#1F1B18" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M90 49 C100 50 108 54 116 62 C106 58 98 55 90 53 Z" fill="#2B2420"/>
+    <path d="M48 84 L46 95 M58 84 L60 95" stroke="#6B5A4E" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div class="row" id="row"></div>
+
+<script>
+const sets = [
+  { cls:'now', name:'Current', lede:'Today\'s tokens: Instrument Sans, calm teal on grey-green. Shown for reference only; the one change is the new dark selection toolbar.',
+    sw:['#E9ECEA','#FBFCFB','#19211F','#1E6B64','#F7CD46'] },
+  { cls:'d', name:'D. Olive & Apricot', lede:'Earthy and warm, like an olive grove at dusk: olive actions, soft apricot highlights. Readex Pro covers Arabic and Latin in one family. Feels natural and unhurried.',
+    sw:['#EDEDE6','#FBFBF7','#1E211A','#55652A','#F0A35E'] },
+  { cls:'e', name:'E. Mulberry & Mint', lede:'Rich and personal: deep mulberry actions, fresh mint highlights. Very few apps use it, so it is memorable. IBM Plex Sans with Literata headings, matching the Arabic Plex already in use.',
+    sw:['#EFECEE','#FDFCFD','#221A20','#6E2A4E','#8FCFB5'] },
+  { cls:'f', name:'F. Charcoal & Honey', lede:'Quiet and confident: near-monochrome charcoal, with honey reserved for highlights and progress, so the books\' covers provide the colour. Atkinson Hyperlegible Next for legibility.',
+    sw:['#EDEDEB','#FCFCFB','#1C1D1E','#2E3233','#E9B949'] },
+];
+const nav = on => `<div class="nav">${[['profile','Profile'],['lib','Library'],['notes','Notes'],['review','Review'],['stats','Stats']].map(([i,l])=>`<span class="${i===on?'on':''}"><svg class="ic"><use href="#i-${i}"/></svg>${l}</span>`).join('')}</div>`;
+const lib = (bird) => `
+<div class="phone L">
+  <div class="top"><i>اقرأ</i>Iqra</div>
+  <div class="card"><h1>Welcome, Sara</h1><span class="pill">❝ Today's quote</span><span class="meta">12 min read today</span>
+    <div class="synced"><b></b>Synced with Google Drive</div></div>
+  <div class="card">${bird ? '<svg class="perch"><use href="#hoopoe"/></svg>' : ''}<h3>Continue reading</h3><div class="cont">
+    <div class="bk"><div class="cv" style="background:var(--c1)">The Art of Observation<small>Maya Ellis</small></div><div class="t">The Art of Obs…</div><div class="pct">33%</div><div class="bar"><i style="width:33%"></i></div></div>
+    <div class="bk"><div class="cv" style="background:var(--c2)">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="t">A Field Guide…</div><div class="pct">50%</div><div class="bar"><i style="width:50%"></i></div></div>
+  </div></div>
+  <div class="card"><h3>Library <span style="display:flex;gap:10px;align-items:center"><svg class="ic"><use href="#i-search"/></svg><span class="add"><svg class="ic" style="width:15px;height:15px"><use href="#i-up"/></svg>Add PDF</span></span></h3>
+    <div class="seg"><span class="on">All 4</span><span>Reading 2</span><span>To read 1</span><span>Finished 1</span></div>
+    <div class="chips"><span class="on">All 4</span><span>Essays 1</span><span>Science 1</span><span>Travel 1</span></div>
+    <div class="grid">
+      <div><div class="cv" style="background:var(--c3)">Letters from the Coast<small>Lina Moreno</small></div><div class="t">Letters from the Coast</div><div class="sub"><i class="dot" style="background:var(--cat3)"></i>Travel</div></div>
+      <div><div class="cv" style="background:var(--c2)">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="t">A Field Guide…</div><div class="sub"><i class="dot" style="background:var(--cat2)"></i>Science</div></div>
+      <div><div class="cv" style="background:var(--c1)">The Art of Observation<small>Maya Ellis</small></div><div class="t">The Art of Obs…</div><div class="sub"><i class="dot" style="background:var(--cat1)"></i>Essays</div></div>
+    </div></div>
+  ${nav('lib')}
+</div>`;
+const swatches = cls => cls==='d' ? ['#F0A35E','#B5C98A','#9DBAD6','#E3A9B5'] : cls==='e' ? ['#8FCFB5','#F2CF6B','#9DBDE6','#E7A8C4'] : cls==='f' ? ['#E9B949','#A9CC9A','#9DBDE0','#E6A6BC'] : ['#F7CD46','#9FD3A8','#9CC3EC','#EDA9C1'];
+const rd = (cls, bird) => `
+<div class="phone R">
+  <div class="hd"><svg class="ic"><use href="#i-back"/></svg><div class="tt"><b>The Art of Observation</b><small>A slower way to look</small></div><svg class="ic" style="color:var(--muted)"><use href="#i-hist"/></svg><span class="pg">p. 2 / 12</span></div>
+  <div class="pgx"><div class="ch">Chapter 1</div><h1>A slower way to look</h1><div class="rule"></div>
+    <p><span class="sel">Observation begins with making time to notice.</span></p>
+    <p style="margin-top:60px">Choose one familiar place and return to it at different hours. Small details emerge as you become familiar with the light.</p>
+    <p>Carry a notebook. Write down what you see before deciding what it means.</p></div>
+  <div class="pop">${swatches(cls).map((c,i)=>`<i class="s ${i===0?'on':''}" style="background:${c}"></i>`).join('')}<i class="sep"></i><span>Note</span><span>Copy</span><span>Translate</span></div>
+  ${bird ? '<div class="toast"><svg><use href="#hoopoe-up"/></svg><span><b>Chapter 1 finished</b>11 pages left in this book</span></div>' : ''}
+  <div class="tools">${['toc','search','bm','aa','full'].map(i=>`<svg class="ic"><use href="#i-${i}"/></svg>`).join('')}</div>
+</div>`;
+document.getElementById('row').innerHTML = sets.map(s => `
+<div class="col ${s.cls}">
+  <h2>${s.name}</h2><p>${s.lede}</p>
+  <div class="sw-row">${s.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+  <div class="phones">${lib(s.cls!=='now')}${rd(s.cls, s.cls!=='now')}</div>
+</div>`).join('');
+</script>
+</body>
+</html>
