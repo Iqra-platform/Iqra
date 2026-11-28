@@ -7,12 +7,14 @@ Production uses Worker `iqra` and branch `main`. Acceptance testing uses the sam
 | Setting | Production (`main`) | Acceptance testing (`develop`) |
 | --- | --- | --- |
 | Build | `npm run build -- --configuration production --base-href /` | Same |
-| Deploy | `npx --yes wrangler@4.169.0 deploy` | `npx --yes wrangler@4.169.0 preview` |
+| Deploy | `npx --yes wrangler@4.169.0 deploy` | `npx --yes wrangler@4.169.0 preview --config wrangler.jsonc` |
 | Node | `NODE_VERSION=24.22.3` | Same |
 | OAuth | `IQRA_GOOGLE_CLIENT_ID` for the live hostname | Separate web client authorized for the `develop` preview hostname |
 | Downloads | `IQRA_ANDROID_ORIGIN` when public distribution is live | Omit until needed |
 
 Set the preview OAuth ID in the Preview build configuration and allow the stable `develop` origin on that Google client. Check that the preview prompts for Access and production opens directly. Use test accounts on the preview.
+
+Set the root directory to `app` in **Builds → Previews Base** as well as in **Builds → Production**. After changing build settings, trigger a fresh build from Git. Retrying an earlier Cloudflare build can reuse its original root and commands.
 
 When switching from the old `pilot` branch, add the `develop` origin to the existing preview OAuth client in Google Cloud and to the Picker API key’s website restrictions if Picker is enabled. Trigger a `develop` preview build and verify the deployed commit, Access, and Google sign-in. Once the replacement preview is verified and any open promotion PR from `pilot` is superseded, retire the old branch, its preview build filter if configured, and its old allowed origin.
 
