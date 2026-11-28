@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra redesign, round 2: evolved</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Evolved palette: brand ink-green + highlighter yellow, paper neutrals, no shadows on cards. */
+  :root {
+    --bg:#F1F2EE; --surface:#FFFFFF; --surface-2:#E8EAE4; --line:#D9DCD4;
+    --fg:#17201E; --muted:#59645F;
+    --ink:#0F4C46; --ink-2:#0A3833; --ink-fg:#FFFFFF; --ink-soft:#DDE9E5;
+    --hl:#F7CD46; --hl-soft:rgba(247,205,70,.45);
+    --note:#B4532A;
+    --r-sm:6px; --r:10px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#D6D8D3; padding:32px; font-family:"Instrument Sans",sans-serif; color:var(--fg); }
+  .row { display:flex; gap:40px; align-items:flex-start; }
+  .col h2 { font:600 18px/1.3 "Instrument Sans"; margin:0 0 4px; }
+  .col p.lede { font:400 13px/1.45 "Instrument Sans"; margin:0 0 16px; color:#4A5058; max-width:390px; min-height:100px; }
+  .phone { width:390px; height:844px; overflow:hidden; position:relative; border-radius:28px; box-shadow:0 0 0 10px #1B1F24; background:var(--bg); }
+  svg.ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ar { font-family:"IBM Plex Sans Arabic",sans-serif; }
+  .hand { font-family:"Caveat",cursive; }
+
+  /* hand-drawn marker swash used under active items */
+  .mark { position:relative; z-index:0; }
+  .mark::after { content:""; position:absolute; left:-4px; right:-4px; bottom:-1px; height:.55em; z-index:-1;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C20 4 45 9 62 5.5S90 4 98 6.5L97 11C80 9 60 12 40 10.5S12 12 3 11Z' fill='%23F7CD46' fill-opacity='.85'/%3E%3C/svg%3E") no-repeat center/100% 100%; }
+
+  nav.tab { position:absolute; bottom:0; left:0; right:0; height:78px; background:var(--surface); border-top:1px solid var(--line); display:flex; justify-content:space-around; padding-top:10px; font-size:11.5px; color:var(--muted); }
+  nav.tab span { display:grid; justify-items:center; gap:4px; position:relative; }
+  nav.tab .on { color:var(--ink); font-weight:600; }
+  nav.tab .on::before { content:""; position:absolute; top:-11px; width:28px; height:3px; background:var(--ink); border-radius:0 0 3px 3px; }
+  .badge { position:absolute; top:-4px; right:4px; min-width:16px; height:16px; border-radius:8px; background:var(--hl); color:var(--fg); font:600 10px/16px "Instrument Sans"; text-align:center; }
+
+  /* covers: typographic, varied, with ribbon */
+  .cv { position:relative; border-radius:3px; color:#fff; padding:9px 8px; display:flex; flex-direction:column; justify-content:space-between; font:500 11px/1.15 "Literata",serif; box-shadow:inset 3px 0 0 rgba(0,0,0,.16); }
+  .cv small { font:400 8px/1 "Instrument Sans"; opacity:.85; }
+  .cv .rib { position:absolute; top:-3px; right:9px; width:9px; height:26px; background:var(--hl); clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+  .c1 { background:#1F4B44; } .c2 { background:#26324D; } .c3 { background:#7A3B34; }
+  .c4 { background:#F3F0E6; color:#2A2A2A; } .c5 { background:#5B5232; }
+  .cv .rule { height:1px; background:currentColor; opacity:.5; margin:5px 0; }
+
+  /* ---------- Library ---------- */
+  .lib header { padding:50px 18px 0; display:flex; justify-content:space-between; align-items:center; }
+  .lib .logo { display:flex; align-items:center; gap:8px; font:600 18px/1 "Instrument Sans"; color:var(--ink); }
+  .lib .logo i { width:26px; height:26px; border-radius:7px; background:var(--hl); color:var(--ink); font:700 13px/26px "IBM Plex Sans Arabic"; text-align:center; font-style:normal; }
+  .lib .sync { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .lib .sync svg { width:15px; height:15px; color:var(--ink); }
+  .lib .hello { padding:18px 18px 4px; }
+  .lib .hello h1 { margin:0; font:500 26px/1.15 "Literata",serif; }
+  .lib .hello .tally { margin-top:6px; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .lib .hello .tally svg { width:46px; height:16px; stroke:var(--ink); stroke-width:1.6; fill:none; stroke-linecap:round; }
+  .lib .quote { margin:12px 18px 0; padding:12px 14px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); }
+  .lib .quote p { margin:0; font:400 15px/1.45 "Literata",serif; }
+  .lib .quote p span { background:linear-gradient(transparent 12%, var(--hl-soft) 12%, var(--hl-soft) 92%, transparent 92%); }
+  .lib .quote small { display:block; margin-top:6px; font-size:12px; color:var(--muted); }
+  .lib h3 { margin:22px 18px 10px; font:600 15px/1 "Instrument Sans"; display:flex; justify-content:space-between; align-items:center; }
+  .lib h3 .add { display:inline-flex; gap:6px; align-items:center; background:var(--ink); color:var(--ink-fg); padding:9px 12px; border-radius:var(--r-sm); font:600 13px/1 "Instrument Sans"; }
+  .lib h3 .add svg { width:16px; height:16px; }
+  .lib .shelf { display:flex; gap:12px; padding:0 18px; }
+  .lib .shelf .b { width:108px; }
+  .lib .shelf .cv { height:150px; padding-right:20px; }
+  .lib .shelf .t { margin-top:8px; font:500 13px/1.2 "Literata",serif; }
+  .lib .shelf .m { font-size:11.5px; color:var(--muted); margin-top:3px; }
+  .lib .shelf .note { font-size:17px; color:var(--note); line-height:1; margin-top:3px; }
+  .lib .filters { display:flex; gap:16px; padding:0 18px; font-size:14px; color:var(--muted); align-items:center; white-space:nowrap; }
+  .lib .filters b { color:var(--fg); font-weight:600; }
+  .lib .filters em { font-style:normal; font-size:12px; color:var(--muted); margin-left:2px; }
+  .lib .chips { display:flex; gap:6px; padding:12px 18px 14px; font-size:12.5px; white-space:nowrap; }
+  .lib .chips span { padding:6px 10px; border-radius:var(--r-sm); background:var(--surface-2); color:var(--fg); display:inline-flex; align-items:center; gap:6px; }
+  .lib .chips i { width:7px; height:7px; border-radius:2px; display:inline-block; }
+  .lib .chips .sort { margin-left:auto; background:none; color:var(--muted); padding:6px 0; }
+
+  /* ---------- Reader ---------- */
+  .rd { background:#FBFAF6; }
+  .rd .top { padding:48px 16px 10px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #E6E3DA; }
+  .rd .top .tt { flex:1; }
+  .rd .top b { font:600 13.5px/1.2 "Instrument Sans"; display:block; }
+  .rd .top small { font-size:12px; color:var(--muted); }
+  .rd .top .pg { font:500 12px/1 "Instrument Sans"; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .rd .page { padding:34px 30px 0; font-family:"Literata",serif; color:#22251F; }
+  .rd .page .ch { font:italic 400 15px/1 "Literata",serif; color:var(--ink); }
+  .rd .page h1 { font:500 34px/1.1 "Literata",serif; margin:10px 0 26px; }
+  .rd .page p { font-size:19px; line-height:1.6; margin:0 0 18px; }
+  .rd .page .sel { background:var(--hl-soft); box-shadow:0 0 0 2px var(--hl-soft); }
+  .rd .margin { position:absolute; right:10px; top:318px; width:68px; transform:rotate(-4deg); color:var(--note); font-size:17px; line-height:1.05; text-align:center; }
+  .rd .pop { position:absolute; left:28px; top:338px; background:var(--fg); color:#F2F4F1; border-radius:var(--r); display:flex; align-items:center; gap:4px; padding:6px 8px; font-size:13px; }
+  .rd .pop .sw { width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.15); }
+  .rd .pop .sw.on { border-color:#fff; }
+  .rd .pop .sep { width:1px; height:20px; background:#3A4442; margin:0 4px; }
+  .rd .pop span.t { padding:4px 6px; }
+  .rd .tools { position:absolute; bottom:22px; left:16px; right:16px; height:54px; background:var(--surface); border:1px solid #E1DED5; border-radius:var(--r); display:flex; justify-content:space-around; align-items:center; color:#2A302E; }
+  .rd .prog { position:absolute; bottom:86px; left:30px; right:30px; display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+
+  /* ---------- Profile ---------- */
+  .pf .who { padding:50px 18px 6px; display:flex; align-items:center; gap:14px; }
+  .pf .av { width:52px; height:52px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; font:500 22px/1 "Literata",serif; position:relative; }
+  .pf .av::after { content:""; position:absolute; right:-2px; bottom:-2px; width:16px; height:16px; border-radius:50%; background:var(--hl); border:3px solid var(--bg); }
+  .pf .who b { font:500 20px/1.2 "Literata",serif; display:block; }
+  .pf .who small { font-size:12.5px; color:var(--muted); }
+  .pf .since { margin:8px 18px 0; font-size:13px; color:var(--muted); }
+  .pf .since b { color:var(--fg); font-weight:600; }
+  .pf h4 { margin:22px 18px 8px; font:500 16px/1 "Literata",serif; }
+  .pf .grp { margin:0 18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); }
+  .pf .it { display:flex; align-items:center; gap:12px; padding:13px 14px; border-top:1px solid var(--line); }
+  .pf .it:first-child { border-top:0; }
+  .pf .it .x { flex:1; }
+  .pf .it .x div { font-size:14px; }
+  .pf .it .x small { font-size:12px; color:var(--muted); }
+  .pf .btn { font:600 13px/1 "Instrument Sans"; padding:9px 12px; border-radius:var(--r-sm); border:1px solid var(--line); background:var(--surface); }
+  .pf .tg { width:40px; height:24px; border-radius:12px; background:var(--ink); position:relative; }
+  .pf .tg::after { content:""; position:absolute; right:3px; top:3px; width:18px; height:18px; border-radius:50%; background:#fff; }
+  .pf .tg.off { background:#C9CDC6; } .pf .tg.off::after { right:auto; left:3px; }
+  .pf .seg { display:flex; background:var(--surface-2); border-radius:var(--r-sm); padding:3px; margin:0 14px 13px; }
+  .pf .seg span { flex:1; text-align:center; padding:8px 0; font-size:13px; color:var(--muted); border-radius:4px; }
+  .pf .seg .on { background:var(--surface); color:var(--fg); font-weight:600; box-shadow:0 0 0 1px var(--line); }
+  .pf .stor { padding:0 14px 13px; }
+  .pf .stor .bar { display:flex; height:10px; border-radius:3px; overflow:hidden; background:var(--surface-2); }
+  .pf .stor .bar i:nth-child(1) { width:22%; background:var(--ink); }
+  .pf .stor .bar i:nth-child(2) { width:9%; background:var(--hl); }
+  .pf .stor .lg { display:flex; gap:14px; margin-top:8px; font-size:12px; color:var(--muted); }
+  .pf .stor .lg span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; background:var(--c); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 5l4 15"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="13" rx="1.5"/><path d="M8 4h10.5A1.5 1.5 0 0 1 20 5.5V17"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V13M12 20V5M19 20v-9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M9.5 13.5l2 2 3.5-3.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-toc" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-bm" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol>
+  <symbol id="i-aa" viewBox="0 0 24 24"><path d="M3 19l5-13 5 13M5 14h6M15 19l3.5-8 3.5 8M16 16.5h5"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7M4 4v4.7h4.7M12 8v4l3 2"/></symbol>
+</svg>
+
+<div class="row">
+
+<!-- Library -->
+<div class="col">
+  <h2>Library</h2>
+  <p class="lede">The same sections in the same order, without the stacked cards. The greeting opens on a line from your own highlights, the streak is counted in tally marks, books in progress carry a yellow bookmark ribbon, and a hand-drawn marker shows the active filter.</p>
+  <div class="phone lib">
+    <header>
+      <span class="logo"><i>اقرأ</i>Iqra</span>
+      <span class="sync"><svg class="ic"><use href="#i-cloud"/></svg>Saved to Drive</span>
+    </header>
+    <div class="hello">
+      <h1>Good evening, Sara</h1>
+      <div class="tally"><svg viewBox="0 0 46 16"><path d="M3 2v12M8 2.5v11.5M13 2v12M18 2.5v11.5M1 11L21 4"/><path d="M28 2v12M33 2.5v11.5"/></svg>Seven evenings in a row</div>
+    </div>
+    <div class="quote">
+      <p><span>“Observation begins with making time to notice.”</span></p>
+      <small>You highlighted this in The Art of Observation</small>
+    </div>
+    <h3>Pick up where you left off</h3>
+    <div class="shelf">
+      <div class="b"><div class="cv c1"><span>The Art of Observation<div class="rule"></div></span><small>Maya Ellis</small><i class="rib"></i></div>
+        <div class="t">The Art of Observation</div><div class="m">Page 4, last night</div></div>
+      <div class="b"><div class="cv c2"><span>A Field Guide to the Night Sky<div class="rule"></div></span><small>Samir Hale</small><i class="rib"></i></div>
+        <div class="t">A Field Guide to the Night Sky</div><div class="m">Half way there</div></div>
+      <div class="b"><div class="cv c4"><span class="ar" style="text-align:right;font-size:13px">كليلة ودمنة<div class="rule"></div></span><small>Ibn al-Muqaffa</small></div>
+        <div class="t ar" style="text-align:right">كليلة ودمنة</div><div class="note hand">start this one?</div></div>
+    </div>
+    <h3>Library <span class="add"><svg class="ic"><use href="#i-plus"/></svg>Add book</span></h3>
+    <div class="filters"><b class="mark">All <em>5</em></b><span>Reading <em>2</em></span><span>To read <em>2</em></span><span>Finished <em>1</em></span><svg class="ic" style="margin-left:auto"><use href="#i-search"/></svg></div>
+    <div class="chips"><span><i style="background:#2F6FA8"></i>Essays</span><span><i style="background:#B4532A"></i>Science</span><span><i style="background:#6E8B3D"></i>Travel</span><span class="sort">Recently added</span></div>
+    <nav class="tab">
+      <span><svg class="ic"><use href="#i-profile"/></svg>Profile</span>
+      <span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span>
+      <span><svg class="ic"><use href="#i-notes"/></svg>Notes</span>
+      <span><svg class="ic"><use href="#i-review"/></svg>Review<b class="badge">3</b></span>
+      <span><svg class="ic"><use href="#i-stats"/></svg>Stats</span>
+    </nav>
+  </div>
+</div>
+
+<!-- Reader -->
+<div class="col">
+  <h2>Reader</h2>
+  <p class="lede">The same reader and controls. The "CHAPTER 01" label becomes a quiet italic, highlights look like real marker, notes sit in the margin in handwriting, and the floating toolbar drops its shadow for a crisp edge. Progress is written the way a person would say it.</p>
+  <div class="phone rd">
+    <div class="top"><svg class="ic"><use href="#i-back"/></svg><div class="tt"><b>The Art of Observation</b><small>A slower way to look</small></div><svg class="ic" style="color:var(--muted)"><use href="#i-hist"/></svg><span class="pg">p. 4 of 12</span></div>
+    <div class="page">
+      <div class="ch">Chapter one</div>
+      <h1>A slower way to look</h1>
+      <p><span class="sel">Observation begins with making time to notice.</span></p>
+      <p style="margin-top:72px">Choose one familiar place and return to it at different hours. Small details emerge as you become familiar with the light, the sounds, and the way people move through it.</p>
+      <p>Carry a notebook. Write down what you see before deciding what it means.</p>
+    </div>
+    <div class="margin hand">try this at the café</div>
+    <div class="pop">
+      <i class="sw on" style="background:#F7CD46"></i><i class="sw" style="background:#9FD3A8"></i><i class="sw" style="background:#9CC3EC"></i><i class="sw" style="background:#EDA9C1"></i>
+      <i class="sep"></i><span class="t">Note</span><span class="t">Copy</span><span class="t">Translate</span>
+    </div>
+    <div class="prog"><span>8 min left in this chapter</span><span>33%</span></div>
+    <div class="tools">
+      <svg class="ic"><use href="#i-toc"/></svg><svg class="ic"><use href="#i-search"/></svg><svg class="ic"><use href="#i-bm"/></svg><svg class="ic"><use href="#i-aa"/></svg><svg class="ic"><use href="#i-full"/></svg>
+    </div>
+  </div>
+</div>
+
+<!-- Profile -->
+<div class="col">
+  <h2>Profile and settings</h2>
+  <p class="lede">The same groups and controls. Sentence-case Literata headings replace the all-caps labels, toggles replace checkboxes, and the cards are flat with crisp edges. Status reads as a sentence ("Everything is saved to Drive"), with one personal line about your reading life.</p>
+  <div class="phone pf">
+    <div class="who"><div class="av">S</div><div><b>Sara Ahmed</b><small>reader@example.test</small></div></div>
+    <div class="since">Reading with Iqra since March, <b>14 books</b> finished.</div>
+    <h4>Sync and account</h4>
+    <div class="grp">
+      <div class="it"><div class="x"><div>Everything is saved to Drive</div><small>Last synced 2 minutes ago</small></div><span class="btn">Sync now</span></div>
+      <div class="it"><div class="x"><div>Sync on mobile data</div><small>Off: PDFs wait for Wi‑Fi</small></div><i class="tg off"></i></div>
+    </div>
+    <h4>Appearance</h4>
+    <div class="grp" style="padding-top:13px">
+      <div class="seg"><span>Light</span><span>Dark</span><span class="on">Match device</span></div>
+    </div>
+    <h4>Storage</h4>
+    <div class="grp" style="padding-top:13px">
+      <div class="stor"><div style="font-size:14px;margin-bottom:8px">Google Drive <small style="color:var(--muted);font-size:12px">3.3 GB of 15 GB</small></div>
+        <div class="bar"><i></i><i></i></div>
+        <div class="lg"><span style="--c:var(--ink)">Books 2.1 GB</span><span style="--c:var(--hl)">Other 1.2 GB</span></div></div>
+    </div>
+    <h4>Reminders</h4>
+    <div class="grp">
+      <div class="it"><div class="x"><div>Remind me to read</div><small>Every evening at 9:00</small></div><i class="tg"></i></div>
+    </div>
+    <nav class="tab">
+      <span class="on"><svg class="ic"><use href="#i-profile"/></svg>Profile</span>
+      <span><svg class="ic"><use href="#i-lib"/></svg>Library</span>
+      <span><svg class="ic"><use href="#i-notes"/></svg>Notes</span>
+      <span><svg class="ic"><use href="#i-review"/></svg>Review<b class="badge">3</b></span>
+      <span><svg class="ic"><use href="#i-stats"/></svg>Stats</span>
+    </nav>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
