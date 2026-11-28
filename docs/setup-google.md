@@ -12,7 +12,7 @@ Iqra signs in with Google and stores books in your Drive. For that it needs a fr
 3. **Credentials → Create credentials → OAuth client ID → Web application.** Authorized JavaScript origins:
    - `http://localhost:4200`
    - `https://iqra.ibrahim0diab.workers.dev`
-4. Set the public client ID as `IQRA_GOOGLE_CLIENT_ID` in Cloudflare build variables. For pilot, authorize the exact pilot origin on its own web client. See [Operations](operations.md).
+4. Set the public client ID as `IQRA_GOOGLE_CLIENT_ID` in Cloudflare build variables. For acceptance testing, authorize the exact `develop` preview origin on the separate preview web client. See [Operations](operations.md).
 
 ## "Access blocked: has not completed the Google verification process"
 
