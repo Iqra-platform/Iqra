@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra redesign, round 5: ten library concepts</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Young+Serif&family=Readex+Pro:wght@400;500;600&family=Courier+Prime:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Aref+Ruqaa:wght@400;700&family=Amiri:wght@400;700&family=Caveat:wght@500;700&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#CFD1CC; padding:32px; font-family:"IBM Plex Sans",sans-serif; color:#1B1F24; }
+  .grid { display:grid; grid-template-columns:repeat(5, 390px); gap:56px 36px; }
+  .col h2 { font:600 17px/1.3 "IBM Plex Sans"; margin:0 0 4px; }
+  .col p { font:400 12.5px/1.45 "IBM Plex Sans"; margin:0 0 14px; color:#454B52; min-height:72px; }
+  .phone { width:390px; height:844px; overflow:hidden; position:relative; border-radius:28px; box-shadow:0 0 0 9px #1B1F24; }
+  svg.ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .ar { font-family:"IBM Plex Sans Arabic",sans-serif; direction:rtl; }
+  .cv { background:var(--c); color:#fff; border-radius:3px; padding:9px 8px; display:flex; flex-direction:column; justify-content:space-between; font:500 11px/1.15 "Literata",serif; box-shadow:inset 3px 0 0 rgba(0,0,0,.18); overflow:hidden; }
+  .cv small { font:400 8px/1 "IBM Plex Sans"; opacity:.85; }
+  .cv.lt { color:#2A2622; }
+  .nav { position:absolute; left:0; right:0; bottom:0; height:76px; display:flex; justify-content:space-around; padding-top:12px; font-size:11px; }
+  .nav span { display:grid; justify-items:center; gap:4px; }
+
+  /* 1 Midnight Study */
+  .d1 { background:#141A1F; color:#ECE6DA; font-family:"IBM Plex Sans"; }
+  .d1 .hd { padding:54px 22px 0; display:flex; justify-content:space-between; color:#8E978F; font-size:13px; }
+  .d1 .hero { display:grid; grid-template-columns:128px 1fr; gap:18px; padding:20px 22px 24px; }
+  .d1 .hero .cv { height:192px; font-size:14px; }
+  .d1 .hero .k { font-size:12.5px; color:#E0A458; margin-top:6px; }
+  .d1 .hero h1 { font:500 26px/1.1 "Newsreader",serif; margin:8px 0 6px; }
+  .d1 .hero .by { color:#8E978F; font-size:13px; }
+  .d1 .hero .ln { margin:18px 0 8px; height:2px; background:#2A343C; } .d1 .hero .ln i { display:block; width:33%; height:2px; background:#E0A458; }
+  .d1 .hero .pg { font-size:12.5px; color:#8E978F; display:flex; justify-content:space-between; }
+  .d1 .hero .btn { margin-top:16px; display:inline-block; background:#E0A458; color:#141A1F; font-weight:600; padding:10px 16px; border-radius:999px; font-size:14px; }
+  .d1 h3 { font:500 19px/1 "Newsreader",serif; margin:4px 22px 12px; display:flex; justify-content:space-between; align-items:baseline; }
+  .d1 h3 small { font:400 12.5px "IBM Plex Sans"; color:#8E978F; }
+  .d1 .rowx { display:flex; gap:12px; padding:0 22px 22px; }
+  .d1 .rowx .b { width:96px; flex:none; } .d1 .rowx .cv { height:140px; }
+  .d1 .rowx .t { font-size:12px; margin-top:7px; line-height:1.25; } .d1 .rowx .m { font-size:11px; color:#8E978F; }
+  .d1 .nav { background:#1A2127; border-top:1px solid #252E35; color:#7D8780; } .d1 .nav .on { color:#E0A458; }
+
+  /* 2 Walnut Shelf */
+  .d2 { background:#33261E; color:#F3E9DA; font-family:"Readex Pro"; }
+  .d2 .hd { padding:54px 22px 6px; }
+  .d2 .hd h1 { font:400 30px/1 "Young Serif",serif; margin:0; }
+  .d2 .hd .s { font-size:12.5px; color:#BFA98F; margin-top:8px; }
+  .d2 .shelf { margin:18px 0 0; }
+  .d2 .plaque { margin:0 22px 8px; display:inline-block; font-size:11.5px; letter-spacing:.02em; color:#33261E; background:#C9A15E; padding:3px 9px; border-radius:2px; }
+  .d2 .books { display:flex; gap:10px; align-items:flex-end; padding:0 22px; height:140px; }
+  .d2 .books .cv { width:86px; flex:none; }
+  .d2 .books .sp { width:26px; flex:none; background:var(--c); border-radius:2px 2px 0 0; color:#fff; writing-mode:vertical-rl; font:500 10.5px/1 "Literata"; padding:8px 0; text-align:center; box-shadow:inset -3px 0 0 rgba(0,0,0,.18); }
+  .d2 .plank { height:14px; margin:0 10px; background:#5A4130; border-top:3px solid #745439; border-radius:2px; box-shadow:0 8px 0 -2px #2A1F18; }
+  .d2 .mark { position:relative; } .d2 .mark::after { content:""; position:absolute; top:-2px; right:10px; width:9px; height:24px; background:#C9A15E; clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+  .d2 .nav { background:#2A1F18; color:#A8927A; } .d2 .nav .on { color:#E7C27E; }
+
+  /* 3 Card Catalogue */
+  .d3 { background:#4A1C1C; color:#F4E9DC; font-family:"IBM Plex Sans"; }
+  .d3 .hd { padding:54px 22px 0; }
+  .d3 .hd h1 { font:600 28px/1 "Literata",serif; margin:0; }
+  .d3 .hd .s { color:#D7B3A6; font-size:12.5px; margin-top:6px; }
+  .d3 .drawers { display:flex; gap:8px; padding:18px 22px 6px; }
+  .d3 .drawers span { flex:1; text-align:center; padding:9px 0 7px; background:#5E2626; border:1px solid #7A3A33; border-radius:4px; font-size:12px; position:relative; }
+  .d3 .drawers span::after { content:""; display:block; width:26px; height:5px; border-radius:3px; background:#C69B5B; margin:6px auto 0; }
+  .d3 .drawers .on { background:#F2E7D3; color:#4A1C1C; font-weight:600; }
+  .d3 .stack { padding:12px 18px 0; }
+  .d3 .card { background:#F6F0E1; color:#2B2420; border-radius:3px; padding:12px 14px 10px; font:400 12.5px/1.55 "Courier Prime",monospace; margin-bottom:-34px; box-shadow:0 -4px 8px rgba(40,10,10,.35); position:relative;
+    background-image:linear-gradient(#F6F0E1 30px, #C24A43 30px, #C24A43 31.5px, transparent 31.5px), repeating-linear-gradient(#F6F0E1 0 18.6px, #BCCBDB 18.6px 19.6px); }
+  .d3 .card:last-child { margin-bottom:0; }
+  .d3 .card b { font-weight:700; } .d3 .card .r { float:right; } .d3 .card .hole { position:absolute; bottom:8px; left:50%; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:#4A1C1C; }
+  .d3 .card.top { margin-bottom:12px; }
+  .d3 .nav { background:#3C1616; color:#C79E92; } .d3 .nav .on { color:#F2E7D3; }
+
+  /* 4 Desk Stack */
+  .d4 { background:#A6B08E; color:#20261A; font-family:"Bricolage Grotesque"; }
+  .d4 .hd { padding:54px 22px 0; display:flex; justify-content:space-between; align-items:flex-end; }
+  .d4 .hd h1 { font:800 40px/0.95 "Bricolage Grotesque"; margin:0; letter-spacing:-.01em; }
+  .d4 .hd .s { font-size:13px; text-align:right; }
+  .d4 .tabs { display:flex; gap:16px; padding:14px 22px 0; font-size:14px; } .d4 .tabs b { border-bottom:2px solid #20261A; }
+  .d4 .pile { padding:26px 18px 0; } .d4 .pile .out { margin-top:22px; }
+  .d4 .sp { height:44px; margin:0 auto 4px; background:var(--c); color:#fff; border-radius:3px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; font:500 13px/1 "Literata"; box-shadow:inset 0 -3px 0 rgba(0,0,0,.18); }
+  .d4 .sp small { font:500 10.5px "Bricolage Grotesque"; opacity:.85; }
+  .d4 .sp.lt { color:#2A2622; }
+  .d4 .out { transform:translateX(34px); position:relative; }
+  .d4 .out::before { content:"Reading now, page 4"; position:absolute; left:0; top:-17px; font:600 11px "Bricolage Grotesque"; color:#20261A; }
+  .d4 .out::after { content:""; position:absolute; top:-8px; right:28px; width:9px; height:28px; background:#E8C547; clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+  .d4 .desk { height:12px; margin:0 6px; background:#5D6648; border-radius:2px; }
+  .d4 .foot { padding:18px 22px; font-size:13px; display:flex; justify-content:space-between; } .d4 .foot b { font-weight:600; }
+  .d4 .nav { background:#20261A; color:#A6B08E; } .d4 .nav .on { color:#E8C547; }
+
+  /* 5 Cover Flood */
+  .d5 { background:#0E1011; color:#F1F1EE; font-family:"Atkinson Hyperlegible Next"; }
+  .d5 .flood { background:#1F4B44; padding:54px 22px 22px; text-align:center; }
+  .d5 .flood .top { display:flex; justify-content:space-between; font-size:13px; opacity:.8; }
+  .d5 .flood .cv { width:150px; height:222px; margin:18px auto 14px; font-size:16px; text-align:left; box-shadow:inset 4px 0 0 rgba(0,0,0,.2), 0 14px 28px rgba(0,0,0,.35); background:#2C6157; }
+  .d5 .flood h1 { font:700 21px/1.2 "Atkinson Hyperlegible Next"; margin:0; }
+  .d5 .flood .by { font-size:13px; opacity:.75; margin-top:3px; }
+  .d5 .flood .seg { display:flex; gap:3px; margin:14px 40px 12px; } .d5 .flood .seg i { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.22); } .d5 .flood .seg i.f { background:#fff; }
+  .d5 .flood .btn { display:inline-block; background:#F1F1EE; color:#0E1011; font-weight:700; padding:11px 26px; border-radius:999px; font-size:14px; }
+  .d5 h3 { margin:18px 22px 12px; font:700 16px/1 "Atkinson Hyperlegible Next"; display:flex; justify-content:space-between; } .d5 h3 small { font-weight:400; color:#9A9C98; font-size:13px; }
+  .d5 .g { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; padding:0 22px; } .d5 .g .cv { height:150px; } .d5 .g .bar { height:3px; background:#2A2D2E; margin-top:6px; } .d5 .g .bar i { display:block; height:3px; background:#F1F1EE; }
+  .d5 .nav { background:#0E1011; border-top:1px solid #1E2122; color:#8A8D89; } .d5 .nav .on { color:#fff; }
+
+  /* 6 Editorial */
+  .d6 { background:#191716; color:#F2EEE8; font-family:"IBM Plex Sans"; }
+  .d6 .hd { padding:52px 22px 0; display:flex; justify-content:space-between; font-size:12px; color:#9C958D; border-bottom:1px solid #3A3532; padding-bottom:10px; margin:0; }
+  .d6 h1 { font:400 64px/0.9 "Bodoni Moda",serif; margin:14px 22px 4px; letter-spacing:-.01em; }
+  .d6 .filters { display:flex; gap:16px; padding:8px 22px 14px; font-size:13.5px; color:#9C958D; border-bottom:1px solid #3A3532; } .d6 .filters b { color:#F2EEE8; font-weight:500; box-shadow:inset 0 -2px 0 #D2453A; }
+  .d6 .e { display:grid; grid-template-columns:1fr auto; gap:6px; padding:16px 22px; border-bottom:1px solid #2E2A28; align-items:baseline; }
+  .d6 .e .t { font:500 25px/1.08 "Bodoni Moda",serif; } .d6 .e .m { font-size:12.5px; color:#9C958D; margin-top:5px; }
+  .d6 .e .n { font:400 13px "IBM Plex Sans"; color:#9C958D; font-variant-numeric:tabular-nums; text-align:right; } .d6 .e .n.r { color:#D2453A; }
+  .d6 .e.big .t { font-size:31px; }
+  .d6 .nav { background:#191716; border-top:1px solid #3A3532; color:#8B847C; } .d6 .nav .on { color:#F2EEE8; }
+
+  /* 7 Plum Band */
+  .d7 { background:#F2F1EE; color:#231B24; font-family:"Readex Pro"; }
+  .d7 .band { background:#3E2141; color:#F4ECF2; height:286px; padding:54px 22px 0; }
+  .d7 .band .top { display:flex; justify-content:space-between; font-size:12.5px; opacity:.8; }
+  .d7 .band h1 { font:500 27px/1.15 "Literata",serif; margin:16px 0 0; }
+  .d7 .band .s { font-size:13px; opacity:.75; margin-top:6px; }
+  .d7 .straddle { display:flex; gap:14px; padding:0 22px; margin-top:-96px; }
+  .d7 .straddle .b { width:104px; } .d7 .straddle .cv { height:156px; box-shadow:inset 3px 0 0 rgba(0,0,0,.18), 0 10px 20px rgba(30,10,30,.25); }
+  .d7 .straddle .t { font:500 12.5px/1.2 "Literata"; margin-top:8px; } .d7 .straddle .m { font-size:11px; color:#6B5F6B; margin-top:2px; }
+  .d7 h3 { margin:20px 22px 8px; font:500 17px/1 "Literata"; display:flex; justify-content:space-between; } .d7 h3 small { font:500 12.5px "Readex Pro"; color:#3E2141; }
+  .d7 .li { display:grid; grid-template-columns:36px 1fr auto; gap:12px; padding:9px 22px; align-items:center; } .d7 .li .cv { height:52px; padding:0; }
+  .d7 .li .t { font-size:14px; } .d7 .li .m { font-size:11.5px; color:#6B5F6B; } .d7 .li .n { font-size:12px; color:#6B5F6B; }
+  .d7 .nav { background:#fff; border-top:1px solid #E2DFE2; color:#7B707A; } .d7 .nav .on { color:#3E2141; font-weight:600; }
+
+  /* 8 Zellige */
+  .d8 { background:#0F2A33; color:#EFE6D2; font-family:"Amiri",serif; }
+  .d8 .pat { position:absolute; inset:0; opacity:.55; }
+  .d8 .in { position:relative; }
+  .d8 .hd { padding:52px 22px 0; text-align:center; }
+  .d8 .hd .arh { font:700 40px/1.1 "Aref Ruqaa",serif; color:#C9A45C; }
+  .d8 .hd .en { font:400 15px/1 "Amiri"; letter-spacing:.04em; color:#BFC9C4; margin-top:2px; }
+  .d8 .orn { margin:12px auto 0; width:140px; height:10px; }
+  .d8 .feat { display:flex; gap:16px; padding:22px 22px 0; align-items:center; }
+  .d8 .arch { width:118px; height:168px; flex:none; border-radius:59px 59px 4px 4px; overflow:hidden; border:2px solid #C9A45C; padding:3px; }
+  .d8 .arch .cv { height:100%; border-radius:56px 56px 2px 2px; padding:46px 12px 12px; font-size:13px; text-align:center; }
+  .d8 .feat h1 { font:700 24px/1.15 "Amiri"; margin:0; } .d8 .feat .by { color:#9FB1AA; font-size:15px; }
+  .d8 .feat .p { margin-top:12px; font-size:14px; color:#C9A45C; }
+  .d8 .row8 { display:flex; gap:12px; padding:26px 22px 0; }
+  .d8 .row8 .arch { width:74px; height:110px; border-radius:37px 37px 3px 3px; border-width:1.5px; padding:2px; } .d8 .row8 .arch .cv { border-radius:35px 35px 2px 2px; padding:28px 6px 6px; font-size:9.5px; }
+  .d8 .row8 .t { font-size:13px; text-align:center; margin-top:6px; line-height:1.15; width:74px; }
+  .d8 .nav { background:#0B2229; border-top:1px solid #1F4552; color:#7F9690; font-family:"IBM Plex Sans"; } .d8 .nav .on { color:#C9A45C; }
+
+  /* 9 Kraft Notebook */
+  .d9 { background:#C8A57A; color:#2B2620; font-family:"Literata",serif; }
+  .d9 .hd { padding:52px 22px 0; display:flex; justify-content:space-between; align-items:center; }
+  .d9 .hd h1 { font:700 34px/1 "Caveat",cursive; margin:0; color:#2B2620; } .d9 .hd .s { font:500 18px "Caveat"; }
+  .d9 .pics { display:flex; gap:14px; padding:16px 26px 0; }
+  .d9 .pol { background:#FBFAF6; padding:6px 6px 22px; transform:rotate(-3deg); position:relative; box-shadow:0 2px 0 rgba(0,0,0,.08); }
+  .d9 .pol:nth-child(2) { transform:rotate(2.5deg); margin-top:8px; } .d9 .pol:nth-child(3) { transform:rotate(-1.5deg); }
+  .d9 .pol .cv { width:84px; height:110px; } .d9 .pol span { position:absolute; bottom:3px; left:0; right:0; text-align:center; font:500 15px "Caveat"; }
+  .d9 .pol::before { content:""; position:absolute; top:-9px; left:50%; width:44px; height:16px; margin-left:-22px; background:rgba(240,232,190,.75); transform:rotate(-4deg); }
+  .d9 .sheet { margin:22px 16px 0; background:#FBFAF6; padding:12px 16px 10px 46px; position:relative;
+    background-image:linear-gradient(90deg, transparent 34px, #E19A92 34px, #E19A92 35.5px, transparent 35.5px), repeating-linear-gradient(#FBFAF6 0 31px, #C9D6E2 31px 32px); }
+  .d9 .sheet h4 { font:700 22px/32px "Caveat"; margin:0; color:#33557A; }
+  .d9 .sheet .l { font-size:14px; line-height:32px; display:flex; justify-content:space-between; }
+  .d9 .sheet .l s { color:#8A8378; } .d9 .sheet .l em { font:500 17px "Caveat"; color:#B4532A; font-style:normal; }
+  .d9 .sheet .ck { position:absolute; left:14px; font:700 20px "Caveat"; color:#33557A; }
+  .d9 .nav { background:#2B2620; color:#C8B7A0; font-family:"IBM Plex Sans"; } .d9 .nav .on { color:#F2D98D; }
+
+  /* 10 Bento Night */
+  .d10 { background:#16181D; color:#F3F2EF; font-family:"Familjen Grotesk"; }
+  .d10 .hd { padding:52px 18px 0; display:flex; justify-content:space-between; align-items:center; }
+  .d10 .hd h1 { font:700 26px/1 "Familjen Grotesk"; margin:0; } .d10 .hd .s { font-size:12.5px; color:#9A9DA6; }
+  .d10 .bento { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:86px; gap:10px; padding:16px 18px 0; }
+  .d10 .t { border-radius:14px; padding:12px; position:relative; overflow:hidden; }
+  .d10 .t1 { grid-row:span 3; background:#2D5E4F; display:flex; flex-direction:column; justify-content:space-between; }
+  .d10 .t1 .cv { width:92px; height:132px; font-size:12px; }
+  .d10 .t1 b { font:700 15px/1.2 "Familjen Grotesk"; } .d10 .t1 small { display:block; font-size:12px; opacity:.8; margin-top:3px; }
+  .d10 .t1 .bar { height:4px; background:rgba(255,255,255,.25); border-radius:2px; margin-top:8px; } .d10 .t1 .bar i { display:block; width:33%; height:4px; background:#F3F2EF; border-radius:2px; }
+  .d10 .t2 { background:#E8B54A; color:#231B07; } .d10 .t2 .big { font:700 30px/1 "Familjen Grotesk"; } .d10 .t2 small { font-size:12px; }
+  .d10 .t3 { grid-row:span 2; background:#C2667A; color:#fff; font:500 14.5px/1.35 "Literata"; } .d10 .t3 small { display:block; font:400 11px "Familjen Grotesk"; opacity:.85; margin-top:8px; }
+  .d10 .t4 { grid-column:span 2; background:#23262D; display:flex; align-items:center; gap:10px; } .d10 .t4 .cv { width:42px; height:60px; padding:0; flex:none; }
+  .d10 .t4 .lbl { font-size:12px; color:#9A9DA6; } .d10 .t4 .x { margin-left:auto; font-size:13px; }
+  .d10 .t5 { grid-column:span 2; background:#23262D; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; }
+  .d10 .t5 span { padding:6px 10px; border-radius:999px; background:#30343C; } .d10 .t5 span i { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; }
+  .d10 .nav { background:#16181D; border-top:1px solid #262930; color:#80848D; } .d10 .nav .on { color:#E8B54A; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 5l4 15"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="13" rx="1.5"/><path d="M8 4h10.5A1.5 1.5 0 0 1 20 5.5V17"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V13M12 20V5M19 20v-9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <pattern id="zellige" width="56" height="56" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke="#1D4A57" stroke-width="1.2">
+      <path d="M28 4 L34 22 L52 28 L34 34 L28 52 L22 34 L4 28 L22 22 Z"/>
+      <path d="M11 11 L28 18 L45 11 L38 28 L45 45 L28 38 L11 45 L18 28 Z"/>
+      <circle cx="28" cy="28" r="5"/>
+    </g>
+  </pattern>
+</svg>
+
+<div class="grid">
+
+<!-- 1 -->
+<div class="col"><h2>1. Midnight Study</h2><p>A dark room with one reading lamp. The book you're reading is the hero, amber is the only accent, and the rest of the library sits in scrollable rows, like albums in a music app.</p>
+<div class="phone d1">
+  <div class="hd"><span>Good evening, Sara</span><svg class="ic"><use href="#i-search"/></svg></div>
+  <div class="hero">
+    <div class="cv" style="--c:#2C5A52">The Art of Observation<small>Maya Ellis</small></div>
+    <div><div class="k">Continue reading</div><h1>The Art of Observation</h1><div class="by">Maya Ellis</div>
+      <div class="ln"><i></i></div><div class="pg"><span>Page 4 of 12</span><span>8 min left</span></div><span class="btn">Resume</span></div>
+  </div>
+  <h3>Reading <small>3 books</small></h3>
+  <div class="rowx">
+    <div class="b"><div class="cv" style="--c:#26324D">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="t">A Field Guide to the Night Sky</div><div class="m">50%</div></div>
+    <div class="b"><div class="cv" style="--c:#6A5A33">Notes on Attention<small>R. Okafor</small></div><div class="t">Notes on Attention</div><div class="m">12%</div></div>
+    <div class="b"><div class="cv lt" style="--c:#EDE6D6"><span class="ar" style="font-size:13px">كليلة ودمنة</span><small>Ibn al-Muqaffa</small></div><div class="t ar" style="text-align:left">كليلة ودمنة</div><div class="m">Not started</div></div>
+  </div>
+  <h3>Up next <small>See all 6</small></h3>
+  <div class="rowx">
+    <div class="b"><div class="cv" style="--c:#7A3B34">Letters from the Coast<small>Lina Moreno</small></div></div>
+    <div class="b"><div class="cv" style="--c:#3D5A4C">The Salt Road<small>Amina Farouk</small></div></div>
+    <div class="b"><div class="cv" style="--c:#4A3550">On Quiet Rooms<small>T. Nakamura</small></div></div>
+  </div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 2 -->
+<div class="col"><h2>2. Walnut Shelf</h2><p>A real bookcase. Books stand on wooden shelves sorted by status, with a brass plaque naming each shelf. Covers face out for books in progress and spines show the rest, the way people actually shelve.</p>
+<div class="phone d2">
+  <div class="hd"><h1>My shelves</h1><div class="s">6 books, 3 in progress</div></div>
+  <div class="shelf"><span class="plaque">Reading now</span>
+    <div class="books">
+      <div class="cv mark" style="--c:#2C5A52;height:128px">The Art of Observation<small>Maya Ellis</small></div>
+      <div class="cv mark" style="--c:#26324D;height:132px">A Field Guide to the Night Sky<small>Samir Hale</small></div>
+      <div class="cv mark" style="--c:#6A5A33;height:122px">Notes on Attention<small>R. Okafor</small></div>
+    </div><div class="plank"></div></div>
+  <div class="shelf"><span class="plaque">To read</span>
+    <div class="books">
+      <div class="cv lt" style="--c:#EDE6D6;height:126px"><span class="ar" style="font-size:13px">كليلة ودمنة</span><small>Ibn al-Muqaffa</small></div>
+      <div class="sp" style="--c:#3D5A4C;height:124px">The Salt Road</div><div class="sp" style="--c:#4A3550;height:116px">On Quiet Rooms</div><div class="sp" style="--c:#8A4B2F;height:130px">Field Notes</div><div class="sp" style="--c:#2F3B48;height:120px">The River</div>
+    </div><div class="plank"></div></div>
+  <div class="shelf"><span class="plaque">Finished</span>
+    <div class="books">
+      <div class="sp" style="--c:#7A3B34;height:128px">Letters from the Coast</div><div class="sp" style="--c:#5B6B4F;height:118px">Small Hours</div><div class="sp" style="--c:#384A5E;height:126px">Maps of Home</div>
+    </div><div class="plank"></div></div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 3 -->
+<div class="col"><h2>3. Card Catalogue</h2><p>The old library card catalogue. Status filters are wooden drawers, and every book is a typed index card with its own notes, page and shelf. Oxblood leather sits behind cream cards.</p>
+<div class="phone d3">
+  <div class="hd"><h1>Catalogue</h1><div class="s">Sara's library, 6 cards</div></div>
+  <div class="drawers"><span class="on">Reading</span><span>To read</span><span>Finished</span><span>All</span></div>
+  <div class="stack">
+    <div class="card top"><b>Ellis, Maya.</b><span class="r">p. 4/12</span><br><b>The Art of Observation.</b><br>Essays. Last read yesterday, 21:40.<br>3 highlights, 1 note.<i class="hole"></i></div>
+    <div class="card"><b>Hale, Samir.</b><span class="r">p. 6/12</span><br><b>A Field Guide to the Night Sky.</b><br>Science. Half way.<br><br></div>
+    <div class="card"><b>Okafor, R.</b><span class="r">p. 9/76</span><br><b>Notes on Attention.</b><br>Essays.<br><br></div>
+    <div class="card"><b>Ibn al-Muqaffa.</b><span class="r">new</span><br><b class="ar" style="direction:rtl">كليلة ودمنة</b><br>Classics. Not started.<br><br></div>
+  </div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 4 -->
+<div class="col"><h2>4. Desk Pile</h2><p>A stack of books on a desk, seen side on. Each spine carries its title, and the book you're reading is pulled half out of the pile with a bookmark. Sage-green background with a bold grotesque type.</p>
+<div class="phone d4">
+  <div class="hd"><h1>Your<br>pile</h1><div class="s">6 books<br>3 on the go</div></div>
+  <div class="tabs"><b>All</b><span>Reading</span><span>To read</span><span>Finished</span></div>
+  <div class="pile">
+    <div class="sp" style="--c:#3D5A4C;width:300px">The Salt Road<small>A. Farouk</small></div>
+    <div class="sp lt" style="--c:#EDE6D6;width:322px"><span class="ar">كليلة ودمنة</span><small>Ibn al-Muqaffa</small></div>
+    <div class="sp" style="--c:#7A3B34;width:290px">Letters from the Coast<small>L. Moreno</small></div>
+    <div class="sp out" style="--c:#2C5A52;width:250px;height:52px">The Art of Observation<small>M. Ellis</small></div>
+    <div class="sp" style="--c:#26324D;width:316px;height:50px">A Field Guide to the Night Sky<small>S. Hale</small></div>
+    <div class="sp" style="--c:#6A5A33;width:306px">Notes on Attention<small>R. Okafor</small></div>
+    <div class="sp" style="--c:#4A3550;width:330px;height:48px">On Quiet Rooms<small>T. Nakamura</small></div>
+    <div class="desk"></div>
+  </div>
+  <div class="foot"><span><b>Add a book</b> to the pile</span><svg class="ic"><use href="#i-search"/></svg></div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 5 -->
+<div class="col"><h2>5. Cover Flood</h2><p>Like an album page in a music app. The top of the screen takes its colour from the cover of the book you're reading, so the app changes colour with every book. The rest of the library sits on a near-black sheet below.</p>
+<div class="phone d5">
+  <div class="flood">
+    <div class="top"><span>Continue reading</span><svg class="ic"><use href="#i-search"/></svg></div>
+    <div class="cv">The Art of Observation<small>Maya Ellis</small></div>
+    <h1>The Art of Observation</h1><div class="by">Maya Ellis, chapter 1 of 4</div>
+    <div class="seg"><i class="f"></i><i></i><i></i><i></i></div>
+    <span class="btn">Resume at page 4</span>
+  </div>
+  <h3>Your library <small>6 books</small></h3>
+  <div class="g">
+    <div><div class="cv" style="--c:#26324D">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="bar"><i style="width:50%"></i></div></div>
+    <div><div class="cv" style="--c:#6A5A33">Notes on Attention<small>R. Okafor</small></div><div class="bar"><i style="width:12%"></i></div></div>
+    <div><div class="cv lt" style="--c:#EDE6D6"><span class="ar" style="font-size:13px">كليلة ودمنة</span><small>Ibn al-Muqaffa</small></div><div class="bar"></div></div>
+  </div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 6 -->
+<div class="col"><h2>6. The Contents Page</h2><p>A literary magazine's contents page. Large Bodoni titles on a warm charcoal background, no covers at all, with one pomegranate red for the book you're reading. Typography does all the work.</p>
+<div class="phone d6">
+  <div class="hd"><span>Saturday, 28 November</span><span>Sara's library</span></div>
+  <h1>Library</h1>
+  <div class="filters"><b>Everything</b><span>Reading</span><span>Next</span><span>Done</span></div>
+  <div class="e big"><div><div class="t">The Art of Observation</div><div class="m">Maya Ellis. Essays. Reading now.</div></div><div class="n r">4 / 12</div></div>
+  <div class="e"><div><div class="t">A Field Guide to the Night Sky</div><div class="m">Samir Hale. Science.</div></div><div class="n">6 / 12</div></div>
+  <div class="e"><div><div class="t">Notes on Attention</div><div class="m">R. Okafor. Essays.</div></div><div class="n">9 / 76</div></div>
+  <div class="e"><div><div class="t ar" style="direction:rtl;text-align:left;font-family:'Amiri',serif">كليلة ودمنة</div><div class="m">Ibn al-Muqaffa. Classics.</div></div><div class="n">New</div></div>
+  <div class="e"><div><div class="t">Letters from the Coast</div><div class="m">Lina Moreno. Travel.</div></div><div class="n">Read</div></div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 7 -->
+<div class="col"><h2>7. Plum Band</h2><p>A split background: a deep plum band at the top and soft paper below, with the books in progress straddling the line between them. Calm, but with one bold structural move.</p>
+<div class="phone d7">
+  <div class="band"><div class="top"><span>Iqra</span><svg class="ic"><use href="#i-search"/></svg></div><h1>Three books on the go, Sara</h1><div class="s">12 minutes read today</div></div>
+  <div class="straddle">
+    <div class="b"><div class="cv" style="--c:#2C5A52">The Art of Observation<small>Maya Ellis</small></div><div class="t">The Art of Observation</div><div class="m">Page 4 of 12</div></div>
+    <div class="b"><div class="cv" style="--c:#26324D">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="t">A Field Guide to the Night Sky</div><div class="m">Half way</div></div>
+    <div class="b"><div class="cv" style="--c:#6A5A33">Notes on Attention<small>R. Okafor</small></div><div class="t">Notes on Attention</div><div class="m">Page 9 of 76</div></div>
+  </div>
+  <h3>All books <small>+ Add</small></h3>
+  <div class="li"><div class="cv lt" style="--c:#EDE6D6"></div><div><div class="t ar" style="text-align:left">كليلة ودمنة</div><div class="m">Ibn al-Muqaffa</div></div><span class="n">To read</span></div>
+  <div class="li"><div class="cv" style="--c:#7A3B34"></div><div><div class="t">Letters from the Coast</div><div class="m">Lina Moreno</div></div><span class="n">Finished</span></div>
+  <div class="li"><div class="cv" style="--c:#3D5A4C"></div><div><div class="t">The Salt Road</div><div class="m">Amina Farouk</div></div><span class="n">To read</span></div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 8 -->
+<div class="col"><h2>8. Zellige Night</h2><p>Andalusian tilework in deep teal and gold. A faint geometric pattern sits behind everything, covers are framed in arches, and Aref Ruqaa calligraphy leads with "مكتبتي". The strongest heritage option.</p>
+<div class="phone d8">
+  <svg class="pat" width="390" height="844"><rect width="390" height="844" fill="url(#zellige)"/></svg>
+  <div class="in">
+    <div class="hd"><div class="arh">مكتبتي</div><div class="en">My library</div>
+      <svg class="orn" viewBox="0 0 140 10"><path d="M0 5h56M84 5h56" stroke="#C9A45C" stroke-width="1"/><path d="M70 0l5 5-5 5-5-5z" fill="#C9A45C"/></svg></div>
+    <div class="feat"><div class="arch"><div class="cv" style="--c:#2C5A52">The Art of Observation<small style="margin-top:8px">Maya Ellis</small></div></div>
+      <div><h1>The Art of Observation</h1><div class="by">Maya Ellis</div><div class="p">Page 4 of 12, continue</div></div></div>
+    <div class="row8">
+      <div><div class="arch"><div class="cv" style="--c:#26324D">Night Sky</div></div><div class="t">Night Sky</div></div>
+      <div><div class="arch"><div class="cv" style="--c:#6A5A33">Attention</div></div><div class="t">Attention</div></div>
+      <div><div class="arch"><div class="cv lt" style="--c:#EDE6D6"><span class="ar" style="font-family:Amiri;font-size:12px">كليلة ودمنة</span></div></div><div class="t" style="font-family:Amiri">كليلة ودمنة</div></div>
+      <div><div class="arch"><div class="cv" style="--c:#7A3B34">Letters</div></div><div class="t">Letters</div></div>
+    </div>
+  </div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 9 -->
+<div class="col"><h2>9. Kraft Notebook</h2><p>A personal reading journal on kraft paper. Books in progress are taped-in photos, and the library is a handwritten list on lined paper with crossed-out finished books and notes in the margin. The most human option.</p>
+<div class="phone d9">
+  <div class="hd"><h1>Sara's reading list</h1><span class="s">Nov</span></div>
+  <div class="pics">
+    <div class="pol"><div class="cv" style="--c:#2C5A52">The Art of Observation</div><span>p. 4</span></div>
+    <div class="pol"><div class="cv" style="--c:#26324D">A Field Guide to the Night Sky</div><span>half way!</span></div>
+    <div class="pol"><div class="cv" style="--c:#6A5A33">Notes on Attention</div><span>p. 9</span></div>
+  </div>
+  <div class="sheet">
+    <h4>next up</h4>
+    <div class="l"><span class="ar">كليلة ودمنة</span><em>gift from dad</em></div>
+    <div class="l"><span>The Salt Road</span><em></em></div>
+    <h4>finished</h4>
+    <div class="l"><span class="ck" style="position:absolute;left:14px">✓</span><s>Letters from the Coast</s><em>loved it</em></div>
+    <div class="l"><span class="ck" style="position:absolute;left:14px">✓</span><s>Small Hours</s><em></em></div>
+  </div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+<!-- 10 -->
+<div class="col"><h2>10. Bento Night</h2><p>A dashboard of differently sized tiles on dark: the current book, today's minutes, a quote from your own highlights, what's next, and your categories. Each kind of content gets its own colour.</p>
+<div class="phone d10">
+  <div class="hd"><h1>Library</h1><span class="s">Sat, 28 Nov</span></div>
+  <div class="bento">
+    <div class="t t1"><div class="cv" style="--c:#1F4B44">The Art of Observation<small>Maya Ellis</small></div><div><b>The Art of Observation</b><small>Page 4 of 12</small><div class="bar"><i></i></div></div></div>
+    <div class="t t2"><div class="big">12 min</div><small>read today, 7-day streak</small></div>
+    <div class="t t3">“Observation begins with making time to notice.”<small>From your highlights</small></div>
+    <div class="t t4"><div class="cv" style="--c:#26324D"></div><div class="cv" style="--c:#6A5A33"></div><div class="cv lt" style="--c:#EDE6D6"></div><div><div class="lbl">Up next</div><div>3 books waiting</div></div><span class="x">See all</span></div>
+    <div class="t t5"><span><i style="background:#7FB8A4"></i>Essays 2</span><span><i style="background:#E8B54A"></i>Science 1</span><span><i style="background:#C2667A"></i>Travel 1</span><span><i style="background:#8FA7D6"></i>Classics 1</span></div>
+  </div>
+  <div class="nav"><span><svg class="ic"><use href="#i-profile"/></svg>Profile</span><span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span><span><svg class="ic"><use href="#i-notes"/></svg>Notes</span><span><svg class="ic"><use href="#i-review"/></svg>Review</span><span><svg class="ic"><use href="#i-stats"/></svg>Stats</span></div>
+</div></div>
+
+</div>
+</body>
+</html>
