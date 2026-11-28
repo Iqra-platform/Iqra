@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra redesign, round 1: Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Spectral:wght@400;500;600&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #D9DBD8; font-family: "IBM Plex Sans", sans-serif; padding: 32px; }
+  .row { display: flex; gap: 40px; align-items: flex-start; }
+  .col h2 { font: 600 18px/1.3 "IBM Plex Sans", sans-serif; margin: 0 0 4px; color: #1B1F24; }
+  .col p.lede { font: 400 13px/1.45 "IBM Plex Sans", sans-serif; margin: 0 0 16px; color: #4A5058; max-width: 390px; min-height: 76px; }
+  .phone { width: 390px; height: 844px; overflow: hidden; position: relative; border-radius: 28px; box-shadow: 0 0 0 10px #1B1F24; }
+  svg.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
+  .ar { font-family: "IBM Plex Sans Arabic", sans-serif; direction: rtl; }
+
+  /* ---------- A: Highlighter ---------- */
+  .a { --bg:#F5F6F3; --fg:#1B1F24; --muted:#5C636B; --line:#D5D8D3; --green:#0F4C46; --hl:#F7CD46;
+       background: var(--bg); color: var(--fg); font-family: "Atkinson Hyperlegible Next", sans-serif; }
+  .a header { padding: 52px 22px 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  .a .brand { font: 700 22px/1 "Literata", serif; color: var(--green); }
+  .a .sync { font-size: 13px; color: var(--muted); }
+  .a .now { margin: 14px 22px 0; display: grid; grid-template-columns: 92px 1fr; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+  .a .now .cv { height: 138px; }
+  .a .now .k { font-size: 13px; color: var(--muted); margin: 2px 0 6px; }
+  .a .now h3 { font: 500 22px/1.2 "Literata", serif; margin: 0 0 6px; }
+  .a .now .where { font-size: 14px; color: var(--muted); }
+  .a .now .resume { margin-top: 14px; display: inline-flex; gap: 8px; align-items: center; background: var(--green); color: #fff; font: 700 15px/1 inherit; padding: 12px 16px; border-radius: 4px; }
+  .a .bar { margin-top: 10px; height: 6px; background: var(--line); position: relative; }
+  .a .bar i { position: absolute; inset: 0 auto 0 0; width: 33%; background: var(--hl); }
+  .a .tabs { white-space: nowrap; display: flex; gap: 14px; padding: 18px 22px 8px; font-size: 15px; color: var(--muted); align-items: center; }
+  .a .tabs b { color: var(--fg); font-weight: 700; background: linear-gradient(transparent 58%, var(--hl) 58%, var(--hl) 92%, transparent 92%); }
+  .a .tabs .sp { margin-left: auto; display: flex; gap: 14px; color: var(--fg); }
+  .a ul { list-style: none; margin: 0; padding: 0 22px; }
+  .a li { display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: center; }
+  .a li .cv { height: 64px; }
+  .a li .t { font: 500 16px/1.25 "Literata", serif; }
+  .a li .m { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .a li .p { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .a nav { position: absolute; bottom: 0; left: 0; right: 0; height: 78px; background: var(--bg); border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding-top: 10px; font-size: 12px; color: var(--muted); }
+  .a nav span { display: grid; justify-items: center; gap: 4px; }
+  .a nav .on { color: var(--fg); font-weight: 700; }
+  .a nav .on svg { color: var(--green); }
+
+  /* covers shared */
+  .cv { border-radius: 2px; color: #fff; padding: 8px 7px; display: flex; flex-direction: column; justify-content: space-between; font: 500 10px/1.15 "Literata", serif; box-shadow: inset 3px 0 0 rgba(0,0,0,.18); }
+  .cv small { font: 400 7px/1 "IBM Plex Sans", sans-serif; opacity: .8; }
+  .c1 { background: #1F4B44; } .c2 { background: #26324D; } .c3 { background: #7A3B34; } .c4 { background: #EDEAE2; color: #2A2A2A; }
+  .c5 { background: #5B5232; }
+
+  /* ---------- B: Study ---------- */
+  .b { --bg:#F3F2EE; --fg:#1C2321; --muted:#5E6763; --line:#D9DAD4; --green:#0F4C46; --green-2:#0B3A35; --hl:#F7CD46;
+       background: var(--bg); color: var(--fg); font-family: "IBM Plex Sans", sans-serif; }
+  .b .top { background: var(--green); color: #EAF1EF; padding: 52px 20px 22px; }
+  .b .top .r1 { display: flex; justify-content: space-between; align-items: center; }
+  .b .top .brand { font: 600 21px/1 "Literata", serif; color: #fff; }
+  .b .top .brand span { color: var(--hl); }
+  .b .top .sync { font-size: 12px; opacity: .75; }
+  .b .top .shelf { margin-top: 18px; display: flex; gap: 14px; align-items: flex-end; padding-bottom: 6px; border-bottom: 3px solid var(--green-2); }
+  .b .top .bk { position: relative; }
+  .b .top .bk .cv { width: 84px; height: 124px; padding-right: 22px; }
+  .b .top .bk .rib { position: absolute; top: -4px; right: 10px; width: 10px; height: 30px; background: var(--hl); clip-path: polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
+  .b .top .meta { margin-top: 10px; display: flex; gap: 14px; font-size: 12px; }
+  .b .top .meta div { width: 84px; }
+  .b .top .meta b { display: block; font: 500 13px/1.2 "Literata", serif; color: #fff; margin-bottom: 2px; }
+  .b .top .meta span { opacity: .75; }
+  .b .hd { display: flex; align-items: baseline; justify-content: space-between; padding: 20px 20px 6px; }
+  .b .hd h3 { margin: 0; font: 600 20px/1 "Literata", serif; }
+  .b .hd .add { font: 600 14px/1 inherit; color: var(--green); display: inline-flex; gap: 6px; align-items: center; }
+  .b .filters { display: flex; gap: 6px; padding: 8px 20px 14px; font-size: 13px; }
+  .b .filters span { padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }
+  .b .filters .on { background: var(--fg); color: #fff; border-color: var(--fg); }
+  .b .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 14px; padding: 0 20px; }
+  .b .grid .cv { height: 150px; }
+  .b .grid .t { font: 500 13px/1.25 "Literata", serif; margin-top: 8px; }
+  .b .grid .m { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .b nav { position: absolute; bottom: 0; left: 0; right: 0; height: 78px; background: var(--bg); border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding-top: 10px; font-size: 11.5px; color: var(--muted); }
+  .b nav span { display: grid; justify-items: center; gap: 4px; }
+  .b nav .on { color: var(--green); font-weight: 600; }
+
+  /* ---------- C: Manuscript ---------- */
+  .c { --bg:#FBFBF9; --fg:#202322; --muted:#62686A; --line:#C9CEC9; --green:#0F4C46; --hl:#F7CD46;
+       background: var(--bg); color: var(--fg); font-family: "IBM Plex Sans", sans-serif; }
+  .c header { padding: 52px 24px 0; display: flex; justify-content: space-between; align-items: center; }
+  .c .brand { font: 700 26px/1 "Aref Ruqaa", serif; color: var(--green); }
+  .c .brand + span { font-size: 12.5px; color: var(--muted); }
+  .c .front { margin: 18px 24px 0; padding: 16px; border: 3px double var(--green); display: grid; grid-template-columns: 1fr 88px; gap: 14px; }
+  .c .front .k { font: 400 13px/1 "Spectral", serif; color: var(--green); }
+  .c .front h3 { font: 500 24px/1.15 "Spectral", serif; margin: 8px 0 6px; }
+  .c .front .by { font-size: 13px; color: var(--muted); }
+  .c .front .pos { margin-top: 14px; font: 400 13px/1.4 "Spectral", serif; color: var(--fg); }
+  .c .front .pos span { color: var(--muted); }
+  .c .front .cv { height: 130px; }
+  .c .front .go { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; font-size: 14px; }
+  .c .front .go b { color: var(--green); font-weight: 600; }
+  .c .front .ticks { display: flex; gap: 3px; }
+  .c .front .ticks i { width: 6px; height: 12px; background: var(--line); }
+  .c .front .ticks i.f { background: var(--green); }
+  .c h4 { margin: 26px 24px 4px; font: 500 20px/1 "Spectral", serif; display: flex; justify-content: space-between; align-items: baseline; }
+  .c h4 small { font: 500 13px/1 "IBM Plex Sans", sans-serif; color: var(--green); }
+  .c .seg { margin: 10px 24px 6px; display: flex; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .c .seg span { padding: 8px 0; margin-right: 18px; }
+  .c .seg .on { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--green); }
+  .c ol { list-style: none; margin: 0; padding: 0 24px; }
+  .c ol li { display: grid; grid-template-columns: 1fr auto; padding: 13px 0; border-bottom: 1px solid #E5E8E4; align-items: baseline; gap: 10px; }
+  .c ol .t { font: 400 17px/1.25 "Spectral", serif; }
+  .c ol .m { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .c ol .st { font: 400 12.5px/1 "IBM Plex Sans", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .c ol .st.r { color: var(--green); }
+  .c nav { position: absolute; bottom: 0; left: 0; right: 0; height: 78px; background: var(--bg); border-top: 3px double var(--line); display: flex; justify-content: space-around; padding-top: 10px; font-size: 11.5px; color: var(--muted); }
+  .c nav span { display: grid; justify-items: center; gap: 4px; }
+  .c nav .on { color: var(--green); font-weight: 600; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 5l4 15M4 20h16"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h3"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><path d="M4 7h12v13H4zM8 4h12v13"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9M3 20h18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<div class="row">
+
+<!-- A -->
+<div class="col">
+  <h2>A. Highlighter</h2>
+  <p class="lede">A quiet index on neutral paper with no cards. The brand yellow appears only where a reader would use a highlighter: the current tab and reading progress. Deep green is kept for the single primary action.</p>
+  <div class="phone a">
+    <header><span class="brand">Iqra</span><span class="sync">Synced 2 min ago</span></header>
+    <section class="now">
+      <div class="cv c1">The Art of Observation<small>Maya Ellis</small></div>
+      <div>
+        <div class="k">Continue reading</div>
+        <h3>The Art of Observation</h3>
+        <div class="where">Chapter 1, page 4 of 12</div>
+        <div class="bar"><i></i></div>
+        <span class="resume">Resume</span>
+      </div>
+    </section>
+    <div class="tabs"><b>All 5</b><span>Reading 2</span><span>To read 2</span><span>Finished 1</span>
+      <span class="sp"><svg class="ic"><use href="#i-search"/></svg><svg class="ic"><use href="#i-sort"/></svg></span></div>
+    <ul>
+      <li><div class="cv c2">Night Sky</div><div><div class="t">A Field Guide to the Night Sky</div><div class="m">Samir Hale, Science</div></div><div class="p">50%</div></li>
+      <li><div class="cv c3">Letters</div><div><div class="t">Letters from the Coast</div><div class="m">Lina Moreno, Travel</div></div><div class="p">Finished</div></li>
+      <li><div class="cv c4 ar">كليلة ودمنة</div><div><div class="t ar" style="text-align:left;direction:ltr"><span class="ar">كليلة ودمنة</span></div><div class="m">Ibn al-Muqaffa, Classics</div></div><div class="p">Not started</div></li>
+      <li><div class="cv c5">Essays</div><div><div class="t">Notes on Attention</div><div class="m">R. Okafor, Essays</div></div><div class="p">12%</div></li>
+    </ul>
+    <nav>
+      <span><svg class="ic"><use href="#i-profile"/></svg>Profile</span>
+      <span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span>
+      <span><svg class="ic"><use href="#i-notes"/></svg>Notes</span>
+      <span><svg class="ic"><use href="#i-review"/></svg>Review</span>
+      <span><svg class="ic"><use href="#i-stats"/></svg>Stats</span>
+    </nav>
+  </div>
+</div>
+
+<!-- B -->
+<div class="col">
+  <h2>B. Study</h2>
+  <p class="lede">A personal shelf. Books in progress stand on a deep-green shelf band in the brand colour, with a yellow ribbon marking where you are. Below, the library is a calm cover grid with one row of filters.</p>
+  <div class="phone b">
+    <div class="top">
+      <div class="r1"><span class="brand">Iqra<span>.</span></span><span class="sync">Synced 2 min ago</span></div>
+      <div class="shelf">
+        <div class="bk"><div class="cv c1">The Art of Observation<small>Maya Ellis</small></div><i class="rib"></i></div>
+        <div class="bk"><div class="cv c2">A Field Guide to the Night Sky<small>Samir Hale</small></div><i class="rib"></i></div>
+        <div class="bk"><div class="cv c5">Notes on Attention<small>R. Okafor</small></div><i class="rib"></i></div>
+      </div>
+      <div class="meta">
+        <div><b>Page 4 of 12</b><span>33%</span></div>
+        <div><b>Page 6 of 12</b><span>50%</span></div>
+        <div><b>Page 9 of 76</b><span>12%</span></div>
+      </div>
+    </div>
+    <div class="hd"><h3>Library</h3><span class="add"><svg class="ic" style="width:18px;height:18px"><use href="#i-plus"/></svg>Add book</span></div>
+    <div class="filters"><span class="on">All</span><span>Reading</span><span>To read</span><span>Finished</span><span>Essays</span></div>
+    <div class="grid">
+      <div><div class="cv c3">Letters from the Coast<small>Lina Moreno</small></div><div class="t">Letters from the Coast</div><div class="m">Finished</div></div>
+      <div><div class="cv c4 ar">كليلة ودمنة<small style="direction:ltr">Ibn al-Muqaffa</small></div><div class="t ar" style="direction:rtl;text-align:right">كليلة ودمنة</div><div class="m">Not started</div></div>
+      <div><div class="cv c2">A Field Guide to the Night Sky<small>Samir Hale</small></div><div class="t">A Field Guide to the Night Sky</div><div class="m">50%</div></div>
+    </div>
+    <nav>
+      <span><svg class="ic"><use href="#i-profile"/></svg>Profile</span>
+      <span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span>
+      <span><svg class="ic"><use href="#i-notes"/></svg>Notes</span>
+      <span><svg class="ic"><use href="#i-review"/></svg>Review</span>
+      <span><svg class="ic"><use href="#i-stats"/></svg>Stats</span>
+    </nav>
+  </div>
+</div>
+
+<!-- C -->
+<div class="col">
+  <h2>C. Manuscript</h2>
+  <p class="lede">Takes its structure from manuscripts: a double-rule frame (jadwal) marks the book you're reading, the Aref Ruqaa wordmark carries the subtle heritage cue, and the library reads like a table of contents with Spectral titles.</p>
+  <div class="phone c">
+    <header><span class="brand">اقرأ</span><span>Synced 2 min ago</span></header>
+    <section class="front">
+      <div>
+        <div class="k">Now reading</div>
+        <h3>The Art of Observation</h3>
+        <div class="by">Maya Ellis</div>
+        <div class="pos">“Observation begins with making time to notice.” <span>p. 4</span></div>
+      </div>
+      <div class="cv c1">The Art of Observation<small>Maya Ellis</small></div>
+      <div class="go"><span class="ticks"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>Resume at page 4</b></div>
+    </section>
+    <h4>Library <small>Add book</small></h4>
+    <div class="seg"><span class="on">All</span><span>Reading</span><span>To read</span><span>Finished</span></div>
+    <ol>
+      <li><div><div class="t">A Field Guide to the Night Sky</div><div class="m">Samir Hale, Science</div></div><span class="st r">p. 6 of 12</span></li>
+      <li><div><div class="t">Letters from the Coast</div><div class="m">Lina Moreno, Travel</div></div><span class="st">Finished</span></li>
+      <li><div><div class="t ar" style="text-align:left">كليلة ودمنة</div><div class="m">Ibn al-Muqaffa, Classics</div></div><span class="st">Not started</span></li>
+      <li><div><div class="t">Notes on Attention</div><div class="m">R. Okafor, Essays</div></div><span class="st r">p. 9 of 76</span></li>
+    </ol>
+    <nav>
+      <span><svg class="ic"><use href="#i-profile"/></svg>Profile</span>
+      <span class="on"><svg class="ic"><use href="#i-lib"/></svg>Library</span>
+      <span><svg class="ic"><use href="#i-notes"/></svg>Notes</span>
+      <span><svg class="ic"><use href="#i-review"/></svg>Review</span>
+      <span><svg class="ic"><use href="#i-stats"/></svg>Stats</span>
+    </nav>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
