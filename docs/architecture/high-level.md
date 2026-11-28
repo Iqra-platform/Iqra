@@ -6,7 +6,7 @@ The Angular app runs as a PWA on Cloudflare and in the Capacitor Android shell. 
 | --- | --- |
 | UI repository | Reader, platform adapters, build and release workflows, and future admin UI if needed |
 | Future backend repository | Service code, API contracts, authentication and authorization, and service deployments |
-| Cloudflare | Web production and protected pilot deployments, and public Android delivery when configured |
+| Cloudflare | Web production from `main`, protected acceptance testing from `develop`, and public Android delivery when configured |
 | Google Cloud | OAuth clients, Drive and Calendar scopes, and optional Picker |
 | Team work files | Marketing and product media in Iqra Work Files, independent of readers' Drive data |
 

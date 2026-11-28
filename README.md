@@ -24,7 +24,7 @@ Open `http://localhost:4200`. See [Contributing](CONTRIBUTING.md) for Google set
 | [High-level design](docs/architecture/high-level.md) | Platforms, infrastructure, data boundaries, and repo ownership |
 | [Low-level design](docs/architecture/low-level.md) | Storage, sync, reader, imports, and authentication internals |
 | [Operations](docs/operations.md) | Cloudflare, configuration, Android delivery, and rollback |
-| [Release process](docs/releasing.md) | Promotion from development to pilot and production |
+| [Release process](docs/releasing.md) | Acceptance testing on `develop` and promotion to `main` |
 | [Brand and product assets](brand/README.md) | Logos, screenshots, and product reference |
 | [Documentation index](docs/README.md) | All engineering references and entry points |
 

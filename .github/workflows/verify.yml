@@ -2,9 +2,9 @@ name: Verify app
 
 on:
   pull_request:
-    branches: [develop, pilot, main]
+    branches: [develop, main]
   push:
-    branches: [develop, pilot, main]
+    branches: [develop, main]
 
 permissions:
   contents: read

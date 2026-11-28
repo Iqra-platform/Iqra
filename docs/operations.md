@@ -2,17 +2,19 @@
 
 ## Cloudflare web
 
-Production uses Worker `iqra` and branch `main`. The `pilot` branch uses the same Worker’s branch preview at `https://pilot-iqra.ibrahim0diab.workers.dev/`. Set the Worker’s root directory to `app`. In Worker Access, select **Previews only** after completing Cloudflare Zero Trust setup. This protects all branch previews and keeps the production Worker public. The pilot is for acceptance testing. Other branch previews can be used for review.
+Production uses Worker `iqra` and branch `main`. Acceptance testing uses the same Worker’s `develop` branch preview, expected at `https://develop-iqra.ibrahim0diab.workers.dev/`. Use the stable branch alias shown in Cloudflare. Set the Worker’s root directory to `app`. Enable preview builds for `develop` in Workers Builds. In Worker Access, select **Previews only** after completing Cloudflare Zero Trust setup. This protects all branch previews and keeps the production Worker public. Other branch previews can be used for review.
 
-| Setting | Production | Pilot |
+| Setting | Production (`main`) | Acceptance testing (`develop`) |
 | --- | --- | --- |
 | Build | `npm run build -- --configuration production --base-href /` | Same |
 | Deploy | `npx --yes wrangler@4.169.0 deploy` | `npx --yes wrangler@4.169.0 preview` |
 | Node | `NODE_VERSION=24.22.3` | Same |
-| OAuth | `IQRA_GOOGLE_CLIENT_ID` for the live hostname | Separate web client authorized for the pilot hostname |
+| OAuth | `IQRA_GOOGLE_CLIENT_ID` for the live hostname | Separate web client authorized for the `develop` preview hostname |
 | Downloads | `IQRA_ANDROID_ORIGIN` when public distribution is live | Omit until needed |
 
-Set the preview OAuth ID in the Preview build configuration and allow the stable pilot origin on that Google client. Once Access is enabled, check that the pilot prompts for Access and production opens directly. Use test accounts on the pilot.
+Set the preview OAuth ID in the Preview build configuration and allow the stable `develop` origin on that Google client. Check that the preview prompts for Access and production opens directly. Use test accounts on the preview.
+
+When switching from the old `pilot` branch, add the `develop` origin to the existing preview OAuth client in Google Cloud and to the Picker API key’s website restrictions if Picker is enabled. Trigger a `develop` preview build and verify the deployed commit, Access, and Google sign-in. Once the replacement preview is verified and any open promotion PR from `pilot` is superseded, retire the old branch, its preview build filter if configured, and its old allowed origin.
 
 Public OAuth IDs are centralized as defaults in `app/src/environments/deployment.ts`. The build wrapper validates environment overrides. Provide public origins with HTTPS and no trailing slash. Keep R2, signing, and service credentials in platform secret stores. Configure Cloudflare Access separately from Google sign-in.
 
