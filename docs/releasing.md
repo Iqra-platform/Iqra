@@ -9,4 +9,6 @@ The version in `app/package.json` and its lockfile is canonical. The migration s
 5. Tag the verified production commit as `v<version>` and push the tag when Android distribution is ready. Confirm the signed APK, checksum, private release, and public manifest. See [operations](operations.md).
 6. Close release work after production verification. For urgent fixes, branch from `main`, get explicit authorization before merging to `main`, and merge the fix back into `develop` after owner approval.
 
+When branches run in parallel, check each PR against current `develop` before merging. Resolve conflicts on the feature or fix branch. Review the integrated diff and rerun affected checks. If the accepted behavior could change, tell the owner which flows are affected, provide the updated branch preview and tested commit, and wait for focused retest approval.
+
 Use semantic versions for each new release. Keep the current version until there is a release candidate. If GitHub cannot enforce branch protection for the private repo, check CI and approvals before merging.
