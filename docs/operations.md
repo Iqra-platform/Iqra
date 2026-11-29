@@ -24,6 +24,8 @@ Public OAuth IDs are centralized as defaults in `app/src/environments/deployment
 
 The Android workflow builds debug APKs for relevant PRs and signs production tags. Configure the GitHub `production` environment.
 
+The Android Dev workflow signs `io.github.ibrahimdiab1.iqra.dev` for `develop` and same-repository PRs targeting it. Configure the GitHub `development` environment with the independent `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` secrets and the preview Web client's `IQRA_GOOGLE_CLIENT_ID` variable. The Dev key uses alias `iqra-dev` and the same password for the keystore and key. Dev builds use a `-dev` version suffix and the workflow run number as the version code. Download the `iqra-dev-apk` artifact from the Actions run. Share its link, version, commit, and corresponding web preview for acceptance. Dev builds omit Firebase Analytics and the production update feed.
+
 - Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The package ID and signing certificate must match the Android OAuth registration.
 - Variables `IQRA_GOOGLE_CLIENT_ID`, `IQRA_ANDROID_ORIGIN`, `ANDROID_VERSION_CODE_BASE`, `R2_ENDPOINT`, and `R2_BUCKET`. The base is 36, the last legacy workflow run number. Keep it fixed or raise it deliberately if CI is migrated again.
 - R2 secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` scoped to the downloads bucket. Attach a public custom hostname to that bucket and use it as `IQRA_ANDROID_ORIGIN`. Allow public GETs for the update manifest from the Capacitor origin through R2 CORS.
