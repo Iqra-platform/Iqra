@@ -458,8 +458,8 @@ test.describe('reader', () => {
           open.onerror = () => reject(open.error);
           open.onsuccess = () => {
             const db = open.result;
-            const tx = db.transaction('pdfFiles', 'readwrite');
-            const store = tx.objectStore('pdfFiles');
+            const tx = db.transaction('bookFiles', 'readwrite');
+            const store = tx.objectStore('bookFiles');
             const cursor = store.openCursor();
             cursor.onsuccess = () => {
               const c = cursor.result;

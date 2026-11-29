@@ -1,12 +1,12 @@
-# Releasing Iqra
+# Releases and promotion
 
-Use semantic versions in the form `MAJOR.MINOR.PATCH`. Increment the patch for fixes, the minor for compatible features, and the major for breaking changes. The canonical version is in `app/package.json`. Android reads it for its display version, and CI continues to use the workflow run number as Android’s version code.
+The version in `app/package.json` and its lockfile is canonical. The migration starts from Iqra **1.11.1**.
 
-1. From `app/`, run `npm version <version> --no-git-tag-version` to update the package and lockfile.
-2. Move the relevant entries in [CHANGELOG.md](../CHANGELOG.md) from **Unreleased** into a dated version section. Review the changes and run the [project checks](../CONTRIBUTING.md).
-3. Merge to `main` and confirm the Pages deployment and Android build. Follow the [acceptance checklist](deploy-and-test.md) for the affected features.
-4. Tag the verified commit as `v<version>` and push that tag. Use the changelog entries as release notes. The Android workflow maintains the separate rolling `android-latest` release.
+1. Merge feature PRs into `develop`. Check examples, acceptance criteria, and verification in the [roadmap](https://github.com/orgs/Iqra-eReader/projects/1).
+2. For a release, update the version with `npm version <version> --no-git-tag-version` from `app/`. Move the relevant changelog items from **Unreleased** into a dated version section.
+3. Open a PR from `develop` to `main`. Wait for CI and verify that the protected Cloudflare `develop` preview is serving the candidate commit. Run acceptance testing there and record the tested commit and results in the PR.
+4. Merge with a merge commit to preserve promotion history, then verify the Cloudflare production deploy. If `develop` advances or merging `main` would change the candidate tree, test the updated candidate on the `develop` preview before merging the PR.
+5. Tag the verified production commit as `v<version>` and push the tag when Android distribution is ready. Confirm the signed APK, checksum, private release, and public manifest. See [operations](operations.md).
+6. Close release work after production verification. For urgent fixes, branch from `main` and merge the fix back into `develop`.
 
-The Android workflow publishes the signed **iqra.apk** to **android-latest**. If signing is unavailable, a debug APK is kept as a workflow artifact and the last signed release stays published. The native app checks the version at the **android-latest** tag on startup and when it returns to the foreground, at most once every six hours per installation. Updates must use the same signing key and a higher Android version code. Keep backups of the signing key and credentials outside the repository.
-
-On the web, the service worker prepares an update in the background. The reader can select **Update now** outside a book or defer it and return to **Profile / About Iqra** later.
+Use semantic versions for each new release. Keep the current version until there is a release candidate. If GitHub cannot enforce branch protection for the private repo, check CI and approvals before merging.

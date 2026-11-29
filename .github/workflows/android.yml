@@ -1,119 +1,131 @@
-name: Build Android app
+name: Android
 
 on:
+  pull_request:
+    branches: [develop, main]
+    paths: ['app/**', '.github/workflows/android.yml']
   push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - '.github/workflows/android.yml'
-  workflow_dispatch:
+    tags: ['v*']
 
 permissions:
-  contents: write # attaches the APK to the `android-latest` release
+  contents: read
 
 concurrency:
-  group: android
-  cancel-in-progress: true
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: ${{ github.ref_type == 'tag' && 'production' || 'verification' }}
     defaults:
       run:
         working-directory: app
     env:
-      # Secrets cannot be tested in `if:`, so the signing step reads them from here.
-      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      # Every build gets a higher version code than the one before, so it installs over it.
-      APP_VERSION_CODE: ${{ github.run_number }}
-      APP_VERSION_NAME: 1.0.${{ github.run_number }}
+      IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
+      IQRA_ANDROID_ORIGIN: ${{ vars.IQRA_ANDROID_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: app/.node-version
           cache: npm
           cache-dependency-path: app/package-lock.json
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
-          cache-dependency-path: |
-            app/android/*.gradle
-            app/android/app/build.gradle
-            app/android/gradle/wrapper/gradle-wrapper.properties
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build the web bundle for the app
-        run: npx ng build --configuration native
-
-      - name: Copy it into the Android project
-        run: npx cap sync android
-
-      - name: Decode the signing key
-        id: signing
+      - name: Verify and configure release
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE_BASE: ${{ vars.ANDROID_VERSION_CODE_BASE }}
         run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/iqra-release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/iqra-release.jks" >> "$GITHUB_ENV"
-            echo "mode=release" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Signing secrets are not set, so this build is a debug APK."
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          version="$(node -p "require('./package.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          for setting in KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD VERSION_CODE_BASE IQRA_GOOGLE_CLIENT_ID IQRA_ANDROID_ORIGIN; do
+            if [[ -z "${!setting}" ]]; then
+              echo "::error::$setting is required for a signed release"
+              exit 1
+            fi
+          done
+          [[ "$VERSION_CODE_BASE" =~ ^(0|[1-9][0-9]*)$ ]]
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/iqra-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/iqra-release.jks" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$((VERSION_CODE_BASE + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
-      - name: Build the signed release APK
-        if: steps.signing.outputs.mode == 'release'
+      - run: npm ci
+      - run: npm run build -- --configuration native
+      - run: npx --no-install cap sync android
+
+      - name: Build debug APK
+        if: github.ref_type != 'tag'
         working-directory: app/android
-        run: ./gradlew --no-daemon --stacktrace assembleRelease
-
-      - name: Build a debug APK (no signing secrets)
-        if: steps.signing.outputs.mode == 'debug'
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Build signed APK
+        if: github.ref_type == 'tag'
         working-directory: app/android
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Name the APK
-        id: apk
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/iqra.apk"
-          else
-            cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/iqra-debug.apk"
-          fi
-          APK="$(ls "$RUNNER_TEMP"/out/*.apk)"
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          {
-            echo "### Android APK (${{ steps.signing.outputs.mode }})"
-            echo
-            echo '```'
-            keytool -printcert -jarfile "$APK" | grep -E "Owner|SHA1|SHA256" || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: iqra-apk
-          path: ${{ steps.apk.outputs.path }}
+          path: app/android/app/build/outputs/apk/${{ github.ref_type == 'tag' && 'release/app-release.apk' || 'debug/app-debug.apk' }}
           if-no-files-found: error
 
-      - name: Publish to the android-latest release
-        if: steps.signing.outputs.mode == 'release'
+  publish:
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: android-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: iqra-apk
+          path: apk
+      - name: Publish signed APK
+        if: github.ref_type == 'tag'
         env:
+          GH_REPO: ${{ github.repository }}
+          VERSION_CODE_BASE: ${{ vars.ANDROID_VERSION_CODE_BASE }}
           GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: |
-          gh release delete android-latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
-          gh release create android-latest "${{ steps.apk.outputs.path }}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Iqra for Android (latest)" \
-            --notes "Latest Android build from commit $GITHUB_SHA (build ${{ github.run_number }}, ${{ steps.signing.outputs.mode }}). Download the APK, open it on your phone and allow installs from this source."
+          set -euo pipefail
+          : "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}" "${R2_ENDPOINT:?}" "${R2_BUCKET:?}"
+          version="${GITHUB_REF_NAME#v}"
+          cp apk/app-release.apk "$RUNNER_TEMP/iqra.apk"
+          sha="$(sha256sum "$RUNNER_TEMP/iqra.apk" | cut -d' ' -f1)"
+          jq -n --arg version "$version" --arg sha256 "$sha" --argjson versionCode "$((VERSION_CODE_BASE + GITHUB_RUN_NUMBER))" \
+            '{version:$version,versionCode:$versionCode,sha256:$sha256}' > "$RUNNER_TEMP/latest.json"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/iqra.apk" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/iqra.apk" --verify-tag --generate-notes
+          fi
+          aws s3 cp "$RUNNER_TEMP/iqra.apk" "s3://$R2_BUCKET/android/$version/iqra.apk" --endpoint-url "$R2_ENDPOINT" --content-type application/vnd.android.package-archive
+          aws s3 cp "$RUNNER_TEMP/iqra.apk" "s3://$R2_BUCKET/android/iqra.apk" --endpoint-url "$R2_ENDPOINT" --content-type application/vnd.android.package-archive --cache-control no-cache
+          aws s3 cp "$RUNNER_TEMP/latest.json" "s3://$R2_BUCKET/android/latest.json" --endpoint-url "$R2_ENDPOINT" --content-type application/json --cache-control no-cache

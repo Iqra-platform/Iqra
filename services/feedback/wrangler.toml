@@ -4,7 +4,6 @@ compatibility_date = "2026-11-22"
 
 [[send_email]]
 name = "FEEDBACK_EMAIL"
-destination_address = "ibrahim.diab@gmail.com"
 
 [[ratelimits]]
 name = "FEEDBACK_LIMIT"

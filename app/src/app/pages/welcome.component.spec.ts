@@ -65,11 +65,9 @@ describe('WelcomePage', () => {
     expect(el.querySelector('h1')!.textContent!.trim()).toBe(COPY.welcome.title);
   });
 
-  it('links straight to the signed Android APK in a browser', () => {
+  it('hides the Android download when a distribution origin is unavailable', () => {
     create();
-    const link = el.querySelector<HTMLAnchorElement>('a.download')!;
-    expect(link.textContent?.trim()).toBe(COPY.welcome.downloadAndroid);
-    expect(link.href).toBe('https://github.com/IbrahimDiab1/Iqra/releases/download/android-latest/iqra.apk');
+    expect(el.querySelector('a.download')).toBeNull();
   });
 
   it('hides the Android download link inside the native app', () => {

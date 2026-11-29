@@ -11,8 +11,8 @@ Iqra signs in with Google and stores books in your Drive. For that it needs a fr
    Reminders live in one calendar named "Iqra", and its id is saved in your synced settings. Iqra cannot search your calendars (the app-created scope does not allow it), so on a second device wait for settings to sync (Settings → Account → Sync now) before turning reminders on there. Otherwise that device creates a second "Iqra" calendar. Turning reminders on runs a sync first to reduce the chance of this.
 3. **Credentials → Create credentials → OAuth client ID → Web application.** Authorized JavaScript origins:
    - `http://localhost:4200`
-   - `https://ibrahimdiab1.github.io`
-4. Copy the client ID (it ends in `.apps.googleusercontent.com`) into `googleClientId` in `app/src/environments/environment.ts`. A client ID is public and not a secret.
+   - `https://iqra.ibrahim0diab.workers.dev`
+4. Set the public client ID as `IQRA_GOOGLE_CLIENT_ID` in Cloudflare build variables. For acceptance testing, authorize the exact `develop` preview origin on the separate preview web client. See [Operations](operations.md).
 
 ## "Access blocked: has not completed the Google verification process"
 
@@ -31,7 +31,7 @@ Browsers that block third-party cookies, or a Google session that has ended, can
 
 On Android, choose **Import book**, open the system picker’s locations menu, and select Google Drive. Google Drive must be installed and signed in on the device.
 
-To show Google Drive in the web app’s import menu, enable **Google Picker API** in the same Cloud project as the web OAuth client. Create a browser API key restricted to the Google Picker API and to the app’s origins and `https://docs.google.com/*`. Put the key in `app/public/drive-picker.json` for local builds or set the `GOOGLE_PICKER_API_KEY` repository variable for GitHub Pages builds. The browser key is public and uses the existing `drive.file` scope. [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker)
+To show Google Drive in the web app’s import menu, enable **Google Picker API** in the same Cloud project as the web OAuth client. Create a browser API key restricted to the Google Picker API and to the app’s origins and `https://docs.google.com/*`. Put the key in `app/public/drive-picker.json` for local builds or configure the Cloudflare build variable `GOOGLE_PICKER_API_KEY`. The browser key is public and uses the existing `drive.file` scope. [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker)
 
 ## The Android app (one-time, about 5 minutes)
 
@@ -48,4 +48,4 @@ The Android app cannot use the web sign-in: Google blocks web OAuth inside a Web
 
 If you ever sign the app with another key (for example the debug APK that the workflow builds when the signing secrets are missing, which gets a new random key on every run), add that key's SHA-1 as a further Android client, or the sign-in will fail. Keep using the one release key so updates install over each other.
 
-Where to get the app: the **android-latest** release on GitHub always holds the newest APK, and every run also keeps it as a build artifact. Download it on the phone, open it and allow installing from that source once.
+See [Operations](operations.md) for the signed APK distribution and Android update feed.

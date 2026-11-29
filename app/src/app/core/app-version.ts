@@ -1,8 +1,9 @@
 import { version } from '../../../package.json';
+import { androidArtifact } from '../../environments/deployment';
 
 export const APP_VERSION = version;
-export const ANDROID_RELEASE = 'https://github.com/IbrahimDiab1/Iqra/releases/tag/android-latest';
-export const ANDROID_DOWNLOAD = 'https://github.com/IbrahimDiab1/Iqra/releases/download/android-latest/iqra.apk';
+export const ANDROID_DOWNLOAD = androidArtifact('/android/iqra.apk');
+export const ANDROID_RELEASE = ANDROID_DOWNLOAD;
 
 export function isNewerRelease(candidate: unknown, current = APP_VERSION): candidate is string {
   const stableVersion = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;

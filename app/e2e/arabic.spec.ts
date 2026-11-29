@@ -120,6 +120,8 @@ test.describe('arabic', () => {
     await page.mouse.up();
     const bar = page.getByRole('toolbar', { name: 'Highlight' });
     await expect(bar).toBeVisible();
+    // Black selection toolbar in the PDF reader, laid out right to left.
+    await expect(bar).toHaveCSS('background-color', 'rgb(27, 29, 24)');
     await bar.getByRole('button', { name: 'Yellow' }).click();
 
     const marks = page.locator('iqra-highlight-layer [data-id]');
