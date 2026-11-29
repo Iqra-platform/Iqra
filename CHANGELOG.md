@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show a four-step guide on the first reader open. Replay it from Reading settings.
+
 ## 1.11.1 (2026-11-27)
 
 - Use the PDF reader’s Contents, Notes, Bookmarks, Search, and Reading settings in EPUB. Put Previous page and Next page beside the text, as in PDF Reading mode.

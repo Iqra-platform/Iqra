@@ -48,6 +48,34 @@ async function expectPage(page: Page, n: number): Promise<void> {
   await expect(label(page)).toContainText(`p. ${n} / 12`);
 }
 
+test('reader guide teaches four steps and can be replayed from settings', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.evaluate(() => localStorage.removeItem('iqra.device.readerGuideSeen'));
+  await openBook(page);
+  const guide = page.locator('iqra-reader-guide dialog');
+  await expect(guide).toBeVisible();
+  await expect(guide).toContainText('Track progress by');
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('Contents & notes');
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('Undo and Redo');
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await guide.getByRole('button', { name: 'Start reading' }).click();
+  await expect(guide).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('iqra.device.readerGuideSeen'))).toBe('true');
+  await expectPage(page, 1);
+  await page.reload();
+  await expectPage(page, 1);
+  await expect(guide).toBeHidden();
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await page.getByRole('button', { name: 'Reader guide' }).click();
+  await expect(guide).toContainText('1 of 4');
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Reader guide' })).toBeFocused();
+});
+
 /** Pages forward with the arrow key, one turn at a time (a key pressed during the 220 ms slide is ignored). */
 async function readTo(page: Page, from: number, to: number): Promise<void> {
   for (let p = from + 1; p <= to; p++) {
