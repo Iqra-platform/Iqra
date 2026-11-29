@@ -11,7 +11,9 @@ export const DEFAULT_SETTINGS: Omit<Settings, keyof SyncMeta> = {
   defaultPageMode: DEFAULT_PAGE_MODE,
   defaultView: 'page',
   readerTheme: 'paper',
-  appTheme: 'system',
+  // New readers start on Calm. Existing records keep their stored theme (or System, if they never chose one).
+  appTheme: 'calm',
+  appLightTheme: 'calm',
   weekStartsOn: 6,
   reminders: {},
   cardDirection: 'en-ar',
