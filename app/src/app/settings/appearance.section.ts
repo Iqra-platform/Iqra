@@ -36,7 +36,7 @@ import { SettingsService } from '../core/settings.service';
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
     fieldset + fieldset { margin-top: 16px; }
     legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
-    .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px;
+    .options { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px;
       background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control); }
     .option { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px;
       border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: 14px; cursor: pointer; }
@@ -55,8 +55,10 @@ export class AppearanceSection {
   protected readonly themeLabel = translate('Theme', 'المظهر');
   protected readonly languageLabel = translate('App language', 'لغة التطبيق');
 
+  /** 'light' is the stored value for Modern, kept so existing selections carry over unchanged. */
   protected readonly themes = [
-    { value: 'light', label: translate('Light', 'فاتح') },
+    { value: 'light', label: translate('Modern', 'عصري') },
+    { value: 'calm', label: translate('Calm', 'هادئ') },
     { value: 'dark', label: translate('Dark', 'داكن') },
     { value: 'system', label: translate('System', 'النظام') },
   ] as const;
@@ -67,8 +69,10 @@ export class AppearanceSection {
     { value: 'en', label: 'English' },
   ] as const;
 
-  protected setTheme(appTheme: 'light' | 'dark' | 'system'): void {
-    void this.settings.update({ appTheme });
+  protected setTheme(appTheme: 'light' | 'calm' | 'dark' | 'system'): void {
+    // Choosing Modern or Calm also sets the light theme System uses by day.
+    const patch = appTheme === 'light' || appTheme === 'calm' ? { appTheme, appLightTheme: appTheme } : { appTheme };
+    void this.settings.update(patch);
   }
 
   protected setLanguage(preference: LanguagePreference): void {

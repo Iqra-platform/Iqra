@@ -37,6 +37,18 @@ describe('SettingsService', () => {
     expect(DEFAULT_SETTINGS).toMatchObject({ weekStartsOn: 6, defaultPageMode: 'scroll', defaultView: 'page', defaultProgressMode: 'last-page', readerTheme: 'paper' });
   });
 
+  it('starts new readers on the Calm theme, which System also uses by day', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ appTheme: 'calm', appLightTheme: 'calm' });
+  });
+
+  it('keeps an existing record without a theme on its stored value instead of the new default', async () => {
+    const { appTheme: _a, appLightTheme: _l, ...old } = { ...DEFAULT_SETTINGS, id: 'settings' as const, updatedAt: 1, deviceId: 'd' };
+    await db.settings.put(old);
+    await vi.waitFor(() => expect(service.settings().updatedAt).toBe(1));
+    expect(service.settings().appTheme).toBeUndefined();
+    expect(service.settings().appLightTheme).toBeUndefined();
+  });
+
   it('defaults the reader theme to night when the system prefers dark', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const dark = TestBed.runInInjectionContext(() => new SettingsService());

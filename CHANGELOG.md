@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Choose between Modern, Calm and Dark themes, or System. Calm pairs warm paper with olive actions and ochre accents and is the new default. Existing Light selections become Modern, and System uses the last chosen light theme by day.
+- Show the selection toolbar (highlight colours, Note, Copy, Translate) as a black bar in every theme, in PDF and EPUB.
+
 ## 1.11.1 (2026-11-27)
 
 - Use the PDF reader’s Contents, Notes, Bookmarks, Search, and Reading settings in EPUB. Put Previous page and Next page beside the text, as in PDF Reading mode.

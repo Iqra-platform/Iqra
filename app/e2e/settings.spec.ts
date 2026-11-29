@@ -35,18 +35,23 @@ test('/settings still opens the Profile page', async ({ page }) => {
   await expect(page.getByTestId('profile-name')).toBeVisible();
 });
 
-test('Appearance persists an explicit theme and System follows the device', async ({ page }) => {
+test('Appearance offers Modern, Calm, Dark and System; System uses the last light theme by day', async ({ page }) => {
+  const CALM_BG = 'rgb(247, 244, 236)';
+  const MODERN_BG = 'rgb(233, 236, 234)';
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
   const theme = (name: string) => page.getByRole('radio', { name, exact: true });
   const root = page.locator('html');
-  await expect(theme('System')).toBeChecked();
-  await expect(root).toHaveCSS('color-scheme', 'dark');
-
-  await theme('Light').press('Space');
+  const body = page.locator('body');
+  // New readers start on Calm, even on a dark device.
+  await expect(theme('Calm')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
+  await expect(body).toHaveCSS('background-color', CALM_BG);
+
+  await theme('Modern').press('Space');
+  await expect(body).toHaveCSS('background-color', MODERN_BG);
   await page.reload();
-  await expect(theme('Light')).toBeChecked();
+  await expect(theme('Modern')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
 
   await page.emulateMedia({ colorScheme: 'light' });
@@ -54,7 +59,14 @@ test('Appearance persists an explicit theme and System follows the device', asyn
   await expect(root).toHaveCSS('color-scheme', 'dark');
   await theme('System').press('Space');
   await expect(root).toHaveAttribute('data-theme', 'system');
-  await expect(root).toHaveCSS('color-scheme', 'light');
+  await expect(body).toHaveCSS('background-color', MODERN_BG);
+
+  await theme('Calm').press('Space');
+  // Let the Calm choice save before switching, as a person would.
+  await expect(body).toHaveCSS('background-color', CALM_BG);
+  await theme('System').press('Space');
+  await expect(root).toHaveAttribute('data-theme', 'system');
+  await expect(body).toHaveCSS('background-color', CALM_BG);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveCSS('color-scheme', 'dark');
 });

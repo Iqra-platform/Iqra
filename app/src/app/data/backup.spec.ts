@@ -44,6 +44,16 @@ describe('goal periods in a backup', () => {
   });
 });
 
+describe('app themes in a backup', () => {
+  const parse = (extra: Record<string, unknown>) =>
+    parseBackup(JSON.stringify({ schemaVersion: 1, tables: { settings: [{ ...valid('settings'), ...extra }] } })).ok;
+  it('accepts Modern (light), Calm, Dark, System and an old record without a theme; rejects anything else', () => {
+    expect(['light', 'calm', 'dark', 'system'].map((appTheme) => parse({ appTheme }))).toEqual([true, true, true, true]);
+    expect([parse({}), parse({ appLightTheme: 'calm' }), parse({ appLightTheme: 'light' })]).toEqual([true, true, true]);
+    expect([parse({ appTheme: 'sepia' }), parse({ appLightTheme: 'dark' })]).toEqual([false, false]);
+  });
+});
+
 describe('parseBackup field validation', () => {
   it.each(Object.keys(BAD))('rejects the whole backup when one %s record has a bad field, naming table and index', (table) => {
     const tables = { books: [valid('books', 'ok')], [table]: [valid(table, 'good'), { ...valid(table, 'bad'), ...BAD[table] }] };

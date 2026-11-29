@@ -62,7 +62,11 @@ export class App {
   constructor() {
     const root = this.doc.documentElement;
     const settings = inject(SettingsService);
-    effect(() => { root.dataset['theme'] = settings.settings().appTheme ?? 'system'; });
+    effect(() => {
+      const { appTheme, appLightTheme } = settings.settings();
+      root.dataset['theme'] = appTheme ?? 'system';
+      root.dataset['lightTheme'] = appLightTheme ?? 'light';
+    });
     // Hover and focus labels for every icon-only button, from one place.
     inject(TooltipService).install();
     // Warm the lazy reading tabs once the main screen is available.

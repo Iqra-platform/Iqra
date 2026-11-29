@@ -181,7 +181,10 @@ export interface Settings extends SyncMeta {
   defaultPageMode: Book['pageMode'];
   defaultView: 'page' | 'reflow';
   readerTheme: 'paper' | 'sepia' | 'night';
-  appTheme?: 'light' | 'dark' | 'system';
+  /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
+  appTheme?: 'light' | 'calm' | 'dark' | 'system';
+  /** The light theme System uses by day: the last of Modern ('light') or Calm the reader picked. Missing means Modern. */
+  appLightTheme?: 'light' | 'calm';
   weekStartsOn: 0 | 1 | 6; // Sun / Mon / Sat; default 6 = Saturday [decided]
   reminders: ReminderSettings;
   cardDirection: 'en-ar' | 'ar-en' | 'mixed'; // phase 2

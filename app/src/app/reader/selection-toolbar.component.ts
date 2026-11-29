@@ -56,10 +56,11 @@ export function placeToolbar(o: { rect: DOMRect; touch: boolean; vw: number; vh:
             type="button"
             class="dot"
             [attr.aria-label]="copy.colors[c]"
-            [style.--c]="'var(--hl-' + c + ')'"
+            [style.--c]="'var(--sw-' + c + ')'"
             (click)="color.emit(c)"
           ></button>
         }
+        <span class="sep" aria-hidden="true"></span>
         <button type="button" class="note" (click)="note.emit()">{{ copy.note }}</button>
         @if (isArea()) {
           <button type="button" class="area-review" data-testid="area-to-review" (click)="reviewArea.emit()">{{ copy.addToReview }}</button>
@@ -74,18 +75,20 @@ export function placeToolbar(o: { rect: DOMRect; touch: boolean; vw: number; vh:
     }
   `,
   styles: `
+    /* A black bar in every theme, so the actions read the same on any page colour. */
     .bar {
       position: fixed; z-index: 23; display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 4px;
-      border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); box-shadow: var(--shadow);
+      border: 1px solid var(--tool-line); border-radius: var(--radius-control); background: var(--tool-bg); color: var(--tool-fg); box-shadow: var(--shadow);
     }
     button { min-width: 30px; min-height: 40px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: 13px var(--ui); cursor: pointer; }
-    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:focus-visible { outline: 2px solid var(--tool-fg); outline-offset: 2px; }
     .dot { position: relative; min-width: 30px; }
-    .tr { display: inline-grid; place-items: center; min-width: 36px; color: var(--accent); }
-    .tr:hover, .tr.on { background: var(--accent-soft); }
-    .dot::after { content: ''; position: absolute; inset: 6px 5px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
+    .tr { display: inline-grid; place-items: center; min-width: 36px; }
+    .dot::after { content: ''; position: absolute; inset: 6px 5px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
+    .dot:hover::after { box-shadow: 0 0 0 2px var(--tool-fg); }
     .note, .copy { padding: 0 4px; min-width: 38px; }
-    .note:hover, .copy:hover, .area-review:hover { background: var(--accent-soft); }
+    .note:hover, .copy:hover, .area-review:hover, .tr:hover, .tr.on { background: rgb(255 255 255 / .12); }
+    .sep { width: 1px; height: 22px; margin: 0 4px; background: var(--tool-line); }
   `,
 })
 export class SelectionToolbarComponent {
