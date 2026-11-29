@@ -6,6 +6,8 @@
 4. Follow [local setup](README.md#getting-started) and [Google setup](docs/setup-google.md). Use focused local checks. PR CI runs the suites below. For acceptance, cover affected devices, themes and Arabic/RTL where relevant. For storage or sync, include offline and reconnect behavior using synthetic fixtures or a dedicated test account.
 5. Record verified and pending checks in the PR. If verification needs web access, tell the owner and ask first. Send the deployed feature or fix branch preview with the change summary, what to test, and edge cases for the owner to check end to end. Get approval before merging to `develop`. See [releasing](docs/releasing.md) for production promotion, which requires separate explicit authorization.
 
+Get owner approval for the specific Cloudflare or Google Cloud Console changes before applying them. Get a second approval immediately before dangerous changes, with the impact and rollback or recovery explained. In the final handoff, list what changed and why, include verification and remaining checks, and keep secrets out of the report.
+
 ```sh
 npm test -- --watch=false
 npm run build

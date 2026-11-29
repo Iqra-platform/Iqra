@@ -5,6 +5,8 @@ Start at [docs/README.md](docs/README.md). Use the [feature index](docs/features
 ## Working agreements
 
 - Ask before using web access, including browsing or calling remote services. Use local repository files and tools by default.
+- Before changing Cloudflare or Google Cloud Console, explain the proposed change, its purpose, and the affected environment, and get the owner's approval. For dangerous changes, get a second explicit approval immediately before applying them. Examples include destructive changes, production changes that could disrupt service, and changes that grant access, expose resources, revoke credentials, or weaken protections. Explain the impact and rollback or recovery in the second request.
+- In the final handoff, report what changed, why, what was verified, and any remaining checks. Identify external settings and environments without exposing secrets.
 - Keep investigation and responses concise. Before starting token-heavy work, agree on the scope with the project owner.
 - Keep durable decisions, configuration instructions, and feature references in this repository. Track work in GitHub Projects and keep team media and marketing files in the Iqra Google Drive workspace.
 
