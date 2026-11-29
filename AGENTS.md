@@ -10,10 +10,12 @@ Start at [docs/README.md](docs/README.md). Use the [feature index](docs/features
 
 ## Engineering and release
 
-- Start a fresh branch from up-to-date `develop` for each feature or independent issue. Keep unrelated work off existing feature branches. When the change is ready, open a PR to `develop`. Test the candidate on the protected `develop` preview and promote it directly to `main` after approval using [the release process](docs/releasing.md).
+- For each feature and each medium or larger issue, prepare the plan, subtasks, requirements, acceptance criteria, and verification steps before implementation. Include reproduction steps for bugs. Get the project owner's approval on the requirements and acceptance criteria.
+- For UI work beyond a simple change, show the owner a mockup image or an HTML prototype and get approval before changing app code. Prepare backend and database options for discussion and get the owner's approval on critical architecture decisions before provisioning or implementation.
+- Start a fresh branch from up-to-date `develop` for each feature or independent issue. Keep unrelated work off existing feature branches. Open a PR to `develop` and use its deployed branch preview for owner acceptance. Give the owner the preview link, an explanation of the change, what to test, and relevant edge cases. Wait for approval before merging to `develop`. Merge to `main` only when the owner explicitly authorizes production promotion. See [the release process](docs/releasing.md).
 - Keep Angular feature code and adjacent unit tests in `app/src/app`; keep browser scenarios in `app/e2e`. Reuse the existing localization, tokens, data model, and platform adapters.
 - Preserve offline operation, backward-compatible sync and backups, Arabic and RTL behavior, and native/web differences. Never use a real reader's books or credentials as fixtures.
-- Use `npm ci` from `app/`. Run unit tests, a production build, and the relevant Playwright scenarios. Record what was verified in the PR.
+- Use `npm ci` from `app/` when installing dependencies. Use focused local checks and rely on PR CI for the unit, production build, and Playwright suites. Prefer owner-run end-to-end acceptance on the deployed branch preview. Tell the owner if verification requires web access and ask before accessing it. Record results and pending checks in the PR.
 - Keep environment values in the [configuration layer](docs/operations.md) and credentials in platform secret stores. Never commit keys, tokens, keystores, or local generated output.
 - Deploy the frontend through Cloudflare and build and publish Android through GitHub Actions. Keep future backend services in a separate organization repository and any future admin UI in this repository.
 - Update the feature index and relevant design or runbook when behavior changes. Track work in the linked GitHub Project and user-facing changes under Unreleased.

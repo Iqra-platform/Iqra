@@ -9,4 +9,4 @@
 - [Analytics and Drive readiness reference](analytics-and-drive-readiness.md)
 - [Contributing](../CONTRIBUTING.md), [agent instructions](../AGENTS.md), and [brand assets](../brand/README.md)
 
-Use [Iqra Roadmap](https://github.com/orgs/Iqra-eReader/projects/1) for issues and acceptance criteria. Use [Iqra Work Files](https://drive.google.com/drive/folders/1plWifRb7eaHzOzQ7XPVLIFJivPoceKjm) for brand originals, marketing, product research, and release media. The work folder has its own sharing settings and is separate from the reader's per-user Drive storage.
+Use the [Iqra Planning Dashboard](https://github.com/orgs/Iqra-platform/projects/1) for issues and acceptance criteria. Use [Iqra Work Files](https://drive.google.com/drive/folders/1plWifRb7eaHzOzQ7XPVLIFJivPoceKjm) for brand originals, marketing, product research, and release media. The work folder has its own sharing settings and is separate from the reader's per-user Drive storage.
