@@ -49,3 +49,5 @@ The Android app cannot use the web sign-in: Google blocks web OAuth inside a Web
 If you ever sign the app with another key (for example the debug APK that the workflow builds when the signing secrets are missing, which gets a new random key on every run), add that key's SHA-1 as a further Android client, or the sign-in will fail. Keep using the one release key so updates install over each other.
 
 See [Operations](operations.md) for the signed APK distribution and Android update feed.
+
+For Iqra Dev, create a second Android OAuth client with package `io.github.ibrahimdiab1.iqra.dev` and the SHA-1 of the separate Dev signing key. Put the Dev Web client ID in the GitHub `development` environment for native sign-in. That Web client can also authorize the exact `develop` preview origin in Cloudflare.

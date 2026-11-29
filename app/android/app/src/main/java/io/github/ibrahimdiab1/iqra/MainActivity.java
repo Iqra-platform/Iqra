@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ReaderSpeechPlugin.class);
-        registerPlugin(IqraAnalyticsPlugin.class);
+        if (!getPackageName().endsWith(".dev")) registerPlugin(IqraAnalyticsPlugin.class);
         registerPlugin(IqraGoogleAuthorizationPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         super.onCreate(savedInstanceState);

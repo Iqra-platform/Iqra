@@ -1,0 +1,66 @@
+name: Android Dev
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+    paths: ['app/**', '.github/workflows/android-dev.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: development
+    defaults:
+      run:
+        working-directory: app
+    env:
+      IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/.node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run build -- --configuration native
+      - run: npx --no-install cap sync android
+      - name: Sign the Dev APK
+        working-directory: app/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: iqra-dev
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?}" "${ANDROID_KEYSTORE_PASSWORD:?}" "${IQRA_GOOGLE_CLIENT_ID:?}"
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/iqra-dev.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          ./gradlew --no-daemon -PiqraDev assembleRelease
+          version="$(node -p "require('../package.json').version")-dev"
+          printf '### Iqra Dev %s (build %s)\n\nCommit: `%s`\n' "$version" "$APP_VERSION_CODE" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqra-dev-apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
