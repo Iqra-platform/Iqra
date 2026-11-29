@@ -62,7 +62,10 @@ test('Appearance offers Modern, Calm, Dark and System; System uses the last ligh
   await expect(body).toHaveCSS('background-color', MODERN_BG);
 
   await theme('Calm').press('Space');
+  // Let the Calm choice save before switching, as a person would.
+  await expect(body).toHaveCSS('background-color', CALM_BG);
   await theme('System').press('Space');
+  await expect(root).toHaveAttribute('data-theme', 'system');
   await expect(body).toHaveCSS('background-color', CALM_BG);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveCSS('color-scheme', 'dark');
