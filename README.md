@@ -2,7 +2,7 @@
 
 Iqra (اقرأ) is an offline-capable PDF and EPUB reader for the web and Android. It keeps a local library and can sync books, reading progress, highlights, and notes with the reader's Google Drive.
 
-[Open Iqra](https://iqra.ibrahim0diab.workers.dev/) · [Roadmap](https://github.com/orgs/Iqra-eReader/projects/1) · [Changelog](CHANGELOG.md)
+[Open Iqra](https://iqra.ibrahim0diab.workers.dev/) · [Roadmap](https://github.com/orgs/Iqra-platform/projects/1) · [Changelog](CHANGELOG.md)
 
 ## Getting started
 
