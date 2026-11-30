@@ -5,6 +5,7 @@ const periodLabel = {
   day: translate('today', 'اليوم'),
   week: translate('this week', 'هذا الأسبوع'),
   month: translate('this month', 'هذا الشهر'),
+  year: translate('this year', 'هذا العام'),
 } satisfies Record<GoalPeriod, string>;
 
 /** Copy for the Library's greeting and Continue reading row. Lazy, with the component that uses it. */
@@ -30,6 +31,11 @@ export const TOP_COPY = {
     translate(
       `${n === 1 ? '1 page' : `${n} pages`} to go ${periodLabel[period]}`,
       `المتبقي ${n} صفحة ${periodLabel[period]}`,
+    ),
+  booksLeft: (n: number, period: GoalPeriod) =>
+    translate(
+      `${n === 1 ? '1 book' : `${n} books`} to finish ${periodLabel[period]}`,
+      `المتبقي ${n === 1 ? 'كتاب واحد' : `${n} كتب`} لإكماله ${periodLabel[period]}`,
     ),
   timeLeft: (t: string, period: GoalPeriod) =>
     translate(`${t} to go ${periodLabel[period]}`, `المتبقي ${t} ${periodLabel[period]}`),

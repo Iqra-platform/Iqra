@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalPeriod, goalRange } from './goal-period';
+import { goalPeriod, goalRange, periodsFor } from './goal-period';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime();
 
@@ -19,4 +19,13 @@ describe('goalRange', () => {
     expect(goalRange('week', now, 1)).toEqual({ from: at(2026, 11, 16, 0), to: at(2026, 11, 23, 0) });
   });
   it('is the calendar month', () => expect(goalRange('month', now, 6)).toEqual({ from: at(2026, 11, 1, 0), to: at(2026, 12, 1, 0) }));
+  it('is the calendar year', () => expect(goalRange('year', now, 6)).toEqual({ from: at(2026, 1, 1, 0), to: at(2027, 1, 1, 0) }));
+});
+
+describe('periodsFor', () => {
+  it('lets books repeat by week, month or year, and time and pages by day, week or month', () => {
+    expect(periodsFor('books')).toEqual(['week', 'month', 'year']);
+    expect(periodsFor('pages')).toEqual(['day', 'week', 'month']);
+    expect(periodsFor('time')).toEqual(['day', 'week', 'month']);
+  });
 });

@@ -156,10 +156,11 @@ export interface UpNext extends SyncMeta {
 
 export interface Goal extends SyncMeta {
   categoryId: ID | null; // null = all books
-  measure: 'time' | 'pages';
-  target: number; // minutes or pages, per `period`
-  /** How often the target repeats. Goals saved before periods existed have none and are weekly. */
-  period?: 'day' | 'week' | 'month';
+  /** Minutes read, unique pages read, or books finished. */
+  measure: 'time' | 'pages' | 'books';
+  target: number; // minutes, pages or books, per `period`
+  /** How often the target repeats. Goals saved before periods existed have none and are weekly. Books goals use week, month or year. */
+  period?: 'day' | 'week' | 'month' | 'year';
 }
 
 /** Reading reminders (spec 9.12). Every field is optional; the reminder code applies the defaults. */

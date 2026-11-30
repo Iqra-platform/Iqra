@@ -3,19 +3,22 @@ import type { Category, Goal, ID } from '../core/models';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
 import { formatMinutes } from './format';
-import { GOAL_PERIODS, goalPeriod, type GoalPeriod } from './goal-period';
+import { goalPeriod, periodsFor, type GoalPeriod } from './goal-period';
 import { GoalService } from './goal.service';
 import { STATS_COPY } from './stats-copy';
 
-/** Creates or edits a goal for a day, a week or a month. `goal` null with `open` set means a new goal. */
+/**
+ * Creates or edits a goal: minutes or pages per day, week or month, or books finished per week, month or year.
+ * `goal` null with `open` set means a new goal. Pull the top of the sheet down to close it.
+ */
 @Component({
   selector: 'iqra-goal-editor-sheet',
   imports: [SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <f-sheet [open]="open()" [title]="goal() ? c.editTitle : c.newTitle" (closed)="closed.emit()">
+    <f-sheet [open]="open()" [title]="goal() ? c.editTitle : c.newTitle" [swipeToClose]="true" (closed)="closed.emit()">
       <span class="lbl" id="ge-books">{{ c.books }}</span>
-      <div class="chips" role="group" aria-labelledby="ge-books">
+      <div class="chips scroll-rail" role="group" aria-labelledby="ge-books" data-testid="goal-categories">
         <button type="button" class="chip" [attr.aria-pressed]="categoryId() === null" (click)="categoryId.set(null)">{{ allBooks }}</button>
         @for (cat of categories(); track cat.id) {
           <button type="button" class="chip" dir="auto" [attr.aria-pressed]="categoryId() === cat.id" (click)="categoryId.set(cat.id)">{{ cat.name }}</button>
@@ -24,18 +27,19 @@ import { STATS_COPY } from './stats-copy';
 
       <span class="lbl" id="ge-measure">{{ c.measure }}</span>
       <div class="seg" role="group" aria-labelledby="ge-measure">
-        <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ c.time }}</button>
-        <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ c.pages }}</button>
+        <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="setMeasure('time')">{{ c.time }}</button>
+        <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="setMeasure('pages')">{{ c.pages }}</button>
+        <button type="button" data-measure="books" [attr.aria-pressed]="measure() === 'books'" (click)="setMeasure('books')">{{ c.booksMeasure }}</button>
       </div>
 
       <span class="lbl" id="ge-period">{{ c.period }}</span>
       <div class="seg" role="group" aria-labelledby="ge-period">
-        @for (p of periods; track p) {
+        @for (p of periods(); track p) {
           <button type="button" [attr.data-period]="p" [attr.aria-pressed]="period() === p" (click)="period.set(p)">{{ periodLabel(p) }}</button>
         }
       </div>
 
-      <label class="lbl" for="goal-target">{{ measure() === 'time' ? c.targetTime(per()) : c.targetPages(per()) }}</label>
+      <label class="lbl" for="goal-target">{{ targetLabel() }}</label>
       <input id="goal-target" class="field" type="text" inputmode="numeric" autocomplete="off" [value]="targetText()" (input)="onTarget($event)" [attr.aria-invalid]="valid() || targetText() === '' ? null : 'true'" />
       @if (targetText() !== '' && !valid()) {
         <p class="hint err">{{ c.invalid }}</p>
@@ -54,8 +58,8 @@ import { STATS_COPY } from './stats-copy';
   `,
   styles: `
     .lbl { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 13px; }
+    .chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; scrollbar-width: thin; }
+    .chip { flex: none; white-space: nowrap; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 13px; }
     .chip[aria-pressed="true"] { background: var(--fg); color: var(--surface); border-color: var(--fg); }
     .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
     .seg button { flex: 1; min-height: 40px; border: 0; background: none; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -84,9 +88,13 @@ export class GoalEditorSheet {
   protected readonly categoryId = signal<ID | null>(null);
   protected readonly measure = signal<Goal['measure']>('time');
   protected readonly period = signal<GoalPeriod>('week');
-  protected readonly periods = GOAL_PERIODS;
+  protected readonly periods = computed(() => periodsFor(this.measure()));
   protected readonly targetText = signal('');
-  protected readonly per = computed(() => ({ day: this.c.perDay, week: this.c.perWeek, month: this.c.perMonth })[this.period()]);
+  protected readonly per = computed(() => ({ day: this.c.perDay, week: this.c.perWeek, month: this.c.perMonth, year: this.c.perYear })[this.period()]);
+  protected readonly targetLabel = computed(() => {
+    const per = this.per();
+    return { time: this.c.targetTime(per), pages: this.c.targetPages(per), books: this.c.targetBooks(per) }[this.measure()];
+  });
 
   private readonly goals = inject(GoalService);
   private readonly toast = inject(ToastService);
@@ -115,7 +123,14 @@ export class GoalEditorSheet {
   }
 
   protected periodLabel(p: GoalPeriod): string {
-    return p === 'day' ? this.c.periodDay : p === 'week' ? this.c.periodWeek : this.c.periodMonth;
+    return { day: this.c.periodDay, week: this.c.periodWeek, month: this.c.periodMonth, year: this.c.periodYear }[p];
+  }
+
+  /** Books cannot repeat daily and time or pages cannot repeat yearly: an unavailable period moves to the nearest one. */
+  protected setMeasure(measure: Goal['measure']): void {
+    this.measure.set(measure);
+    const allowed = periodsFor(measure);
+    if (!allowed.includes(this.period())) this.period.set(this.period() === 'day' ? 'week' : 'month');
   }
 
   protected onTarget(ev: Event): void {

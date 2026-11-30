@@ -76,7 +76,7 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   },
   categories: { name: str, order: num },
   upNext: { bookIds: list(str) },
-  goals: { categoryId: (v) => v === null || str(v), measure: oneOf('time', 'pages'), target: nonNeg, period: opt(oneOf('day', 'week', 'month')) },
+  goals: { categoryId: (v) => v === null || str(v), measure: oneOf('time', 'pages', 'books'), target: nonNeg, period: opt(oneOf('day', 'week', 'month', 'year')) },
   settings: {
     defaultProgressMode: oneOf('last-page', 'marked'), defaultPageMode: oneOf('swipe', 'scroll'), defaultView: oneOf('page', 'reflow'),
     readerTheme: oneOf('paper', 'sepia', 'night'), appTheme: opt(oneOf('light', 'calm', 'dark', 'system')),

@@ -78,6 +78,38 @@ describe('GoalEditorSheet', () => {
     await vi.waitFor(async () => expect(await db.goals.toArray()).toMatchObject([{ period: 'month', target: 300 }]));
   });
 
+  it('a books goal repeats weekly, monthly or yearly; switching from Daily picks Weekly and back from Yearly picks Monthly', async () => {
+    const periods = () => [...el.querySelectorAll<HTMLButtonElement>('[data-period]')].map((b) => b.dataset['period']);
+    expect(periods()).toEqual(['day', 'week', 'month']);
+    btn(c.periodDay).click();
+    btn(c.booksMeasure).click();
+    fixture.detectChanges();
+    expect(periods()).toEqual(['week', 'month', 'year']);
+    expect(el.querySelector('[data-period=week]')!.getAttribute('aria-pressed')).toBe('true');
+    btn(c.periodYear).click();
+    fixture.detectChanges();
+    expect(el.querySelector('label[for=goal-target]')!.textContent).toContain('Books per year');
+    type('12');
+    btn(c.save).click();
+    await vi.waitFor(async () => expect(await db.goals.toArray()).toMatchObject([{ measure: 'books', period: 'year', target: 12 }]));
+  });
+
+  it('leaving books from Yearly falls back to Monthly', () => {
+    btn(c.booksMeasure).click();
+    fixture.detectChanges();
+    btn(c.periodYear).click();
+    btn(c.pages).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-period=month]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps the category chips on one scrolling row and can be pulled down to close', () => {
+    const chips = el.querySelector<HTMLElement>('[data-testid="goal-categories"]')!;
+    expect(getComputedStyle(chips).flexWrap).toBe('nowrap');
+    expect(getComputedStyle(chips).overflowX).toBe('auto');
+    expect(el.querySelector('.sheet-top.swipe')).not.toBeNull();
+  });
+
   it('an old goal without a period opens as weekly', async () => {
     const g: Goal = { id: 'g1', deviceId: 'd', updatedAt: 1, categoryId: null, measure: 'time', target: 60 };
     fixture.componentInstance.goal.set(g);

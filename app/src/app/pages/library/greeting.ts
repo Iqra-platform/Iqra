@@ -41,7 +41,7 @@ export interface StatLineInput {
 }
 
 /**
- * What is left of the nearest goal that is not reached yet (day, then week, then month), worded for its period.
+ * What is left of the nearest goal that is not reached yet (day, week, month, then year), worded for its period.
  * 'reached' when goals exist and every one is done; null when there is nothing to show (no goals).
  */
 function goalLine(i: StatLineInput): string | 'reached' | null {
@@ -54,6 +54,7 @@ function goalLine(i: StatLineInput): string | 'reached' | null {
       const { value } = goalProgress(goal, i.sessions, i.books, goalRange(period, i.now, i.weekStartsOn));
       if (value >= goal.target) continue;
       const left = goal.target - value;
+      if (goal.measure === 'books') return TOP_COPY.booksLeft(Math.ceil(left), period);
       return goal.measure === 'time'
         ? TOP_COPY.timeLeft(formatMinutes(Math.ceil(left)), period)
         : TOP_COPY.pagesLeft(Math.ceil(left), period);

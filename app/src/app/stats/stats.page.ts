@@ -534,10 +534,12 @@ export class StatsPage {
       const value = gone ? 0 : goalProgress(goal, this.sessions(), books, range).value;
       const fraction = gone || goal.target <= 0 ? 0 : Math.min(1, value / goal.target);
       const text =
-        goal.measure === 'time'
+        goal.measure === 'books'
+          ? L.progressOf(L.booksLabel, String(value), String(goal.target))
+          : goal.measure === 'time'
           ? L.progressOf(L.readingLabel, formatMinutes(value), formatMinutes(goal.target))
           : L.progressOf(L.pagesLabel, String(Math.floor(value)), String(goal.target));
-      const perText = per === 'day' ? L.goals.periodDay : per === 'week' ? L.goals.periodWeek : L.goals.periodMonth;
+      const perText = { day: L.goals.periodDay, week: L.goals.periodWeek, month: L.goals.periodMonth, year: L.goals.periodYear }[per];
       return { goal, scope: L.goals.scopeLine(scope, perText), text, pct: Math.round(fraction * 100) };
     });
   });
@@ -665,7 +667,7 @@ export class StatsPage {
   });
   private readonly todayTotal = computed(() => StatsPage.sum(dayStats(this.sessions(), this.today())));
   /** The daily goal over all books for a measure; none when the user has not set one. Weekly and monthly goals are not split into days. */
-  private dailyTarget(measure: Goal['measure']): number | null {
+  private dailyTarget(measure: 'time' | 'pages'): number | null {
     const g = (this.goalService.goals()() ?? []).find((x) => goalPeriod(x) === 'day' && x.measure === measure && x.categoryId === null && x.target > 0);
     return g ? g.target : null;
   }
