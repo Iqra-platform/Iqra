@@ -107,6 +107,7 @@ describe('GoalEditorSheet', () => {
     const chips = el.querySelector<HTMLElement>('[data-testid="goal-categories"]')!;
     expect(getComputedStyle(chips).flexWrap).toBe('nowrap');
     expect(getComputedStyle(chips).overflowX).toBe('auto');
+    expect(getComputedStyle(chips).scrollbarWidth).toBe('none');
     expect(el.querySelector('.sheet-top.swipe')).not.toBeNull();
   });
 
