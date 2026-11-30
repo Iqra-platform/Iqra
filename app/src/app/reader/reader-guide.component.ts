@@ -7,10 +7,8 @@ import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { READER_GUIDE_PREF } from './reader-guide-storage';
 
 const copy = {
-  contents: translate('Jump to a chapter or revisit your notes and summaries.', 'انتقل إلى فصل أو ارجع إلى ملاحظاتك وملخّصاتك.'),
-  noContents: translate('Tap the page number to jump. Find your notes and summaries in Contents & notes.', 'اضغط رقم الصفحة للانتقال. تجد ملاحظاتك وملخّصاتك في «المحتويات والملاحظات».'),
-  noEpubContents: translate('Tap the section number to jump. Find your notes and summaries in Contents & notes.', 'اضغط رقم القسم للانتقال. تجد ملاحظاتك وملخّصاتك في «المحتويات والملاحظات».'),
-  settings: translate('Tap Aa to make the page comfortable to read.', 'اضغط «Aa» لضبط الصفحة بما يريحك في القراءة.'),
+  contents: translate('Tap Contents & notes to open the side menu. Browse chapters, notes, and summaries there.', 'اضغط «المحتويات والملاحظات» لفتح القائمة الجانبية وتصفّح الفصول والملاحظات والملخّصات.'),
+  settings: translate('Tap Settings to customize your reading experience.', 'اضغط «الإعدادات» لتخصيص تجربة القراءة.'),
   progress: translate('Track progress by the last page reached or only the pages you mark as read.', 'تابع تقدّمك حسب آخر صفحة وصلت إليها أو الصفحات التي تحدّدها كمقروءة.'),
   epubProgress: translate('Your progress updates automatically as you read.', 'يُحدَّث تقدّمك تلقائيًا أثناء القراءة.'),
   selection: translate('Press and hold or drag to select text, then tap Note.', 'اضغط مطوّلًا أو اسحب لتحديد النص، ثم اضغط «ملاحظة».'),
@@ -76,7 +74,6 @@ interface Position { x: number; y: number; arrow?: number; below?: boolean; rect
 })
 export class ReaderGuideComponent {
   readonly epub = input(false);
-  readonly hasContents = input(true);
   readonly settingsOpen = input(false);
   readonly contentsOpen = input(false);
   readonly settingsChange = output<boolean>();
@@ -94,7 +91,7 @@ export class ReaderGuideComponent {
   protected readonly done = translate('Done', 'تم');
   private readonly selectionTip = signal(copy.selection);
   protected readonly body = computed(() => [
-    this.hasContents() ? copy.contents : this.epub() ? copy.noEpubContents : copy.noContents,
+    copy.contents,
     copy.settings,
     this.epub() ? copy.epubProgress : copy.progress,
     this.selectionTip(),
@@ -204,7 +201,7 @@ export class ReaderGuideComponent {
     const area = step === 3 && !note && !this.epub() && !reflowEmpty && !find('.text-layer span, .reflow-article');
     this.selectionTip.set(reflowEmpty ? copy.showPage : area ? copy.area : copy.selection);
     const target = [
-      this.contentsOpen() ? null : find(this.hasContents() ? '[data-tool="contents"]' : 'iqra-reader-header .pg'),
+      this.contentsOpen() ? null : find('[data-tool="contents"]'),
       find('[data-tool="settings"]'),
       this.epub() ? (this.settingsOpen() ? null : find('iqra-reader-header .pg')) :
         this.settingsOpen() ? find('[aria-labelledby="rs-progress"]') : null,

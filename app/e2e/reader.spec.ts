@@ -55,11 +55,11 @@ test('reader guide points to five live controls and can be replayed from setting
   await openBook(page);
   const guide = page.getByRole('dialog', { name: 'Reader guide' });
   await expect(guide).toBeVisible();
-  await expect(guide).toContainText('Jump to a chapter');
+  await expect(guide).toContainText('Tap Contents & notes to open the side menu');
   await page.getByRole('button', { name: 'Contents & notes' }).click();
   await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
   await guide.getByRole('button', { name: 'Next' }).click();
-  await expect(guide).toContainText('Tap Aa');
+  await expect(guide).toContainText('Tap Settings to customize your reading experience');
   await page.getByRole('button', { name: 'Reading settings' }).click();
   await expect(guide).toContainText('Track progress by');
   await expect(page.getByRole('radiogroup', { name: 'Track progress by' })).toBeVisible();
@@ -89,11 +89,31 @@ test('reader guide points to five live controls and can be replayed from setting
   await expect(guide).toBeHidden();
   await showToolbar(page);
   await page.getByRole('button', { name: 'Reading settings' }).click();
-  await page.getByRole('button', { name: 'Reader guide' }).click();
+  const replay = page.locator('iqra-reading-settings-sheet .head').getByRole('button', { name: 'Replay reader tips' });
+  await replay.click();
   await expect(guide).toContainText('1 of 5');
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Reader guide' })).toBeFocused();
+  await expect(replay).toBeFocused();
+});
+
+test('reader guide opens the side menu in a PDF without a chapter list', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.removeItem('iqra.device.readerGuideSeen'));
+  await page.locator('input[type="file"]').setInputFiles([SAMPLE]);
+  await page.getByRole('tab', { name: /To read/ }).click();
+  await page.locator('[data-grid="main"] li').filter({ hasText: 'Sample Book' }).click();
+  const guide = page.getByRole('dialog', { name: 'Reader guide' });
+  await expect(guide).toContainText('Tap Contents & notes to open the side menu');
+  const contents = page.getByRole('button', { name: 'Contents & notes' });
+  await expect.poll(async () => {
+    const button = await contents.boundingBox();
+    const ring = await page.locator('iqra-reader-guide .spotlight').boundingBox();
+    return !!button && !!ring && Math.abs(button.x - ring.x) < 1 && Math.abs(button.y - ring.y) < 1;
+  }).toBe(true);
+  await contents.click();
+  await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
 });
 
 /** Pages forward with the arrow key, one turn at a time (a key pressed during the 220 ms slide is ignored). */
