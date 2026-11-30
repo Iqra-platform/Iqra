@@ -1,6 +1,6 @@
 # Work in progress
 
-Create a tracked folder for each task when work starts. Use `<issue-number>-<short-name>/` or `pr-<number>-<short-name>/` for work tracked by a PR. Keep the folder in the task branch and link its branch version from the issue or PR so another chat or agent can find it before integration.
+Create a tracked folder when work starts on a feature or issue from the Planning Dashboard backlog. Use `<issue-number>-<short-name>/`. Keep the folder in the task branch and link its branch version from the issue so another chat or agent can find it before integration. Use the chat or PR for one-off requests.
 
 Start with the [task template](_template/README.md). A single README is enough for a small task. For longer work, add separate requirements, implementation plans, or mockups and link them from the task README. Commit handoff updates with the work they describe, especially before switching agents or chats. Keep credentials, reader data, and local build output out of the folder.
 
