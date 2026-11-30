@@ -4,40 +4,38 @@ import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { READER_GUIDE_PREF } from './reader-guide-storage';
 
 const steps = {
-  settings: translate('Reading settings', 'إعدادات القراءة'),
-  pdfSettings: translate(
-    'In Reading Mode, choose Show page to see the original PDF page.',
-    'في وضع القراءة، اختر «عرض الصفحة» لرؤية صفحة PDF الأصلية.',
-  ),
-  progress: translate(
-    'Track progress by controls whether progress advances automatically or only when you choose Mark page read.',
-    'يحدّد خيار «متابعة التقدّم حسب» ما إذا كان التقدّم يُحدَّث تلقائيًا أم عند اختيار «تحديد الصفحة كمقروءة».',
-  ),
-  epubSettings: translate('Open Reading settings from Aa in the toolbar.', 'افتح «إعدادات القراءة» من زر Aa في شريط الأدوات.'),
-  contents: translate('Find your place', 'اعثر على موضعك'),
-  withContents: translate(
-    'Find the chapter list under Contents & notes.',
-    'تجد قائمة الفصول ضمن «المحتويات والملاحظات».',
+  contents: translate('Find your way in', 'ابدأ من حيث تريد'),
+  insights: translate(
+    'Open Contents & notes for chapters and your notes, bookmarks, and summaries.',
+    'افتح «المحتويات والملاحظات» للوصول إلى الفصول وملاحظاتك وإشاراتك وملخّصاتك.',
   ),
   withoutContents: translate(
-    'No chapter list? Tap the page number to jump directly.',
-    'لا توجد قائمة فصول؟ اضغط رقم الصفحة للانتقال مباشرةً.',
+    'Open Contents & notes for your notes, bookmarks, and summaries. Tap the page number to jump directly.',
+    'افتح «المحتويات والملاحظات» للوصول إلى ملاحظاتك وإشاراتك وملخّصاتك. اضغط رقم الصفحة للانتقال مباشرةً.',
   ),
-  selection: translate('Select and annotate', 'حدّد وأضف تعليقات'),
-  text: translate('Press and hold a word, or drag across text.', 'اضغط مطوّلًا على كلمة أو اسحب لتحديد النص.'),
+  settings: translate('Read at your pace', 'اقرأ على وتيرتك'),
+  appearance: translate(
+    'Open Aa to make the page comfortable to read.',
+    'افتح «Aa» لضبط الصفحة بما يريحك في القراءة.',
+  ),
+  progress: translate(
+    'Under Track progress by, count your last page reached or only pages you mark as read.',
+    'ضمن «متابعة التقدّم حسب»، اختر آخر صفحة وصلت إليها أو الصفحات التي تحدّدها كمقروءة.',
+  ),
+  epubProgress: translate('Your progress updates as you read.', 'يُحدَّث تقدّمك أثناء القراءة.'),
+  selection: translate('Keep what stands out', 'احتفظ بما لفت انتباهك'),
+  text: translate(
+    'Press and hold a word, or drag across text to highlight it or add a note.',
+    'اضغط مطوّلًا على كلمة أو اسحب لتحديد النص، ثم ميّزه أو أضف ملاحظة.',
+  ),
   area: translate(
     'For images or scanned text, use Select area in the original PDF view.',
     'للصور أو النصوص الممسوحة ضوئيًا، استخدم «تحديد منطقة» في عرض PDF الأصلي.',
   ),
-  undo: translate('Scroll the toolbar sideways to find Undo and Redo.', 'مرّر شريط الأدوات أفقيًا للوصول إلى تراجع وإعادة.'),
-  summary: translate('Write a summary', 'اكتب ملخّصًا'),
-  pdfSummary: translate(
-    'Use Contents for a book summary, or Notes for a page range.',
-    'استخدم «المحتويات» لتلخيص الكتاب أو «الملاحظات» لتلخيص نطاق من الصفحات.',
-  ),
-  epubSummary: translate(
-    'Use Contents for a book summary, or Notes for the current section.',
-    'استخدم «المحتويات» لتلخيص الكتاب أو «الملاحظات» لتلخيص القسم الحالي.',
+  mistakes: translate('Changed your mind?', 'غيّرت رأيك؟'),
+  undo: translate(
+    'Scroll the reader toolbar sideways to find Undo and Redo.',
+    'مرّر شريط أدوات القارئ أفقيًا للوصول إلى «تراجع» و«إعادة».',
   ),
 };
 
@@ -99,10 +97,10 @@ export class ReaderGuideComponent {
   protected readonly next = translate('Next', 'التالي');
   protected readonly finish = translate('Start reading', 'ابدأ القراءة');
   protected readonly step = computed(() => [
-    { title: steps.settings, body: this.epub() ? [steps.epubSettings] : [steps.pdfSettings, steps.progress] },
-    { title: steps.contents, body: [this.hasContents() ? steps.withContents : steps.withoutContents] },
-    { title: steps.selection, body: this.epub() ? [steps.text, steps.undo] : [steps.text, steps.area, steps.undo] },
-    { title: steps.summary, body: [this.epub() ? steps.epubSummary : steps.pdfSummary] },
+    { title: steps.contents, body: [this.hasContents() ? steps.insights : steps.withoutContents] },
+    { title: steps.settings, body: [steps.appearance, this.epub() ? steps.epubProgress : steps.progress] },
+    { title: steps.selection, body: this.epub() ? [steps.text] : [steps.text, steps.area] },
+    { title: steps.mistakes, body: [steps.undo] },
   ][this.index()]);
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');

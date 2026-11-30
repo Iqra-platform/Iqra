@@ -13,5 +13,5 @@ Use four optional steps to introduce reading settings and progress tracking, Con
 
 - [x] Implement the guide, replay, and focused reader test. Entry points are `app/src/app/reader/reader-guide.component.ts`, `reading-settings.sheet.ts` alongside it, and `app/e2e/reader.spec.ts`.
 - [x] Update the feature index. The focused browser scenario, Angular template compilation, and the branch CI unit test and production build passed at the recorded commit.
-- [x] Shorten the English and Arabic copy. Keep four steps, format-specific hints, and visible instructions for touch and keyboard users.
+- [x] Tell the user's five points in four short steps in English and Arabic. Pair settings with progress, then end with a dedicated Undo and Redo tip. Keep format-specific and no-contents hints visible on touch devices.
 - [ ] Record the integrated Dev version and owner acceptance. Test PDF with and without Contents, EPUB, Arabic/RTL, toolbar scroll on mobile, skip, and replay.

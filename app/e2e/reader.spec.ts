@@ -54,12 +54,13 @@ test('reader guide teaches four steps and can be replayed from settings', async 
   await openBook(page);
   const guide = page.locator('iqra-reader-guide dialog');
   await expect(guide).toBeVisible();
-  await expect(guide).toContainText('Track progress by');
-  await guide.getByRole('button', { name: 'Next' }).click();
   await expect(guide).toContainText('Contents & notes');
   await guide.getByRole('button', { name: 'Next' }).click();
-  await expect(guide).toContainText('Undo and Redo');
+  await expect(guide).toContainText('Track progress by');
   await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('Press and hold a word');
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('Undo and Redo');
   await guide.getByRole('button', { name: 'Start reading' }).click();
   await expect(guide).toBeHidden();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('iqra.device.readerGuideSeen'))).toBe('true');
