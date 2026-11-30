@@ -48,19 +48,39 @@ async function expectPage(page: Page, n: number): Promise<void> {
   await expect(label(page)).toContainText(`p. ${n} / 12`);
 }
 
-test('reader guide teaches four steps and can be replayed from settings', async ({ context }) => {
+test('reader guide points to five live controls and can be replayed from settings', async ({ context }) => {
   const page = await openDevice(context);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.removeItem('iqra.device.readerGuideSeen'));
   await openBook(page);
-  const guide = page.locator('iqra-reader-guide dialog');
+  const guide = page.getByRole('dialog', { name: 'Reader guide' });
   await expect(guide).toBeVisible();
-  await expect(guide).toContainText('Track progress by');
+  await expect(guide).toContainText('Jump to a chapter');
+  await page.getByRole('button', { name: 'Contents & notes' }).click();
+  await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
   await guide.getByRole('button', { name: 'Next' }).click();
-  await expect(guide).toContainText('Contents & notes');
+  await expect(guide).toContainText('Tap Aa');
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await expect(guide).toContainText('Track progress by');
+  await expect(page.getByRole('radiogroup', { name: 'Track progress by' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('then tap Note');
+  await selectFirstSpan(page);
+  const note = selectionToolbar(page).getByRole('button', { name: 'Note', exact: true });
+  await expect(note).toBeVisible();
+  await expect.poll(async () => {
+    const rect = await note.boundingBox();
+    const ring = await page.locator('iqra-reader-guide .spotlight').boundingBox();
+    return !!rect && !!ring && Math.abs(rect.x - ring.x) < 1 && Math.abs(rect.y - ring.y) < 1;
+  }).toBe(true);
+  await note.click();
+  const editor = page.getByRole('dialog').filter({ has: page.getByRole('textbox', { name: 'Note' }) });
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Close' }).click();
+  await expect(editor).toBeHidden();
   await guide.getByRole('button', { name: 'Next' }).click();
   await expect(guide).toContainText('Undo and Redo');
-  await guide.getByRole('button', { name: 'Next' }).click();
-  await guide.getByRole('button', { name: 'Start reading' }).click();
+  await guide.getByRole('button', { name: 'Done' }).click();
   await expect(guide).toBeHidden();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('iqra.device.readerGuideSeen'))).toBe('true');
   await expectPage(page, 1);
@@ -70,7 +90,7 @@ test('reader guide teaches four steps and can be replayed from settings', async 
   await showToolbar(page);
   await page.getByRole('button', { name: 'Reading settings' }).click();
   await page.getByRole('button', { name: 'Reader guide' }).click();
-  await expect(guide).toContainText('1 of 4');
+  await expect(guide).toContainText('1 of 5');
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
   await expect(page.getByRole('button', { name: 'Reader guide' })).toBeFocused();

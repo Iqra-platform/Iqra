@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra reader guide preview</title>
+<style>
+  :root { color-scheme: light; --paper:#f7f4ec; --surface:#fffdf8; --ink:#282c24; --muted:#5b6354; --line:#dddacf; --accent:#42603b; --wash:#e6ecde; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9e6de; color:var(--ink); font:15px "Segoe UI",sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  main { position:relative; display:flex; flex-direction:column; min-height:min(790px,100dvh); width:min(100%,480px); margin:0 auto; background:var(--paper); box-shadow:0 0 26px #282c2418; }
+  header, nav, .actions { display:flex; align-items:center; gap:8px; }
+  header { justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header button, nav button, .actions button, .panel button { min-height:44px; border:0; border-radius:8px; background:transparent; padding:0 10px; }
+  article { flex:1; padding:46px 28px 90px; }
+  h1 { font:32px Georgia,serif; margin:0 0 20px; }
+  article p { font:19px/1.75 Georgia,serif; }
+  #passage { display:inline; padding:1px 2px; border:0; font:inherit; background:transparent; border-radius:3px; }
+  #passage[data-selected] { background:#e9dba8; }
+  nav { position:sticky; bottom:0; overflow-x:auto; padding:8px 12px; background:var(--surface); border-top:1px solid var(--line); }
+  nav button { flex:0 0 auto; white-space:nowrap; }
+  nav button:hover, header button:hover, .panel button:hover { background:var(--wash); }
+  .panel { margin:14px 20px; padding:14px; border:1px solid var(--line); background:var(--surface); border-radius:12px; }
+  .active { outline:2px solid var(--accent); outline-offset:2px; }
+  .tip { position:fixed; width:min(310px,calc(100vw - 24px)); background:var(--surface); padding:12px; border:1px solid var(--accent); border-radius:12px; box-shadow:0 6px 18px #282c2420; z-index:2; }
+  .tip:after { content:""; position:absolute; left:var(--arrow); width:12px; height:12px; background:inherit; border-right:1px solid var(--accent); border-bottom:1px solid var(--accent); bottom:-7px; transform:translateX(-50%) rotate(45deg); }
+  .tip[data-below]:after { top:-7px; bottom:auto; transform:translateX(-50%) rotate(225deg); }
+  .tip p { margin:0; line-height:1.45; }
+  .actions { margin-top:8px; }
+  .actions span { flex:1; color:var(--muted); font-size:13px; }
+  .actions .next { background:var(--accent); color:white; }
+  [hidden] { display:none !important; }
+</style>
+<main>
+  <header><button id="replay" type="button">Reader guide</button><button id="page" type="button">12 / 94</button></header>
+  <div id="panel" class="panel" hidden></div>
+  <article>
+    <h1>A morning by the river</h1>
+    <p>The light reached the water before it reached the path. <button id="passage" type="button">I stopped to listen.</button> A few steps farther on, the city fell quiet.</p>
+    <button id="note" type="button" hidden>Note</button>
+  </article>
+  <nav aria-label="Reader toolbar">
+    <button id="contents" type="button">Contents &amp; notes</button><button type="button">Search</button>
+    <button id="settings" type="button" aria-label="Reading settings">Aa</button><button type="button">Bookmark</button>
+    <button id="undo" type="button">Undo</button><button type="button">Redo</button>
+  </nav>
+  <section id="tip" class="tip" role="dialog" aria-label="Reader guide">
+    <p id="copy" aria-live="polite"></p>
+    <div class="actions">
+      <button id="skip" type="button">Skip</button><span id="count"></span>
+      <button id="back" type="button">Back</button><button id="next" type="button" class="next">Next</button>
+    </div>
+  </section>
+</main>
+<script>
+  const get = (id) => document.getElementById(id);
+  const steps = [
+    ['contents', 'Open <strong>Contents &amp; notes</strong> to jump to a chapter or revisit your notes and summaries.'],
+    ['settings', 'Tap <strong>Aa</strong> to make the page comfortable to read.'],
+    ['progress', 'Choose <strong>Track progress by</strong> to count the last page reached or only the pages you mark as read.'],
+    ['passage', 'Select a passage, then tap <strong>Note</strong> to add your thoughts.'],
+    ['undo', 'Swipe the toolbar sideways to find <strong>Undo</strong> and <strong>Redo</strong>.'],
+  ];
+  let index = 0;
+  let target;
+  const panel = get('panel');
+  const tip = get('tip');
+  function position() {
+    if (tip.hidden || !target) return;
+    const r = target.getBoundingClientRect();
+    const mid = r.left + r.width / 2;
+    const x = Math.max(12, Math.min(mid - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 12));
+    const above = r.top - tip.offsetHeight - 12;
+    tip.toggleAttribute('data-below', above < 12);
+    tip.style.left = x + 'px';
+    tip.style.top = (above >= 12 ? above : r.bottom + 12) + 'px';
+    tip.style.setProperty('--arrow', Math.max(14, Math.min(mid - x, tip.offsetWidth - 14)) + 'px');
+  }
+  function show() {
+    target?.classList.remove('active');
+    if (index === 2) {
+      panel.innerHTML = '<button id="progress" type="button">Track progress by</button>';
+      panel.hidden = false;
+    } else {
+      panel.hidden = true;
+    }
+    const [id, copy] = steps[index];
+    target = get(id);
+    target.classList.add('active');
+    target.scrollIntoView({ block:'nearest', inline:'nearest' });
+    tip.hidden = false;
+    get('copy').innerHTML = copy;
+    get('count').textContent = (index + 1) + ' / 5';
+    get('back').hidden = index === 0;
+    get('next').textContent = index === 4 ? 'Done' : 'Next';
+    position();
+  }
+  function finish() { tip.hidden = true; target?.classList.remove('active'); panel.hidden = true; }
+  get('next').onclick = () => index === 4 ? finish() : (index += 1, show());
+  get('back').onclick = () => { index -= 1; show(); };
+  get('skip').onclick = finish;
+  get('replay').onclick = () => { index = 0; show(); };
+  get('contents').onclick = () => { panel.textContent = 'Chapters · Notes · Bookmarks'; panel.hidden = !panel.hidden; position(); };
+  get('settings').onclick = () => { if (!tip.hidden && index === 1) { index = 2; show(); } };
+  get('passage').onclick = () => {
+    get('passage').setAttribute('data-selected', '');
+    get('note').hidden = false;
+    if (!tip.hidden && index === 3) {
+      target.classList.remove('active');
+      target = get('note');
+      target.classList.add('active');
+    }
+    position();
+  };
+  get('note').onclick = () => { panel.textContent = 'Note editor'; panel.hidden = false; position(); };
+  get('undo').onclick = () => { get('passage').removeAttribute('data-selected'); get('note').hidden = true; };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); });
+  addEventListener('resize', position);
+  addEventListener('scroll', position, true);
+  show();
+</script>
+</html>

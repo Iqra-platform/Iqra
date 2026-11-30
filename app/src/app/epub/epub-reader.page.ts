@@ -76,6 +76,7 @@ export class EpubReaderPage {
   private readonly toast = inject(ToastService);
   private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
   private readonly toolbar = viewChild(ReaderToolbarComponent);
+  protected readonly settingsSheet = viewChild(ReadingSettingsSheetComponent);
   private readonly history = new JumpHistory(true);
   private publication?: EpubPublication;
   private tracking?: ReaderSessionHandle;
@@ -600,7 +601,7 @@ export class EpubReaderPage {
       case 'contents': this.panel.set(this.panel() ? undefined : 'contents'); break;
       case 'search': this.openPanel('search'); break;
       case 'bookmark': void this.bookmark(); break;
-      case 'settings': this.panel.set(undefined); this.settingsOpen.set(true); break;
+      case 'settings': this.panel.set(undefined); this.settingsOpen.set(true); this.settingsSheet()?.advanceGuideFromSettings(); break;
       case 'zoomOut': case 'zoomIn': this.stepTextSize(action === 'zoomIn'); break;
       case 'undo': case 'redo':
         void this.undo[action]().then((command) => {

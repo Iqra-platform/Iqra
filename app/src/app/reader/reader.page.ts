@@ -194,7 +194,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
             [progressMode]="b.progressMode"
             [pageMarked]="pageMarked()"
             [fullscreen]="fullscreen()"
-            [hold]="s.tool() === 'area' || menuAt() !== null"
+            [hold]="s.tool() === 'area' || menuAt() !== null || !!settingsSheet()?.guideActive()"
             [canZoomIn]="zoomIn(s.zoom(), s.view()) !== s.zoom()"
             [canZoomOut]="zoomOut(s.zoom(), s.view()) !== s.zoom()"
             [canUndo]="actions.undoStack.canUndo()"
@@ -258,6 +258,9 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
               [open]="settingsOpen()"
               [book]="b"
               [state]="s"
+              [contentsOpen]="panel() !== null"
+              (guideSettingsChange)="settingsOpen.set($event)"
+              (guideCloseContents)="panel.set(null)"
               (closed)="settingsOpen.set(false)"
               (bookChange)="book.set($event)"
               (progressModeChange)="setProgressMode($event)"
@@ -321,6 +324,7 @@ export class ReaderPage implements OnDestroy {
   private readonly scroller = viewChild(ScrollerComponent);
   private readonly pager = viewChild(PagerComponent);
   protected readonly toolbar = viewChild(ReaderToolbarComponent);
+  protected readonly settingsSheet = viewChild(ReadingSettingsSheetComponent);
 
   protected readonly status = signal<Status>('loading');
   protected readonly statusKind = computed(() => {
@@ -616,7 +620,7 @@ export class ReaderPage implements OnDestroy {
       case 'mark': void this.markPage(); break;
       case 'area': this.actions.toggleArea(); break;
       case 'mode': this.toggleView(); break;
-      case 'settings': this.settingsOpen.set(true); break;
+      case 'settings': this.settingsOpen.set(true); this.settingsSheet()?.advanceGuideFromSettings(); break;
       case 'undo': void this.actions.undo(); break;
       case 'redo': void this.actions.redo(); break;
       case 'fullscreen': this.toggleFullscreen(); break;
