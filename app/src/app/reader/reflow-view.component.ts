@@ -46,12 +46,14 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
       [style.color]="colors().ink"
       (click)="clicked($event)"
     >
-      @switch (state().kind) {
+      @let kind = state().kind;
+      @let canTurn = kind === 'text' || kind === 'empty';
+      @if (canTurn && hasPrev()) {
+        <button type="button" class="nav prev" (click)="pageChange.emit(page() - 1)">{{ copy.prevPage }}</button>
+      }
+      @switch (kind) {
         @case ('text') {
           <article class="reflow-article" [attr.data-page]="page()" [style.font-size.px]="fontPx()">
-            @if (hasPrev()) {
-              <button type="button" class="nav prev" (click)="pageChange.emit(page() - 1)">{{ copy.prevPage }}</button>
-            }
             @for (p of rendered(); track $index) {
               <p [attr.dir]="p.rtl ? 'rtl' : 'ltr'" [attr.lang]="p.rtl ? 'ar' : null">
                 @for (r of p.runs; track $index) {
@@ -70,9 +72,6 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
                 }
               </p>
             }
-            @if (hasNext()) {
-              <button type="button" class="nav next" (click)="pageChange.emit(page() + 1)">{{ copy.nextPage }}</button>
-            }
           </article>
         }
         @case ('empty') {
@@ -86,6 +85,9 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
             <p>{{ copy.pageFailed }}</p>
           </div>
         }
+      }
+      @if (canTurn && hasNext()) {
+        <button type="button" class="nav next" (click)="pageChange.emit(page() + 1)">{{ copy.nextPage }}</button>
       }
     </div>
   `,
