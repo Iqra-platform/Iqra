@@ -104,6 +104,15 @@ export const STATS_COPY = {
   progressOf: (label: string, value: string, target: string) =>
     translate(`${label} · ${value} of ${target}`, `${label} · ${value} من ${target}`),
   dayByDay: translate('Day by day', 'يومًا بيوم'),
+  books: translate('Books', 'الكتب'),
+  booksFinished: (n: number) => translate(`${n} finished`, `المكتملة: ${n}`),
+  split: {
+    category: translate('By category', 'حسب التصنيف'),
+    book: translate('By book', 'حسب الكتاب'),
+    showCategory: translate('Show by category', 'العرض حسب التصنيف'),
+    showBook: translate('Show by book', 'العرض حسب الكتاب'),
+    other: (n: number) => translate(`Other (${n})`, `أخرى (${n})`),
+  },
   overview: {
     title: translate('Overview', 'نظرة عامة'),
     todayTime: translate('Today · time', 'اليوم · الوقت'),

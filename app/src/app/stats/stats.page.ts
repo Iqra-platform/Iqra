@@ -13,6 +13,8 @@ import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
 import { booksOnDay, dayStats, goalProgress } from './aggregate';
 import { ChartComponent, type ChartBar } from './chart.component';
+import { categoriesRead, distribution, periodBooks, type SplitBy } from './distribution';
+import { DonutComponent, type DonutSlice } from './donut.component';
 import { StatsFiltersComponent } from './filters.component';
 import { formatDuration, formatMinutes } from './format';
 import { GoalEditorSheet } from './goal-editor.sheet';
@@ -21,6 +23,7 @@ import { GoalService } from './goal.service';
 import { HeatmapComponent } from './heatmap.component';
 import {
   canGoNext,
+  categoryHue,
   dayLabel,
   filterSessions,
   heatmapDays,
@@ -48,7 +51,7 @@ const LOAD_TIMEOUT_MS = 8000;
  */
 @Component({
   selector: 'iqra-stats-page',
-  imports: [ChartComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
+  imports: [ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page" [attr.data-ready]="ready() ? '' : null">
@@ -144,12 +147,17 @@ const LOAD_TIMEOUT_MS = 8000;
           <div class="tile" data-total="pages">
             <span class="k">{{ l.pages }}</span>
             <span class="v">{{ totalNow().pages }}</span>
-            <span class="d">{{ pagesDelta() }}</span>
+            <span class="d" [attr.title]="pagesDelta()">{{ pagesDelta() }}</span>
           </div>
           <div class="tile" data-total="time">
             <span class="k">{{ l.time }}</span>
-            <span class="v">{{ timeText() }}</span>
-            <span class="d">{{ timeDelta() }}</span>
+            <span class="v" [attr.title]="timeText()">{{ timeText() }}</span>
+            <span class="d" [attr.title]="timeDelta()">{{ timeDelta() }}</span>
+          </div>
+          <div class="tile" data-total="books">
+            <span class="k">{{ l.books }}</span>
+            <span class="v">{{ periodBookCount().read }}</span>
+            <span class="d">{{ l.booksFinished(periodBookCount().finished) }}</span>
           </div>
         </div>
         <div class="period-chart" data-testid="chart-card">
@@ -162,7 +170,15 @@ const LOAD_TIMEOUT_MS = 8000;
               <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
             </div>
             @if (period() === 'week') {
-              <iqra-bar-chart class="week-chart" [bars]="bars()" [unit]="measure()" [label]="l.dayByDay" />
+              <iqra-bar-chart
+                class="week-chart"
+                [bars]="bars()"
+                [unit]="measure()"
+                [label]="l.dayByDay"
+                [interactive]="true"
+                [selected]="selectedBar()"
+                (pick)="pickBar($event)"
+              />
             } @else {
               <iqra-heatmap
                 [period]="heatPeriod()"
@@ -175,7 +191,8 @@ const LOAD_TIMEOUT_MS = 8000;
                 [scrollToEnd]="period() === 'year' && isCurrent()"
                 (pick)="pickDay($event)"
               />
-              @if (dayRows(); as rows) {
+            }
+            @if (dayRows(); as rows) {
                 <div class="day-detail" data-testid="day-detail">
                   <div class="day-head">
                     <button type="button" class="step" data-testid="day-prev" [attr.aria-label]="l.heat.prevDay" [disabled]="prevDay() === null" (click)="stepDay(-1)" [innerHTML]="prevIcon"></button>
@@ -196,10 +213,26 @@ const LOAD_TIMEOUT_MS = 8000;
                     }
                   </ul>
                 </div>
-              }
             }
           }
         </div>
+        @if (!periodEmpty() && slices().length > 0) {
+          <div class="period-chart" data-testid="distribution">
+            <h3>
+              <button
+                type="button"
+                class="split"
+                data-testid="split-toggle"
+                [attr.data-split]="splitBy()"
+                [attr.aria-label]="splitBy() === 'category' ? l.split.showBook : l.split.showCategory"
+                (click)="toggleSplit()"
+              >
+                {{ splitBy() === 'category' ? l.split.category : l.split.book }}<span class="swap" aria-hidden="true">⇄</span>
+              </button>
+            </h3>
+            <iqra-donut [slices]="slices()" />
+          </div>
+        }
         </section>
 
         <section class="card" data-testid="all-time-card">
@@ -235,7 +268,13 @@ const LOAD_TIMEOUT_MS = 8000;
     .overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
     .note { margin: 6px 2px 0; color: var(--muted); font-size: 12px; }
     .tile .bar { margin-top: 6px; }
-    .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .totals .tile { padding: 10px 10px; min-width: 0; }
+    .totals .tile > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .totals .v { font-size: 20px; }
+    .split { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--accent); font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+    .split:hover { background: var(--surface-2); }
+    .swap { font-size: 13px; letter-spacing: 0; }
     .tile { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
     .k { font-size: 12px; color: var(--muted); }
     .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -464,6 +503,49 @@ export class StatsPage {
     });
   });
 
+  /** Books read and finished in the period shown, under the filters. */
+  protected readonly periodBookCount = computed(() => periodBooks(this.sessions(), this.filteredBooks(), this.bounds()));
+
+  // ---- distribution ----
+  /** The reader's own choice of split, kept while the category filter stays the same. */
+  private readonly splitChoice = signal<{ by: SplitBy; category: ID | null } | null>(null);
+  /** By book when one category is filtered or only one category was read in the period, else by category. */
+  private readonly autoSplit = computed<SplitBy>(() =>
+    this.filter().categoryId || categoriesRead(this.sessions(), this.books(), this.categories(), this.bounds()).size <= 1 ? 'book' : 'category',
+  );
+  protected readonly splitBy = computed<SplitBy>(() => {
+    const choice = this.splitChoice();
+    return choice !== null && choice.category === this.filter().categoryId ? choice.by : this.autoSplit();
+  });
+
+  protected toggleSplit(): void {
+    this.splitChoice.set({ by: this.splitBy() === 'category' ? 'book' : 'category', category: this.filter().categoryId ?? null });
+  }
+
+  protected readonly slices = computed<DonutSlice[]>(() => {
+    const by = this.splitBy();
+    const categoryId = this.filter().categoryId;
+    const forced = categoryId && categoryId !== UNCATEGORIZED ? categoryId : undefined;
+    const slices = distribution(this.sessions(), this.books(), this.categories(), this.bounds(), this.measure(), by, forced);
+    const cats = new Map(this.categories().map((c) => [c.id, c]));
+    const titles = new Map(this.books().map((b) => [b.id, b.title]));
+    const otherColor = 'color-mix(in srgb, var(--muted) 35%, var(--surface))';
+    const bookShades = [100, 70, 45];
+    return slices.map((s, i) => {
+      if (s.key === 'other') return { key: 'other', label: L.split.other(s.count), pct: s.pct, color: otherColor };
+      if (by === 'book') {
+        return { key: s.key!, label: titles.get(s.key!) ?? '', pct: s.pct, color: `color-mix(in srgb, var(--accent) ${bookShades[i] ?? 30}%, var(--surface))` };
+      }
+      const cat = s.key === null ? undefined : cats.get(s.key);
+      return {
+        key: s.key ?? 'uncategorized',
+        label: cat ? cat.name : L.filters.uncategorized,
+        pct: s.pct,
+        color: cat ? `var(--cat-${categoryHue(cat.order)})` : 'var(--accent)',
+      };
+    });
+  });
+
   protected readonly bars = computed<ChartBar[]>(() => {
     const byDay = new Map(this.periodDays().map((d) => [d.day, d]));
     const weekday = new Intl.DateTimeFormat(appLanguage, { weekday: 'narrow' });
@@ -487,6 +569,20 @@ export class StatsPage {
   );
   protected readonly selectedDay = signal<string | null>(null);
   protected readonly selectedLabel = computed(() => dayLabel(this.selectedDay() ?? '', appLanguage));
+
+  /** The days of the week shown, in bar order. */
+  private readonly weekDays = computed(() => weekRange(this.shown(), this.weekStartsOn()).days);
+  protected readonly selectedBar = computed(() => {
+    const day = this.selectedDay();
+    if (this.period() !== 'week' || day === null) return null;
+    const i = this.weekDays().indexOf(day);
+    return i < 0 ? null : i;
+  });
+
+  protected pickBar(index: number): void {
+    const day = this.weekDays()[index];
+    if (day !== undefined) this.pickDay(day);
+  }
 
   /** Clicking the selected day again closes its list. */
   protected pickDay(day: string): void {
@@ -542,11 +638,13 @@ export class StatsPage {
   });
   /** Streaks are global: they ignore the filters and the period. */
   protected readonly streak = computed(() => streaks(this.sessionsRec() ?? [], this.now()));
-  protected readonly all = computed(() => {
+  /** Live books that pass the filters. */
+  private readonly filteredBooks = computed(() => {
     const categories = this.categories();
     const filter = this.filter();
-    return allTime(this.sessions(), this.books().filter((b) => matchesFilter(b, categories, filter)));
+    return this.books().filter((b) => matchesFilter(b, categories, filter));
   });
+  protected readonly all = computed(() => allTime(this.sessions(), this.filteredBooks()));
   protected readonly allTimeTime = computed(() => formatDuration(this.all().ms));
   protected readonly allTimeBooks = computed(() => L.allTime.booksValue(this.all().finished, this.all().started));
 }

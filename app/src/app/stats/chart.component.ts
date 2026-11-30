@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { DayStat } from './aggregate';
 import { STATS_COPY } from './stats-copy';
 import { dayKey, weekStart, type WeekStartsOn } from './week';
@@ -39,10 +39,24 @@ export function groupWeekly(days: DayStat[], weekStartsOn: WeekStartsOn = 6, thr
   template: `
     @if (shape(); as s) {
       <div class="scroll scroll-rail">
-        <svg role="img" [attr.aria-label]="label()" [attr.width]="s.width" [attr.height]="s.height" [attr.viewBox]="'0 0 ' + s.width + ' ' + s.height">
+        <svg [attr.role]="interactive() ? 'group' : 'img'" [attr.aria-label]="label()" [attr.width]="s.width" [attr.height]="s.height" [attr.viewBox]="'0 0 ' + s.width + ' ' + s.height">
           @for (b of s.bars; track $index) {
-            <g>
-              <rect class="slot" [attr.x]="b.x" y="0" [attr.width]="slot" [attr.height]="s.height" fill="transparent" />
+            <g [class.sel]="selected() === $index" [class.dim]="selected() !== null && selected() !== $index">
+              @if (interactive()) {
+                <rect
+                  class="slot hit"
+                  [attr.x]="b.x" y="0" [attr.width]="slot" [attr.height]="s.height" fill="transparent"
+                  role="button" tabindex="0"
+                  [attr.aria-label]="b.tooltip"
+                  [attr.aria-pressed]="selected() === $index"
+                  [attr.data-bar]="$index"
+                  (click)="pick.emit($index)"
+                  (keydown.enter)="pick.emit($index)"
+                  (keydown.space)="$event.preventDefault(); pick.emit($index)"
+                />
+              } @else {
+                <rect class="slot" [attr.x]="b.x" y="0" [attr.width]="slot" [attr.height]="s.height" fill="transparent" />
+              }
               <rect class="bar" [attr.x]="b.x + (slot - bar) / 2" [attr.y]="b.y" [attr.width]="bar" [attr.height]="b.h" rx="4">
                 <title>{{ b.tooltip }}</title>
               </rect>
@@ -61,7 +75,12 @@ export function groupWeekly(days: DayStat[], weekStartsOn: WeekStartsOn = 6, thr
     :host { display: block; }
     .scroll { overflow-x: auto; }
     svg { display: block; }
-    .bar { fill: var(--accent); }
+    .bar { fill: var(--accent); pointer-events: none; }
+    .lbl { pointer-events: none; }
+    .hit { cursor: pointer; outline: none; }
+    .hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
+    .dim .bar { opacity: .4; }
+    .sel .lbl { fill: var(--fg); font-weight: 700; }
     .lbl { fill: var(--muted); font: 11px var(--ui); }
     .empty { margin: 8px 0; color: var(--muted); font-size: 14px; }
   `,
@@ -71,6 +90,11 @@ export class ChartComponent {
   readonly unit = input<'pages' | 'time'>('pages');
   /** Accessible name for the chart. */
   readonly label = input('');
+  /** Bars become buttons that emit their index. */
+  readonly interactive = input(false);
+  /** The picked bar's index, or null. */
+  readonly selected = input<number | null>(null);
+  readonly pick = output<number>();
 
   protected readonly noData = STATS_COPY.noData;
   protected readonly slot = SLOT;

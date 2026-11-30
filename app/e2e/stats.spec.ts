@@ -273,6 +273,27 @@ test.describe('stats heat map', () => {
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
   });
 
+  test('a week bar opens its day, and the totals show books with a distribution that switches to books', async () => {
+    const [y, m, d] = today.split('-').map(Number);
+    const index = (new Date(y, m - 1, d).getDay() - 6 + 7) % 7; // weeks start on Saturday by default
+    const bar = page.locator(`.week-chart [data-bar="${index}"]`);
+    await bar.click();
+    await expect(page.getByTestId('day-detail')).toContainText('Outline Book');
+    await expect(page.getByTestId('day-detail')).toContainText('3 pages · 10 min');
+    await expect(bar).toHaveAttribute('aria-pressed', 'true');
+    await bar.click();
+    await expect(page.getByTestId('day-detail')).toHaveCount(0);
+
+    await expect(page.locator('.tile[data-total="books"] .v')).toHaveText('1');
+    const toggle = page.getByTestId('split-toggle');
+    // One category read: opens by book.
+    await expect(toggle).toHaveAttribute('data-split', 'book');
+    await expect(page.locator('iqra-donut li')).toHaveText([/Outline Book\s*100%/]);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('data-split', 'category');
+    await expect(page.locator('iqra-donut li')).toHaveText([/Fiqh\s*100%/]);
+  });
+
   test('previous and next step through periods and Today comes back', async () => {
     const label = page.getByTestId('period-label');
     await expect(label).toContainText('This week');

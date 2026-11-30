@@ -506,6 +506,67 @@ describe('StatsPage', () => {
       await settle(() => expect(cell('2026-11-01').getAttribute('aria-pressed')).toBe('true'));
     });
 
+    it('tapping a week bar lists that day like the heat map, and tapping it again closes it', async () => {
+      await seedTwoCategories();
+      await db.sessions.bulkPut([
+        session('s1', at(11, 16), range(10), 10 * 60_000, 'b1'),
+        session('s2', at(11, 16, 12), range(2), 40 * 60_000, 'b3'),
+      ]);
+      await create();
+      const bar = (i: number) => el.querySelector<SVGRectElement>(`.week-chart [data-bar="${i}"]`)!;
+      expect(bar(2).getAttribute('role')).toBe('button');
+      bar(2).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await settle(() => expect(el.querySelector('[data-testid="day-detail"]')).not.toBeNull());
+      const rows = [...el.querySelectorAll('[data-testid="day-detail"] li')];
+      expect(rows.map((r) => [...r.querySelectorAll('span')].map((x) => x.textContent!.trim()))).toEqual([
+        ['كتاب حر', '2 pages · 40 min'],
+        ['Book b1', '10 pages · 10 min'],
+      ]);
+      expect(bar(2).getAttribute('aria-pressed')).toBe('true');
+      el.querySelector<HTMLButtonElement>('[data-testid="day-next"]')!.click();
+      await settle(() => expect(bar(3).getAttribute('aria-pressed')).toBe('true'));
+      bar(3).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await settle(() => expect(el.querySelector('[data-testid="day-detail"]')).toBeNull());
+    });
+
+    it('shows books read and finished in the period, following the filters', async () => {
+      await seedTwoCategories();
+      await db.books.put(makeBook('b2', { title: 'History Book', categoryIds: ['c2'], status: 'finished', finishedAt: at(11, 17) }));
+      await db.sessions.bulkPut([
+        session('s1', at(11, 16), range(4), 600_000, 'b1'),
+        session('s2', at(11, 17), range(2), 600_000, 'b2'),
+        session('s3', at(11, 3), range(2), 600_000, 'b3'),
+      ]);
+      await create();
+      const books = () => el.querySelector('[data-total="books"]')!.textContent!.replace(/\s+/g, ' ').trim();
+      expect(books()).toBe('Books 2 1 finished');
+      period('month').click();
+      await settle(() => expect(books()).toBe('Books 3 1 finished'));
+      legend('Fiqh').click();
+      await settle(() => expect(books()).toBe('Books 1 0 finished'));
+    });
+
+    it('splits the period by category, the title switches to books, and one category opens by book', async () => {
+      await seedTwoCategories();
+      await db.sessions.bulkPut([
+        session('s1', at(11, 16), range(6), 10 * 60_000, 'b1'),
+        session('s2', at(11, 17), range(2), 30 * 60_000, 'b2'),
+      ]);
+      await create();
+      const legendRows = () => [...el.querySelectorAll('iqra-donut li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+      const toggle = () => el.querySelector<HTMLButtonElement>('[data-testid="split-toggle"]')!;
+      expect(toggle().getAttribute('data-split')).toBe('category');
+      expect(legendRows()).toEqual(['Fiqh 75%', 'History 25%']);
+      btn(STATS_COPY.time).click();
+      await settle(() => expect(legendRows()).toEqual(['History 75%', 'Fiqh 25%']));
+      toggle().click();
+      await settle(() => expect(toggle().getAttribute('data-split')).toBe('book'));
+      expect(legendRows()).toEqual(['History Book 75%', 'Book b1 25%']);
+      legend('Fiqh').click();
+      await settle(() => expect(legendRows()).toEqual(['Book b1 100%']));
+      expect(toggle().getAttribute('data-split')).toBe('book');
+    });
+
     it('changing period clears the selected day', async () => {
       await db.sessions.put(session('s1', at(11, 3), range(2)));
       await create();

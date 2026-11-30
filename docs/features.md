@@ -11,6 +11,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Highlights, bookmarks and notes | `annotations/`, `reader/highlight-layer.component.ts`, `notes/` |
 | Reading history migration | `data/reading-imports/`, [formats and behavior](reading-import.md), [browser tests](../app/e2e/reading-import.spec.ts) |
 | Review, progress and reminders | `review/`, `progress/`, `stats/`, `reminders/` |
+| Reading stats: totals, books read, category/book distribution, week and heat map day lists | `stats/stats.page.ts`, `stats/distribution.ts`, `stats/donut.component.ts`, `stats/chart.component.ts`, `stats/heatmap.ts`, [browser scenario](../app/e2e/stats.spec.ts) |
 | Backups, offline storage and sync | `data/backup.ts`, `core/`, `sync/sync-engine.ts`, `sync/merge.ts`, `sync/google-drive.ts` |
 | Profile, preferences, consent and updates | `profile/`, `settings/`, `analytics/`, `core/app-update.ts` |
 | App themes (Modern, Calm, Dark, System) and the black selection toolbar | `ui/tokens.css`, `settings/appearance.section.ts`, `app.ts` (`data-theme`, `data-light-theme`), `reader/selection-toolbar.component.ts`, [palette](design/palette-warm-paper-olive.md) |
