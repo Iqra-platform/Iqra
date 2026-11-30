@@ -613,7 +613,7 @@ describe('StatsPage', () => {
       await settle(() => expect(text()).toContain('Nothing read in this period.'));
     });
 
-    it('follows weekStartsOn in the month grid: Monday weeks start the first row on Monday', async () => {
+    it('follows weekStartsOn in the month calendar: Monday weeks start each row on Monday', async () => {
       const s: Settings = {
         id: 'settings', deviceId: 'd', updatedAt: 1, defaultProgressMode: 'last-page', defaultPageMode: 'swipe', defaultView: 'page',
         readerTheme: 'paper', weekStartsOn: 1, reminders: {}, cardDirection: 'en-ar',
@@ -623,8 +623,11 @@ describe('StatsPage', () => {
       await create();
       period('month').click();
       await settle(() => expect(cells()).toHaveLength(30));
-      const firstRow = el.querySelectorAll('iqra-heatmap [role="row"]')[0].querySelectorAll<HTMLButtonElement>('button[data-day]');
-      expect(firstRow[0].dataset['day']).toBe('2026-11-02');
+      const rows = el.querySelectorAll('iqra-heatmap [role="row"]');
+      // 1 Nov 2026 is a Sunday: the last column of the first week; Monday 2 Nov opens the second.
+      const first = rows[0].querySelectorAll('[role="gridcell"]');
+      expect(first[6].querySelector<HTMLButtonElement>('button[data-day]')!.dataset['day']).toBe('2026-11-01');
+      expect(rows[1].querySelector<HTMLButtonElement>('button[data-day]')!.dataset['day']).toBe('2026-11-02');
     });
   });
 

@@ -370,7 +370,8 @@ test.describe('stats heat map', () => {
     await page.keyboard.press('Home');
     // Home goes to the first day of the month, which is not the first block in reading order of the DOM rows.
     await expect(page.locator(`iqra-heatmap button[data-day="${today.slice(0, 8)}01"]`)).toBeFocused();
-    await page.keyboard.press('ArrowDown');
+    // The month is a calendar: Right moves one day.
+    await page.keyboard.press('ArrowRight');
     await expect(page.locator(`iqra-heatmap button[data-day="${today.slice(0, 8)}02"]`)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('day-detail')).toBeVisible();
@@ -393,8 +394,8 @@ test.describe('goals by period', () => {
       await expect(page.locator('.goal')).toHaveCount(1);
       await expect(page.locator('.goal .gs')).toContainText('Monthly');
       await expect(page.getByTestId('overview').getByText('No daily goal set').first()).toBeVisible();
-      // The period and chart share one card, and nothing scrolls the page sideways.
-      await expect(page.locator('.card')).toHaveCount(4);
+      // Goals, Overview and Reading activity (All time is a period there, not a card); nothing scrolls sideways.
+      await expect(page.locator('.card')).toHaveCount(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally {
       await context.close();
