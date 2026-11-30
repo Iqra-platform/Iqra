@@ -273,6 +273,34 @@ test.describe('stats heat map', () => {
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
   });
 
+  test('a week bar opens its day, and the totals show books with a distribution that switches to books', async () => {
+    const [y, m, d] = today.split('-').map(Number);
+    const index = (new Date(y, m - 1, d).getDay() - 6 + 7) % 7; // weeks start on Saturday by default
+    const bar = page.locator(`.week-chart [data-bar="${index}"]`);
+    await bar.click();
+    await expect(page.getByTestId('day-detail')).toContainText('Outline Book');
+    await expect(page.getByTestId('day-detail')).toContainText('3 pages · 10 min');
+    await expect(bar).toHaveAttribute('aria-pressed', 'true');
+    await bar.click();
+    await expect(page.getByTestId('day-detail')).toHaveCount(0);
+
+    await expect(page.locator('.tile[data-total="books"] .v')).toHaveText('1');
+    const toggle = page.getByTestId('split-toggle');
+    // One category read: opens by book.
+    await expect(toggle).toHaveAttribute('data-split', 'book');
+    await expect(page.locator('iqra-donut li')).toHaveText([/Outline Book\s*100%/]);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('data-split', 'category');
+    await expect(page.locator('iqra-donut li')).toHaveText([/Fiqh\s*100%/]);
+
+    await page.getByRole('button', { name: 'All time', exact: true }).click();
+    await expect(page.getByTestId('period-label')).toContainText('Since');
+    await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
+    await expect(page.locator('iqra-heatmap')).toHaveCount(0);
+    await expect(page.getByTestId('chart-card')).toHaveCount(0);
+    await expect(page.locator('iqra-donut li')).toHaveCount(1);
+  });
+
   test('previous and next step through periods and Today comes back', async () => {
     const label = page.getByTestId('period-label');
     await expect(label).toContainText('This week');
@@ -342,7 +370,8 @@ test.describe('stats heat map', () => {
     await page.keyboard.press('Home');
     // Home goes to the first day of the month, which is not the first block in reading order of the DOM rows.
     await expect(page.locator(`iqra-heatmap button[data-day="${today.slice(0, 8)}01"]`)).toBeFocused();
-    await page.keyboard.press('ArrowDown');
+    // The month is a calendar: Right moves one day.
+    await page.keyboard.press('ArrowRight');
     await expect(page.locator(`iqra-heatmap button[data-day="${today.slice(0, 8)}02"]`)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('day-detail')).toBeVisible();
@@ -365,8 +394,8 @@ test.describe('goals by period', () => {
       await expect(page.locator('.goal')).toHaveCount(1);
       await expect(page.locator('.goal .gs')).toContainText('Monthly');
       await expect(page.getByTestId('overview').getByText('No daily goal set').first()).toBeVisible();
-      // The period and chart share one card, and nothing scrolls the page sideways.
-      await expect(page.locator('.card')).toHaveCount(4);
+      // Goals, Overview and Reading activity (All time is a period there, not a card); nothing scrolls sideways.
+      await expect(page.locator('.card')).toHaveCount(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally {
       await context.close();

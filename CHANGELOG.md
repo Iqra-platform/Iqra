@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show how many books you read and finished in each week, month or year in Reading activity, with a pie of where your reading went by category or by book. Tap a day in the week chart to see the books read that day. All time is now a fourth period in Reading activity instead of a separate card, and the month heat map reads like a compact calendar.
+
 ## 1.11.3 (2026-11-30)
 
 - Turn pages in PDF Reading Mode even when a scanned cover or blank page has no selectable text. Previous and Next use the same width.
