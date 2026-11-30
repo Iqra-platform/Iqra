@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- Turn pages in PDF Reading Mode even when a scanned cover or blank page has no selectable text.
+## 1.11.3 (2026-11-30)
+
+- Turn pages in PDF Reading Mode even when a scanned cover or blank page has no selectable text. Previous and Next use the same width.
 - Highlight live controls with five short reader tips on first open. Replay the guide from Reading settings.
+
+## 1.11.2 (2026-11-30)
 
 - Choose between Modern, Calm and Dark themes, or System. Calm pairs warm paper with olive actions and ochre accents and is the new default. Existing Light selections become Modern, and System uses the last chosen light theme by day.
 - Show the selection toolbar (highlight colours, Note, Copy, Translate) as a black bar in every theme, in PDF and EPUB.

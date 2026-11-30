@@ -111,6 +111,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     .message { max-width: 560px; margin: 48px auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; }
     .message p { margin: 0; opacity: 0.8; }
     ${REFLOW_NAVIGATION_STYLES}
+    .nav.prev, .nav.next { width: min(12rem, 100%); }
   `,
 })
 export class ReflowViewComponent {

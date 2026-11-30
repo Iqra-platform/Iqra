@@ -53,7 +53,7 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           version="$(node -p "require('./package.json').version")"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
-          for setting in KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD VERSION_CODE_BASE IQRA_GOOGLE_CLIENT_ID IQRA_ANDROID_ORIGIN; do
+          for setting in KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD VERSION_CODE_BASE IQRA_GOOGLE_CLIENT_ID; do
             if [[ -z "${!setting}" ]]; then
               echo "::error::$setting is required for a signed release"
               exit 1
@@ -108,6 +108,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION_CODE_BASE: ${{ vars.ANDROID_VERSION_CODE_BASE }}
           GH_TOKEN: ${{ github.token }}
+          IQRA_ANDROID_ORIGIN: ${{ vars.IQRA_ANDROID_ORIGIN }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
@@ -115,7 +116,9 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: |
           set -euo pipefail
-          : "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}" "${R2_ENDPOINT:?}" "${R2_BUCKET:?}"
+          if [[ -n "$IQRA_ANDROID_ORIGIN" ]]; then
+            : "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}" "${R2_ENDPOINT:?}" "${R2_BUCKET:?}"
+          fi
           version="${GITHUB_REF_NAME#v}"
           cp apk/app-release.apk "$RUNNER_TEMP/iqra.apk"
           sha="$(sha256sum "$RUNNER_TEMP/iqra.apk" | cut -d' ' -f1)"
@@ -126,6 +129,8 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/iqra.apk" --verify-tag --generate-notes
           fi
-          aws s3 cp "$RUNNER_TEMP/iqra.apk" "s3://$R2_BUCKET/android/$version/iqra.apk" --endpoint-url "$R2_ENDPOINT" --content-type application/vnd.android.package-archive
-          aws s3 cp "$RUNNER_TEMP/iqra.apk" "s3://$R2_BUCKET/android/iqra.apk" --endpoint-url "$R2_ENDPOINT" --content-type application/vnd.android.package-archive --cache-control no-cache
-          aws s3 cp "$RUNNER_TEMP/latest.json" "s3://$R2_BUCKET/android/latest.json" --endpoint-url "$R2_ENDPOINT" --content-type application/json --cache-control no-cache
+          if [[ -n "$IQRA_ANDROID_ORIGIN" ]]; then
+            aws s3 cp "$RUNNER_TEMP/iqra.apk" "s3://$R2_BUCKET/android/$version/iqra.apk" --endpoint-url "$R2_ENDPOINT" --content-type application/vnd.android.package-archive
+            aws s3 cp "$RUNNER_TEMP/iqra.apk" "s3://$R2_BUCKET/android/iqra.apk" --endpoint-url "$R2_ENDPOINT" --content-type application/vnd.android.package-archive --cache-control no-cache
+            aws s3 cp "$RUNNER_TEMP/latest.json" "s3://$R2_BUCKET/android/latest.json" --endpoint-url "$R2_ENDPOINT" --content-type application/json --cache-control no-cache
+          fi
