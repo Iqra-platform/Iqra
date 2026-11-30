@@ -116,6 +116,76 @@ test('reader guide opens the side menu in a PDF without a chapter list', async (
   await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
 });
 
+test('Reading Mode turns past an image-only cover and blank PDF pages', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedPng(Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0QkAAAAASUVORK5CYII=', 'base64',
+  ));
+  pdf.addPage().drawImage(image, { x: 40, y: 400, width: 240, height: 240 });
+  pdf.addPage().drawText('First text page', { x: 40, y: 700 });
+  pdf.addPage();
+  pdf.addPage().drawText('Second text page', { x: 40, y: 700 });
+  pdf.addPage();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'Blank Pages.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await page.getByRole('tab', { name: /To read/ }).click();
+  await page.locator('[data-grid="main"] li').filter({ hasText: 'Blank Pages' }).click();
+  await expect(label(page)).toContainText('p. 1 / 5');
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading mode' }).click();
+
+  const reader = page.locator('iqra-reflow-view');
+  const previous = reader.getByRole('button', { name: 'Previous page' });
+  const next = reader.getByRole('button', { name: 'Next page' });
+  const empty = reader.getByText('This page has no selectable text.');
+  await expect(empty).toBeVisible();
+  await expect(previous).toHaveCount(0);
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await next.click();
+  await expect(label(page)).toContainText('p. 3 / 5');
+  await expect(empty).toBeVisible();
+  await next.click();
+  await expect(reader.getByText('Second text page')).toBeVisible();
+  await next.click();
+  await expect(label(page)).toContainText('p. 5 / 5');
+  await expect(empty).toBeVisible();
+  await expect(next).toHaveCount(0);
+  await previous.click();
+  await previous.click();
+  await expect(label(page)).toContainText('p. 3 / 5');
+  await expect(empty).toBeVisible();
+  await previous.click();
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await previous.click();
+  await expect(empty).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(empty).toBeVisible();
+
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  const rtl = settings.getByRole('radio', { name: 'Right to left' });
+  await rtl.click();
+  await expect(rtl).toHaveAttribute('aria-checked', 'true');
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
+  await next.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(empty).toBeVisible();
+  await reader.getByRole('button', { name: 'Show page' }).click();
+  await expect(page.locator('iqra-pager [data-slot="cur"] canvas')).toBeVisible();
+  await expect(label(page)).toContainText('p. 1 / 5');
+});
+
 /** Pages forward with the arrow key, one turn at a time (a key pressed during the 220 ms slide is ignored). */
 async function readTo(page: Page, from: number, to: number): Promise<void> {
   for (let p = from + 1; p <= to; p++) {

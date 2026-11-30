@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Turn pages in PDF Reading Mode even when a scanned cover or blank page has no selectable text.
 - Highlight live controls with five short reader tips on first open. Replay the guide from Reading settings.
 
 - Choose between Modern, Calm and Dark themes, or System. Calm pairs warm paper with olive actions and ochre accents and is the new default. Existing Light selections become Modern, and System uses the last chosen light theme by day.
