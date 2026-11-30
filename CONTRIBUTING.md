@@ -8,6 +8,10 @@
 
 Get owner approval for the specific Cloudflare or Google Cloud Console changes before applying them. Get a second approval immediately before dangerous changes, with the impact and rollback or recovery explained. In the final handoff, list what changed and why, include verification and remaining checks, and keep secrets out of the report.
 
+## Backlog
+
+Set the issue type, such as Feature, Bug, or Task, and apply relevant existing labels for the area or work involved. Assign a provisional effort estimate from 1 to 10, where 1 is a small focused change and 10 is a large effort likely to need subtasks. Include implementation and verification in the estimate. Revisit it when scope becomes clearer.
+
 ```sh
 npm test -- --watch=false
 npm run build
@@ -16,3 +20,13 @@ npm run e2e
 ```
 
 Use adjacent unit tests and the existing feature abstractions. See [AGENTS.md](AGENTS.md) and the [documentation index](docs/README.md).
+
+## Status reports
+
+When the owner asks for status, report these items using the latest verified deployment and project information. Flag anything that could not be verified and distinguish deployed builds from commits awaiting deployment.
+
+1. **In progress** — issue or feature, branch, PR if available, stage, and next action or blocker.
+2. **Suggested next** — one backlog item with its issue link, estimated effort, and a short reason.
+3. **Dev and production** — for each environment, include the current version, web link, and direct APK download link. Include the Android build number if available. Mark an unpublished APK as pending or unavailable.
+4. **Only in Dev** — list the deployed features and fixes absent from the verified production release. Compare their actual source commits so the list reflects what readers can test.
+5. **Needs your attention** — pending questions, decisions, approvals, test requests, or other information the owner needs.
