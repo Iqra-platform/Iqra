@@ -58,7 +58,8 @@ import { STATS_COPY } from './stats-copy';
   `,
   styles: `
     .lbl { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; scrollbar-width: thin; }
+    .chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
     .chip { flex: none; white-space: nowrap; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 13px; }
     .chip[aria-pressed="true"] { background: var(--fg); color: var(--surface); border-color: var(--fg); }
     .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
