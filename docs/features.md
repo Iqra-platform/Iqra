@@ -7,7 +7,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Onboarding and Google sign-in | `pages/welcome.component.ts`, `onboarding/`, `auth/auth.service.ts`, `auth/native-google.ts`, `auth/scope-grant.ts` |
 | Library, book import and organization | `pages/library/library.page.ts`, `books/import/`, `books/` |
 | PDF and EPUB readers | `reader/reader.page.ts`, `reader/page-view.component.ts`, `epub/` |
-| First-use reader guide and replay | `reader/reader-guide.component.ts`, `reader/reading-settings.sheet.ts` |
+| First-use reader guide and replay | `reader/reader-guide.component.ts`, `reader/reading-settings.sheet.ts`, `reader/reader-toolbar.component.ts`, [browser scenario](../app/e2e/reader.spec.ts) |
 | Highlights, bookmarks and notes | `annotations/`, `reader/highlight-layer.component.ts`, `notes/` |
 | Reading history migration | `data/reading-imports/`, [formats and behavior](reading-import.md), [browser tests](../app/e2e/reading-import.spec.ts) |
 | Review, progress and reminders | `review/`, `progress/`, `stats/`, `reminders/` |

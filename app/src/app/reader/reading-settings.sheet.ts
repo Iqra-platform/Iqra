@@ -23,7 +23,9 @@ interface Choice<T> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (guideReady()) {
-      <iqra-reader-guide [epub]="!!epub()" [hasContents]="!!epub() || !!book().outline?.length" />
+      <iqra-reader-guide [epub]="!!epub()" [hasContents]="guideHasContents() ?? !!book().outline?.length"
+        [settingsOpen]="open()" [contentsOpen]="contentsOpen()"
+        (settingsChange)="guideSettingsChange.emit($event)" (closeContents)="guideCloseContents.emit()" />
     }
     <f-sheet [open]="open()" [title]="copy.settings" (closed)="closed.emit()">
       @if (state(); as pdf) {
@@ -117,6 +119,10 @@ interface Choice<T> {
 export class ReadingSettingsSheetComponent {
   readonly open = input(false);
   readonly guideReady = input(true);
+  readonly guideHasContents = input<boolean>();
+  readonly contentsOpen = input(false);
+  readonly guideSettingsChange = output<boolean>();
+  readonly guideCloseContents = output<void>();
   readonly book = input.required<Book>();
   readonly state = input<ReaderState>();
   readonly epub = input<{ percent: number; canIn: boolean; canOut: boolean; lineSpacing: number }>();
@@ -131,6 +137,11 @@ export class ReadingSettingsSheetComponent {
   protected readonly copy = COPY.reader;
   protected readonly guideLabel = translate('Reader guide', 'دليل القارئ');
   protected readonly guide = viewChild(ReaderGuideComponent);
+  readonly guideActive = computed(() => this.guide()?.active() ?? false);
+
+  advanceGuideFromSettings(): void {
+    this.guide()?.settingsActivated();
+  }
   protected readonly lineSpacing = translate('Line spacing', 'تباعد الأسطر');
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;

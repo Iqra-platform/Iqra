@@ -6,7 +6,7 @@
 
   @if (total() && !needsFile()) {
     <iqra-reader-toolbar [epub]="true" view="reflow" [bookmarked]="!!currentBookmark()"
-      [hold]="!!panel() || !!menuAt() || settingsOpen()" [fullscreen]="fullscreen()"
+      [hold]="!!panel() || !!menuAt() || settingsOpen() || !!settingsSheet()?.guideActive()" [fullscreen]="fullscreen()"
       [canZoomIn]="appearance().canIn" [canZoomOut]="appearance().canOut"
       [canUndo]="undo.canUndo()" [canRedo]="undo.canRedo()" (action)="onToolbar($event)" />
   }
@@ -34,6 +34,8 @@
 
   @if (book(); as item) {
     <iqra-reading-settings-sheet [open]="settingsOpen()" [book]="item" [epub]="appearance()" [guideReady]="!loading() && !error() && !needsFile() && total() > 0"
+      [guideHasContents]="!!panelBook()?.outline?.length"
+      [contentsOpen]="panel() !== undefined" (guideSettingsChange)="settingsOpen.set($event)" (guideCloseContents)="panel.set(undefined)"
       (textStep)="stepTextSize($event)" (spacingChange)="setSpacing($event)" (closed)="settingsOpen.set(false)" />
   }
 
