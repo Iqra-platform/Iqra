@@ -50,7 +50,7 @@ const steps = {
       </header>
       <div aria-live="polite">
         <h2 #heading id="reader-guide-title" tabindex="-1">{{ step().title }}</h2>
-        @for (line of step().body; track line) {
+        @for (line of step().body; track $index) {
           <p>{{ line }}</p>
         }
       </div>
