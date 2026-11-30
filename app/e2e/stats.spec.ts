@@ -379,6 +379,35 @@ test.describe('stats heat map', () => {
 });
 
 test.describe('goals by period', () => {
+  test('a yearly books-finished goal is created from a phone, and the editor can be pulled down to close', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 360, height: 760 } });
+    try {
+      const page = await openDevice(context);
+      await page.getByRole('link', { name: 'Stats' }).click();
+      await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Books finished', exact: true }).click();
+      await expect(dialog.getByRole('button', { name: 'Daily', exact: true })).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Yearly', exact: true }).click();
+      await dialog.getByLabel('Books per year').fill('12');
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.locator('.goal .gl')).toContainText('Books · 0 of 12');
+      await expect(page.locator('.goal .gs')).toContainText('Yearly');
+
+      await page.locator('.goal-open').click();
+      const top = dialog.locator('.sheet-top');
+      const box = (await top.boundingBox())!;
+      await page.mouse.move(box.x + 30, box.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 30, box.y + 220, { steps: 8 });
+      await page.mouse.up();
+      await expect(page.locator('#goal-target')).not.toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally {
+      await context.close();
+    }
+  });
+
   test('a monthly goal is chosen in the editor and shown with its period; there is no default goal', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
     try {

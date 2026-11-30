@@ -66,6 +66,11 @@ describe('statLines', () => {
     expect(statLines({ ...base, sessions, goals: [done, week] })[2]).toBe('30 min to go this week');
     expect(statLines({ ...base, sessions, goals: [done] })[2]).toBe('Goal reached');
   });
+  it('words what is left of a books goal, including a yearly one', () => {
+    const books = [{ id: 'b', categoryIds: [], status: 'finished', finishedAt: at(2026, 3, 2) }] as never;
+    expect(statLines({ ...base, books, sessions, goals: [goal({ measure: 'books', period: 'year', target: 3 })] })[2]).toBe('2 books to finish this year');
+    expect(statLines({ ...base, books, sessions, goals: [goal({ measure: 'books', period: 'month', target: 1 })] })[2]).toBe('1 book to finish this month');
+  });
   it('treats a goal without a period as weekly and skips goals of a deleted category', () => {
     expect(statLines({ ...base, sessions, goals: [goal({ target: 12 })] })[2]).toBe('7 pages to go this week');
     expect(statLines({ ...base, sessions, goals: [goal({ categoryId: 'gone' })] })).toHaveLength(4);
