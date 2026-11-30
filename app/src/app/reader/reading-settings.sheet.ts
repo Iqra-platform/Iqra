@@ -23,11 +23,18 @@ interface Choice<T> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (guideReady()) {
-      <iqra-reader-guide [epub]="!!epub()" [hasContents]="guideHasContents() ?? !!book().outline?.length"
+      <iqra-reader-guide [epub]="!!epub()"
         [settingsOpen]="open()" [contentsOpen]="contentsOpen()"
         (settingsChange)="guideSettingsChange.emit($event)" (closeContents)="guideCloseContents.emit()" />
     }
     <f-sheet [open]="open()" [title]="copy.settings" (closed)="closed.emit()">
+      <ng-container sheet-title-action>
+        @if (guideReady()) {
+          <button class="guide" type="button" [attr.aria-label]="guideLabel" (click)="guide()?.open()">
+            <span aria-hidden="true">{{ questionMark }}</span>
+          </button>
+        }
+      </ng-container>
       @if (state(); as pdf) {
         <section class="group">
           <h4 id="rs-view">{{ copy.view }}</h4>
@@ -95,9 +102,6 @@ interface Choice<T> {
             aria-labelledby="rs-spacing" (input)="spacingChange.emit(spacing.value)" />
         </section>
       }
-      @if (guideReady()) {
-        <button class="guide" type="button" (click)="guide()?.open()">{{ guideLabel }}</button>
-      }
     </f-sheet>
   `,
   styles: `
@@ -112,14 +116,16 @@ interface Choice<T> {
     .stepper button:disabled { opacity: 0.4; cursor: default; }
     .pct { flex: 1; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
     .spacing { width: 100%; accent-color: var(--accent); }
-    .guide { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); }
+    .guide { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
+    .guide span { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; }
+    .guide:hover { background: var(--surface-2); }
+    .guide:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
 })
 export class ReadingSettingsSheetComponent {
   readonly open = input(false);
   readonly guideReady = input(true);
-  readonly guideHasContents = input<boolean>();
   readonly contentsOpen = input(false);
   readonly guideSettingsChange = output<boolean>();
   readonly guideCloseContents = output<void>();
@@ -135,7 +141,8 @@ export class ReadingSettingsSheetComponent {
   readonly progressModeChange = output<Book['progressMode']>();
 
   protected readonly copy = COPY.reader;
-  protected readonly guideLabel = translate('Reader guide', 'دليل القارئ');
+  protected readonly guideLabel = translate('Replay reader tips', 'أعد عرض نصائح القراءة');
+  protected readonly questionMark = translate('?', '؟');
   protected readonly guide = viewChild(ReaderGuideComponent);
   readonly guideActive = computed(() => this.guide()?.active() ?? false);
 
