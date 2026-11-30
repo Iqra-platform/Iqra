@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { DB } from '../core/db';
 import { translate } from '../core/app-language';
 import type { Book } from '../core/models';
@@ -8,6 +8,7 @@ import { COPY } from '../ui/copy';
 import { CHROME_COPY } from './chrome-copy';
 import { SheetComponent } from '../ui/sheet.component';
 import type { ReaderState } from './reader.state';
+import { ReaderGuideComponent } from './reader-guide.component';
 import { zoomIn, zoomOut } from './zoom';
 
 type Theme = 'paper' | 'sepia' | 'night';
@@ -18,9 +19,12 @@ interface Choice<T> {
 
 @Component({
   selector: 'iqra-reading-settings-sheet',
-  imports: [SheetComponent],
+  imports: [SheetComponent, ReaderGuideComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (guideReady()) {
+      <iqra-reader-guide [epub]="!!epub()" [hasContents]="!!epub() || !!book().outline?.length" />
+    }
     <f-sheet [open]="open()" [title]="copy.settings" (closed)="closed.emit()">
       @if (state(); as pdf) {
         <section class="group">
@@ -89,6 +93,9 @@ interface Choice<T> {
             aria-labelledby="rs-spacing" (input)="spacingChange.emit(spacing.value)" />
         </section>
       }
+      @if (guideReady()) {
+        <button class="guide" type="button" (click)="guide()?.open()">{{ guideLabel }}</button>
+      }
     </f-sheet>
   `,
   styles: `
@@ -103,11 +110,13 @@ interface Choice<T> {
     .stepper button:disabled { opacity: 0.4; cursor: default; }
     .pct { flex: 1; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
     .spacing { width: 100%; accent-color: var(--accent); }
+    .guide { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
 })
 export class ReadingSettingsSheetComponent {
   readonly open = input(false);
+  readonly guideReady = input(true);
   readonly book = input.required<Book>();
   readonly state = input<ReaderState>();
   readonly epub = input<{ percent: number; canIn: boolean; canOut: boolean; lineSpacing: number }>();
@@ -120,6 +129,8 @@ export class ReadingSettingsSheetComponent {
   readonly progressModeChange = output<Book['progressMode']>();
 
   protected readonly copy = COPY.reader;
+  protected readonly guideLabel = translate('Reader guide', 'دليل القارئ');
+  protected readonly guide = viewChild(ReaderGuideComponent);
   protected readonly lineSpacing = translate('Line spacing', 'تباعد الأسطر');
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show a four-step guide on the first reader open. Replay it from Reading settings.
+
 - Choose between Modern, Calm and Dark themes, or System. Calm pairs warm paper with olive actions and ochre accents and is the new default. Existing Light selections become Modern, and System uses the last chosen light theme by day.
 - Show the selection toolbar (highlight colours, Note, Copy, Translate) as a black bar in every theme, in PDF and EPUB.
 
