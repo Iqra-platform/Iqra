@@ -44,7 +44,10 @@ const FOCUSABLE =
         (pointerup)="endDrag($event)" (pointercancel)="cancelDrag($event)" (lostpointercapture)="cancelDrag($event)">
         <div class="grab" aria-hidden="true"></div>
         <header class="head">
-          <h3 [id]="titleId">{{ title() }}</h3>
+          <div class="heading">
+            <h3 [id]="titleId">{{ title() }}</h3>
+            <ng-content select="[sheet-title-action]" />
+          </div>
           <button type="button" class="close" [attr.aria-label]="closeLabel" (click)="closed.emit()">
             <span [innerHTML]="closeIcon"></span>
           </button>
@@ -127,6 +130,7 @@ const FOCUSABLE =
       gap: 6px;
       padding: 6px 10px 10px var(--gutter);
     }
+    .heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .head h3 { margin: 0; font-size: 17px; font-weight: 600; }
     .close {
       display: grid;
