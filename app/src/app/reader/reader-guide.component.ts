@@ -6,38 +6,38 @@ import { READER_GUIDE_PREF } from './reader-guide-storage';
 const steps = {
   settings: translate('Reading settings', 'إعدادات القراءة'),
   pdfSettings: translate(
-    'Change page color, zoom, and how you turn pages. In Reading Mode, adjust text size or use Show page for image-only pages.',
-    'غيّر لون الصفحة والتكبير وطريقة التنقّل بين الصفحات. في وضع القراءة، اضبط حجم النص أو اختر عرض الصفحة للصفحات المصوّرة.',
+    'In Reading Mode, choose Show page to see the original PDF page.',
+    'في وضع القراءة، اختر «عرض الصفحة» لرؤية صفحة PDF الأصلية.',
   ),
   progress: translate(
-    'Under Track progress by, choose Last page reached or Pages I mark as read. Use Mark page read to count a page in the second mode.',
-    'ضمن متابعة التقدّم حسب، اختر آخر صفحة وصلت إليها أو الصفحات التي أحددها كمقروءة. استخدم تحديد الصفحة كمقروءة في الوضع الثاني.',
+    'Track progress by controls whether progress advances automatically or only when you choose Mark page read.',
+    'يحدّد خيار «متابعة التقدّم حسب» ما إذا كان التقدّم يُحدَّث تلقائيًا أم عند اختيار «تحديد الصفحة كمقروءة».',
   ),
-  epubSettings: translate('Change page color, text size, and line spacing.', 'غيّر لون الصفحة وحجم النص وتباعد الأسطر.'),
+  epubSettings: translate('Open Reading settings from Aa in the toolbar.', 'افتح «إعدادات القراءة» من زر Aa في شريط الأدوات.'),
   contents: translate('Find your place', 'اعثر على موضعك'),
   withContents: translate(
-    'Open Contents & notes to jump to a chapter or section, or find your notes, bookmarks, and search results.',
-    'افتح المحتويات والملاحظات للانتقال إلى فصل أو قسم، أو للعثور على ملاحظاتك وإشاراتك المرجعية ونتائج البحث.',
+    'Find the chapter list under Contents & notes.',
+    'تجد قائمة الفصول ضمن «المحتويات والملاحظات».',
   ),
   withoutContents: translate(
-    'This book has no chapter list. Tap the page number to jump to a page. Notes, bookmarks, and search are still in the book panel.',
-    'لا توجد قائمة فصول لهذا الكتاب. اضغط رقم الصفحة للانتقال إلى صفحة. تظل الملاحظات والإشارات المرجعية والبحث متاحة في لوحة الكتاب.',
+    'No chapter list? Tap the page number to jump directly.',
+    'لا توجد قائمة فصول؟ اضغط رقم الصفحة للانتقال مباشرةً.',
   ),
   selection: translate('Select and annotate', 'حدّد وأضف تعليقات'),
-  text: translate('Select text to highlight it or add a note.', 'حدّد نصًا لتمييزه أو لإضافة ملاحظة.'),
+  text: translate('Press and hold a word, or drag across text.', 'اضغط مطوّلًا على كلمة أو اسحب لتحديد النص.'),
   area: translate(
-    'In the original PDF page view, use Select area on a figure or part of a scanned page.',
-    'في عرض صفحة PDF الأصلية، استخدم تحديد منطقة لاختيار شكل أو جزء من صفحة ممسوحة ضوئيًا.',
+    'For images or scanned text, use Select area in the original PDF view.',
+    'للصور أو النصوص الممسوحة ضوئيًا، استخدم «تحديد منطقة» في عرض PDF الأصلي.',
   ),
   undo: translate('Scroll the toolbar sideways to find Undo and Redo.', 'مرّر شريط الأدوات أفقيًا للوصول إلى تراجع وإعادة.'),
   summary: translate('Write a summary', 'اكتب ملخّصًا'),
   pdfSummary: translate(
-    'In Contents, choose Write a summary for the whole book. Use Notes to summarize a page range, even if the book has no chapter list.',
-    'في المحتويات، اختر اكتب ملخّصًا لتلخيص الكتاب كله. استخدم الملاحظات لتلخيص نطاق من الصفحات حتى لو لم توجد قائمة فصول.',
+    'Use Contents for a book summary, or Notes for a page range.',
+    'استخدم «المحتويات» لتلخيص الكتاب أو «الملاحظات» لتلخيص نطاق من الصفحات.',
   ),
   epubSummary: translate(
-    'In Contents, choose Write a summary for the whole book. Use Notes to summarize the current section.',
-    'في المحتويات، اختر اكتب ملخّصًا لتلخيص الكتاب كله. استخدم الملاحظات لتلخيص القسم الحالي.',
+    'Use Contents for a book summary, or Notes for the current section.',
+    'استخدم «المحتويات» لتلخيص الكتاب أو «الملاحظات» لتلخيص القسم الحالي.',
   ),
 };
 
