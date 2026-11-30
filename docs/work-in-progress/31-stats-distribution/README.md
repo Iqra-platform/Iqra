@@ -13,6 +13,7 @@ Approved by the owner on 2026-11-30 (option A, refined). See the issue for the f
 - Books = distinct books read in the period, "N finished" = finish date in the period. Follows filters.
 - Donut + up to four legend rows (top three + Other). Follows Pages/Time, period and filters. The title toggles By category / By book; opens by book when one category is filtered or read.
 - Week bars open the same day list as month and year.
+- Owner follow-up (2026-11-30): All time becomes a fourth period (Pages, Time, Books + pie; no comparison, no chart, no navigation) and replaces the All time card. The month heat map is a horizontal calendar (weekdays across, weeks down) with smaller blocks.
 
 ## Plan and progress
 
@@ -22,6 +23,9 @@ Approved by the owner on 2026-11-30 (option A, refined). See the issue for the f
 - [x] `stats/stats.page.ts`: Books tile, distribution section, week day selection; copy in `stats-copy.ts`.
 - [x] Unit tests in `stats.page.spec.ts`, browser scenario in `e2e/stats.spec.ts`.
 - [x] Feature index and CHANGELOG.
+- [x] All time period in `stats.page.ts`; All time card removed.
+- [x] Month heat map as a calendar in `heatmap.component.ts` (arrows: Left/Right by day, Up/Down by week).
+- [ ] CI green, then merge PR #32 to `develop`.
 
 ## Verification and release
 

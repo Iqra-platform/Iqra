@@ -49,6 +49,7 @@ export const STATS_COPY = {
     week: translate('Week', 'أسبوع'),
     month: translate('Month', 'شهر'),
     year: translate('Year', 'عام'),
+    all: translate('All time', 'كل الوقت'),
   },
   prev: {
     week: translate('Previous week', 'الأسبوع السابق'),
@@ -112,6 +113,7 @@ export const STATS_COPY = {
     showCategory: translate('Show by category', 'العرض حسب التصنيف'),
     showBook: translate('Show by book', 'العرض حسب الكتاب'),
     other: (n: number) => translate(`Other (${n})`, `أخرى (${n})`),
+    measure: translate('Measure', 'القياس'),
   },
   overview: {
     title: translate('Overview', 'نظرة عامة'),
@@ -129,11 +131,8 @@ export const STATS_COPY = {
     ),
   },
   allTime: {
-    title: translate('All time', 'كل الفترات'),
-    time: translate('Reading time', 'وقت القراءة'),
-    books: translate('Books finished / started', 'الكتب المكتملة / التي بدأت قراءتها'),
-    booksValue: (finished: number, started: number) => `${finished} / ${started}`,
-    pages: translate('Pages read', 'الصفحات المقروءة'),
+    title: translate('All time', 'كل الوقت'),
+    since: (when: string) => translate(`Since ${when}`, `منذ ${when}`),
   },
   goals: {
     add: translate('Add goal', 'إضافة هدف'),

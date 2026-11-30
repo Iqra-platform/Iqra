@@ -247,22 +247,34 @@ describe('StatsPage', () => {
       expect(tile('[data-streak="current"]')).toContain('0 days');
     });
 
-    it('all time sums time, pages and finished / started books, and follows the book filter while streaks stay global', async () => {
+    it('All time is a period: totals with no comparison, books started and finished, no chart; follows the book filter while streaks stay global', async () => {
       await db.books.bulkPut([makeBook('b1', { status: 'finished', categoryIds: ['c1'] }), makeBook('b2', { title: 'Other', status: 'reading' }), makeBook('b3', { status: 'to-read' })]);
       await db.sessions.bulkPut([session('s1', at(1, 5), range(4), 3_600_000, 'b1'), session('s2', at(11, 18), range(3), 1_800_000, 'b2')]);
       await create();
-      expect(tile('[data-all="time"]')).toContain('1 h 30 min');
-      expect(tile('[data-all="pages"]')).toContain('7');
-      expect(tile('[data-all="books"]')).toContain('1 / 2');
+      expect(el.querySelector('[data-testid="all-time-card"]')).toBeNull();
+      el.querySelector<HTMLButtonElement>('[data-period="all"]')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(tile('[data-total="time"]')).toContain('1 h 30 min');
+      });
+      expect(tile('[data-total="pages"]')).toContain('7');
+      expect(tile('[data-total="books"]')).toContain('2');
+      expect(tile('[data-total="books"]')).toContain('1 finished');
+      expect(el.querySelector('[data-total="pages"] .d')).toBeNull();
+      expect(el.querySelector('[data-testid="chart-card"]')).toBeNull();
+      expect(el.querySelector('iqra-heatmap')).toBeNull();
+      expect(el.querySelector('[data-nav="prev"]')).toBeNull();
+      expect(el.querySelector('[data-testid="period-label"]')!.textContent).toContain('Since January 2026');
+      expect(el.querySelector('[data-testid="distribution"]')).not.toBeNull();
 
       el.querySelector<HTMLButtonElement>('[data-testid="book-picker"]')!.click();
       fixture.detectChanges();
       [...el.querySelectorAll<HTMLButtonElement>('[data-testid="book-option"]')].find((o) => o.textContent!.includes('Other'))!.click();
       await vi.waitFor(() => {
         fixture.detectChanges();
-        expect(tile('[data-all="pages"]')).toContain('3');
+        expect(tile('[data-total="pages"]')).toContain('3');
       });
-      expect(tile('[data-all="time"]')).toContain('30 min');
+      expect(tile('[data-total="time"]')).toContain('30 min');
       expect(tile('[data-streak="current"]')).toContain('1 day');
     });
   });
@@ -538,7 +550,7 @@ describe('StatsPage', () => {
         session('s3', at(11, 3), range(2), 600_000, 'b3'),
       ]);
       await create();
-      const books = () => el.querySelector('[data-total="books"]')!.textContent!.replace(/\s+/g, ' ').trim();
+      const books = () => [...el.querySelectorAll('[data-total="books"] span')].map((x) => x.textContent!.trim()).join(' ');
       expect(books()).toBe('Books 2 1 finished');
       period('month').click();
       await settle(() => expect(books()).toBe('Books 3 1 finished'));
@@ -553,7 +565,8 @@ describe('StatsPage', () => {
         session('s2', at(11, 17), range(2), 30 * 60_000, 'b2'),
       ]);
       await create();
-      const legendRows = () => [...el.querySelectorAll('iqra-donut li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+      const legendRows = () =>
+        [...el.querySelectorAll('iqra-donut li')].map((li) => [...li.querySelectorAll('span')].map((x) => x.textContent!.trim()).filter(Boolean).join(' '));
       const toggle = () => el.querySelector<HTMLButtonElement>('[data-testid="split-toggle"]')!;
       expect(toggle().getAttribute('data-split')).toBe('category');
       expect(legendRows()).toEqual(['Fiqh 75%', 'History 25%']);

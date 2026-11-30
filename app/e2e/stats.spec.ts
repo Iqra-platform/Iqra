@@ -292,6 +292,13 @@ test.describe('stats heat map', () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute('data-split', 'category');
     await expect(page.locator('iqra-donut li')).toHaveText([/Fiqh\s*100%/]);
+
+    await page.getByRole('button', { name: 'All time', exact: true }).click();
+    await expect(page.getByTestId('period-label')).toContainText('Since');
+    await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
+    await expect(page.locator('iqra-heatmap')).toHaveCount(0);
+    await expect(page.getByTestId('chart-card')).toHaveCount(0);
+    await expect(page.locator('iqra-donut li')).toHaveCount(1);
   });
 
   test('previous and next step through periods and Today comes back', async () => {

@@ -66,10 +66,13 @@ describe('HeatmapComponent', () => {
       expect(cells()).toHaveLength(366);
     });
 
-    it('a month draws its weeks as columns', () => {
+    it('a month reads like a calendar: one row per week, seven days across starting on the week start', () => {
       render({ period: 'month' });
-      expect(rowEls()[0].querySelectorAll('[role="gridcell"]')).toHaveLength(5);
+      expect(rowEls()).toHaveLength(5);
+      expect(rowEls()[0].querySelectorAll('[role="gridcell"]')).toHaveLength(7);
       expect(cells()).toHaveLength(30);
+      // November 2026 with Saturday weeks: the 1st is a Sunday, in the second column.
+      expect(rowEls()[0].querySelectorAll('[role="gridcell"]')[1].querySelector('[data-day]')!.getAttribute('data-day')).toBe('2026-11-01');
     });
 
     it('the first row is the week start: every cell in row 0 falls on weekStartsOn', () => {
@@ -175,19 +178,29 @@ describe('HeatmapComponent', () => {
       expect(stops()).toEqual(['2026-11-01']);
     });
 
-    it('Up and Down move one day, Left and Right one week', () => {
+    it('in a month, Left and Right move one day, Up and Down one week', () => {
       render({ selected: '2026-11-10' });
+      const at = () => document.activeElement?.getAttribute('data-day');
+      cellOf('2026-11-10').focus();
+      key(cellOf('2026-11-10'), 'ArrowRight');
+      expect(at()).toBe('2026-11-11');
+      key(cellOf('2026-11-11'), 'ArrowDown');
+      expect(at()).toBe('2026-11-18');
+      key(cellOf('2026-11-18'), 'ArrowUp');
+      expect(at()).toBe('2026-11-11');
+      key(cellOf('2026-11-11'), 'ArrowLeft');
+      expect(at()).toBe('2026-11-10');
+      expect(stops()).toEqual(['2026-11-10']);
+    });
+
+    it('in a year, Up and Down move one day, Left and Right one week', () => {
+      render({ period: 'year', selected: '2026-11-10' });
       const at = () => document.activeElement?.getAttribute('data-day');
       cellOf('2026-11-10').focus();
       key(cellOf('2026-11-10'), 'ArrowDown');
       expect(at()).toBe('2026-11-11');
       key(cellOf('2026-11-11'), 'ArrowRight');
       expect(at()).toBe('2026-11-18');
-      key(cellOf('2026-11-18'), 'ArrowLeft');
-      expect(at()).toBe('2026-11-11');
-      key(cellOf('2026-11-11'), 'ArrowUp');
-      expect(at()).toBe('2026-11-10');
-      expect(stops()).toEqual(['2026-11-10']);
     });
 
     it('stays put at the edges of the period and Home and End jump to its first and last day', () => {
@@ -212,8 +225,8 @@ describe('HeatmapComponent', () => {
       const at = () => document.activeElement?.getAttribute('data-day');
       cellOf('2026-11-10').focus();
       key(cellOf('2026-11-10'), 'ArrowLeft');
-      expect(at()).toBe('2026-11-17');
-      key(cellOf('2026-11-17'), 'ArrowRight');
+      expect(at()).toBe('2026-11-11');
+      key(cellOf('2026-11-11'), 'ArrowRight');
       expect(at()).toBe('2026-11-10');
     });
 
@@ -222,7 +235,7 @@ describe('HeatmapComponent', () => {
       const at = () => document.activeElement?.getAttribute('data-day');
       cellOf('2026-11-02').focus();
       // One week back from 2 Nov would be 26 Oct, which belongs to October.
-      key(cellOf('2026-11-02'), 'ArrowLeft');
+      key(cellOf('2026-11-02'), 'ArrowUp');
       expect(at()).toBe('2026-11-02');
     });
   });

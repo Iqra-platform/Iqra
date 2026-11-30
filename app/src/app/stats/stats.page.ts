@@ -41,7 +41,11 @@ import { dayKey, formatRange, weekRange } from './week';
 
 type Measure = 'pages' | 'time';
 const L = STATS_COPY;
-const PERIODS: readonly Period[] = ['week', 'month', 'year'];
+/** The periods Reading activity can show: a calendar period, or everything at once. */
+type ActivityPeriod = Period | 'all';
+const PERIODS: readonly ActivityPeriod[] = ['week', 'month', 'year', 'all'];
+/** Every session ever: All time is a period without edges. */
+const ALL_TIME = { from: Number.NEGATIVE_INFINITY, to: Number.POSITIVE_INFINITY };
 /** Loading that takes this long counts as failed. */
 const LOAD_TIMEOUT_MS = 8000;
 
@@ -134,11 +138,15 @@ const LOAD_TIMEOUT_MS = 8000;
           }
         </div>
         <div class="nav">
-          <button type="button" class="step" data-nav="prev" [attr.aria-label]="l.prev[period()]" (click)="step(-1)" [innerHTML]="prevIcon"></button>
-          <p class="week" data-testid="period-label" aria-live="polite">{{ periodLabel() }}</p>
-          <button type="button" class="step" data-nav="next" [attr.aria-label]="l.next[period()]" [disabled]="!canNext()" (click)="step(1)" [innerHTML]="nextIcon"></button>
-          @if (!isCurrent()) {
-            <button type="button" class="today" (click)="goToday()">{{ l.today }}</button>
+          @if (period() === 'all') {
+            <p class="week all" data-testid="period-label" aria-live="polite">{{ periodLabel() }}</p>
+          } @else {
+            <button type="button" class="step" data-nav="prev" [attr.aria-label]="l.prev[cal()]" (click)="step(-1)" [innerHTML]="prevIcon"></button>
+            <p class="week" data-testid="period-label" aria-live="polite">{{ periodLabel() }}</p>
+            <button type="button" class="step" data-nav="next" [attr.aria-label]="l.next[cal()]" [disabled]="!canNext()" (click)="step(1)" [innerHTML]="nextIcon"></button>
+            @if (!isCurrent()) {
+              <button type="button" class="today" (click)="goToday()">{{ l.today }}</button>
+            }
           }
         </div>
 
@@ -147,12 +155,16 @@ const LOAD_TIMEOUT_MS = 8000;
           <div class="tile" data-total="pages">
             <span class="k">{{ l.pages }}</span>
             <span class="v">{{ totalNow().pages }}</span>
-            <span class="d" [attr.title]="pagesDelta()">{{ pagesDelta() }}</span>
+            @if (period() !== 'all') {
+              <span class="d" [attr.title]="pagesDelta()">{{ pagesDelta() }}</span>
+            }
           </div>
           <div class="tile" data-total="time">
             <span class="k">{{ l.time }}</span>
             <span class="v" [attr.title]="timeText()">{{ timeText() }}</span>
-            <span class="d" [attr.title]="timeDelta()">{{ timeDelta() }}</span>
+            @if (period() !== 'all') {
+              <span class="d" [attr.title]="timeDelta()">{{ timeDelta() }}</span>
+            }
           </div>
           <div class="tile" data-total="books">
             <span class="k">{{ l.books }}</span>
@@ -160,6 +172,11 @@ const LOAD_TIMEOUT_MS = 8000;
             <span class="d">{{ l.booksFinished(periodBookCount().finished) }}</span>
           </div>
         </div>
+        @if (period() === 'all') {
+          @if (periodEmpty()) {
+            <p class="empty" data-testid="all-empty">{{ emptyText() }}</p>
+          }
+        } @else {
         <div class="period-chart" data-testid="chart-card">
           <h3>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h3>
           @if (periodEmpty()) {
@@ -216,6 +233,7 @@ const LOAD_TIMEOUT_MS = 8000;
             }
           }
         </div>
+        }
         @if (!periodEmpty() && slices().length > 0) {
           <div class="period-chart" data-testid="distribution">
             <h3>
@@ -230,19 +248,17 @@ const LOAD_TIMEOUT_MS = 8000;
                 {{ splitBy() === 'category' ? l.split.category : l.split.book }}<span class="swap" aria-hidden="true">⇄</span>
               </button>
             </h3>
+            @if (period() === 'all') {
+              <div class="seg" role="group" [attr.aria-label]="l.split.measure">
+                <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ l.pages }}</button>
+                <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
+              </div>
+            }
             <iqra-donut [slices]="slices()" />
           </div>
         }
         </section>
 
-        <section class="card" data-testid="all-time-card">
-        <h2>{{ l.allTime.title }}</h2>
-        <div class="overview" data-testid="all-time">
-          <div class="tile" data-all="time"><span class="k">{{ l.allTime.time }}</span><span class="v">{{ allTimeTime() }}</span></div>
-          <div class="tile" data-all="books"><span class="k">{{ l.allTime.books }}</span><span class="v">{{ allTimeBooks() }}</span></div>
-          <div class="tile" data-all="pages"><span class="k">{{ l.allTime.pages }}</span><span class="v">{{ all().pages }}</span></div>
-        </div>
-        </section>
       }
       <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" (closed)="editorOpen.set(false)" />
     </section>
@@ -255,6 +271,7 @@ const LOAD_TIMEOUT_MS = 8000;
     .card > h2:first-child { margin-top: 0; }
     h2, .period-chart > h3 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .period-chart > h3 { margin-top: 0; }
+    .week.all { min-height: 40px; display: grid; place-items: center; }
     .week { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 14px; text-align: center; overflow-wrap: anywhere; }
     .nav { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
     .step { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--fg); cursor: pointer; }
@@ -388,15 +405,22 @@ export class StatsPage {
   protected readonly weekStartsOn = computed(() => this.settings.settings().weekStartsOn);
 
   // ---- which period is shown ----
-  protected readonly period = signal<Period>('week');
+  protected readonly period = signal<ActivityPeriod>('week');
+  /** The calendar period for the navigation helpers; All time never navigates, so 'year' is only a placeholder. */
+  protected readonly cal = computed<Period>(() => {
+    const p = this.period();
+    return p === 'all' ? 'year' : p;
+  });
   /** Any moment in the period being viewed; null follows the present. */
   private readonly anchor = signal<number | null>(null);
   protected readonly shown = computed(() => this.anchor() ?? this.now());
-  private readonly bounds = computed(() => periodBounds(this.period(), this.shown(), this.weekStartsOn()));
+  private readonly bounds = computed(() => (this.period() === 'all' ? ALL_TIME : periodBounds(this.cal(), this.shown(), this.weekStartsOn())));
   /** The period just before the one shown. The day before its start is always inside it, whatever DST did. */
-  private readonly prevBounds = computed(() => periodBounds(this.period(), this.bounds().from - 1, this.weekStartsOn()));
-  protected readonly isCurrent = computed(() => isCurrentPeriod(this.period(), this.shown(), this.now(), this.weekStartsOn()));
-  protected readonly canNext = computed(() => canGoNext(this.period(), this.shown(), this.now(), this.weekStartsOn()));
+  private readonly prevBounds = computed(() =>
+    this.period() === 'all' ? ALL_TIME : periodBounds(this.cal(), this.bounds().from - 1, this.weekStartsOn()),
+  );
+  protected readonly isCurrent = computed(() => this.period() === 'all' || isCurrentPeriod(this.cal(), this.shown(), this.now(), this.weekStartsOn()));
+  protected readonly canNext = computed(() => this.period() !== 'all' && canGoNext(this.cal(), this.shown(), this.now(), this.weekStartsOn()));
   protected readonly heatPeriod = computed<'month' | 'year'>(() => (this.period() === 'year' ? 'year' : 'month'));
 
   protected readonly periodLabel = computed(() => {
@@ -415,19 +439,33 @@ export class StatsPage {
         const name = String(new Date(from).getFullYear());
         return current ? L.thisYear(name) : name;
       }
+      case 'all': {
+        const first = this.firstReading();
+        if (first === null) return L.allTime.title;
+        return L.allTime.since(new Intl.DateTimeFormat(appLanguage, { month: 'long', year: 'numeric' }).format(first));
+      }
     }
   });
 
-  protected readonly prevLabel = computed(() => (this.isCurrent() ? L.vsCurrent[this.period()] : L.vsPast[this.period()]));
+  protected readonly prevLabel = computed(() => (this.isCurrent() ? L.vsCurrent[this.cal()] : L.vsPast[this.cal()]));
 
-  protected setPeriod(period: Period): void {
+  /** The day of the first counted session under the filters; null before any reading. */
+  private readonly firstReading = computed(() => {
+    const days = dayStats(this.sessions());
+    if (days.length === 0) return null;
+    const [y, m, d] = days[0].day.split('-').map(Number);
+    return new Date(y, m - 1, d).getTime();
+  });
+
+  protected setPeriod(period: ActivityPeriod): void {
     this.period.set(period);
     this.selectedDay.set(null);
   }
 
   protected step(delta: -1 | 1): void {
     if (delta > 0 && !this.canNext()) return;
-    const next = shiftPeriod(this.period(), this.shown(), delta, this.weekStartsOn());
+    if (this.period() === 'all') return;
+    const next = shiftPeriod(this.cal(), this.shown(), delta, this.weekStartsOn());
     this.anchor.set(next);
     this.selectedDay.set(null);
   }
@@ -465,6 +503,7 @@ export class StatsPage {
   protected readonly periodEmpty = computed(() => this.totalNow().pages === 0 && this.totalNow().ms === 0);
   protected readonly emptyText = computed(() => {
     const period = this.period();
+    if (period === 'all') return L.noData;
     if (!this.isCurrent()) return L.noReadingPast;
     return period === 'week' ? L.noReading : L.noReadingYet[period];
   });
@@ -504,7 +543,12 @@ export class StatsPage {
   });
 
   /** Books read and finished in the period shown, under the filters. */
-  protected readonly periodBookCount = computed(() => periodBooks(this.sessions(), this.filteredBooks(), this.bounds()));
+  protected readonly periodBookCount = computed(() => {
+    if (this.period() !== 'all') return periodBooks(this.sessions(), this.filteredBooks(), this.bounds());
+    // All time also counts books started or finished before their reading was tracked in the app.
+    const read = periodBooks(this.sessions(), this.filteredBooks(), ALL_TIME).read;
+    return { read: Math.max(read, this.all().started), finished: this.all().finished };
+  });
 
   // ---- distribution ----
   /** The reader's own choice of split, kept while the category filter stays the same. */
@@ -645,6 +689,4 @@ export class StatsPage {
     return this.books().filter((b) => matchesFilter(b, categories, filter));
   });
   protected readonly all = computed(() => allTime(this.sessions(), this.filteredBooks()));
-  protected readonly allTimeTime = computed(() => formatDuration(this.all().ms));
-  protected readonly allTimeBooks = computed(() => L.allTime.booksValue(this.all().finished, this.all().started));
 }
