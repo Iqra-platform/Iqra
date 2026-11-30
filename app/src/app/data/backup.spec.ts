@@ -38,9 +38,13 @@ describe('buildBackup', () => {
 describe('goal periods in a backup', () => {
   const parse = (extra: Record<string, unknown>) =>
     parseBackup(JSON.stringify({ schemaVersion: 1, tables: { goals: [{ ...valid('goals'), ...extra }] } })).ok;
-  it('accepts day, week and month, and an old goal without a period; rejects anything else', () => {
-    expect([parse({ period: 'day' }), parse({ period: 'week' }), parse({ period: 'month' }), parse({})]).toEqual([true, true, true, true]);
-    expect(parse({ period: 'year' })).toBe(false);
+  it('accepts day, week, month and year, and an old goal without a period; rejects anything else', () => {
+    expect([parse({ period: 'day' }), parse({ period: 'week' }), parse({ period: 'month' }), parse({ period: 'year' }), parse({})]).toEqual([true, true, true, true, true]);
+    expect(parse({ period: 'decade' })).toBe(false);
+  });
+  it('accepts books-finished goals alongside time and pages', () => {
+    expect([parse({ measure: 'time' }), parse({ measure: 'pages' }), parse({ measure: 'books' })]).toEqual([true, true, true]);
+    expect(parse({ measure: 'chapters' })).toBe(false);
   });
 });
 
