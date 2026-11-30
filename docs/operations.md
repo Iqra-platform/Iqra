@@ -29,7 +29,7 @@ The Android Dev workflow signs `io.github.ibrahimdiab1.iqra.dev` for `develop` a
 - Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The package ID and signing certificate must match the Android OAuth registration.
 - Variables `IQRA_GOOGLE_CLIENT_ID`, `IQRA_ANDROID_ORIGIN`, `ANDROID_VERSION_CODE_BASE`, `R2_ENDPOINT`, and `R2_BUCKET`. The base is 36, the last legacy workflow run number. Keep it fixed or raise it deliberately if CI is migrated again.
 - R2 secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` scoped to the downloads bucket. Attach a public custom hostname to that bucket and use it as `IQRA_ANDROID_ORIGIN`. Allow public GETs for the update manifest from the Capacitor origin through R2 CORS.
-- A successful release creates a private GitHub release record and uploads `/android/<version>/iqra.apk`, `/android/iqra.apk`, and finally `/android/latest.json`. The manifest contains version, version code, and SHA-256. The site hides the APK link when its build has no downloads origin.
+- A successful release attaches the signed `iqra.apk` to the private GitHub release. When `IQRA_ANDROID_ORIGIN` is configured, it also uploads `/android/<version>/iqra.apk`, `/android/iqra.apk`, and finally `/android/latest.json` to R2. The manifest contains version, version code, and SHA-256. The site hides the APK link when its build has no downloads origin.
 
 ## Verify and roll back
 
