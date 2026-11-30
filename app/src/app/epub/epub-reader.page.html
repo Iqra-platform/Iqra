@@ -33,7 +33,7 @@
   }
 
   @if (book(); as item) {
-    <iqra-reading-settings-sheet [open]="settingsOpen()" [book]="item" [epub]="appearance()"
+    <iqra-reading-settings-sheet [open]="settingsOpen()" [book]="item" [epub]="appearance()" [guideReady]="!loading() && !error() && !needsFile() && total() > 0"
       (textStep)="stepTextSize($event)" (spacingChange)="setSpacing($event)" (closed)="settingsOpen.set(false)" />
   }
 
