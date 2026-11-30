@@ -139,7 +139,7 @@ export class ReaderGuideComponent {
     if (this.replay) this.settingsChange.emit(false);
     this.index.set(0);
     this.active.set(true);
-    this.focusNext();
+    if (this.replay) this.focusNext();
   }
 
   settingsActivated(): void {
@@ -177,9 +177,9 @@ export class ReaderGuideComponent {
   }
 
   private readonly onBack = (event: Event) => {
-    if (!this.active() || (event instanceof KeyboardEvent && event.key !== 'Escape')) return;
-    if (event instanceof KeyboardEvent && event.target instanceof Element &&
-        event.target.closest('[aria-modal="true"]') && !event.target.closest('iqra-reading-settings-sheet')) return;
+    if (!this.active()) return;
+    if (event instanceof KeyboardEvent &&
+        (event.key !== 'Escape' || !(event.target instanceof Node) || !this.host.nativeElement.contains(event.target))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.finish();
@@ -213,7 +213,7 @@ export class ReaderGuideComponent {
     ][step];
     if (target && this.scrolledTarget !== target && (step !== 3 || area)) {
       this.scrolledTarget = target;
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
     const rect = target?.getBoundingClientRect();
     if (!rect?.width || !rect.height || rect.bottom <= 0 || rect.top >= window.innerHeight) {
