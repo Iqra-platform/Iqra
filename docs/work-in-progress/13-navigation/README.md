@@ -4,7 +4,7 @@
 - Assignee: Claude Code (agent), for Ibrahim Diab. Branch: `feature/nav-five-tabs`, from `develop` at `13a85b1`.
 - Worktree: `../Iqra-nav`.
 - Effort: 5/10. Type: enhancement.
-- Status: requirements and acceptance criteria approved by the owner (2026-12-01). Plan: [docs/superpowers/plans/2026-12-01-five-tab-navigation.md](../../superpowers/plans/2026-12-01-five-tab-navigation.md). **Next action:** implement Task 1.
+- Status: requirements and acceptance criteria approved by the owner (2026-12-01). Plan: [docs/superpowers/plans/2026-12-01-five-tab-navigation.md](../../superpowers/plans/2026-12-01-five-tab-navigation.md). **Next action:** PR CI results, then owner preview on the task build.
 
 ## Requirements (approved 2026-12-01)
 
@@ -51,7 +51,11 @@ Round 1 mockups: [mockups/navigation-options.png](mockups/navigation-options.png
 - [x] The owner approves the options and the acceptance criteria.
 - [x] Implementation plan.
 - [ ] Tasks 1–5 in the plan: the tab bar and routes, Profile, Settings route, Community page, copy, and unit and e2e updates.
-- [ ] Update `docs/features.md` and the CHANGELOG under Unreleased.
+- [x] Update `docs/features.md` and the CHANGELOG under Unreleased.
 
 ## Verification and release
-Not started.
+- Local (Node 22.16, below the Angular CLI minimum): pure-logic specs run with Vitest (next-goal, overview, goal-text, greeting, back-fallback: all pass); `ngc` template check and `tsc` for app and specs are clean.
+- Pending on PR CI: Angular component specs (profile, profile-summary, settings, community, app, stats, storage, onboarding), production build, and Playwright (new `community.spec.ts`; updated settings, navigation, library, resilience, stats and reading-import specs).
+- Owner checks: Android Back on a device (Downloads → Settings → Profile; All stats → Profile), Arabic at 360px, and the onboarding tour's last step pointing at Profile.
+
+Agent calls (also in the PR): the Arabic tab label is `الملف` (the full `الملف الشخصي` is about 70px and overflows a 320px bar); the Coming soon pills use existing neutral tokens rather than a new ochre; and Settings keeps today's inline sections.
