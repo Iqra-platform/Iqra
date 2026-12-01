@@ -3,6 +3,11 @@ import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
 import type { FilterValue } from './library-state';
 
+interface CategoryOption {
+  id: string;
+  name: string;
+}
+
 const RATING_STEPS: readonly (number | null)[] = [null, 5, 6, 7, 8, 9];
 
 function copyOf(value: FilterValue): FilterValue {
@@ -21,7 +26,19 @@ function toggled<T>(list: readonly T[], item: T): T[] {
   selector: 'iqra-filter-sheet',
   imports: [SheetComponent],
   template: `
-    <f-sheet [open]="open()" [title]="filterCopy.title" (closed)="closed.emit()">
+    <f-sheet [roomyDesktop]="true" [open]="open()" [title]="filterCopy.title" (closed)="closed.emit()">
+      @if (categoryOptions(); as options) {
+        @if (options.length) {
+          <h4 class="label">{{ categoryCopy.label }}</h4>
+          <div class="chips">
+            @for (category of options; track category.id) {
+              <button type="button" class="chip" dir="auto"
+                [attr.aria-pressed]="categoryDraft().includes(category.id)"
+                (click)="toggleCategory(category.id)">{{ category.name }}</button>
+            }
+          </div>
+        }
+      }
       @if (tags().length > 0) {
         <h4 class="label">{{ filterCopy.tags }}</h4>
         <div class="chips">
@@ -149,11 +166,15 @@ export class FilterSheetComponent {
   readonly open = input(false);
   readonly value = input.required<FilterValue>();
   readonly tags = input<string[]>([]);
-  readonly apply = output<FilterValue>();
+  readonly categoryOptions = input<CategoryOption[] | null>(null);
+  readonly selectedCategories = input<string[]>([]);
+  readonly apply = output<FilterValue & { categoryIds?: string[] }>();
   readonly closed = output<void>();
 
   protected readonly copy = COPY.library;
   protected readonly filterCopy = COPY.filter;
+  protected readonly categoryCopy = COPY.categoryBar;
+  protected readonly categoryDraft = signal<string[]>([]);
   protected readonly ratingSteps = RATING_STEPS;
   protected readonly draft = signal<FilterValue>({ tags: [], minRating: null, downloadedOnly: false });
 
@@ -162,8 +183,15 @@ export class FilterSheetComponent {
     // Tracks only the open state. A change to `value` while open must not discard the draft.
     effect(() => {
       if (!this.open()) return;
-      untracked(() => this.draft.set(copyOf(this.value())));
+      untracked(() => {
+        this.draft.set(copyOf(this.value()));
+        this.categoryDraft.set([...this.selectedCategories()]);
+      });
     });
+  }
+
+  protected toggleCategory(id: string): void {
+    this.categoryDraft.update((selected) => toggled(selected, id));
   }
 
   protected toggleTag(tag: string): void {
@@ -179,10 +207,12 @@ export class FilterSheetComponent {
   }
 
   protected reset(): void {
+    if (this.categoryOptions()) this.categoryDraft.set([]);
     this.draft.set({ tags: [], minRating: null, downloadedOnly: false });
   }
 
   protected commit(): void {
-    this.apply.emit(copyOf(this.draft()));
+    const filters = copyOf(this.draft());
+    this.apply.emit(this.categoryOptions() ? { ...filters, categoryIds: [...this.categoryDraft()] } : filters);
   }
 }

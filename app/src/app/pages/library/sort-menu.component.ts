@@ -9,7 +9,7 @@ import { SORTS, sortHasDirection } from './library-state';
   selector: 'iqra-sort-menu',
   imports: [SheetComponent],
   template: `
-    <f-sheet [open]="open()" [title]="copy.sortBy" (closed)="closed.emit()">
+    <f-sheet [roomyDesktop]="true" [open]="open()" [title]="copy.sortBy" (closed)="closed.emit()">
       <ul class="menu">
         @for (key of keys; track key) {
           <li>

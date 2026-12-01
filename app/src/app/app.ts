@@ -3,6 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { AuthApi } from './auth/auth.service';
+import { ViewportLayout } from './core/viewport-layout';
 import { BookDetailsService } from './books/details/book-details.service';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
 import { FilesService } from './books/files.service';
@@ -43,13 +45,17 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     BookDetailsSheetComponent,
   ],
   selector: 'app-root',
-  styleUrl: './app.css',
+  styleUrls: ['./app.css', './app.desktop.css'],
+  host: { '[attr.data-wide-web]': 'wideWeb() ? "" : null' },
   templateUrl: './app.html',
 })
 export class App {
   protected readonly translate = translate;
   private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router);
+  protected readonly profile = inject(AuthApi).profile;
+  protected readonly profileLabel = COPY.nav.profile;
+  private readonly desktopFits = inject(ViewportLayout).wideWeb;
   private readonly history = inject(NavHistory);
   private readonly files = inject(FilesService);
   private readonly details = inject(BookDetailsService);
@@ -101,6 +107,8 @@ export class App {
   );
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
+  protected readonly wideWeb = computed(() => this.showTabs() && this.desktopFits());
+
   /** Settings opens from Profile, so the Profile tab stays lit there. */
   protected readonly inSettings = computed(() => /^\/settings(?:[/?#]|$)/.test(this.url()));
 

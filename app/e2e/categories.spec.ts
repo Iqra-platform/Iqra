@@ -119,3 +119,28 @@ test('a selected category far along the bar is scrolled into view after a reload
   await page.getByRole('button', { name: 'Remove filter 2 categories' }).click();
   await expect(bar(page).locator('[data-chip="all"]')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('desktop Filter applies multiple categories and discards a dismissed draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/library');
+  await page.locator('input[type="file"]').setInputFiles([SAMPLE]);
+  await addCategory(page, 'Fiqh');
+  await addCategory(page, 'History');
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Filter', exact: true });
+  const fiqh = dialog.getByRole('button', { name: 'Fiqh', exact: true });
+  const history = dialog.getByRole('button', { name: 'History', exact: true });
+  await fiqh.click();
+  await history.click();
+  await expect(fiqh).toHaveAttribute('aria-pressed', 'true');
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Show books' }).click();
+  await expect(bar(page).locator('[data-chip][aria-pressed="true"]')).toHaveCount(2);
+
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  await expect(fiqh).toHaveAttribute('aria-pressed', 'true');
+  await fiqh.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(bar(page).locator('[data-chip][aria-pressed="true"]')).toHaveCount(2);
+});

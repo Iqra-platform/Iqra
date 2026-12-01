@@ -80,6 +80,7 @@ const ROTATE_MS = 3000;
       </section>
     }
   `,
+  styleUrl: './library-top.desktop.css',
   styles: `
     :host { display: block; }
     h1 { margin: 2px 0 0; font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }

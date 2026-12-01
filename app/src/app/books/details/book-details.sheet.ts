@@ -59,7 +59,7 @@ function draftOf(b: Book): Draft {
   template: `
     @let b = book();
     @let d = draft();
-    <f-sheet [open]="!!b && !!d" [title]="confirmReset() ? reread.title : copy.title" [tall]="!confirmReset()" (closed)="cancel()">
+    <f-sheet [roomyDesktop]="true" [open]="!!b && !!d" [title]="confirmReset() ? reread.title : copy.title" [tall]="!confirmReset()" (closed)="cancel()">
       @if (confirmReset()) {
         <p>{{ reread.body }}</p>
       } @else if (b && d) {
