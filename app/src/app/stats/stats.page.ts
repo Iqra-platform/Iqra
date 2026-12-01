@@ -21,6 +21,7 @@ import { GoalEditorSheet } from './goal-editor.sheet';
 import { goalPeriod, goalRange } from './goal-period';
 import { GoalService } from './goal.service';
 import { HeatmapComponent } from './heatmap.component';
+import { todayOverview } from './overview';
 import {
   canGoNext,
   categoryHue,
@@ -661,27 +662,7 @@ export class StatsPage {
   });
 
   // ---- overview and all time ----
-  private readonly today = computed(() => {
-    const d = new Date(this.now());
-    return { from: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), to: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() };
-  });
-  private readonly todayTotal = computed(() => StatsPage.sum(dayStats(this.sessions(), this.today())));
-  /** The daily goal over all books for a measure; none when the user has not set one. Weekly and monthly goals are not split into days. */
-  private dailyTarget(measure: 'time' | 'pages'): number | null {
-    const g = (this.goalService.goals()() ?? []).find((x) => goalPeriod(x) === 'day' && x.measure === measure && x.categoryId === null && x.target > 0);
-    return g ? g.target : null;
-  }
-  protected readonly todayTiles = computed(() => {
-    const t = this.todayTotal();
-    const minutes = Math.floor(t.ms / 60_000);
-    const timeGoal = this.dailyTarget('time');
-    const pagesGoal = this.dailyTarget('pages');
-    const pct = (v: number, goal: number | null) => (goal === null ? null : Math.min(100, Math.round((v / goal) * 100)));
-    return [
-      { key: 'time', label: L.overview.todayTime, value: formatDuration(t.ms), sub: timeGoal === null ? L.overview.noGoal : L.overview.ofGoal(formatMinutes(timeGoal)), pct: pct(minutes, timeGoal) },
-      { key: 'pages', label: L.overview.todayPages, value: String(t.pages), sub: pagesGoal === null ? L.overview.noGoal : L.overview.ofGoal(String(pagesGoal)), pct: pct(t.pages, pagesGoal) },
-    ];
-  });
+  protected readonly todayTiles = computed(() => todayOverview(this.sessions(), this.goalService.goals()() ?? [], this.now(), this.weekStartsOn()));
   /** Streaks are global: they ignore the filters and the period. */
   protected readonly streak = computed(() => streaks(this.sessionsRec() ?? [], this.now()));
   /** Live books that pass the filters. */

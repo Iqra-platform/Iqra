@@ -1,7 +1,8 @@
 import type { Book, Category, Goal, ReadingSession } from '../../core/models';
-import { dayStats, goalProgress, totals } from '../../stats/aggregate';
+import { dayStats, totals } from '../../stats/aggregate';
 import { formatDuration, formatMinutes } from '../../stats/format';
-import { GOAL_PERIODS, goalPeriod, goalRange } from '../../stats/goal-period';
+import { goalRange } from '../../stats/goal-period';
+import { nextGoal } from '../../stats/next-goal';
 import { streaks } from '../../stats/streaks';
 import type { WeekStartsOn } from '../../stats/week';
 import { TOP_COPY } from './top-copy';
@@ -45,22 +46,15 @@ export interface StatLineInput {
  * 'reached' when goals exist and every one is done; null when there is nothing to show (no goals).
  */
 function goalLine(i: StatLineInput): string | 'reached' | null {
-  const live = new Set(i.categories.filter((c) => !c.deleted).map((c) => c.id));
-  // A goal whose category is gone is left out, as on the Stats tab.
-  const goals = i.goals.filter((g) => !g.deleted && g.target > 0 && (g.categoryId === null || live.has(g.categoryId)));
-  if (goals.length === 0) return null;
-  for (const period of GOAL_PERIODS) {
-    for (const goal of goals.filter((g) => goalPeriod(g) === period)) {
-      const { value } = goalProgress(goal, i.sessions, i.books, goalRange(period, i.now, i.weekStartsOn));
-      if (value >= goal.target) continue;
-      const left = goal.target - value;
-      if (goal.measure === 'books') return TOP_COPY.booksLeft(Math.ceil(left), period);
-      return goal.measure === 'time'
-        ? TOP_COPY.timeLeft(formatMinutes(Math.ceil(left)), period)
-        : TOP_COPY.pagesLeft(Math.ceil(left), period);
-    }
-  }
-  return 'reached';
+  const next = nextGoal(i);
+  if (next === null) return null;
+  if (next.reached) return 'reached';
+  const { goal, period, value } = next;
+  const left = goal.target - value;
+  if (goal.measure === 'books') return TOP_COPY.booksLeft(Math.ceil(left), period);
+  return goal.measure === 'time'
+    ? TOP_COPY.timeLeft(formatMinutes(Math.ceil(left)), period)
+    : TOP_COPY.pagesLeft(Math.ceil(left), period);
 }
 
 /**
