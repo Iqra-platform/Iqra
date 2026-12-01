@@ -4,9 +4,9 @@
 - Assignee: Claude Code (agent), for Ibrahim Diab. Branch: `feature/nav-five-tabs`, from `develop` at `13a85b1`.
 - Worktree: `../Iqra-nav`.
 - Effort: 5/10. Type: enhancement.
-- Status: round 2 mockups ready. **Next action:** the owner confirms the open questions below and approves the acceptance criteria. No app code changes before that.
+- Status: requirements and acceptance criteria approved by the owner (2026-12-01). Plan: [docs/superpowers/plans/2026-12-01-five-tab-navigation.md](../../superpowers/plans/2026-12-01-five-tab-navigation.md). **Next action:** implement Task 1.
 
-## Requirements (draft, awaiting owner approval)
+## Requirements (approved 2026-12-01)
 
 Scope (the owner confirmed on 2026-12-01): the new navigation structure only. That means the tab bar, a new Profile, Settings behind a gear, and the Community and Badges placeholders. Library, Notes and Review screens are not redesigned.
 
@@ -30,7 +30,7 @@ Round 1 mockups: [mockups/navigation-options.png](mockups/navigation-options.png
 - Community 1: an overview screen (recommended).
 - Community 2: Circles | Leaderboard tabs with a faded preview.
 
-### Draft acceptance criteria
+### Acceptance criteria (approved)
 - [ ] All five tabs open the intended screens, in the order above, and the active tab is highlighted.
 - [ ] The gear on Profile opens Settings, and Back returns to Profile. Every existing settings action is still reachable.
 - [ ] Every existing stat and goal action can be found from Profile.
@@ -40,15 +40,17 @@ Round 1 mockups: [mockups/navigation-options.png](mockups/navigation-options.png
 - [ ] Arabic/RTL: the tab order, chevrons and layout mirror correctly, and there are no clipped labels with five tabs on a 360px-wide screen.
 - [ ] The onboarding tour targets (`data-tour-target`) still point at valid tabs.
 
-### Open questions for the owner
-1. Which goal counts as the "next goal": the unfinished goal whose period ends soonest (proposed), or the one closest to being done? With no goals, show a "Set a goal" link.
-2. Where does Downloads go: a row in Settings > Storage (proposed), or remove it?
-3. Should Profile show the display name and an avatar initial only, with photo upload left for later?
+### Decisions (owner, 2026-12-01)
+1. Next goal: the first unreached goal, daily, then weekly, then monthly, then yearly. With no goals, show "Set a goal".
+2. Downloads moves to Settings › Storage (`/settings/downloads`). Profile has no Downloads row.
+3. Avatar: the existing picture or initial, with no upload for now.
+4. Agent call: Settings keeps today's inline sections on one page instead of the per-section panels sketched in round 1, to limit risk. Easy to revisit.
 
 ## Plan and progress
 - [x] Worktree and branch; mockups.
-- [ ] The owner approves the options and the acceptance criteria.
-- [ ] Implementation plan, then the tab bar and routes, Profile, Settings route, Community page, copy, and unit and e2e updates.
+- [x] The owner approves the options and the acceptance criteria.
+- [x] Implementation plan.
+- [ ] Tasks 1–5 in the plan: the tab bar and routes, Profile, Settings route, Community page, copy, and unit and e2e updates.
 - [ ] Update `docs/features.md` and the CHANGELOG under Unreleased.
 
 ## Verification and release

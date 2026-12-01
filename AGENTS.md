@@ -4,7 +4,7 @@ Start at [docs/README.md](docs/README.md). Use the [feature index](docs/features
 
 ## Working agreements
 
-- GitHub access to push, check CI, and merge completed work into `develop`, and read-only verification of its normal deployment are preapproved. Ask before other web access. Use local repository files and tools by default.
+- GitHub access to push, check CI, and merge completed work into `develop`, and read-only verification of its normal deployment are preapproved. Searching and reading the web for knowledge (documentation, best practices, references) needs no approval. Ask before other web actions, such as driving a browser or web MCP tools to test the app, signing in, or changing anything on a remote service.
 - Before changing Cloudflare or Google Cloud Console, explain the proposed change, its purpose, and the affected environment, and get the owner's approval. For dangerous changes, get a second explicit approval immediately before applying them. Examples include destructive changes, production changes that could disrupt service, and changes that grant access, expose resources, revoke credentials, or weaken protections. Explain the impact and rollback or recovery in the second request.
 - In the final handoff, report what changed, why, what was verified, and any remaining checks. Identify external settings and environments without exposing secrets.
 - Keep investigation and responses concise. Before starting token-heavy work, agree on the scope with the project owner.
