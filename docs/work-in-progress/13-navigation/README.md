@@ -4,7 +4,7 @@
 - Assignee: Claude Code (agent), for Ibrahim Diab. Branch: `feature/nav-five-tabs`, from `develop` at `13a85b1`.
 - Worktree: `../Iqra-nav`.
 - Effort: 5/10. Type: enhancement.
-- Status: mockups ready. **Next action:** the owner picks the Profile and Community options and approves the acceptance criteria. No app code changes before that.
+- Status: round 2 mockups ready. **Next action:** the owner confirms the open questions below and approves the acceptance criteria. No app code changes before that.
 
 ## Requirements (draft, awaiting owner approval)
 
@@ -21,7 +21,9 @@ Scope (the owner confirmed on 2026-12-01): the new navigation structure only. Th
 6. **Badges.** "Coming soon" only, until [#14](https://github.com/Iqra-platform/Iqra/issues/14) lands.
 7. **Copy.** English and Arabic copy for every new label, with RTL mirroring.
 
-Mockups: [mockups/navigation-options.png](mockups/navigation-options.png) (source: `navigation-options.html`).
+Owner picks (2026-12-01): **Profile A** and **Community 2**. Profile A changes: no Downloads row; the summary shows the Overview tiles only (today time, today pages, current streak, longest streak) plus the next goal; "All stats" opens the current Stats page unchanged. Round 2 mockup: [mockups/round2-profile-a-community-2.png](mockups/round2-profile-a-community-2.png).
+
+Round 1 mockups: [mockups/navigation-options.png](mockups/navigation-options.png) (source: `navigation-options.html`).
 - Profile A: a hub with a weekly summary and "All stats" (recommended).
 - Profile B: a Stats | Badges switch.
 - Profile C: one long scroll.
@@ -39,8 +41,8 @@ Mockups: [mockups/navigation-options.png](mockups/navigation-options.png) (sourc
 - [ ] The onboarding tour targets (`data-tour-target`) still point at valid tabs.
 
 ### Open questions for the owner
-1. Profile: A, B or C?
-2. Community: 1 or 2?
+1. Which goal counts as the "next goal": the unfinished goal whose period ends soonest (proposed), or the one closest to being done? With no goals, show a "Set a goal" link.
+2. Where does Downloads go: a row in Settings > Storage (proposed), or remove it?
 3. Should Profile show the display name and an avatar initial only, with photo upload left for later?
 
 ## Plan and progress

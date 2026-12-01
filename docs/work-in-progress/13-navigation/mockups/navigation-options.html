@@ -77,6 +77,9 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <h1 class="page">Issue #13: five-tab navigation</h1>
 <p class="lead">Calm palette and current fonts. Tabs: Library · Notes · Review · Community · Profile. Library is the first tab and the landing screen. Stats moves into Profile, and Settings opens from the gear. Pick one Profile option (A, B or C) and one Community option (1 or 2).</p>
 
+<h2 style="font-size:16px;margin:0 0 10px">Round 2: revised picks</h2>
+<div class="row" id="r0"></div>
+<h2 style="font-size:16px;margin:0 0 10px">Round 1: all options</h2>
 <div class="row" id="r1"></div>
 <div class="row" id="r2"></div>
 <div class="row" id="r3"></div>
@@ -131,6 +134,19 @@ const ghostLb=`<div class="ghost">${[1,2,3,4].map(r=>`<div class="lb"><span clas
 const c2=hdr('Community',false)+`<div class="seg"><span>Circles</span><span class="on">Leaderboard</span></div><div class="card" style="position:relative">${ghostLb}<div class="empty" style="padding-top:12px"><span class="soon">Coming soon</span><h4 style="margin-top:8px">Leaderboard</h4><p>See how your reading time compares with friends each week.</p></div></div><span class="btn disabled">${s('lock').replace('<svg','<svg style="vertical-align:-4px;width:15px"')} Your stats stay private</span>`;
 // Arabic A
 const pAr=`<div class="top"><h2>الملف الشخصي</h2><span class="ib">${s('gear')}</span></div>`+id('سارة أحمد','تقرأ منذ مارس ٢٠٢٦ · متزامن')+`<div class="card"><h3>هذا الأسبوع <a>كل الإحصاءات ›</a></h3>${tiles([['٥','أيام متتالية'],['٤٢د','اليوم'],['٣','كتب']])}<div class="bar"><i style="width:63%"></i></div></div>`+badgesSoon('الأوسمة','اكسب أوسمة على الاستمرار وإنهاء الكتب والمراجعات.');
+
+
+// ---- Round 2: owner picked Profile A + Community 2 ----
+const t4=(a)=>`<div class="tiles" style="grid-template-columns:1fr 1fr">${a.map(([k,v,d,pc])=>`<div class="tile"><span>${k}</span><b>${v}</b>${d?`<span>${d}</span>`:''}${pc!=null?`<div class="bar" style="background:#fff8"><i style="width:${pc}%"></i></div>`:''}</div>`).join('')}</div>`;
+const goalRow=(t,sc,pc,more)=>`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;font-size:12px"><b style="font-weight:600">${t}</b><span style="color:var(--muted)">${more}</span></div><div style="font-size:11px;color:var(--muted)">${sc}</div><div class="bar"><i style="width:${pc}%"></i></div></div>`;
+const pA2=hdr('Profile')+id()+`<div class="card"><h3>Overview <a>All stats ›</a></h3>${t4([['Today · time','42m','of 1h goal',70],['Today · pages','18','No goal',null],['Current streak','5 days','',null],['Longest streak','21 days','',null]])}${goalRow('Read 5h this week','All books · ends Sun','63','Next goal')}</div>`+badgesSoon();
+const pA2ar=`<div class="top"><h2>الملف الشخصي</h2><span class="ib">${s('gear')}</span></div>`+id('سارة أحمد','تقرأ منذ مارس ٢٠٢٦ · متزامن')+`<div class="card"><h3>نظرة عامة <a>كل الإحصاءات ›</a></h3>${t4([['اليوم · الوقت','٤٢د','من هدف ساعة',70],['اليوم · الصفحات','١٨','بلا هدف',null],['السلسلة الحالية','٥ أيام','',null],['أطول سلسلة','٢١ يومًا','',null]])}${goalRow('اقرأ ٥ ساعات هذا الأسبوع','كل الكتب · ينتهي الأحد','63','الهدف التالي')}</div>`+badgesSoon('الأوسمة','اكسب أوسمة على الاستمرار وإنهاء الكتب والمراجعات.');
+const prev=`<span class="soon" style="background:var(--surface-2);color:var(--muted)">Preview</span>`;
+const circ=(b,m)=>`<div class="lb" style="gap:10px"><span style="width:30px;height:40px;border-radius:4px;background:var(--surface-2);flex:none"></span><span style="flex:1"><b style="font-size:12.5px;font-weight:600;display:block">${b}</b><span style="font-size:11px;color:var(--muted)">${m}</span></span></div>`;
+const c2b=hdr('Community',false)+`<div class="seg"><span class="on">Circles</span><span>Leaderboard</span></div><div class="card"><h3>What it will look like ${prev}</h3><div class="ghost" style="opacity:.55">${circ('Book club: The Alchemist','6 readers · 34 shared notes')}${circ('Ramadan reading circle','12 readers · ch. 4 this week')}</div><div class="empty" style="padding:14px 4px 4px"><span class="soon">Coming soon</span><h4 style="margin-top:8px">Circles</h4><p>Small groups reading the same book, sharing notes and keeping each other going.</p></div></div><p style="font-size:11.5px;color:var(--muted);text-align:center">${s('lock').replace('<svg','<svg style="vertical-align:-4px;width:14px"')} Nothing is shared until you join a circle.</p>`;
+r0.innerHTML=col('Profile A, revised','No Downloads row. The summary is the Overview tiles (today time, today pages, current streak, longest streak) plus the next goal. "All stats" opens the current Stats page, unchanged.',phone(pA2,4))
++col('Profile A, revised (Arabic)','Same screen in RTL.',phone(pA2ar,4,'rtl','ar'))
++col('Community 2, revised','Opens on Circles. The sample is labelled "Preview" and shows realistic example rows instead of grey bars, so it does not read as a page still loading. Privacy is a note, not a button.',phone(c2b,3));
 
 r1.innerHTML=col('Profile A: Hub (recommended)','Identity, gear, a weekly summary and the badges teaser. "All stats" opens the full stats page.',phone(pA,4))
 +col('A → All stats','The current Stats page, unchanged, as a page under Profile (/profile/stats). Back returns to Profile.',phone(pStats,4))
