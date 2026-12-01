@@ -1,4 +1,4 @@
-import { appLanguage } from '../core/app-language';
+import { appLanguage, translate } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -9,6 +9,7 @@ import { DB } from '../core/db';
 import type { Goal, ID } from '../core/models';
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
+import { BackLinkDirective } from '../ui/back-link.directive';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
 import { booksOnDay, dayStats, goalProgress } from './aggregate';
@@ -16,11 +17,13 @@ import { ChartComponent, type ChartBar } from './chart.component';
 import { categoriesRead, distribution, periodBooks, type SplitBy } from './distribution';
 import { DonutComponent, type DonutSlice } from './donut.component';
 import { StatsFiltersComponent } from './filters.component';
-import { formatDuration, formatMinutes } from './format';
+import { formatDuration } from './format';
 import { GoalEditorSheet } from './goal-editor.sheet';
 import { goalPeriod, goalRange } from './goal-period';
+import { goalText } from './goal-text';
 import { GoalService } from './goal.service';
 import { HeatmapComponent } from './heatmap.component';
+import { todayOverview } from './overview';
 import {
   canGoNext,
   categoryHue,
@@ -55,11 +58,14 @@ const LOAD_TIMEOUT_MS = 8000;
  */
 @Component({
   selector: 'iqra-stats-page',
-  imports: [ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
+  imports: [BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page" [attr.data-ready]="ready() ? '' : null">
-      <h1>{{ title }}</h1>
+      <header class="hdr">
+        <a class="back" iqraBack="/profile" data-testid="stats-back" [attr.aria-label]="backLabel" [innerHTML]="backIcon"></a>
+        <h1>{{ title }}</h1>
+      </header>
       @if (!ready() && failed()) {
         <div class="state" role="alert" data-testid="stats-error">
           <p class="state-title">{{ l.loadFailed }}</p>
@@ -266,7 +272,12 @@ const LOAD_TIMEOUT_MS = 8000;
   styles: `
     .period-chart { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    h1 { margin: 0 0 4px; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    .hdr { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+    .back { display: grid; place-items: center; width: 40px; height: 40px; margin-inline-start: -8px; border-radius: var(--radius-control); color: var(--fg); }
+    .back:hover { background: var(--surface-2); }
+    .back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    :host-context([dir='rtl']) .back { transform: scaleX(-1); }
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
     .card > h2:first-child { margin-top: 0; }
     h2, .period-chart > h3 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
@@ -331,6 +342,8 @@ export class StatsPage {
   private readonly sanitizer = inject(DomSanitizer);
 
   // Icon markup comes from the static table in icons.ts, so bypassing the sanitizer is safe.
+  protected readonly backIcon = this.sanitizer.bypassSecurityTrustHtml(icon('back', 22));
+  protected readonly backLabel = translate('Back to profile', 'العودة إلى الملف الشخصي');
   protected readonly prevIcon = this.sanitizer.bypassSecurityTrustHtml(icon('chevL', 20));
   protected readonly nextIcon = this.sanitizer.bypassSecurityTrustHtml(icon('chevR', 20));
 
@@ -524,23 +537,15 @@ export class StatsPage {
   protected readonly goalRows = computed(() => {
     const goals = this.goalService.goals()() ?? [];
     const books = this.booksRec() ?? [];
-    const names = new Map(this.categories().map((c) => [c.id, c.name]));
+    const categories = this.categories();
+    const live = new Set(categories.map((c) => c.id));
     return goals.map((goal) => {
-      const gone = goal.categoryId !== null && !names.has(goal.categoryId);
-      const scope = goal.categoryId === null ? L.allBooks : gone ? L.categoryGone : names.get(goal.categoryId)!;
       // A goal whose category is gone is left out of the maths.
-      const per = goalPeriod(goal);
-      const range = goalRange(per, this.now(), this.weekStartsOn());
+      const gone = goal.categoryId !== null && !live.has(goal.categoryId);
+      const range = goalRange(goalPeriod(goal), this.now(), this.weekStartsOn());
       const value = gone ? 0 : goalProgress(goal, this.sessions(), books, range).value;
       const fraction = gone || goal.target <= 0 ? 0 : Math.min(1, value / goal.target);
-      const text =
-        goal.measure === 'books'
-          ? L.progressOf(L.booksLabel, String(value), String(goal.target))
-          : goal.measure === 'time'
-          ? L.progressOf(L.readingLabel, formatMinutes(value), formatMinutes(goal.target))
-          : L.progressOf(L.pagesLabel, String(Math.floor(value)), String(goal.target));
-      const perText = { day: L.goals.periodDay, week: L.goals.periodWeek, month: L.goals.periodMonth, year: L.goals.periodYear }[per];
-      return { goal, scope: L.goals.scopeLine(scope, perText), text, pct: Math.round(fraction * 100) };
+      return { goal, ...goalText(goal, value, categories), pct: Math.round(fraction * 100) };
     });
   });
 
@@ -661,27 +666,7 @@ export class StatsPage {
   });
 
   // ---- overview and all time ----
-  private readonly today = computed(() => {
-    const d = new Date(this.now());
-    return { from: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), to: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() };
-  });
-  private readonly todayTotal = computed(() => StatsPage.sum(dayStats(this.sessions(), this.today())));
-  /** The daily goal over all books for a measure; none when the user has not set one. Weekly and monthly goals are not split into days. */
-  private dailyTarget(measure: 'time' | 'pages'): number | null {
-    const g = (this.goalService.goals()() ?? []).find((x) => goalPeriod(x) === 'day' && x.measure === measure && x.categoryId === null && x.target > 0);
-    return g ? g.target : null;
-  }
-  protected readonly todayTiles = computed(() => {
-    const t = this.todayTotal();
-    const minutes = Math.floor(t.ms / 60_000);
-    const timeGoal = this.dailyTarget('time');
-    const pagesGoal = this.dailyTarget('pages');
-    const pct = (v: number, goal: number | null) => (goal === null ? null : Math.min(100, Math.round((v / goal) * 100)));
-    return [
-      { key: 'time', label: L.overview.todayTime, value: formatDuration(t.ms), sub: timeGoal === null ? L.overview.noGoal : L.overview.ofGoal(formatMinutes(timeGoal)), pct: pct(minutes, timeGoal) },
-      { key: 'pages', label: L.overview.todayPages, value: String(t.pages), sub: pagesGoal === null ? L.overview.noGoal : L.overview.ofGoal(String(pagesGoal)), pct: pct(t.pages, pagesGoal) },
-    ];
-  });
+  protected readonly todayTiles = computed(() => todayOverview(this.sessions(), this.goalService.goals()() ?? [], this.now(), this.weekStartsOn()));
   /** Streaks are global: they ignore the filters and the period. */
   protected readonly streak = computed(() => streaks(this.sessionsRec() ?? [], this.now()));
   /** Live books that pass the filters. */

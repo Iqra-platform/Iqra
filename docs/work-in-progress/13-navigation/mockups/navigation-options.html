@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iqra #13 navigation mockups</title>
+<style>
+:root{--bg:#F7F4EC;--surface:#FDFBF6;--surface-2:#EBE7DB;--line:#E2DDCF;--fg:#30352B;--muted:#686B5E;--accent:#596B48;--accent-fg:#fff;--accent-soft:#E4E8DA;--brand:#B38A52;
+--ui:"Instrument Sans","IBM Plex Sans Arabic",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--ui);background:#DCD8CC;color:var(--fg);padding:28px}
+h1.page{font-size:22px;margin-bottom:4px}
+p.lead{color:#555;margin-bottom:22px;font-size:14px;max-width:900px}
+.row{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:34px}
+.col{display:flex;flex-direction:column;gap:8px;width:300px}
+.cap{font-size:13px;font-weight:700}
+.cap small{display:block;font-weight:400;color:#555;margin-top:2px;line-height:1.35}
+.phone{flex:none;width:300px;height:620px;background:var(--bg);border-radius:30px;border:8px solid #1d1f1a;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.view{flex:1;overflow:hidden;padding:16px 14px 0}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.top h2{font-size:20px;flex:1}
+.ib{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--fg);border:1px solid var(--line);background:var(--surface)}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar{display:flex;border-top:1px solid var(--line);background:var(--surface);padding:6px 4px 10px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted);padding:4px 0;position:relative}
+.tab.on{color:var(--accent);font-weight:600}
+.tab.on .pill{background:var(--accent-soft)}
+.pill{padding:3px 14px;border-radius:12px;display:grid;place-items:center}
+.due{position:absolute;top:0;right:12px;background:var(--accent);color:#fff;font-size:9px;border-radius:8px;padding:1px 5px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.card h3{font-size:13px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.card h3 a{font-size:12px;color:var(--accent);font-weight:600;text-decoration:none}
+.id{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.av{width:56px;height:56px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:700;font-size:20px;color:var(--accent);border:2px solid var(--brand)}
+.id b{font-size:17px;display:block}
+.id span{font-size:12px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{background:var(--surface-2);border-radius:12px;padding:8px}
+.tile b{font-size:17px;display:block}
+.tile span{font-size:10.5px;color:var(--muted)}
+.bar{height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.soon{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7a5a2c;background:#F1E6D3;border-radius:8px;padding:3px 7px}
+.badges{display:flex;gap:8px}
+.bdg{width:44px;height:44px;border-radius:50%;border:1.5px dashed #C9BFA9;display:grid;place-items:center;color:#B9AE96}
+.seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg span{flex:1;text-align:center;font-size:12.5px;padding:6px;border-radius:9px;color:var(--muted)}
+.seg span.on{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.chart{display:flex;align-items:flex-end;gap:5px;height:64px}
+.chart i{flex:1;background:var(--accent);opacity:.8;border-radius:3px 3px 0 0}
+.heat{display:grid;grid-template-columns:repeat(14,1fr);gap:3px}
+.heat i{aspect-ratio:1;border-radius:2px;background:var(--surface-2)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:10px}
+.li{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);font-size:13.5px}
+.li:last-child{border-bottom:0}
+.li .t{flex:1}
+.li .t small{display:block;color:var(--muted);font-size:11px}
+.li .ch{color:var(--muted)}
+.empty{text-align:center;padding:18px 8px}
+.empty .ic{width:58px;height:58px;border-radius:18px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 10px}
+.empty .ic svg{width:28px;height:28px}
+.empty h4{font-size:15px;margin-bottom:4px}
+.empty p{font-size:12.5px;color:var(--muted);line-height:1.45}
+.ghost{opacity:.45;filter:grayscale(.3)}
+.lb{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:12.5px;border-bottom:1px solid var(--line)}
+.lb .r{width:16px;color:var(--muted)}
+.lb .d{width:24px;height:24px;border-radius:50%;background:var(--surface-2)}
+.lb .n{flex:1;height:8px;border-radius:4px;background:var(--surface-2)}
+.btn{display:block;text-align:center;border:1px solid var(--line);border-radius:12px;padding:9px;font-size:13px;color:var(--fg);background:var(--surface);margin-top:10px}
+.btn.disabled{color:var(--muted)}
+.rtl{direction:rtl;font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif}
+.rtl .due{right:auto;left:12px}
+.rtl .ch svg{transform:scaleX(-1)}
+.note{font-size:12px;color:#444;background:#fff8;border-radius:10px;padding:10px 12px;max-width:940px;line-height:1.5;margin-bottom:14px}
+</style>
+</head>
+<body>
+<h1 class="page">Issue #13: five-tab navigation</h1>
+<p class="lead">Calm palette and current fonts. Tabs: Library · Notes · Review · Community · Profile. Library is the first tab and the landing screen. Stats moves into Profile, and Settings opens from the gear. Pick one Profile option (A, B or C) and one Community option (1 or 2).</p>
+
+<h2 style="font-size:16px;margin:0 0 10px">Round 2: revised picks</h2>
+<div class="row" id="r0"></div>
+<h2 style="font-size:16px;margin:0 0 10px">Round 1: all options</h2>
+<div class="row" id="r1"></div>
+<div class="row" id="r2"></div>
+<div class="row" id="r3"></div>
+
+<script>
+const I={
+library:'<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.5l3.5 1-3.5 14.5-3.5-1z"/>',
+notes:'<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h6"/>',
+cards:'<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+community:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+back:'<path d="M15 5l-7 7 7 7"/>',chev:'<path d="M9 5l7 7-7 7"/>',
+medal:'<circle cx="12" cy="14" r="5"/><path d="M8 3l3 6M16 3l-3 6"/>',
+circle:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>',
+acct:'<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/>',
+paint:'<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.5 1-2 2-2H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/>',
+disk:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v5h8V4"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+data:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
+const s=n=>`<svg viewBox="0 0 24 24">${I[n]}</svg>`;
+const T={en:[['Library','library'],['Notes','notes'],['Review','cards'],['Community','community'],['Profile','user']],
+ar:[['المكتبة','library'],['الملاحظات','notes'],['المراجعة','cards'],['المجتمع','community'],['الملف','user']]};
+const tabbar=(on,l='en')=>`<nav class="tabbar">${T[l].map(([t,ic],i)=>`<div class="tab ${i===on?'on':''}"><span class="pill">${s(ic)}</span>${t}${i===2?'<span class="due">12</span>':''}</div>`).join('')}</nav>`;
+const phone=(body,on,cls='',l='en')=>`<div class="phone ${cls}"><div class="view">${body}</div>${tabbar(on,l)}</div>`;
+const col=(cap,sub,ph)=>`<div class="col"><div class="cap">${cap}<small>${sub}</small></div>${ph}</div>`;
+const id=(n='Sara Ahmed',m='Reading since Mar 2026 · synced')=>`<div class="id"><div class="av">${n[0]}</div><div><b>${n}</b><span>${m}</span></div></div>`;
+const tiles=(a)=>`<div class="tiles">${a.map(([b,t])=>`<div class="tile"><b>${b}</b><span>${t}</span></div>`).join('')}</div>`;
+const badgesSoon=(t='Badges',p='Earn badges for streaks, finished books and reviews.')=>`<div class="card"><h3>${t}<span class="soon">${t==='Badges'?'Coming soon':'قريبًا'}</span></h3><div class="badges">${s('medal').replace('<svg','<span class="bdg"><svg').replace('</svg>','</svg></span>').repeat(4)}</div><p style="font-size:11.5px;color:var(--muted);margin-top:8px">${p}</p></div>`;
+const chart=`<div class="chart">${[30,55,20,70,45,85,60].map(h=>`<i style="height:${h}%"></i>`).join('')}</div>`;
+const heat=`<div class="heat">${Array.from({length:42},(_,i)=>`<i style="${[3,7,8,12,15,16,20,24,25,29,33,34,38,40].includes(i)?'background:var(--accent);opacity:'+(.35+(i%4)*.18):''}"></i>`).join('')}</div>`;
+const hdr=(t,gear=true,back=false)=>`<div class="top">${back?`<span class="ib">${s('back')}</span>`:''}<h2>${t}</h2>${gear?`<span class="ib" title="Settings">${s('gear')}</span>`:''}</div>`;
+
+// Profile A
+const pA=hdr('Profile')+id()+`<div class="card"><h3>This week <a>All stats ›</a></h3>${tiles([['5','day streak'],['42m','today'],['3','books'] ])}<div style="font-size:11.5px;color:var(--muted);margin-top:10px">Weekly goal · 3h 10m of 5h</div><div class="bar"><i style="width:63%"></i></div></div>`+badgesSoon()+`<div class="list"><div class="li"><span class="t">Downloads<small>2 books offline</small></span><span class="ch">${s('chev')}</span></div></div>`;
+// Profile B
+const pB=hdr('Profile')+id()+`<div class="seg"><span class="on">Stats</span><span>Badges</span></div><div class="card"><h3>Goals <a>Edit</a></h3><div style="font-size:11.5px;color:var(--muted)">Weekly · 3h 10m of 5h</div><div class="bar"><i style="width:63%"></i></div></div><div class="card"><h3>Overview</h3>${tiles([['42m','today'],['5','streak'],['21','longest']])}</div><div class="card"><h3>Activity · Week</h3>${chart}</div>`;
+// Profile C
+const pC=hdr('Profile')+id()+badgesSoon()+`<div class="card"><h3>Overview</h3>${tiles([['42m','today'],['5','streak'],['3','books']])}</div><div class="card"><h3>Activity</h3>${heat}</div><div class="card"><h3>Goals</h3><div class="bar"><i style="width:63%"></i></div></div>`;
+// Stats sub page (from A)
+const pStats=hdr('Reading stats',false,true)+`<div class="seg"><span>Week</span><span class="on">Month</span><span>Year</span></div><div class="card"><h3>Goals <a>Edit</a></h3><div class="bar"><i style="width:63%"></i></div></div><div class="card"><h3>Overview</h3>${tiles([['42m','today'],['5','streak'],['21','longest']])}</div><div class="card"><h3>Activity</h3>${chart}</div><div class="card"><h3>Heat map</h3>${heat}</div>`;
+// Settings
+const li=(ic,t,sub)=>`<div class="li"><span>${s(ic)}</span><span class="t">${t}<small>${sub}</small></span><span class="ch">${s('chev')}</span></div>`;
+const pSet=hdr('Settings',false,true)+`<div class="list">${li('acct','Account','Sync, sign out')}${li('paint','Appearance','Theme, language, text')}${li('disk','Storage','Downloads, space used')}${li('bell','Reminders','Daily reading nudge')}${li('data','Data','Backup, import, export')}</div><div class="list">${li('info','About Iqra','Version, privacy, terms')}</div>`;
+// Community 1
+const c1=hdr('Community',false)+`<div class="empty"><div class="ic">${s('community')}</div><h4>Read together, soon</h4><p>We're building Circles and a Leaderboard. Your reading stays private until you choose to share.</p></div><div class="card"><h3><span style="display:flex;gap:8px;align-items:center">${s('circle')} Circles</span><span class="soon">Coming soon</span></h3><p style="font-size:12px;color:var(--muted)">Small groups reading the same book, with shared notes.</p></div><div class="card"><h3><span style="display:flex;gap:8px;align-items:center">${s('trophy')} Leaderboard</span><span class="soon">Coming soon</span></h3><p style="font-size:12px;color:var(--muted)">Friendly weekly ranking by reading time.</p></div>`;
+// Community 2
+const ghostLb=`<div class="ghost">${[1,2,3,4].map(r=>`<div class="lb"><span class="r">${r}</span><span class="d"></span><span class="n" style="max-width:${90-r*12}%"></span></div>`).join('')}</div>`;
+const c2=hdr('Community',false)+`<div class="seg"><span>Circles</span><span class="on">Leaderboard</span></div><div class="card" style="position:relative">${ghostLb}<div class="empty" style="padding-top:12px"><span class="soon">Coming soon</span><h4 style="margin-top:8px">Leaderboard</h4><p>See how your reading time compares with friends each week.</p></div></div><span class="btn disabled">${s('lock').replace('<svg','<svg style="vertical-align:-4px;width:15px"')} Your stats stay private</span>`;
+// Arabic A
+const pAr=`<div class="top"><h2>الملف الشخصي</h2><span class="ib">${s('gear')}</span></div>`+id('سارة أحمد','تقرأ منذ مارس ٢٠٢٦ · متزامن')+`<div class="card"><h3>هذا الأسبوع <a>كل الإحصاءات ›</a></h3>${tiles([['٥','أيام متتالية'],['٤٢د','اليوم'],['٣','كتب']])}<div class="bar"><i style="width:63%"></i></div></div>`+badgesSoon('الأوسمة','اكسب أوسمة على الاستمرار وإنهاء الكتب والمراجعات.');
+
+
+// ---- Round 2: owner picked Profile A + Community 2 ----
+const t4=(a)=>`<div class="tiles" style="grid-template-columns:1fr 1fr">${a.map(([k,v,d,pc])=>`<div class="tile"><span>${k}</span><b>${v}</b>${d?`<span>${d}</span>`:''}${pc!=null?`<div class="bar" style="background:#fff8"><i style="width:${pc}%"></i></div>`:''}</div>`).join('')}</div>`;
+const goalRow=(t,sc,pc,more)=>`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;font-size:12px"><b style="font-weight:600">${t}</b><span style="color:var(--muted)">${more}</span></div><div style="font-size:11px;color:var(--muted)">${sc}</div><div class="bar"><i style="width:${pc}%"></i></div></div>`;
+const pA2=hdr('Profile')+id()+`<div class="card"><h3>Overview <a>All stats ›</a></h3>${t4([['Today · time','42m','of 1h goal',70],['Today · pages','18','No goal',null],['Current streak','5 days','',null],['Longest streak','21 days','',null]])}${goalRow('Read 5h this week','All books · ends Sun','63','Next goal')}</div>`+badgesSoon();
+const pA2ar=`<div class="top"><h2>الملف الشخصي</h2><span class="ib">${s('gear')}</span></div>`+id('سارة أحمد','تقرأ منذ مارس ٢٠٢٦ · متزامن')+`<div class="card"><h3>نظرة عامة <a>كل الإحصاءات ›</a></h3>${t4([['اليوم · الوقت','٤٢د','من هدف ساعة',70],['اليوم · الصفحات','١٨','بلا هدف',null],['السلسلة الحالية','٥ أيام','',null],['أطول سلسلة','٢١ يومًا','',null]])}${goalRow('اقرأ ٥ ساعات هذا الأسبوع','كل الكتب · ينتهي الأحد','63','الهدف التالي')}</div>`+badgesSoon('الأوسمة','اكسب أوسمة على الاستمرار وإنهاء الكتب والمراجعات.');
+const prev=`<span class="soon" style="background:var(--surface-2);color:var(--muted)">Preview</span>`;
+const circ=(b,m)=>`<div class="lb" style="gap:10px"><span style="width:30px;height:40px;border-radius:4px;background:var(--surface-2);flex:none"></span><span style="flex:1"><b style="font-size:12.5px;font-weight:600;display:block">${b}</b><span style="font-size:11px;color:var(--muted)">${m}</span></span></div>`;
+const c2b=hdr('Community',false)+`<div class="seg"><span class="on">Circles</span><span>Leaderboard</span></div><div class="card"><h3>What it will look like ${prev}</h3><div class="ghost" style="opacity:.55">${circ('Book club: The Alchemist','6 readers · 34 shared notes')}${circ('Ramadan reading circle','12 readers · ch. 4 this week')}</div><div class="empty" style="padding:14px 4px 4px"><span class="soon">Coming soon</span><h4 style="margin-top:8px">Circles</h4><p>Small groups reading the same book, sharing notes and keeping each other going.</p></div></div><p style="font-size:11.5px;color:var(--muted);text-align:center">${s('lock').replace('<svg','<svg style="vertical-align:-4px;width:14px"')} Nothing is shared until you join a circle.</p>`;
+r0.innerHTML=col('Profile A, revised','No Downloads row. The summary is the Overview tiles (today time, today pages, current streak, longest streak) plus the next goal. "All stats" opens the current Stats page, unchanged.',phone(pA2,4))
++col('Profile A, revised (Arabic)','Same screen in RTL.',phone(pA2ar,4,'rtl','ar'))
++col('Community 2, revised','Opens on Circles. The sample is labelled "Preview" and shows realistic example rows instead of grey bars, so it does not read as a page still loading. Privacy is a note, not a button.',phone(c2b,3));
+
+r1.innerHTML=col('Profile A: Hub (recommended)','Identity, gear, a weekly summary and the badges teaser. "All stats" opens the full stats page.',phone(pA,4))
++col('A → All stats','The current Stats page, unchanged, as a page under Profile (/profile/stats). Back returns to Profile.',phone(pStats,4))
++col('Profile B: Segmented','Stats | Badges switch. Full stats live in Profile, and Badges is a coming-soon panel.',phone(pB,4))
++col('Profile C: One scroll','Everything inline. Badges sit above the stats. It gets long.',phone(pC,4));
+r2.innerHTML=col('Settings (from the gear)','The current sections as a list, each opening its own panel. /settings becomes a real route again.',phone(pSet,4))
++col('Community 1: Overview (recommended)','One calm "coming soon" screen describing both features. No dead controls.',phone(c1,3))
++col('Community 2: Tabs with preview','Circles | Leaderboard tabs, each a faded preview and a coming-soon note.',phone(c2,3));
+r3.innerHTML=col('Arabic / RTL: Profile A','Tab order and chevrons mirror. The gear moves to the left.',phone(pAr,4,'rtl','ar'));
+</script>
+</body>
+</html>

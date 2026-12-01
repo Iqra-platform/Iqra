@@ -19,6 +19,7 @@ import { icon, IconName } from './ui/icons';
 import { ReconnectBannerComponent } from './sync/reconnect-banner.component';
 import { ToastComponent } from './ui/toast.component';
 import { NavHistory } from './ui/nav-history.service';
+import { backFallback } from './ui/back-fallback';
 import { TooltipService } from './ui/tooltip.service';
 
 interface Tab {
@@ -84,11 +85,11 @@ export class App {
     else if (path === '/review') void loadReviewPage().catch(() => undefined);
   }
   protected readonly tabs: readonly Tab[] = [
-    { path: '/profile', label: COPY.nav.profile, icon: 'user' },
     { path: '/library', label: COPY.nav.library, icon: 'library' },
     { path: '/notes', label: COPY.nav.notes, icon: 'notes' },
     { path: '/review', label: COPY.nav.review, icon: 'cards' },
-    { path: '/stats', label: COPY.nav.stats, icon: 'stats' },
+    { path: '/community', label: COPY.nav.community, icon: 'community' },
+    { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
 
   private readonly url = toSignal(
@@ -100,6 +101,8 @@ export class App {
   );
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
+  /** Settings opens from Profile, so the Profile tab stays lit there. */
+  protected readonly inSettings = computed(() => /^\/settings(?:[/?#]|$)/.test(this.url()));
 
   @HostListener('window:iqra-back', ['$event'])
   protected onNativeBack(event: Event): void {
@@ -120,7 +123,7 @@ export class App {
       return;
     }
     const route = this.router.url;
-    const fallback = route.startsWith('/profile/downloads') ? '/profile' : '/library';
+    const fallback = backFallback(route);
     if (!this.history.canGoBack() && /^\/(library|welcome)(?:[/?#]|$)/.test(route)) return;
     event.preventDefault();
     this.history.back(fallback);

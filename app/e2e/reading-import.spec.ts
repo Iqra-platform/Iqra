@@ -89,8 +89,8 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   await expect(sheet.getByRole('textbox', { name: 'Note', exact: true })).toHaveValue('Comment on highlighted text\n\nAn attached reply');
 });
 
-test('opens the Play Books importer from Profile and respects each book’s keep or skip choice', async ({ page }) => {
-  await page.goto('/profile');
+test('opens the Play Books importer from Settings and respects each book’s keep or skip choice', async ({ page }) => {
+  await page.goto('/settings');
   await page.getByRole('link', { name: 'Import from another reader' }).click();
   await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('play-books');
   const takeoutBook = (title: string, quote: string) => ({

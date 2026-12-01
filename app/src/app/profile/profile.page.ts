@@ -1,55 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Directive, OnInit, ViewContainerRef, computed, inject, input, type Type } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
-import { translate } from '../core/app-language';
-import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
-import { SETTINGS_COPY } from '../settings/settings-copy';
+import { SyncEngine } from '../sync/sync-engine';
+import { COPY } from '../ui/copy';
+import { icon } from '../ui/icons';
+import { PROFILE_COPY } from './profile-copy';
+import { ProfileSummaryComponent } from './profile-summary.component';
 
-interface SectionDef {
-  id: string;
-  title: string;
-  load: () => Promise<Type<unknown>>;
-}
-
-/** Sections in screen order. Each loads on demand so its code stays out of the main bundle. */
-const SECTIONS: readonly SectionDef[] = [
-  { id: 'account', title: SETTINGS_COPY.sections.account, load: () => import('../settings/account.section').then((m) => m.AccountSection) },
-  { id: 'appearance', title: SETTINGS_COPY.sections.appearance, load: () => import('../settings/appearance.section').then((m) => m.AppearanceSection) },
-  { id: 'storage', title: SETTINGS_COPY.sections.storage, load: () => import('../settings/storage.section').then((m) => m.StorageSection) },
-  { id: 'reminders', title: SETTINGS_COPY.sections.reminders, load: () => import('../settings/reminders.section').then((m) => m.RemindersSection) },
-  { id: 'data', title: SETTINGS_COPY.sections.data, load: () => import('../settings/data.section').then((m) => m.DataSection) },
-  { id: 'about', title: translate('About Iqra', 'عن اقرأ'), load: () => import('../settings/about.section').then((m) => m.AboutSection) },
-];
-
-/** Loads a section's code on demand and renders it in place. */
-@Directive({ selector: '[iqraSectionHost]' })
-class SectionHost implements OnInit {
-  readonly load = input.required<() => Promise<Type<unknown>>>({ alias: 'iqraSectionHost' });
-  private readonly host = inject(ViewContainerRef);
-  private created = false;
-  private destroyed = false;
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
-  }
-
-  ngOnInit(): void {
-    void this.create();
-  }
-
-  private async create(): Promise<void> {
-    const comp = await this.load()();
-    // The page may have been left while the section's code was still loading.
-    if (this.created || this.destroyed) return;
-    this.created = true;
-    this.host.createComponent(comp);
-  }
-}
-
-/** The Profile tab: who is signed in, sync state, then the settings sections (account, appearance, storage, reminders, data). */
+/** The Profile tab: who is signed in, a gear to Settings, the reading summary and the badges to come. */
 @Component({
   selector: 'iqra-profile-page',
-  imports: [SectionHost],
+  imports: [RouterLink, ProfileSummaryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -62,42 +24,59 @@ class SectionHost implements OnInit {
         <div class="who">
           <h1 dir="auto" data-testid="profile-name">{{ name() }}</h1>
           <p class="email" dir="auto" data-testid="profile-email">{{ email() }}</p>
+          <p class="sync" role="status" data-testid="profile-sync">{{ syncText() }}</p>
         </div>
+        <a class="gear" routerLink="/settings" data-testid="open-settings" [attr.aria-label]="c.settings" [innerHTML]="gearIcon"></a>
       </header>
-      @for (s of sections; track s.id) {
-        <section class="sec" [attr.data-section]="s.id" [attr.aria-labelledby]="'sec-' + s.id">
-          <h2 [id]="'sec-' + s.id">{{ s.title }}</h2>
-          <ng-container [iqraSectionHost]="s.load" />
-        </section>
-      }
-      <button type="button" class="intro" data-testid="show-intro" (click)="showIntro()">{{ introLabel }}</button>
+
+      <iqra-profile-summary />
+
+      <section class="card badges" data-testid="badges-soon" aria-labelledby="badges-title">
+        <div class="head">
+          <h2 id="badges-title">{{ c.badges }}</h2>
+          <span class="soon">{{ c.soon }}</span>
+        </div>
+        <div class="slots" aria-hidden="true">
+          @for (i of slots; track i) {
+            <span class="slot" [innerHTML]="slotIcon"></span>
+          }
+        </div>
+        <p class="body">{{ c.badgesBody }}</p>
+      </section>
     </section>
   `,
   styles: `
     .page { padding: 20px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    .hdr { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+    .hdr { display: flex; align-items: center; gap: 14px; }
     .avatar { flex: none; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
     .initial { display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); font-size: 26px; font-weight: 600; }
-    .who { min-width: 0; }
+    .who { flex: 1; min-width: 0; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
     .email { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-    .intro { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--accent); font: 600 14px var(--ui); cursor: pointer; }
-    .intro:hover { background: var(--surface-2); }
-    .intro:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .sec { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-    h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .sync { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .gear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); }
+    .gear:hover { background: var(--surface-2); }
+    .gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .soon { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
+    .slots { display: flex; gap: 10px; }
+    .slot { display: grid; place-items: center; width: 48px; height: 48px; border: 1.5px dashed var(--line); border-radius: 50%; color: var(--muted); opacity: .7; }
+    .body { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
   `,
 })
 export class ProfilePage {
   private readonly auth = inject(AuthApi);
-  private readonly router = inject(Router);
-  protected readonly introLabel = ONBOARDING_COPY.showIntro;
-  protected readonly sections = SECTIONS;
-  protected readonly name = computed(() => this.auth.profile()?.name ?? SETTINGS_COPY.title);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly sync = inject(SyncEngine);
+  protected readonly syncText = computed(() => COPY.sync[this.sync.status()]);
+  protected readonly c = PROFILE_COPY;
+  protected readonly slots = [0, 1, 2, 3];
+  protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));
+  protected readonly slotIcon = this.sanitizer.bypassSecurityTrustHtml(icon('checkCircle', 22));
+  protected readonly name = computed(() => this.auth.profile()?.name ?? COPY.nav.profile);
   protected readonly email = computed(() => this.auth.profile()?.email ?? '');
   protected readonly picture = computed(() => this.auth.profile()?.picture ?? null);
-  protected showIntro(): void {
-    void this.router.navigate(['/library'], { queryParams: { tour: '1' } });
-  }
   protected readonly initial = computed(() => (this.auth.profile()?.name ?? '?').trim().charAt(0).toUpperCase() || '?');
 }

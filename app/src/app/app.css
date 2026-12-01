@@ -39,7 +39,8 @@
 
 .tab > span { pointer-events: none; }
 
-.tab.active {
+.tab.active,
+.tab.within {
   color: var(--accent);
 }
 

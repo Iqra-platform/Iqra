@@ -3,6 +3,8 @@ import { translate } from '../core/app-language';
 /** All Settings copy. Lazy: never import this from the main bundle except through import(). */
 export const SETTINGS_COPY = {
   title: translate('Profile', 'الملف الشخصي'),
+  settingsTitle: translate('Settings', 'الإعدادات'),
+  backToProfile: translate('Back to profile', 'العودة إلى الملف الشخصي'),
   waitingForWifi: translate('Waiting for Wi-Fi', 'بانتظار اتصال Wi-Fi'),
   sections: {
     account: translate('Sync and account', 'المزامنة والحساب'),
@@ -66,7 +68,7 @@ export const SETTINGS_COPY = {
   },
   downloads: {
     title: translate('Downloads', 'التنزيلات'),
-    back: translate('Back to profile', 'العودة إلى الملف الشخصي'),
+    back: translate('Back to settings', 'العودة إلى الإعدادات'),
     saveCopy: translate('Save a copy', 'حفظ نسخة'),
     saveCopyOne: (title: string) =>
       translate(

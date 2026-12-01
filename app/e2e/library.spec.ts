@@ -187,6 +187,9 @@ test('the Library home and Profile never scroll sideways, at 320, 390 and 1280 p
       await page.getByRole('link', { name: 'Profile' }).click();
       await expect(page.getByTestId('profile-name')).toBeVisible();
       expect(await fits(), `profile at ${width}px`).toBe(true);
+      await page.getByTestId('open-settings').click();
+      await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      expect(await fits(), `settings at ${width}px`).toBe(true);
     } finally {
       await context.close();
     }
@@ -243,6 +246,7 @@ test('first-run intro: skippable, shown once, reachable again from Profile', asy
     await expect(next).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('open-settings').click();
     await page.getByTestId('show-intro').click();
     await expect(page).toHaveURL(/\/library$/);
     await expect(next).toBeVisible();
@@ -296,7 +300,7 @@ test('Filter and Sort are borderless and the greeting stat line rotates', async 
 });
 
 test('About opens Privacy and Terms inside Iqra, and usage analytics can be turned off', async ({ page }) => {
-  await page.goto('/profile');
+  await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'About Iqra' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Report a problem' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Source code', exact: true })).toHaveCount(0);
@@ -311,7 +315,7 @@ test('About opens Privacy and Terms inside Iqra, and usage analytics can be turn
   await expect(privacy.getByRole('heading', { name: 'Optional usage analytics' })).toBeVisible();
   await expect(privacy).not.toContainText(/in short|github|mit license/i);
   await expect(privacy.getByRole('switch')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/\/settings$/);
   await page.keyboard.press('Escape');
   await expect(privacy).toBeHidden();
   await expect(privacyButton).toBeFocused();
@@ -329,5 +333,5 @@ test('About opens Privacy and Terms inside Iqra, and usage analytics can be turn
   await expect(terms).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
   await expect(terms).toBeHidden();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/\/settings$/);
 });

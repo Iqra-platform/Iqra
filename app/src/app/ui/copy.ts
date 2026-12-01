@@ -370,6 +370,9 @@ export const COPY = {
     notes: translate('Notes', 'الملاحظات'),
     review: translate('Review', 'المراجعة'),
     stats: translate('Stats', 'الإحصاءات'),
+    community: translate('Community', 'المجتمع'),
+    /** Short tab label: the full Arabic title does not fit five tabs at 320 px. */
+    profileTab: translate('Profile', 'الملف'),
     profile: translate('Profile', 'الملف الشخصي'),
   },
   placeholder: { notesTitle: translate('Notes', 'الملاحظات') },

@@ -10,19 +10,21 @@ import { DB, IqraDb } from '../core/db';
 import { newId } from '../core/ids';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { SyncEngine } from '../sync/sync-engine';
+import { COPY } from '../ui/copy';
 import { ProfilePage } from './profile.page';
 
 describe('profile routes', () => {
-  it('has a lazy Profile page behind the signed-in guard', () => {
-    const route = routes.find((r) => r.path === 'profile')!;
-    expect(route.component).toBeUndefined();
-    expect(typeof route.loadComponent).toBe('function');
-    expect(route.canActivate).toEqual([signedInGuard]);
+  it('has lazy Profile and Stats pages behind the signed-in guard', () => {
+    for (const path of ['profile', 'profile/stats']) {
+      const route = routes.find((r) => r.path === path)!;
+      expect(route.component).toBeUndefined();
+      expect(typeof route.loadComponent).toBe('function');
+      expect(route.canActivate).toEqual([signedInGuard]);
+    }
   });
 
-  it('keeps /settings and /settings/downloads working by redirecting', () => {
-    expect(routes.find((r) => r.path === 'settings')).toMatchObject({ redirectTo: 'profile', pathMatch: 'full' });
-    expect(routes.find((r) => r.path === 'settings/downloads')).toMatchObject({ redirectTo: 'profile/downloads', pathMatch: 'full' });
+  it('keeps /stats working by redirecting to /profile/stats', () => {
+    expect(routes.find((r) => r.path === 'stats')).toMatchObject({ redirectTo: 'profile/stats', pathMatch: 'full' });
   });
 });
 
@@ -60,29 +62,35 @@ describe('ProfilePage', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the name, email and an initial when there is no photo, then the settings sections', async () => {
+  it('shows the name, email and an initial when there is no photo', async () => {
     const el = await create();
     expect(el.querySelector('[data-testid="profile-name"]')!.textContent).toBe('Test User');
     expect(el.querySelector('[data-testid="profile-email"]')!.textContent).toBe('reader@example.test');
     expect(el.querySelector('[data-testid="avatar"]')!.textContent).toContain('T');
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-section="account"] iqra-account-section')).not.toBeNull();
-      expect(el.querySelector('[data-section="storage"] iqra-storage-section')).not.toBeNull();
-      expect(el.querySelector('[data-section="reminders"] iqra-reminders-section')).not.toBeNull();
-      expect(el.querySelector('[data-section="data"] iqra-data-section')).not.toBeNull();
-    });
-    expect(Array.from(el.querySelectorAll('[data-section] > h2')).map((h) => h.textContent)).toEqual(['Sync and account', 'Appearance', 'Storage', 'Reminders', 'Your data', 'About Iqra']);
   });
 
-  it('no longer has the categories, defaults or quote sections, and signing out is reachable', async () => {
+  it('shows the sync status under the email', async () => {
     const el = await create();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-testid="sign-out"]')).not.toBeNull();
-    });
-    expect(el.querySelector('[data-section="categories"]')).toBeNull();
-    expect(el.querySelector('[data-section="defaults"]')).toBeNull();
+    expect(el.querySelector('[data-testid="profile-sync"]')!.textContent).toBe(COPY.sync.synced);
+  });
+
+  it('has a gear to Settings, the reading summary and a Badges card marked Coming soon', async () => {
+    const el = await create();
+    const gear = el.querySelector('[data-testid="open-settings"]')!;
+    expect(gear.getAttribute('href')).toBe('/settings');
+    expect(gear.getAttribute('aria-label')).toBe('Settings');
+    expect(el.querySelector('iqra-profile-summary')).not.toBeNull();
+    const badges = el.querySelector('[data-testid="badges-soon"]')!;
+    expect(badges.textContent).toContain('Badges');
+    expect(badges.textContent).toContain('Coming soon');
+    expect(badges.querySelector('a, button')).toBeNull();
+  });
+
+  it('has no settings sections and no Downloads link', async () => {
+    const el = await create();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-section]')).toBeNull();
+    expect(el.querySelector('a[href*="downloads"]')).toBeNull();
   });
 
   it('shows the Google photo when the profile has one', async () => {
