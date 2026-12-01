@@ -67,12 +67,13 @@ test.describe('back navigation', () => {
     expect(path(page)).toBe('/library');
   });
 
-  test("Manage downloads' back arrow returns to the Profile page", async () => {
+  test("Manage downloads' back arrow returns to Settings", async () => {
     await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('open-settings').click();
     await page.getByTestId('manage-downloads').click();
     await expect(page.getByTestId('dl-title')).toHaveText([TITLE]);
-    await page.getByRole('link', { name: 'Back to profile' }).click();
-    await expect(page.getByTestId('profile-name')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   });
 
   test('after a reload the reader has no history behind it: the arrow goes to the Library and replaces the entry', async () => {

@@ -19,6 +19,7 @@ import { icon, IconName } from './ui/icons';
 import { ReconnectBannerComponent } from './sync/reconnect-banner.component';
 import { ToastComponent } from './ui/toast.component';
 import { NavHistory } from './ui/nav-history.service';
+import { backFallback } from './ui/back-fallback';
 import { TooltipService } from './ui/tooltip.service';
 
 interface Tab {
@@ -120,7 +121,7 @@ export class App {
       return;
     }
     const route = this.router.url;
-    const fallback = route.startsWith('/profile/downloads') ? '/profile' : '/library';
+    const fallback = backFallback(route);
     if (!this.history.canGoBack() && /^\/(library|welcome)(?:[/?#]|$)/.test(route)) return;
     event.preventDefault();
     this.history.back(fallback);

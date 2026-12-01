@@ -19,11 +19,6 @@ describe('profile routes', () => {
     expect(typeof route.loadComponent).toBe('function');
     expect(route.canActivate).toEqual([signedInGuard]);
   });
-
-  it('keeps /settings and /settings/downloads working by redirecting', () => {
-    expect(routes.find((r) => r.path === 'settings')).toMatchObject({ redirectTo: 'profile', pathMatch: 'full' });
-    expect(routes.find((r) => r.path === 'settings/downloads')).toMatchObject({ redirectTo: 'profile/downloads', pathMatch: 'full' });
-  });
 });
 
 describe('ProfilePage', () => {

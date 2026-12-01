@@ -29,10 +29,20 @@ test('Android Back returns from Profile to the previous tab', async ({ page }) =
   await expect(page).toHaveURL(/\/library$/);
 });
 
-test('/settings still opens the Profile page', async ({ page }) => {
+test('/settings opens Settings with a back arrow to Profile', async ({ page }) => {
   await page.goto('/settings');
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to profile' }).click();
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByTestId('profile-name')).toBeVisible();
+});
+
+test('deep link /profile/downloads lands on /settings/downloads, and Android Back steps up to Settings', async ({ page }) => {
+  await page.goto('/profile/downloads');
+  await expect(page).toHaveURL(/\/settings\/downloads$/);
+  const handled = await page.evaluate(() => !window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
+  expect(handled).toBe(true);
+  await expect(page).toHaveURL(/\/settings$/);
 });
 
 test('Appearance offers Modern, Calm, Dark and System; System uses the last light theme by day', async ({ page }) => {
