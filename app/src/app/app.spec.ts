@@ -55,29 +55,30 @@ describe('App shell', () => {
     await db.delete();
   });
 
-  it('starts on the Library even though Profile is first in the nav', async () => {
+  it('starts on the Library, the first tab', async () => {
     await go('/');
     expect(router.url).toBe('/library');
     await go('/no-such-page');
     expect(router.url).toBe('/library');
   });
 
-  it('shows Profile, Library, Notes, Review and Stats tabs with icons on the library route', async () => {
+  it('shows Library, Notes, Review, Community and Profile tabs with icons on the library route', async () => {
     await go('/library');
     const tabs = Array.from(el.querySelectorAll<HTMLElement>('nav.tabbar a.tab'));
-    expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Profile', 'Library', 'Notes', 'Review', 'Stats']);
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Library', 'Notes', 'Review', 'Community', 'Profile']);
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/library', '/notes', '/review', '/community', '/profile']);
     expect(tabs.every((t) => t.querySelector('svg'))).toBe(true);
   });
 
   it('switches route when a tab is pressed', async () => {
     await go('/library');
-    el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[4].click();
+    el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[3].click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(router.url).toBe('/stats');
+    expect(router.url).toBe('/community');
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('iqra-stats-page h1')?.textContent).toBe('Stats');
+      expect(el.querySelector('iqra-community-page h1')?.textContent).toBe('Community');
     });
   });
 
@@ -89,7 +90,7 @@ describe('App shell', () => {
       fixture.detectChanges();
       expect(el.querySelector('[data-testid="due-badge"]')?.textContent?.trim()).toBe('1');
     });
-    const tab = el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[3];
+    const tab = el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[2];
     expect(tab.textContent).toContain('Review');
     expect(el.querySelector('[data-testid="due-badge"]')?.getAttribute('aria-label')).toBe('1 due today');
     tab.click();
@@ -105,6 +106,16 @@ describe('App shell', () => {
     window.dispatchEvent(back);
     expect(back.defaultPrevented).toBe(true);
     expect(goBack).toHaveBeenCalledOnce();
+  });
+
+  it('redirects /stats to /profile/stats, where Android Back with no history goes up to Profile', async () => {
+    await go('/stats');
+    expect(router.url).toBe('/profile/stats');
+    const back = new Event('iqra-back', { cancelable: true });
+    window.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    await fixture.whenStable();
+    expect(router.url).toBe('/profile');
   });
 
   it('hides the tab bar on /read/abc', async () => {

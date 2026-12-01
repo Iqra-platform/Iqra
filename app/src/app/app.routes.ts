@@ -33,6 +33,7 @@ export const routes: Routes = [
   { path: 'import-reading', loadComponent: () => import('./data/reading-imports/reading-import.page').then((m) => m.ReadingImportPage), canActivate: [signedInGuard] },
   { path: 'review', loadComponent: loadReviewPage, canActivate: [signedInGuard] },
   { path: 'stats', redirectTo: 'profile/stats', pathMatch: 'full' },
+  { path: 'community', loadComponent: () => import('./community/community.page').then((m) => m.CommunityPage), canActivate: [signedInGuard] },
   { path: 'profile', loadComponent: () => import('./profile/profile.page').then((m) => m.ProfilePage), canActivate: [signedInGuard] },
   { path: 'profile/stats', loadComponent: () => import('./stats/stats.page').then((m) => m.StatsPage), canActivate: [signedInGuard] },
   { path: 'profile/privacy', redirectTo: '/settings?legal=privacy', pathMatch: 'full' },

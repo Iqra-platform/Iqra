@@ -85,11 +85,11 @@ export class App {
     else if (path === '/review') void loadReviewPage().catch(() => undefined);
   }
   protected readonly tabs: readonly Tab[] = [
-    { path: '/profile', label: COPY.nav.profile, icon: 'user' },
     { path: '/library', label: COPY.nav.library, icon: 'library' },
     { path: '/notes', label: COPY.nav.notes, icon: 'notes' },
     { path: '/review', label: COPY.nav.review, icon: 'cards' },
-    { path: '/stats', label: COPY.nav.stats, icon: 'stats' },
+    { path: '/community', label: COPY.nav.community, icon: 'community' },
+    { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
 
   private readonly url = toSignal(
