@@ -9,6 +9,9 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await page.getByRole('link', { name: 'Profile' }).click();
   await expect(page.getByTestId('profile-name')).toHaveText('Test User');
   await expect(page.getByTestId('profile-email')).toHaveText('reader@example.test');
+  await expect(page.getByTestId('badges-soon')).toContainText('Coming soon');
+  await page.getByTestId('open-settings').click();
+  await expect(page).toHaveURL(/\/settings$/);
   // The old sections are gone.
   await expect(page.locator('[data-section="categories"], [data-section="defaults"]')).toHaveCount(0);
   await expect(page.getByTestId('quote-source')).toHaveCount(0);
@@ -204,7 +207,8 @@ async function addHighlight(page: Page): Promise<void> {
 
 async function openSettings(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Profile' }).click();
-  await expect(page.getByTestId('profile-name')).toBeVisible();
+  await page.getByTestId('open-settings').click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 }
 
 async function readDownload(download: Download): Promise<Buffer> {
@@ -285,8 +289,8 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
     expect(parsed.tables['annotations']).toHaveLength(1);
 
     // A fresh device with nothing in it: restoring brings the book back.
-    const b = await openDevice(contextB, '/profile');
-    await expect(b.getByTestId('profile-name')).toBeVisible();
+    const b = await openDevice(contextB, '/settings');
+    await expect(b.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     const input = b.locator('[data-section="data"]').getByTestId('restore-input');
 
     // Garbage changes nothing and says so.
@@ -318,8 +322,8 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
 test('reminders: turning on fills the Iqra calendar for 14 days, changing the time rebuilds, turning off can remove them', async ({ browser }) => {
   const context = await browser.newContext();
   try {
-    const page = await openDevice(context, '/profile');
-    await expect(page.getByTestId('profile-name')).toBeVisible();
+    const page = await openDevice(context, '/settings');
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     const live = () => page.evaluate(() => (window as unknown as E2eCalendar).__iqraCalendar?.live() ?? []);
 
     await page.getByTestId('reminders-switch').check();

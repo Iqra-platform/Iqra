@@ -19,10 +19,11 @@ test('a lazy chunk that fails to load reloads the app once and the page opens', 
     }
   });
   const reloaded = page.waitForEvent('load');
-  await page.getByRole('link', { name: 'Stats' }).click();
+  await page.getByRole('link', { name: 'Profile' }).click();
   await reloaded;
   await page.unroute('**/chunk-*.js');
   await page.goto('/stats');
+  await expect(page).toHaveURL(/\/profile\/stats$/);
   await expect(page.getByRole('heading', { name: 'Stats', exact: true })).toBeVisible();
   await expect(page.locator('[data-ready]')).toBeVisible();
   expect(blocked).toBeGreaterThan(0);
@@ -43,7 +44,8 @@ test('the Stats page shows an error with Retry, not a blank page, when the datab
   });
   await page.goto('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Stats' }).click();
+  await page.getByRole('link', { name: 'Profile' }).click();
+  await page.getByTestId('all-stats').click();
   await expect(page.getByTestId('stats-error')).toBeVisible();
   await page.evaluate(() => ((window as unknown as { __failReads: boolean }).__failReads = false));
   await page.getByTestId('stats-retry').click();
