@@ -14,28 +14,47 @@
   }
 }
 
-<div class="view">
-  <router-outlet />
-</div>
-
-@if (showTabs()) {
-  <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
-    @for (tab of tabs; track tab.path) {
-      <a class="tab" [routerLink]="tab.path"
-        [attr.data-tour-target]="tab.path.slice(1)"
-        [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
-        (pointerdown)="preloadTab(tab.path)"
-        (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
-        [class.within]="tab.path === '/profile' && inSettings()">
-        <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
-        <span>{{ tab.label }}</span>
-        @if (tab.path === '/review' && due() > 0) {
-          <span class="badge" data-testid="due-badge" [attr.aria-label]="dueLabel(due())">{{ due() > 99 ? '99+' : due() }}</span>
-        }
+<div class="shell">
+  @if (wideWeb()) {
+    <header class="desktop-header">
+      <a class="desktop-brand" routerLink="/library">
+        <img src="icons/icon-192.png" width="32" height="32" alt="" />
+        <span>Iqra</span>
       </a>
-    }
-  </nav>
-}
+      <button type="button" class="desktop-profile" routerLink="/profile" [attr.aria-label]="profileLabel">
+        @if (profile()?.picture; as picture) {
+          <img [src]="picture" referrerpolicy="no-referrer" width="32" height="32" alt="" />
+        } @else {
+          <span class="profile-icon" [innerHTML]="iconMarkup('user')"></span>
+        }
+        <span dir="auto">{{ profile()?.name || profileLabel }}</span>
+      </button>
+    </header>
+  }
+
+  <div class="view">
+    <router-outlet />
+  </div>
+
+  @if (showTabs()) {
+    <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
+      @for (tab of tabs; track tab.path) {
+        <a class="tab" [routerLink]="tab.path"
+          [attr.data-tour-target]="tab.path.slice(1)"
+          [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
+          (pointerdown)="preloadTab(tab.path)"
+          (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
+          [class.within]="tab.path === '/profile' && inSettings()">
+          <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
+          <span>{{ tab.label }}</span>
+          @if (tab.path === '/review' && due() > 0) {
+            <span class="badge" data-testid="due-badge" [attr.aria-label]="dueLabel(due())">{{ due() > 99 ? '99+' : due() }}</span>
+          }
+        </a>
+      }
+    </nav>
+  }
+</div>
 
 <iqra-open-book-sheet />
 <iqra-remove-book-sheet />

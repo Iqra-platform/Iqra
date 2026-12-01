@@ -36,6 +36,7 @@ const FOCUSABLE =
       [class.open]="open()"
       [class.tall]="tall()"
       [class.dialog]="wide()"
+      [class.roomy]="roomyDesktop()"
       [class.dragging]="dragging()"
       [style.--sheet-drag]="dragY() + 'px'"
     >
@@ -107,6 +108,13 @@ const FOCUSABLE =
       opacity: 0;
       transition-property: transform, opacity, visibility;
     }
+    :host-context([data-wide-web]) .panel.dialog.roomy {
+      width: min(640px, calc(100vw - 48px));
+      max-height: 85dvh;
+    }
+    :host-context([data-wide-web]) .panel.dialog.roomy.tall {
+      width: min(760px, calc(100vw - 48px));
+    }
     .panel.dialog.open { transform: translate(-50%, -50%); opacity: 1; }
     .panel.open.dragging { transform: translateY(var(--sheet-drag)); }
     .panel.dialog.open.dragging { transform: translate(-50%, calc(-50% + var(--sheet-drag))); }
@@ -163,6 +171,7 @@ export class SheetComponent {
   readonly open = input(false);
   readonly title = input('');
   readonly tall = input(false);
+  readonly roomyDesktop = input(false);
   readonly swipeToClose = input(false);
   readonly closed = output<void>();
 

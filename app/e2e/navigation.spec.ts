@@ -139,3 +139,28 @@ test.describe('session lapse', () => {
     await context.close();
   });
 });
+
+test('wide web navigation mirrors in RTL and resizing preserves the Library filter', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/library');
+  const root = page.locator('app-root');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const profile = page.getByRole('button', { name: 'Profile', exact: true });
+  await expect(root).toHaveAttribute('data-wide-web', '');
+  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Profile']);
+  await profile.click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await nav.getByRole('link', { name: 'Library' }).click();
+  const all = page.getByRole('tab', { name: /^All/ });
+  await all.click();
+
+  await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+  const desktopNav = await nav.boundingBox();
+  const content = await page.locator('.view').boundingBox();
+  expect(desktopNav!.x).toBeGreaterThan(content!.x);
+
+  await page.setViewportSize({ width: 1023, height: 800 });
+  await expect(profile).toHaveCount(0);
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await expect(nav).toBeVisible();
+});

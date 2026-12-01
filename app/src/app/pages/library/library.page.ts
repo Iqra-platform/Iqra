@@ -39,6 +39,7 @@ import { environment, FAKE_DRIVE } from '../../../environments/environment';
 import { AuthApi, AuthCancelledError } from '../../auth/auth.service';
 import { drivePickerKey, importFromGoogleDrive } from '../../books/import/google-drive-import';
 import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
+import { ViewportLayout } from '../../core/viewport-layout';
 import { SheetComponent } from '../../ui/sheet.component';
 import { introDue } from '../../onboarding/intro-due';
 import { openIntro } from '../../onboarding/open-intro';
@@ -260,6 +261,8 @@ function hasFiles(e: DragEvent): boolean {
       [open]="filterOpen()"
       [value]="filterValue()"
       [tags]="allTags()"
+      [categoryOptions]="wideWeb() ? filterCategoryOptions() : null"
+      [selectedCategories]="state().categoryIds"
       (apply)="applyFilters($event)"
       (closed)="filterOpen.set(false)"
     />
@@ -271,6 +274,7 @@ function hasFiles(e: DragEvent): boolean {
       (closed)="sortOpen.set(false)"
     />
   `,
+  styleUrl: './library.desktop.css',
   styles: `
     :host { position: relative; display: block; min-height: 100%; }
     .page {
@@ -606,8 +610,10 @@ export class LibraryPage {
     const s = this.effective();
     return { tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
   });
-  /** What the Filter sheet edits. Categories live on the bar, so they are not counted on the Filter button. */
-  protected readonly sheetFilterCount = computed(() => activeFilterCount({ ...this.effective(), categoryIds: [] }));
+  /** Count the controls available in the sheet for this presentation. */
+  protected readonly sheetFilterCount = computed(() => this.wideWeb()
+    ? activeFilterCount(this.effective())
+    : activeFilterCount({ ...this.effective(), categoryIds: [] }));
   protected readonly sortLabel = computed(() => COPY.sort[this.state().sort]);
   protected readonly noBooks = computed(() => this.loaded() && this.books().length === 0);
   protected readonly noMatches = computed(
@@ -653,6 +659,13 @@ export class LibraryPage {
 
   protected readonly searching = signal(false);
   protected readonly searchOpen = computed(() => this.searching() || this.state().query !== '');
+  protected readonly wideWeb = inject(ViewportLayout).wideWeb;
+  protected readonly filterCategoryOptions = computed(() => [
+    ...this.categories().map(({ id, name }) => ({ id, name })),
+    ...(this.books().some((book) => !book.categoryIds.length) || this.state().categoryIds.includes(UNCATEGORIZED)
+      ? [{ id: UNCATEGORIZED, name: COPY.categoryBar.uncategorized }]
+      : []),
+  ]);
   protected readonly filterOpen = signal(false);
   protected readonly sortOpen = signal(false);
   protected readonly dropActive = signal(false);
@@ -907,7 +920,7 @@ export class LibraryPage {
     this.setState({ categoryIds });
   }
 
-  protected applyFilters(value: FilterValue): void {
+  protected applyFilters(value: FilterValue & { categoryIds?: ID[] }): void {
     this.setState({ ...value });
     this.filterOpen.set(false);
   }
