@@ -101,6 +101,8 @@ export class App {
   );
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
+  /** Settings opens from Profile, so the Profile tab stays lit there. */
+  protected readonly inSettings = computed(() => /^\/settings(?:[/?#]|$)/.test(this.url()));
 
   @HostListener('window:iqra-back', ['$event'])
   protected onNativeBack(event: Event): void {

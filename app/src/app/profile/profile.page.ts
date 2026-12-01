@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { DomSanitizer } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
+import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
 import { PROFILE_COPY } from './profile-copy';
@@ -23,6 +24,7 @@ import { ProfileSummaryComponent } from './profile-summary.component';
         <div class="who">
           <h1 dir="auto" data-testid="profile-name">{{ name() }}</h1>
           <p class="email" dir="auto" data-testid="profile-email">{{ email() }}</p>
+          <p class="sync" role="status" data-testid="profile-sync">{{ syncText() }}</p>
         </div>
         <a class="gear" routerLink="/settings" data-testid="open-settings" [attr.aria-label]="c.settings" [innerHTML]="gearIcon"></a>
       </header>
@@ -51,6 +53,7 @@ import { ProfileSummaryComponent } from './profile-summary.component';
     .who { flex: 1; min-width: 0; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
     .email { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+    .sync { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
     .gear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); }
     .gear:hover { background: var(--surface-2); }
     .gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -66,6 +69,8 @@ import { ProfileSummaryComponent } from './profile-summary.component';
 export class ProfilePage {
   private readonly auth = inject(AuthApi);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly sync = inject(SyncEngine);
+  protected readonly syncText = computed(() => COPY.sync[this.sync.status()]);
   protected readonly c = PROFILE_COPY;
   protected readonly slots = [0, 1, 2, 3];
   protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));

@@ -10,6 +10,7 @@ import { DB, IqraDb } from '../core/db';
 import { newId } from '../core/ids';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { SyncEngine } from '../sync/sync-engine';
+import { COPY } from '../ui/copy';
 import { ProfilePage } from './profile.page';
 
 describe('profile routes', () => {
@@ -66,6 +67,11 @@ describe('ProfilePage', () => {
     expect(el.querySelector('[data-testid="profile-name"]')!.textContent).toBe('Test User');
     expect(el.querySelector('[data-testid="profile-email"]')!.textContent).toBe('reader@example.test');
     expect(el.querySelector('[data-testid="avatar"]')!.textContent).toContain('T');
+  });
+
+  it('shows the sync status under the email', async () => {
+    const el = await create();
+    expect(el.querySelector('[data-testid="profile-sync"]')!.textContent).toBe(COPY.sync.synced);
   });
 
   it('has a gear to Settings, the reading summary and a Badges card marked Coming soon', async () => {

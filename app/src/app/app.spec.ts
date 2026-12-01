@@ -118,6 +118,14 @@ describe('App shell', () => {
     expect(router.url).toBe('/profile');
   });
 
+  it('keeps the Profile tab lit on Settings and its pages', async () => {
+    await go('/settings/downloads');
+    const tabs = Array.from(el.querySelectorAll<HTMLElement>('nav.tabbar a.tab'));
+    expect(tabs.map((t) => t.classList.contains('within'))).toEqual([false, false, false, false, true]);
+    await go('/library');
+    expect(el.querySelector('nav.tabbar a.tab.within')).toBeNull();
+  });
+
   it('hides the tab bar on /read/abc', async () => {
     await go('/read/abc');
     expect(el.querySelector('nav.tabbar')).toBeNull();

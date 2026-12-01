@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -90,7 +90,19 @@ export class ProfileSummaryComponent {
   private readonly db = inject(DB);
   private readonly settings = inject(SettingsService);
   private readonly goalService = inject(GoalService);
-  private readonly now = inject(CLOCK).now();
+  private readonly clock = inject(CLOCK);
+  /** Refreshed every minute and when the app comes back, so today and the streak roll over at midnight. */
+  private readonly now = signal(this.clock.now());
+
+  constructor() {
+    const refresh = () => this.now.set(this.clock.now());
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    });
+  }
 
   private readonly sessions = this.repo.liveResult(() => this.db.sessions.filter((s) => !s.deleted).toArray()).value;
   private readonly books = this.repo.liveResult(() => this.db.books.filter((b) => !b.deleted).toArray()).value;
@@ -99,11 +111,11 @@ export class ProfileSummaryComponent {
   private readonly weekStartsOn = computed(() => this.settings.settings().weekStartsOn);
 
   protected readonly ready = computed(() => this.sessions() !== undefined && this.goals() !== undefined && this.categories() !== undefined && this.books() !== undefined);
-  protected readonly tiles = computed(() => todayOverview(this.sessions() ?? [], this.goals() ?? [], this.now, this.weekStartsOn()));
-  protected readonly streak = computed(() => streaks(this.sessions() ?? [], this.now));
+  protected readonly tiles = computed(() => todayOverview(this.sessions() ?? [], this.goals() ?? [], this.now(), this.weekStartsOn()));
+  protected readonly streak = computed(() => streaks(this.sessions() ?? [], this.now()));
   protected readonly goal = computed(() => {
     const categories = this.categories() ?? [];
-    const next = nextGoal({ goals: this.goals() ?? [], categories, sessions: this.sessions() ?? [], books: this.books() ?? [], now: this.now, weekStartsOn: this.weekStartsOn() });
+    const next = nextGoal({ goals: this.goals() ?? [], categories, sessions: this.sessions() ?? [], books: this.books() ?? [], now: this.now(), weekStartsOn: this.weekStartsOn() });
     return next && { ...goalText(next.goal, next.value, categories), pct: next.pct, reached: next.reached };
   });
 }

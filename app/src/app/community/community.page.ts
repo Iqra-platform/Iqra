@@ -12,7 +12,7 @@ type View = 'circles' | 'leaderboard';
       <h1>{{ c.title }}</h1>
       <div class="seg" role="tablist" [attr.aria-label]="c.views">
         @for (v of views; track v) {
-          <button type="button" role="tab" [id]="'tab-' + v" [attr.aria-controls]="'panel-' + v"
+          <button type="button" role="tab" [id]="'tab-' + v" [attr.aria-controls]="view() === v ? 'panel-' + v : null"
             [attr.aria-selected]="view() === v" [attr.tabindex]="view() === v ? 0 : -1" [attr.data-view]="v"
             (click)="view.set(v)" (keydown.arrowLeft)="flip()" (keydown.arrowRight)="flip()">{{ c[v].tab }}</button>
         }

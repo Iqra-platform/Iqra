@@ -21,15 +21,17 @@ const session = (id: string, startedAt: number, pages: number[], activeMs = 600_
 const goal = (id: string, over: Partial<Goal>): Goal => ({ id, deviceId: 'dev', updatedAt: 1, categoryId: null, measure: 'pages', target: 20, ...over });
 
 describe('ProfileSummaryComponent', () => {
+  let clockNow = NOW;
   let db: IqraDb;
   let fixture: ComponentFixture<ProfileSummaryComponent>;
   let el: HTMLElement;
 
   beforeEach(async () => {
     localStorage.clear();
+    clockNow = NOW;
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: DB, useValue: db }, { provide: CLOCK, useValue: { now: () => NOW } }],
+      providers: [provideRouter([]), { provide: DB, useValue: db }, { provide: CLOCK, useValue: { now: () => clockNow } }],
     });
     await db.books.put(book);
   });
@@ -69,6 +71,17 @@ describe('ProfileSummaryComponent', () => {
     expect(text('[data-testid="next-goal"]')).toContain('Next goal');
     expect(el.querySelector('[data-testid="next-goal"] [role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('50');
     expect(text('[data-streak="current"]')).toContain('2');
+  });
+
+  it('rolls today over when the app comes back after midnight', async () => {
+    await db.sessions.put(session('s1', at(19), [1, 2, 3]));
+    await create('[data-testid="set-goal"]');
+    expect(text('[data-today="pages"]')).toContain('3');
+    clockNow = new Date(2026, 10, 20, 8).getTime();
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+    expect(text('[data-today="pages"]')).not.toContain('3');
+    expect(text('[data-streak="current"]')).toContain('1');
   });
 
   it('All stats links to /profile/stats', async () => {
