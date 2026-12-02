@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, map } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { translate } from '../core/app-language';
 import { SheetComponent } from '../ui/sheet.component';
 import { SPECIALS, TRACKS, type GlyphName, type TrackId } from './badge-catalog';
@@ -79,7 +80,7 @@ export class BadgeCelebrationService {
   imports: [SheetComponent, BadgeEmblemComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @let list = celebration.current();
+    @let list = shown();
     <f-sheet [open]="list.length > 0" [title]="list.length > 1 ? c.newBadges(list.length) : c.newBadgeEarned" (closed)="celebration.close()">
       @if (list.length) {
         <div class="cele" data-testid="badge-celebration">
@@ -126,6 +127,12 @@ export class BadgeCelebrationComponent {
   protected readonly celebration = inject(BadgeCelebrationService);
   private readonly router = inject(Router);
   protected readonly c = BADGES_COPY;
+  private readonly url = toSignal(
+    this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),
+    { initialValue: this.router.url },
+  );
+  /** Waiting badges, held back while a book is open so the celebration never covers the reader. */
+  protected readonly shown = computed(() => (this.url().startsWith('/read/') ? [] : this.celebration.current()));
 
   constructor() {
     this.celebration.watch(this.router, inject(DestroyRef));
