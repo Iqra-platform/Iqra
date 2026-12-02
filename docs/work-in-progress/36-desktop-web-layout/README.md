@@ -35,3 +35,11 @@ The owner approved mock V3 for wide web and desktop use. Codex owns this follow-
 - [x] Share Notes actions across wide list/detail and compact cards. Show due Review cards first with Practice in the header.
 - [x] Widen Community, Profile, Settings and Stats using the existing content and actions.
 - [ ] Verify navigation, layouts in English and RTL, and shared workflows through local checks and PR CI. Merge into develop after CI, confirm preview build, and return issue #36 to In review for owner verification.
+
+
+## Profile and spacing follow-up
+
+- Branch `codex/desktop-spacing-profile`. Assignee Codex.
+- The owner approved putting Overview and its Stats link before Goals on wide Profile and tightening unnecessary desktop gaps. UX copy is tracked separately in [#42](https://github.com/Iqra-platform/Iqra/issues/42).
+- Reuse the Profile summary, stats route, and existing goal state. Stack desktop Stats summaries independently, and let Settings cards and Notes size to their content. Keep compact behavior.
+- Verify Profile heading order and the Stats link at 1024 px in English and 1440 px in Arabic, the compact layout below the desktop breakpoint, and existing Stats and Settings flows. Record CI, the merge and Dev preview in the PR.

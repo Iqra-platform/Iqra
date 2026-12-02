@@ -14,7 +14,7 @@
 
 :host-context([data-wide-web]) .recent {
   padding: 10px 16px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   background: var(--surface-2);
 }
 

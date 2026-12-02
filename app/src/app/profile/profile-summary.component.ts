@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ViewportLayout } from '../core/viewport-layout';
+import { COPY } from '../ui/copy';
 import { RouterLink } from '@angular/router';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -21,7 +23,7 @@ import { PROFILE_COPY } from './profile-copy';
     <section class="card" data-testid="profile-summary" aria-labelledby="summary-title">
       <div class="head">
         <h2 id="summary-title">{{ l.overview.title }}</h2>
-        <a class="more" routerLink="/profile/stats" data-testid="all-stats">{{ c.allStats }}</a>
+        <a class="more" routerLink="/profile/stats" data-testid="all-stats">{{ wide() ? statsLabel : c.allStats }}</a>
       </div>
       <div class="tiles">
         @for (t of tiles(); track t.key) {
@@ -45,19 +47,24 @@ import { PROFILE_COPY } from './profile-copy';
           <span class="v">{{ l.overview.days(streak().longest) }}</span>
         </div>
       </div>
-      @if (goal(); as g) {
-        <div class="goal" data-testid="next-goal" [attr.data-reached]="g.reached ? '' : null">
-          <div class="goal-line">
-            <span class="gl" dir="auto">{{ g.text }}</span>
-            <span class="tag">{{ g.reached ? c.goalReached : c.nextGoal }}</span>
-          </div>
-          <span class="gs" dir="auto">{{ g.scope }}</span>
-          <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="g.pct" [attr.aria-label]="g.text + ', ' + g.scope">
-            <span class="fill" [style.width.%]="g.pct"></span>
-          </span>
+      @if (goal() || ready()) {
+        <div class="goals">
+          @if (wide()) { <h2>{{ l.goalsTitle }}</h2> }
+          @if (goal(); as g) {
+            <div class="goal" data-testid="next-goal" [attr.data-reached]="g.reached ? '' : null">
+              <div class="goal-line">
+                <span class="gl" dir="auto">{{ g.text }}</span>
+                <span class="tag">{{ g.reached ? c.goalReached : c.nextGoal }}</span>
+              </div>
+              <span class="gs" dir="auto">{{ g.scope }}</span>
+              <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="g.pct" [attr.aria-label]="g.text + ', ' + g.scope">
+                <span class="fill" [style.width.%]="g.pct"></span>
+              </span>
+            </div>
+          } @else {
+            <a class="set-goal" routerLink="/profile/stats" data-testid="set-goal">{{ c.setGoal }}</a>
+          }
         </div>
-      } @else if (ready()) {
-        <a class="set-goal" routerLink="/profile/stats" data-testid="set-goal">{{ c.setGoal }}</a>
       }
     </section>
   `,
@@ -86,6 +93,8 @@ import { PROFILE_COPY } from './profile-copy';
 })
 export class ProfileSummaryComponent {
   protected readonly l = STATS_COPY;
+  protected readonly wide = inject(ViewportLayout).wideWeb;
+  protected readonly statsLabel = COPY.nav.stats;
   protected readonly c = PROFILE_COPY;
   private readonly repo = inject(Repo);
   private readonly db = inject(DB);

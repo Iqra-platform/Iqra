@@ -19,7 +19,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Profile hub: identity, today and streak overview, next goal, Badges coming soon | `profile/profile.page.ts`, `profile/profile-summary.component.ts`, [browser scenario](../app/e2e/settings.spec.ts) |
 | Settings (gear on Profile, `/settings`), preferences, consent and updates | `settings/settings.page.ts`, `settings/`, `analytics/`, `core/app-update.ts` |
 | Community (Circles and Leaderboard, coming soon) | `community/community.page.ts`, [browser scenario](../app/e2e/community.spec.ts) |
-| Desktop web layout | `app.ts`, `app.desktop.css`, `core/viewport-layout.ts`, feature-level desktop styles, the Notes list/detail view, the shared Privacy controls and shared `ui/sheet.component.ts`. Verify wide and narrow layouts in [navigation browser tests](../app/e2e/navigation.spec.ts). |
+| Desktop web layout | `app.ts`, `app.desktop.css`, `core/viewport-layout.ts`, feature-level desktop styles, Profile’s Overview and Goals, the Notes list/detail view, the shared Privacy controls and shared `ui/sheet.component.ts`. Verify wide and narrow layouts in [navigation browser tests](../app/e2e/navigation.spec.ts). |
 | App themes (Modern, Calm, Dark, System) and the black selection toolbar | `ui/tokens.css`, `settings/appearance.section.ts`, `app.ts` (`data-theme`, `data-light-theme`), `reader/selection-toolbar.component.ts`, [palette](design/palette-warm-paper-olive.md) |
 
 See [product screenshots](../brand/product/README.md) for visual examples.

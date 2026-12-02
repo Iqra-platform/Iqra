@@ -3,12 +3,15 @@
   padding: 22px var(--desktop-page-gutter) 36px;
 }
 
+:host-context([data-wide-web]) .top-slot { min-height: 88px; }
+
 :host-context([data-wide-web]) .grid {
   grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 12vw, 165px), 1fr));
   gap: 18px 16px;
 }
 
 :host-context([data-wide-web]) .page > .card {
+  padding-block-start: 6px;
   background: none;
   border: 0;
   padding-inline: 0;
