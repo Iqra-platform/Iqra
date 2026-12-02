@@ -5,7 +5,7 @@ import type { Book, ID, ReadMark } from '../../core/models';
 import { Repo } from '../../core/repo';
 import { PositionService } from '../../reader/position.service';
 
-type BookDetailsEdits = Pick<Book, 'title' | 'author' | 'status' | 'categoryIds' | 'progressMode' | 'pageMode' | 'rating' | 'review'>;
+type BookDetailsEdits = Pick<Book, 'title' | 'author' | 'status' | 'categoryIds' | 'subject' | 'progressMode' | 'pageMode' | 'rating' | 'review'>;
 
 /** Opens and closes the book details sheet. The sheet is mounted once in AppComponent. */
 @Injectable({ providedIn: 'root' })

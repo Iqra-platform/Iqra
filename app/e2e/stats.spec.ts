@@ -135,6 +135,10 @@ test.describe('progress and stats', () => {
     const [book] = await table<{ finishedAt?: number }>(page, 'books');
     expect(book.finishedAt).toBeGreaterThan(0);
     await backToLibrary(page);
+    // Closing a finished book offers its subject once; skip it.
+    const subject = page.getByRole('dialog', { name: 'What is this book about?' });
+    await subject.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(subject).toBeHidden();
     await page.getByRole('tab', { name: /Finished/ }).click();
     await expect(bookCard(page)).toBeVisible();
   });

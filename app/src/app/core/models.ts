@@ -9,6 +9,25 @@ export interface SyncMeta {
   deleted?: boolean; // deletion marker; never hard-delete synced records
 }
 
+/** A book's primary subject, from the fixed list in books/subject/subjects.ts. */
+export type BookSubject =
+  | 'religion'
+  | 'philosophy'
+  | 'history'
+  | 'biography'
+  | 'literature'
+  | 'poetry'
+  | 'science'
+  | 'technology'
+  | 'business'
+  | 'self-development'
+  | 'psychology'
+  | 'society'
+  | 'language'
+  | 'health'
+  | 'arts'
+  | 'other';
+
 export interface Book extends SyncMeta {
   /** Existing books without a format are PDFs. EPUB pageCount counts spine items. */
   format?: 'pdf' | 'epub';
@@ -32,6 +51,8 @@ export interface Book extends SyncMeta {
   finishedAt?: number; // set when status becomes 'finished'
   categoryIds: ID[]; // a book can be in several categories
   tags: string[]; // free labels, lowercase-kebab
+  /** Optional primary subject, separate from the reader's own categories. Used by subject badges. */
+  subject?: BookSubject;
   rating?: number; // integer 1-10
   review?: string;
   progressMode: 'last-page' | 'marked'; // per book [decided]

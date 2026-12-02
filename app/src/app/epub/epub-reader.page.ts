@@ -16,6 +16,7 @@ import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import type { Annotation, Book, EpubLocation, EpubTextAnchor, ID, OutlineNode, Settings, SummaryScope } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { BookCompletionService } from '../progress/book-completion.service';
+import { SubjectPromptService } from '../books/subject/subject-prompt.service';
 import { PositionService } from '../reader/position.service';
 import { SessionService, type ReaderSessionHandle } from '../reader/session.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -71,6 +72,7 @@ export class EpubReaderPage {
   private readonly annotations = inject(AnnotationService);
   private readonly positions = inject(PositionService);
   private readonly completion = inject(BookCompletionService);
+  private readonly subjectPrompt = inject(SubjectPromptService);
   private readonly settings = inject(SettingsService);
   private readonly sessions = inject(SessionService);
   private readonly toast = inject(ToastService);
@@ -560,6 +562,7 @@ export class EpubReaderPage {
       if (finished) {
         this.book.set(finished);
         this.toast.show(translate('Book finished', 'اكتملت قراءة الكتاب'));
+        this.subjectPrompt.ask(finished);
       }
     } catch { this.toast.show(COPY.annotations.saveFailed); }
   }
