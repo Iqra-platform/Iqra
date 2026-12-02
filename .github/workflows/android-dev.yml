@@ -1,6 +1,7 @@
 name: Android Dev
 
-# Run by hand from Actions > Android Dev > Run workflow. It builds the selected branch, normally develop.
+# Run by hand from Actions > Android Dev > Run workflow, also from GitHub Mobile. It builds the selected branch,
+# normally develop, and publishes the APK as a GitHub pre-release with a direct download.
 on:
   workflow_dispatch:
 
@@ -15,6 +16,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     environment: development
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: app
@@ -52,9 +55,22 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
           ./gradlew --no-daemon -PiqraDev assembleRelease
           version="$(node -p "require('../package.json').version")-dev"
-          printf '### Iqra Dev %s (build %s)\n\nCommit: `%s`\n' "$version" "$APP_VERSION_CODE" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iqra-dev-apk
-          path: app/android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
+          echo "IQRA_DEV_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish the Dev pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          tag="android-dev-${IQRA_DEV_VERSION%-dev}-build.$BUILD"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/iqra-dev.apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/iqra-dev.apk" --clobber
+          else
+            gh release create "$tag" "$RUNNER_TEMP/iqra-dev.apk" --target "$GITHUB_SHA" --prerelease \
+              --title "Iqra Dev $IQRA_DEV_VERSION (build $BUILD)" --notes "Branch $GITHUB_REF_NAME, commit $GITHUB_SHA."
+          fi
+          url="https://github.com/$GH_REPO/releases/download/$tag/iqra-dev.apk"
+          printf '### Iqra Dev %s (build %s)\n\nBranch `%s`, commit `%s`\n\n[Download iqra-dev.apk](%s)\n' \
+            "$IQRA_DEV_VERSION" "$BUILD" "$GITHUB_REF_NAME" "$GITHUB_SHA" "$url" >> "$GITHUB_STEP_SUMMARY"
