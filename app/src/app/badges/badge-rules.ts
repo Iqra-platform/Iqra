@@ -36,8 +36,9 @@ export const SUMMIT_BOOK_PAGES = 1000;
 /** A reading day needs this much active time or these many pages. */
 export const READING_DAY_MS = 5 * 60_000;
 export const READING_DAY_PAGES = 3;
-/** Dawn and night sessions need this much active time. */
-export const TIMED_SESSION_MS = 10 * 60_000;
+/** Dawn and Night Reader: this much reading in their hours on one day, on this many different days. */
+export const TIMED_SESSION_MS = 25 * 60_000;
+export const TIMED_SESSION_DAYS = 20;
 export const DAWN_HOURS: readonly [number, number] = [4, 7]; // from 4:00 to before 7:00, device time
 export const NIGHT_HOURS: readonly [number, number] = [21, 24]; // from 9 PM to midnight, device time
 /** Fresh Start: back after this many days without reading, then reading on FRESH_START_DAYS days within a week. */
@@ -241,13 +242,21 @@ function freshStart(days: number[]): number | undefined {
 
 function timedSession(sessions: ReadingSession[], [from, to]: readonly [number, number]): number | undefined {
   const hits = validSessions(sessions)
-    .filter((s) => s.activeMs >= TIMED_SESSION_MS)
     .filter((s) => {
       const h = new Date(s.startedAt).getHours();
       return h >= from && h < to;
     })
-    .map((s) => (Number.isFinite(s.endedAt) ? s.endedAt : s.startedAt));
-  return hits.length ? Math.min(...hits) : undefined;
+    .map((s) => ({ day: dayKey(s.startedAt), ms: s.activeMs, at: Number.isFinite(s.endedAt) ? s.endedAt : s.startedAt }))
+    .sort((a, b) => a.at - b.at);
+  // Sessions in the same night add up; a day counts once its reading reaches TIMED_SESSION_MS.
+  const perDay = new Map<string, number>();
+  let days = 0;
+  for (const hit of hits) {
+    const before = perDay.get(hit.day) ?? 0;
+    perDay.set(hit.day, before + hit.ms);
+    if (before < TIMED_SESSION_MS && before + hit.ms >= TIMED_SESSION_MS && ++days === TIMED_SESSION_DAYS) return hit.at;
+  }
+  return undefined;
 }
 
 /** The first day by which reading, a note, a summary and a review all happened within ACTIVE_WINDOW_DAYS. */

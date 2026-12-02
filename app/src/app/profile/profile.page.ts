@@ -5,7 +5,7 @@ import { AuthApi } from '../auth/auth.service';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
-import type { TrackId } from '../badges/badge-catalog';
+import { badgeImage, type TrackId } from '../badges/badge-catalog';
 import { PROFILE_COPY } from './profile-copy';
 import { ProfileSummaryComponent } from './profile-summary.component';
 import { BadgeEmblemComponent } from '../badges/badge-emblem.component';
@@ -92,9 +92,9 @@ export class ProfilePage {
     if (!b) return [];
     const tracks = b.tracks.filter((t) => t.result.level > 0).sort((x, y) => y.result.level - x.result.level)
       .map((t) => ({ key: t.entry.id, level: t.result.level as number | 'special', enamel: t.entry.id as TrackId | 'special', glyph: t.entry.glyph,
-        imageUrl: t.entry.levels[t.result.level - 1].imageUrl }));
+        imageUrl: badgeImage(t.entry.levels[t.result.level - 1]) }));
     const specials = b.specials.filter((s) => s.result.earnedAt !== undefined)
-      .map((s) => ({ key: s.entry.id, level: 'special' as const, enamel: 'special' as const, glyph: s.entry.glyph, imageUrl: s.entry.imageUrl }));
+      .map((s) => ({ key: s.entry.id, level: 'special' as const, enamel: 'special' as const, glyph: s.entry.glyph, imageUrl: badgeImage(s.entry) }));
     return [...tracks, ...specials].slice(0, 5);
   });
   protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));

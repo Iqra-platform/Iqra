@@ -4,7 +4,7 @@ import { filter, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { translate } from '../core/app-language';
 import { SheetComponent } from '../ui/sheet.component';
-import { SPECIALS, TRACKS, type GlyphName, type TrackId } from './badge-catalog';
+import { SPECIALS, TRACKS, badgeImage, type GlyphName, type TrackId } from './badge-catalog';
 import { BadgeEmblemComponent } from './badge-emblem.component';
 import { BADGES_COPY, SPECIAL_REQUIREMENT, levelRequirement } from './badges-copy';
 import { BadgesService } from './badges.service';
@@ -29,14 +29,14 @@ export function describeBadge(id: string): CelebratedBadge | null {
     const s = SPECIALS.find((x) => x.id === rest);
     if (!s) return null;
     return { id, name: translate(s.en, s.ar), otherName: translate(s.ar, s.en), description: SPECIAL_REQUIREMENT[s.id](),
-      level: 'special', enamel: 'special', glyph: s.glyph, imageUrl: s.imageUrl };
+      level: 'special', enamel: 'special', glyph: s.glyph, imageUrl: badgeImage(s) };
   }
   const t = TRACKS.find((x) => x.id === kind);
   const level = Number(rest);
   const n = t?.levels[level - 1];
   if (!t || !n) return null;
   return { id, name: translate(n.en, n.ar), otherName: translate(n.ar, n.en), description: levelRequirement(t.id, level),
-    level, enamel: t.id, glyph: t.glyph, imageUrl: n.imageUrl };
+    level, enamel: t.id, glyph: t.glyph, imageUrl: badgeImage(n) };
 }
 
 /**

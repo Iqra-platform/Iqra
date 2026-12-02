@@ -7,7 +7,7 @@ export type BadgeState = 'earned' | 'next' | 'locked';
 
 /**
  * One badge. Uses the catalog image when there is one and it loads; otherwise draws the badge. Locked badges show a
- * dark silhouette and a lock, the next level a faded badge in a dashed ring.
+ * dark silhouette and a lock, the next level a faded badge.
  */
 @Component({
   selector: 'iqra-badge-emblem',
@@ -32,7 +32,6 @@ export type BadgeState = 'earned' | 'next' | 'locked';
     svg, img { width: 100%; height: 100%; object-fit: contain; }
     .earned svg, .earned img { filter: drop-shadow(0 2px 3px rgba(20, 14, 4, .35)); }
     .next svg, .next img { filter: grayscale(1) brightness(1.15) opacity(.45); }
-    .next::before { content: ''; position: absolute; inset: 4%; border: 1.5px dashed var(--accent); border-radius: 50%; opacity: .7; }
     .locked svg, .locked img { filter: brightness(0) opacity(.13); }
     :host-context([data-theme="dark"]) .locked svg, :host-context([data-theme="dark"]) .locked img { filter: brightness(0) invert(1) opacity(.12); }
     .lock {

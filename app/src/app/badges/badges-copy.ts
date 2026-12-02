@@ -80,8 +80,8 @@ export const SPECIAL_REQUIREMENT: Record<SpecialId, () => string> = {
     'Come back after two weeks or more without reading, then read on three days within a week.',
     'عُد بعد أسبوعين أو أكثر من الانقطاع، ثم اقرأ في ثلاثة أيام خلال أسبوع.',
   ),
-  dawn: () => translate('Read for 10 minutes or more, starting between 4 and 7 AM.', 'اقرأ 10 دقائق أو أكثر تبدأ بين الرابعة والسابعة صباحًا.'),
-  night: () => translate('Read for 10 minutes or more, starting between 9 PM and midnight.', 'اقرأ 10 دقائق أو أكثر تبدأ بين التاسعة مساءً ومنتصف الليل.'),
+  dawn: () => translate('Read for 25 minutes or more between 4 and 7 AM on 20 different days.', 'اقرأ 25 دقيقة أو أكثر بين الرابعة والسابعة صباحًا، في 20 يومًا مختلفًا.'),
+  night: () => translate('Read for 25 minutes or more between 9 PM and midnight on 20 different days.', 'اقرأ 25 دقيقة أو أكثر بين التاسعة مساءً ومنتصف الليل، في 20 يومًا مختلفًا.'),
   thousand: () => translate('Finish a book of 1,000 pages or more.', 'أنهِ كتابًا من 1000 صفحة أو أكثر.'),
   active: () => translate(
     'Within one week, read, write a note, write a summary and review your cards.',
