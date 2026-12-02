@@ -1,3 +1,5 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ViewportLayout } from '../core/viewport-layout';
 import { translate } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
@@ -25,11 +27,16 @@ import { canSpeak, speak } from './translation';
 /** The language notebook: saved words, phrases and sentences, and flashcard practice. */
 @Component({
   selector: 'iqra-review-page',
-  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent],
+  imports: [NgTemplateOutlet, PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
-      <h1>{{ c.title }}</h1>
+      <header class="review-head">
+        <h1>{{ c.title }}</h1>
+        @if (wide() && !practice() && all().length) {
+          <ng-container [ngTemplateOutlet]="practiceAction" />
+        }
+      </header>
       @if (items() === undefined) {
         <p class="empty" role="status"></p>
       } @else if (practice(); as cards) {
@@ -40,14 +47,8 @@ import { canSpeak, speak } from './translation';
           <p>{{ e.body }}</p>
         </div>
       } @else {
-        <div class="practice-row">
-          <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
-            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (filtered() ? p.practiceFiltered : p.practiceAll) }}
-          </button>
-          @if (due().length === 0 && rows().length > 0 && !filtered()) {
-            <p class="none">{{ e.practiceNone }}</p>
-          }
-        </div>
+        @if (!wide()) { <ng-container [ngTemplateOutlet]="practiceAction" /> }
+        <div class="review-tools">
         <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
           <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
           @for (k of kinds; track k) {
@@ -56,11 +57,15 @@ import { canSpeak, speak } from './translation';
         </div>
         <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
           [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
+        </div>
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
         }
         <ul class="list">
-          @for (r of rows(); track r.id) {
+          @for (r of displayRows(); track r.id; let first = $first) {
+            @if (wide() && (first || r.id === firstLaterId())) {
+              <li class="review-group">{{ dueIds().has(r.id) ? l.dueIn(0) : laterLabel }}</li>
+            }
             <li class="card" [class.annotation]="whole(r)" iqraExpandableCard data-testid="review-item">
               @if (whole(r)) {
                 <div class="meta">
@@ -130,8 +135,19 @@ import { canSpeak, speak } from './translation';
           </div>
         }
       </f-sheet>
+      <ng-template #practiceAction>
+        <div class="practice-row">
+          <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
+            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (filtered() ? p.practiceFiltered : p.practiceAll) }}
+          </button>
+          @if (due().length === 0 && rows().length > 0 && !filtered()) {
+            <p class="none">{{ e.practiceNone }}</p>
+          }
+        </div>
+      </ng-template>
     </section>
   `,
+  styleUrl: './review.desktop.css',
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }
@@ -235,6 +251,16 @@ export class ReviewPage {
     return this.tagCatalog.tags().filter((tag) => used.has(tag));
   });
 
+  protected readonly wide = inject(ViewportLayout).wideWeb;
+  protected readonly laterLabel = translate('Later', 'لاحقًا');
+  protected readonly dueIds = computed(() => new Set(this.due().map((item) => item.id)));
+  protected readonly displayRows = computed(() => {
+    const rows = this.rows();
+    if (!this.wide()) return rows;
+    const due = this.dueIds();
+    return [...rows.filter((item) => due.has(item.id)), ...rows.filter((item) => !due.has(item.id))];
+  });
+  protected readonly firstLaterId = computed(() => this.displayRows().find((item) => !this.dueIds().has(item.id))?.id);
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
   /** Books that have saved items, for the filter. */
   protected readonly books = computed(() => {

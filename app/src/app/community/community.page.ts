@@ -18,6 +18,7 @@ type View = 'circles' | 'leaderboard';
         }
       </div>
       <section class="card" role="tabpanel" [id]="'panel-' + view()" [attr.aria-labelledby]="'tab-' + view()" data-testid="community-panel">
+        <div class="preview-layout">
         <div class="head">
           <h2>{{ c.previewTitle }}</h2>
           <span class="pill">{{ c.preview }}</span>
@@ -32,10 +33,12 @@ type View = 'circles' | 'leaderboard';
           <h3>{{ current().tab }}</h3>
           <p>{{ current().body }}</p>
         </div>
+        </div>
       </section>
       <p class="privacy">{{ c.privacy }}</p>
     </section>
   `,
+  styleUrl: './community.desktop.css',
   styles: `
     .page { padding: 20px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }

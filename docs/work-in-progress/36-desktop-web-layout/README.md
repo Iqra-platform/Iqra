@@ -24,3 +24,14 @@ See [the issue](https://github.com/Iqra-platform/Iqra/issues/36) for the require
 Compare desktop Arabic and English at 1024 and 1440 CSS px, narrow web, and Android. Check focus and keyboard dismissal in dialogs, routing and Profile links, theme coverage, import, search, sort, category multi-select, and filter reset. Open each of five recent books and verify its saved reading position. Confirm the compact layout has its existing controls and that resizing preserves the current route and Library state. Use synthetic book data.
 
 Local TypeScript check and 32 focused App and Library unit tests passed. The desktop navigation and filter browser scenarios passed. A repeat run is checking one intermittent sample-import timeout in the existing navigation suite. PR CI, the protected task preview, Android device verification and the owner acceptance walkthrough are pending.
+
+
+## Desktop refinements
+
+The owner approved mock V3 for wide web and desktop use. Codex owns this follow-up in `codex/desktop-refinements` at `G:/Projects/Iqra-desktop-refinements`, based on `8b93f05`. Estimate 8/10.
+
+- [x] Add Stats, Settings and Privacy to the existing wide sidebar and group reading and account destinations.
+- [x] Compact the Library controls, covers and five-book resume shelf.
+- [x] Share Notes actions across wide list/detail and compact cards. Show due Review cards first with Practice in the header.
+- [x] Widen Community, Profile, Settings and Stats using the existing content and actions.
+- [ ] Verify navigation, layouts in English and RTL, and shared workflows through local checks and PR CI. Merge into develop after CI, confirm preview build, and return issue #36 to In review for owner verification.

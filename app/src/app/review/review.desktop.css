@@ -1,0 +1,11 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+:host-context([data-wide-web]) .review-head,
+:host-context([data-wide-web]) .review-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+:host-context([data-wide-web]) .review-tools { margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+:host-context([data-wide-web]) .practice-row { max-width: 370px; justify-items: end; }
+:host-context([data-wide-web]) .list { gap: 0; border: 1px solid var(--line); border-radius: var(--radius-card); }
+.review-group { background: var(--surface-2); padding: 8px 15px; color: var(--muted); font-weight: 600; }
+.review-group:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+:host-context([data-wide-web]) .card { grid-template-columns: minmax(0, 1fr) minmax(135px, .35fr); align-items: start; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 15px; }
+:host-context([data-wide-web]) .card > :not(.actions) { grid-column: 1; }
+:host-context([data-wide-web]) .card .actions { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; }

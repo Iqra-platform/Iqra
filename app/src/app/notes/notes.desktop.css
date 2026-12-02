@@ -1,0 +1,16 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+:host-context([data-wide-web]) .workbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 14px; }
+:host-context([data-wide-web]) .workbar .search { flex: 1 1 175px; margin: 0; max-width: 270px; }
+:host-context([data-wide-web]) .workbar .chips { margin: 0; flex-wrap: wrap; overflow: visible; }
+:host-context([data-wide-web]) .workbar .chip { border-radius: var(--radius-control); }
+.notes-desktop { display: grid; grid-template-columns: minmax(205px, .55fr) minmax(0, 1fr); min-height: 280px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.note-list { list-style: none; padding: 8px; margin: 0; max-height: min(60dvh, 550px); overflow: auto; border-inline-end: 1px solid var(--line); }
+.note-list li + li { border-top: 1px solid var(--line); }
+.note-row { display: grid; width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3px 7px; padding: 10px 8px; color: inherit; font: inherit; border: 0; border-radius: 8px; background: none; text-align: start; cursor: pointer; }
+.note-row:hover { background: var(--surface-2); }
+.note-row[aria-pressed=true] { background: var(--accent-soft); }
+.note-row .excerpt { grid-column: 2 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.note-row .when { color: var(--muted); font-size: 12px; }
+.notes-desktop .detail { border: 0; background: none; padding: 18px clamp(18px, 3vw, 36px); min-width: 0; align-content: start; }
+.notes-desktop .detail .book { font-size: 17px; }
+.notes-desktop .detail .text { max-width: 70ch; }

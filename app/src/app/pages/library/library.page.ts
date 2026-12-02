@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -90,6 +91,7 @@ function hasFiles(e: DragEvent): boolean {
   selector: 'f-library-page',
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     BookCardComponent,
     FilterSheetComponent,
     SortMenuComponent,
@@ -105,6 +107,7 @@ function hasFiles(e: DragEvent): boolean {
       <div class="lib-head">
         <h2 class="sec-h">{{ copy.section }}</h2>
         <div class="actions">
+          @if (!wideWeb()) {
           <button
             type="button"
             class="icon-btn"
@@ -113,6 +116,7 @@ function hasFiles(e: DragEvent): boolean {
             (click)="toggleSearch()"
             [innerHTML]="searchIcon"
           ></button>
+          }
           <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()" [disabled]="picking()">
             <span [innerHTML]="uploadIcon"></span>{{ copy.add }}
           </button>
@@ -120,12 +124,14 @@ function hasFiles(e: DragEvent): boolean {
         </div>
       </div>
 
-      @if (searchOpen()) {
+      <div class="library-controls">
+      @if (wideWeb() || searchOpen()) {
         <label class="search">
           <span [innerHTML]="searchIcon"></span>
           <input
             #searchInput
             type="search"
+            [attr.aria-label]="copy.search"
             autocomplete="off"
             [attr.placeholder]="copy.searchPlaceholder"
             [value]="state().query"
@@ -148,6 +154,9 @@ function hasFiles(e: DragEvent): boolean {
         }
       </div>
 
+        @if (wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
+
+      </div>
       <div class="cat-row">
         @if (showCategoryBar()) {
           <!-- The bar's code loads on demand (see mountBar), so it stays out of the initial bundle. -->
@@ -161,6 +170,9 @@ function hasFiles(e: DragEvent): boolean {
             }
           </div>
         }
+        @if (!wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
+      </div>
+      <ng-template #libraryTools>
         <div class="tools">
           <button type="button" class="pill" aria-haspopup="dialog" (click)="filterOpen.set(true)">
             <span [innerHTML]="filterIcon"></span>{{ copy.filter }}
@@ -175,7 +187,7 @@ function hasFiles(e: DragEvent): boolean {
             }
           </button>
         </div>
-      </div>
+      </ng-template>
 
       @if (chips().length > 0) {
         <div class="chips">
@@ -379,6 +391,7 @@ function hasFiles(e: DragEvent): boolean {
     .retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .cat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; }
     .cat-row .bar-slot { flex: 1 1 260px; min-width: 0; }
+    .library-controls { display: contents; }
     .cat-row .tools { margin-top: 3px; }
     .chips {
       display: flex;

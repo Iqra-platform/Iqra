@@ -61,6 +61,7 @@ import { PROFILE_COPY } from './profile-copy';
       }
     </section>
   `,
+  styleUrl: './profile-summary.desktop.css',
   styles: `
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
     .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }

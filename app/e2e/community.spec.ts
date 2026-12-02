@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('the tab bar is Library, Notes, Review, Community, Profile and Library is the landing page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page).toHaveURL(/\/library$/);
   const tabs = page.locator('nav.tabbar a.tab');

@@ -20,6 +20,11 @@ import { TOP_COPY } from './top-copy';
   styles: `
     :host { display: block; }
     .card { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
+    :host-context([data-wide-web]) .card { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto 3px; gap: 2px 8px; align-items: center; min-height: 52px; }
+    :host-context([data-wide-web]) iqra-book-cover { grid-column: 1; grid-row: 1 / 4; }
+    :host-context([data-wide-web]) .t,
+    :host-context([data-wide-web]) .p,
+    :host-context([data-wide-web]) .bar { grid-column: 2; margin: 0; }
     .t {
       display: block;
       margin-top: 7px;

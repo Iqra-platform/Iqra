@@ -28,6 +28,7 @@ interface Tab {
   path: string;
   label: string;
   icon: IconName;
+  group?: string;
 }
 
 // Welcome and the reader are full-screen: no tab bar there.
@@ -97,6 +98,18 @@ export class App {
     { path: '/community', label: COPY.nav.community, icon: 'community' },
     { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
+
+  protected readonly desktopTabs: readonly Tab[] = [
+    { ...this.tabs[0], group: translate('Reading', 'القراءة') },
+    this.tabs[1], this.tabs[2], this.tabs[3],
+    { ...this.tabs[4], group: translate('Account', 'الحساب') },
+    { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats' },
+    { path: '/settings', label: translate('Settings', 'الإعدادات'), icon: 'gear' },
+    { path: '/privacy', label: COPY.welcome.privacy, icon: 'lock' },
+  ];
+  protected readonly visibleTabs = computed(() => this.wideWeb() ? this.desktopTabs : this.tabs);
+  protected readonly exactProfile = { exact: true };
+  protected readonly inclusiveRoute = { exact: false };
 
   private readonly url = toSignal(
     this.router.events.pipe(

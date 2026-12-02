@@ -59,15 +59,18 @@ class SectionHost implements OnInit {
         <a class="back" iqraBack="/profile" data-testid="settings-back" [attr.aria-label]="c.backToProfile" [innerHTML]="backIcon"></a>
         <h1>{{ c.settingsTitle }}</h1>
       </header>
+      <div class="sections">
       @for (s of sections; track s.id) {
         <section class="sec" [attr.data-section]="s.id" [attr.aria-labelledby]="'sec-' + s.id">
           <h2 [id]="'sec-' + s.id">{{ s.title }}</h2>
           <ng-container [iqraSectionHost]="s.load" />
         </section>
       }
+      </div>
       <button type="button" class="intro" data-testid="show-intro" (click)="showIntro()">{{ introLabel }}</button>
     </section>
   `,
+  styleUrl: './settings.desktop.css',
   styles: `
     .page { padding: 20px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     .hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

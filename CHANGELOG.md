@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fit smaller books and a shorter Continue reading shelf on desktop web. Open Stats, Settings and Privacy from the sidebar, browse Notes alongside a selected annotation, and see due Review cards first.
+
 - On wide browser windows, navigate from the sidebar, reach Profile from the header, and browse the Library with a dedicated Continue reading shelf. Book Details and Library filters open in roomier dialogs.
 
 - New tab bar: Library, Notes, Review, Community and Profile. Profile shows today’s reading, your streaks and your next goal, with all stats one tap away; Settings now opens from the gear on Profile, and Downloads lives under Settings › Storage. Community (Circles and Leaderboard) and Badges are coming soon.
