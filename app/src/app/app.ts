@@ -127,7 +127,7 @@ export class App {
   protected readonly wideWeb = computed(() => this.showTabs() && this.desktopFits());
 
   /** Settings opens from Profile, so the Profile tab stays lit there. */
-  protected readonly inSettings = computed(() => /^\/settings(?:[/?#]|$)/.test(this.url()));
+  protected readonly inSettings = computed(() => /^\/(?:settings|privacy)(?:[/?#]|$)/.test(this.url()));
 
   @HostListener('window:iqra-back', ['$event'])
   protected onNativeBack(event: Event): void {

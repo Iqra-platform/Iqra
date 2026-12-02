@@ -9,11 +9,12 @@ import { SettingsService } from '../core/settings.service';
   template: `
     <fieldset>
       <legend>{{ themeLabel }}</legend>
-      <div class="options">
+      <div class="options theme-options">
         @for (option of themes; track option.value) {
           <label class="option" [class.selected]="theme() === option.value">
             <input type="radio" name="iqra-theme" [value]="option.value" [checked]="theme() === option.value"
               (change)="setTheme(option.value)" />
+            <span class="theme-preview" [attr.data-sample]="option.value" aria-hidden="true"><i></i></span>
             <span>{{ option.label }}</span>
           </label>
         }
@@ -42,6 +43,17 @@ import { SettingsService } from '../core/settings.service';
       border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: 14px; cursor: pointer; }
     .option:hover { color: var(--fg); }
     .option.selected { color: var(--accent); border-color: var(--accent); background: var(--surface); font-weight: 600; }
+    .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 8px; padding: 0; border: 0; background: none; }
+    .theme-options .option { display: grid; justify-items: stretch; gap: 7px; padding: 8px; border-color: var(--line); background: var(--surface); }
+    .theme-options .option.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+    .theme-preview { display: grid; grid-template-columns: 20% 1fr; gap: 7px; height: 52px; padding: 6px; border-radius: 6px; background: var(--sample-bg); color: var(--sample-ink); }
+    .theme-preview::before { content: ''; border-radius: 2px; background: currentColor; opacity: .25; }
+    .theme-preview i { width: 80%; height: 28px; margin-top: 4px; opacity: .55; background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 9px); }
+    .theme-preview[data-sample='light'] { --sample-bg: #dce7e3; --sample-ink: #245950; }
+    .theme-preview[data-sample='calm'] { --sample-bg: #eee8d8; --sample-ink: #546544; }
+    .theme-preview[data-sample='dark'] { --sample-bg: #2d3931; --sample-ink: #c0d5b6; }
+    .theme-preview[data-sample='system'] { --sample-bg: linear-gradient(90deg, #eee8d8 50%, #354638 50%); --sample-ink: #829479; }
+    :host-context([data-wide-web]) .theme-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   `,

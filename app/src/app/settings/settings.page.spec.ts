@@ -68,17 +68,17 @@ describe('SettingsPage', () => {
     expect(el.querySelector('[data-testid="settings-back"]')!.getAttribute('href')).toBe('/profile');
   });
 
-  it('shows every settings section in order, with sign out and the intro', async () => {
+  it('groups the section links and searches by what the reader wants to do', async () => {
     const el = await create();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-section="account"] iqra-account-section')).not.toBeNull();
-      expect(el.querySelector('[data-section="storage"] iqra-storage-section')).not.toBeNull();
-      expect(el.querySelector('[data-section="reminders"] iqra-reminders-section')).not.toBeNull();
-      expect(el.querySelector('[data-section="data"] iqra-data-section')).not.toBeNull();
-      expect(el.querySelector('[data-testid="sign-out"]')).not.toBeNull();
-    });
-    expect(Array.from(el.querySelectorAll('[data-section] > h2')).map((h) => h.textContent)).toEqual(['Sync and account', 'Appearance', 'Storage', 'Reminders', 'Your data', 'About Iqra']);
-    expect(el.querySelector('[data-testid="show-intro"]')).not.toBeNull();
+    const links = () => Array.from(el.querySelectorAll('a[data-settings-link]'));
+    expect(links().map((link) => link.getAttribute('data-settings-link'))).toEqual([
+      'appearance', 'reminders', 'account', 'privacy', 'storage', 'data', 'about',
+    ]);
+    expect(el.querySelector('[data-section="data"]')).toBeNull();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'backup';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(links().map((link) => link.getAttribute('data-settings-link'))).toEqual(['data']);
   });
 });
