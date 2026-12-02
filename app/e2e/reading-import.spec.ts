@@ -71,9 +71,10 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   await page.getByRole('button', { name: 'Save import' }).click();
   await expect(result(page)).toHaveText('2 linked · 0 kept unlinked · 0 skipped');
   await page.getByRole('link', { name: 'Open Notes' }).click();
-  await expect(page.getByText('Original sticky note', { exact: true })).toBeVisible();
-  await expect(page.getByText('Portable passage', { exact: true })).toBeVisible();
-  const card = page.locator('iqra-notes-page .card').filter({ hasText: 'Portable passage' });
+  const noteList = page.locator('.note-list');
+  await expect(noteList.getByText('Original sticky note', { exact: true })).toBeVisible();
+  await noteList.getByRole('button', { name: /Portable passage/ }).click();
+  const card = page.locator('iqra-notes-page .detail');
   await expect(card.locator('.quote')).toHaveText('Portable passage');
   await expect(card).toContainText('Comment on highlighted text');
   await expect(card).toContainText('An attached reply');
