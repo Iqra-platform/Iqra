@@ -3,7 +3,9 @@ import { backFallback } from './back-fallback';
 
 describe('backFallback', () => {
   it('steps up one level from pages under Settings and Profile', () => {
-    expect(backFallback('/settings/downloads')).toBe('/settings');
+    expect(backFallback('/settings/downloads')).toBe('/settings?section=storage');
+    expect(backFallback('/settings?section=data')).toBe('/settings');
+    expect(backFallback('/privacy')).toBe('/settings');
     expect(backFallback('/settings')).toBe('/profile');
     expect(backFallback('/settings?legal=terms')).toBe('/profile');
     expect(backFallback('/profile/stats')).toBe('/profile');

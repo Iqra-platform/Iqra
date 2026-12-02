@@ -59,7 +59,7 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
       <span class="cap" id="rem-days">{{ c.days }}</span>
       <div class="days" role="group" aria-labelledby="rem-days">
         @for (d of dayOrder(); track d) {
-          <button type="button" class="day" data-testid="reminder-day" [attr.aria-pressed]="view().days.includes(d)" [attr.aria-label]="c.dayLong[d]" (click)="toggleDay(d)">{{ c.dayShort[d] }}</button>
+          <button type="button" class="day" data-testid="reminder-day" [attr.aria-pressed]="view().days.includes(d)" (click)="toggleDay(d)">{{ c.dayLong[d] }}</button>
         }
       </div>
 
@@ -93,8 +93,8 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     .toggle { cursor: pointer; }
     .toggle input { width: 40px; height: 24px; flex: none; accent-color: var(--accent); }
     .cap { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .days { display: flex; gap: 4px; }
-    .day { flex: 1; min-width: 40px; min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font: 600 13px var(--ui); cursor: pointer; }
+    .days { display: flex; flex-wrap: wrap; gap: 6px; }
+    .day { flex: 0 1 auto; min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font: 600 13px var(--ui); cursor: pointer; }
     .day[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .timebox, .textbox { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 15px var(--ui); }
     .seg { display: flex; background: var(--surface-2); border-radius: var(--radius-control); padding: 3px; gap: 2px; }

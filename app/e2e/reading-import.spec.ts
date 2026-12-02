@@ -91,7 +91,7 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
 });
 
 test('opens the Play Books importer from Settings and respects each book’s keep or skip choice', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings?section=data');
   await page.getByRole('link', { name: 'Import from another reader' }).click();
   await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('play-books');
   const takeoutBook = (title: string, quote: string) => ({
