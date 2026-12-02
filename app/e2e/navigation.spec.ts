@@ -152,6 +152,13 @@ test('wide web navigation mirrors in RTL and resizing preserves the Library filt
   await expect(page.getByRole('switch', { name: 'Share usage analytics' })).toBeVisible();
   await profile.click();
   await expect(page).toHaveURL(/\/profile$/);
+  const summary = page.getByTestId('profile-summary');
+  const overview = summary.getByRole('heading', { name: 'Overview' });
+  const goals = summary.getByRole('heading', { name: 'Goals' });
+  await expect(goals).toBeVisible();
+  expect((await goals.boundingBox())!.y).toBeGreaterThan((await overview.boundingBox())!.y);
+  await summary.getByRole('link', { name: 'Stats', exact: true }).click();
+  await expect(page).toHaveURL(/\/profile\/stats$/);
   await nav.getByRole('link', { name: 'Library' }).click();
   const all = page.getByRole('tab', { name: /^All/ });
   await all.click();
@@ -165,4 +172,19 @@ test('wide web navigation mirrors in RTL and resizing preserves the Library filt
   await expect(profile).toHaveCount(0);
   await expect(all).toHaveAttribute('aria-selected', 'true');
   await expect(nav).toBeVisible();
+});
+
+test.describe('wide Arabic Profile', () => {
+  test.use({ locale: 'ar-EG', viewport: { width: 1440, height: 900 } });
+
+  test('shows Overview before Goals and opens Stats from the overview', async ({ page }) => {
+    await page.goto('/profile');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const summary = page.getByTestId('profile-summary');
+    await expect(summary.getByRole('heading')).toHaveText(['نظرة عامة', 'الأهداف']);
+    await summary.getByRole('link', { name: 'الإحصاءات', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile\/stats$/);
+    await expect(page.getByTestId('period-card')).toBeVisible();
+    await expect(page.getByTestId('goals-card')).toBeVisible();
+  });
 });
