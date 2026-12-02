@@ -209,11 +209,11 @@ test('adds and assigns a category inside Book Details on a phone viewport', asyn
     await details.getByRole('button', { name: '+ New category', exact: true }).tap();
     await details.getByRole('textbox', { name: 'New category' }).fill('Science');
     await details.getByRole('button', { name: 'Add category', exact: true }).tap();
-    await expect(details.getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
     await details.getByRole('button', { name: 'Save', exact: true }).tap();
     await expect(details).toBeHidden();
     await detailsButton.tap();
-    await expect(details.getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await context.close();
   }

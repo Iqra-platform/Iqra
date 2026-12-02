@@ -12,7 +12,7 @@ Approved by the project owner on 2026-12-02 as part of the badges plan.
 - A book has at most one optional primary subject, picked from a fixed list of 15 subjects plus Other, in Arabic and English. The data field is `Book.subject`.
 - Subject is separate from the reader's own categories. Adding a book never requires it.
 - Book details shows the subject as chips. Tapping the chosen subject again clears it.
-- When a book is finished in the PDF or EPUB reader and has no subject, a one-tap sheet offers the list. Skip closes it and the app does not ask again for that book in the same run.
+- When a book is finished in the PDF or EPUB reader and has no subject, a one-tap sheet offers the list once the reader closes. It never covers the page. Skip closes it and the app does not ask again for that book in the same run.
 - The field syncs and is kept in backups. Unknown values from newer versions are ignored by the UI and kept in backups.
 - Other never counts toward subject-based badges (#40).
 

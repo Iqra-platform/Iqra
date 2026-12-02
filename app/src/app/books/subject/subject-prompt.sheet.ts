@@ -1,4 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { translate } from '../../core/app-language';
 import type { BookSubject } from '../../core/models';
 import { SheetComponent } from '../../ui/sheet.component';
@@ -6,12 +9,12 @@ import { ToastService } from '../../ui/toast.service';
 import { SubjectPromptService } from './subject-prompt.service';
 import { SUBJECTS } from './subjects';
 
-/** One-tap subject choice shown after a book is finished. Mounted once in AppComponent. */
+/** One-tap subject choice for a finished book, shown once the reader closes, never over the page. Mounted once in AppComponent. */
 @Component({
   imports: [SheetComponent],
   selector: 'iqra-subject-prompt-sheet',
   template: `
-    @let b = prompt.book();
+    @let b = shown();
     <f-sheet [open]="!!b" [title]="translate('What is this book about?', 'عن أي مجال هذا الكتاب؟')" (closed)="prompt.skip()">
       @if (b) {
         <p class="lead" dir="auto">{{ b.title }}</p>
@@ -48,6 +51,12 @@ import { SUBJECTS } from './subjects';
 })
 export class SubjectPromptSheet {
   protected readonly prompt = inject(SubjectPromptService);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),
+    { initialValue: this.router.url },
+  );
+  protected readonly shown = computed(() => (this.url().startsWith('/read/') ? null : this.prompt.book()));
   private readonly toast = inject(ToastService);
   protected readonly subjects = SUBJECTS;
   protected readonly translate = translate;

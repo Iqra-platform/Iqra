@@ -515,6 +515,10 @@ test.describe('reader', () => {
     await goTo.press('Enter');
     await expectPage(page, 12);
     await page.getByRole('link', { name: 'Back to library' }).click();
+    // Closing a finished book offers its subject once; skip it.
+    const subject = page.getByRole('dialog', { name: 'What is this book about?' });
+    await subject.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(subject).toBeHidden();
     await page.getByRole('tab', { name: 'Finished' }).click();
     await bookCard(page).getByRole('button', { name: 'Book details: Outline Book' }).click();
     const details = page.getByRole('dialog');
