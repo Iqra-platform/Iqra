@@ -57,12 +57,12 @@ test('/settings opens Settings with a back arrow to Profile', async ({ page }) =
   await expect(page).toHaveURL(/\/profile$/);
 });
 
-test('deep link /profile/downloads lands on /settings/downloads, and Android Back steps up to Settings', async ({ page }) => {
+test('deep link /profile/downloads lands on /settings/downloads, and Android Back steps up to Storage', async ({ page }) => {
   await page.goto('/profile/downloads');
   await expect(page).toHaveURL(/\/settings\/downloads$/);
   const handled = await page.evaluate(() => !window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
   expect(handled).toBe(true);
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\?section=storage$/);
 });
 
 test('Appearance offers Modern, Calm, Dark and System; System uses the last light theme by day', async ({ page }) => {
