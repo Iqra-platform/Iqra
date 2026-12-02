@@ -339,14 +339,15 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
 });
 
 test('reminders: turning on fills the Iqra calendar for 14 days, changing the time rebuilds, turning off can remove them', async ({ browser }) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
-    const page = await openDevice(context, '/settings');
-    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+    const page = await openDevice(context, '/settings?section=reminders');
+    await expect(page.getByRole('heading', { name: 'Reminders', exact: true })).toBeVisible();
     const live = () => page.evaluate(() => (window as unknown as E2eCalendar).__iqraCalendar?.live() ?? []);
 
     await page.getByTestId('reminders-switch').check();
     await expect(page.getByTestId('reminder-time')).toBeVisible();
+    await expect(page.getByTestId('reminder-day')).toHaveText(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
     await expect.poll(async () => (await live()).length).toBeGreaterThan(5);
     const first = await live();
     expect(first.length).toBeLessThanOrEqual(14);
@@ -376,7 +377,7 @@ test('sign out with "remove data" leaves an empty local database', async ({ brow
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
     await addSample(page);
     await openSettings(page);
-    await page.locator('[data-settings-link=storage]').click();
+    await page.locator('[data-settings-link=account]').click();
     await page.getByTestId('sign-out').click();
     await page.getByTestId('clear-device').check();
     await page.getByTestId('confirm-sign-out').click();
