@@ -7,6 +7,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Navigation: Library, Notes, Review, Community and Profile tabs; Android Back fallbacks | `app.ts` (`tabs`, `onNativeBack`), `ui/back-fallback.ts`, `app.routes.ts` (`/stats` → `/profile/stats`, `/profile/downloads` → `/settings/downloads`), [browser scenario](../app/e2e/community.spec.ts) |
 | Onboarding and Google sign-in | `pages/welcome.component.ts`, `onboarding/`, `auth/auth.service.ts`, `auth/native-google.ts`, `auth/scope-grant.ts` |
 | Library, book import and organization | `pages/library/library.page.ts`, `books/import/`, `books/` |
+| Book subject (optional, one per book; fixed list) and the finish prompt | `books/subject/subjects.ts`, `books/subject/subject-prompt.service.ts`, `books/subject/subject-prompt.sheet.ts`, `books/details/book-details.sheet.ts`, `data/backup.ts` |
 | PDF and EPUB readers | `reader/reader.page.ts`, `reader/page-view.component.ts`, `reader/reflow-view.component.ts` (PDF Reading Mode and page navigation), `epub/` |
 | First-use reader guide and replay | `reader/reader-guide.component.ts`, `reader/reading-settings.sheet.ts`, `reader/reader-toolbar.component.ts`, [browser scenario](../app/e2e/reader.spec.ts) |
 | Highlights, bookmarks and notes | `annotations/`, `reader/highlight-layer.component.ts`, `notes/` |

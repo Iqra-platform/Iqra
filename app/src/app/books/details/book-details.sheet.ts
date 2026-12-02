@@ -13,12 +13,13 @@ import {
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
-import type { Book, ID } from '../../core/models';
+import type { Book, BookSubject, ID } from '../../core/models';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
 import { ToastService } from '../../ui/toast.service';
 import { CatalogService } from '../catalog.service';
 import { FilesService } from '../files.service';
+import { SUBJECTS, isSubject } from '../subject/subjects';
 import { BookDetailsService } from './book-details.service';
 
 const MIB = 1024 * 1024;
@@ -31,6 +32,7 @@ interface Draft {
   author: string;
   status: Book['status'];
   categoryIds: ID[];
+  subject: BookSubject | undefined;
   rating: number | undefined;
   review: string;
   upNext: boolean | null;
@@ -44,6 +46,7 @@ function draftOf(b: Book): Draft {
     author: b.author,
     status: b.status,
     categoryIds: [...b.categoryIds],
+    subject: isSubject(b.subject) ? b.subject : undefined,
     rating: b.rating,
     review: b.review ?? '',
     upNext: null,
@@ -107,6 +110,16 @@ function draftOf(b: Book): Draft {
                 </form>
               } @else {
                 <button type="button" class="chip add" (click)="startAddCategory()">+ {{ copy.newCategory }}</button>
+              }
+            </div>
+
+            <span class="lbl" id="bd-subject-lbl">{{ translate('Subject', 'المجال') }}</span>
+            <p class="hint">{{ translate('Optional. Used for subject badges.', 'اختياري، ويُستخدم في أوسمة المجالات.') }}</p>
+            <div class="chips" role="group" aria-labelledby="bd-subject-lbl">
+              @for (s of subjects; track s.id) {
+                <button type="button" class="chip" [attr.aria-pressed]="d.subject === s.id" (click)="toggleSubject(s.id)">
+                  {{ translate(s.en, s.ar) }}
+                </button>
               }
             </div>
 
@@ -276,6 +289,7 @@ function draftOf(b: Book): Draft {
       color: var(--surface);
       border-color: var(--fg);
     }
+    .hint { margin: -2px 0 8px; font-size: 12.5px; color: var(--muted); }
     .chip.add { color: var(--accent); border-style: dashed; }
     .category-entry { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
     .category-entry button:disabled { opacity: .55; }
@@ -379,6 +393,7 @@ export class BookDetailsSheetComponent {
   protected readonly copyStatus = COPY.status;
   protected readonly statuses = STATUSES;
   protected readonly ratings = RATINGS;
+  protected readonly subjects = SUBJECTS;
   protected readonly categories = this.catalog.categories;
 
   protected readonly book = this.details.openBook;
@@ -507,6 +522,11 @@ export class BookDetailsSheetComponent {
     }
   }
 
+  /** One subject per book. Tapping the chosen subject again clears it. */
+  protected toggleSubject(id: BookSubject): void {
+    this.set('subject', this.draft()?.subject === id ? undefined : id);
+  }
+
   /** Tapping the chosen rating again clears it. */
   protected toggleRating(n: number): void {
     this.set('rating', this.draft()?.rating === n ? undefined : n);
@@ -558,6 +578,7 @@ export class BookDetailsSheetComponent {
         author: d.author.trim(),
         status: d.status,
         categoryIds: d.categoryIds,
+        subject: d.subject,
         progressMode: d.progressMode,
         pageMode: d.pageMode,
         rating: d.rating,

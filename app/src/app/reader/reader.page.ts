@@ -24,6 +24,7 @@ import { DB } from '../core/db';
 import type { Annotation, Book } from '../core/models';
 import { Repo } from '../core/repo';
 import { BookCompletionService } from '../progress/book-completion.service';
+import { SubjectPromptService } from '../books/subject/subject-prompt.service';
 import { SettingsService } from '../core/settings.service';
 import { ReadMarkService } from '../progress/read-mark.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -318,6 +319,7 @@ export class ReaderPage implements OnDestroy {
   private readonly annotationService = inject(AnnotationService);
   private readonly repo = inject(Repo);
   private readonly completion = inject(BookCompletionService);
+  private readonly subjectPrompt = inject(SubjectPromptService);
   private readonly scheduler = inject(SyncScheduler);
   protected readonly selection = inject(SelectionService);
   protected readonly actions = inject(ReaderActions);
@@ -772,6 +774,7 @@ export class ReaderPage implements OnDestroy {
       if (!saved || this.destroyed || this.book()?.id !== saved.id || this.book()?.status === 'finished') return;
       this.book.set(saved);
       this.toast.show(PROGRESS_COPY.finishedAutomatically);
+      this.subjectPrompt.ask(saved);
     } catch (err) {
       console.warn('Could not mark the book finished', err);
       this.toast.show(COPY.annotations.saveFailed);
