@@ -10,9 +10,9 @@
 Approved by the project owner on 2026-12-02.
 
 - Tracks, in order. Each track is named after its sixth level. Names are masculine for now.
-  - What you read: Broad-Minded, Specialist, Monument of Knowledge.
-  - How you study: Researcher, Guardian of Knowledge.
-  - How you keep going: Lifelong Companion, Thousand-Hour Journey, Persevering, Unwavering.
+  - What you read: Broad-Minded Reader, Specialist, Monument to Knowledge.
+  - How you study: Researcher, Knowledge Keeper.
+  - How you keep going: Lifelong Reader, A Thousand Hours, Persistent Reader, Unshakable Resolve.
 - Six independent special badges, shown last in one row: Fresh Start, Dawn Reader, Night Reader (9 PM to midnight), Thousand-Page Summit, Active Reader, Balanced Reader.
 - Look: the eight-point star (style C in [badges-v2](../../design/mockups/badges/badges-v2.html)).
   - Level 1: simple bronze, clear glyph.
@@ -28,7 +28,8 @@ Approved by the project owner on 2026-12-02.
 - An info (!) button beside the title opens the badges message. There is no "philosophy" heading. The first visit opens it automatically, with a summary of the badges earned from earlier reading.
 - A new badge is celebrated once, when the reader closes, never inside the reader. It shows **New** on the Badges page until the reader sees it there. The marker clears on the next visit.
 - Badges derive from synced data, so earlier reading counts and syncing never duplicates or loses one.
-- Configurable now: Arabic and English names, an optional image URL per badge (it falls back to the drawn badge if it is missing or fails), hide and order. These live in `badges/badge-catalog.ts`, which the future admin dashboard (#41) will serve. The owner does not want a separate config file for values: thresholds are code constants in `badges/badge-rules.ts`.
+- Artwork: one image per badge and language with the title drawn on its ribbon, bundled in `app/public/badges/{ar,en}/` (440 × 400 WebP, about 30 KB each, 2.3 MB per language). The service worker caches them when first shown.
+- Configurable now: Arabic and English names, an optional image URL per badge and language (it falls back to the drawn badge if it is missing or fails), hide and order. These live in `badges/badge-catalog.ts`, which the future admin dashboard (#41) will serve. The owner does not want a separate config file for values: thresholds are code constants in `badges/badge-rules.ts`.
 
 ### Rules and proposed thresholds (to review)
 

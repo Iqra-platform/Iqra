@@ -136,7 +136,7 @@ test('badges: a new badge is celebrated once when a reading session ends', async
   await putRaw(page, 'books', [book('new1', 'New Tome', now - 1000, { pageCount: 600 }), book('new2', 'Newer Tome', now - 500, { pageCount: 700 })]);
   await navigate(page, '/read/new1');
   await navigate(page, '/library');
-  await expect(celebration).toContainText('Long Hauler');
+  await expect(celebration).toContainText('Long-Haul Reader');
   await celebration.getByRole('button', { name: 'Done', exact: true }).click();
 
   await navigate(page, '/read/new1');

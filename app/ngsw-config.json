@@ -20,6 +20,12 @@
       }
     },
     {
+      "name": "badges",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": { "files": ["/badges/**"] }
+    },
+    {
       "name": "pdfjs-decoders",
       "installMode": "lazy",
       "updateMode": "prefetch",

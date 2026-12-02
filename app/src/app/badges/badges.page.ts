@@ -8,7 +8,7 @@ import { isSubject } from '../books/subject/subjects';
 import { BackLinkDirective } from '../ui/back-link.directive';
 import { icon } from '../ui/icons';
 import { SheetComponent } from '../ui/sheet.component';
-import { GROUPS, specialBadgeId, trackBadgeId, type SpecialEntry, type TrackEntry, type TrackGroup } from './badge-catalog';
+import { GROUPS, badgeImage, specialBadgeId, trackBadgeId, type SpecialEntry, type TrackEntry, type TrackGroup } from './badge-catalog';
 import { BadgeEmblemComponent, type BadgeState } from './badge-emblem.component';
 import { THRESHOLDS, type SpecialResult, type TrackResult } from './badge-rules';
 import { BADGES_COPY, SPECIAL_REQUIREMENT, formatEarnedDate, levelRequirement, measureText } from './badges-copy';
@@ -50,7 +50,7 @@ type Selection =
                     <button type="button" class="slot" [attr.aria-label]="name(t.entry.levels[l - 1]) + ', ' + stateLabel(stateOf(t.result, l))"
                       (click)="select({ kind: 'track', entry: t.entry, result: t.result, level: l })">
                       <iqra-badge-emblem [level]="l" [enamel]="t.entry.id" [glyph]="t.entry.glyph" [state]="stateOf(t.result, l)"
-                        [imageUrl]="t.entry.levels[l - 1].imageUrl" [size]="52" />
+                        [imageUrl]="img(t.entry.levels[l - 1])" [size]="82" />
                       @if (isNew(trackId(t.entry, l))) {
                         <span class="new" data-testid="badge-new">{{ c.newBadge }}</span>
                       }
@@ -81,17 +81,15 @@ type Selection =
               @for (s of b.specials; track s.entry.id) {
                 <button type="button" class="slot" [attr.aria-label]="name(s.entry) + ', ' + stateLabel(s.result.earnedAt !== undefined ? 'earned' : 'locked')"
                   (click)="select({ kind: 'special', entry: s.entry, result: s.result })">
-                  <iqra-badge-emblem level="special" enamel="special" [glyph]="s.entry.glyph" [imageUrl]="s.entry.imageUrl"
-                    [state]="s.result.earnedAt !== undefined ? 'earned' : 'locked'" [size]="52" />
+                  <iqra-badge-emblem level="special" enamel="special" [glyph]="s.entry.glyph" [imageUrl]="img(s.entry)"
+                    [state]="s.result.earnedAt !== undefined ? 'earned' : 'locked'" [size]="82" />
+                  @if (!img(s.entry)) {
+                    <span class="sname">{{ name(s.entry) }}</span>
+                  }
                   @if (isNew(specialId(s.entry))) {
                     <span class="new" data-testid="badge-new">{{ c.newBadge }}</span>
                   }
                 </button>
-              }
-            </div>
-            <div class="special-names">
-              @for (s of b.specials; track s.entry.id) {
-                <span>{{ name(s.entry) }}</span>
               }
             </div>
           </article>
@@ -107,7 +105,7 @@ type Selection =
           <div class="prior">
             <div class="prior-row" aria-hidden="true">
               @for (p of priorPreview(); track p.key) {
-                <iqra-badge-emblem [level]="p.level" [enamel]="p.enamel" [glyph]="p.glyph" [size]="40" />
+                <iqra-badge-emblem [level]="p.level" [enamel]="p.enamel" [glyph]="p.glyph" [imageUrl]="p.imageUrl" [size]="48" />
               }
             </div>
             <p>{{ c.priorEarned(priorCount()) }}</p>
@@ -125,7 +123,7 @@ type Selection =
         <div class="detail" data-testid="badge-detail">
           @if (sel.kind === 'track') {
             <iqra-badge-emblem [level]="sel.level" [enamel]="sel.entry.id" [glyph]="sel.entry.glyph"
-              [state]="stateOf(sel.result, sel.level) === 'earned' ? 'earned' : 'next'" [imageUrl]="sel.entry.levels[sel.level - 1].imageUrl" [size]="132" />
+              [state]="stateOf(sel.result, sel.level) === 'earned' ? 'earned' : 'next'" [imageUrl]="img(sel.entry.levels[sel.level - 1])" [size]="176" />
             <p class="other-name">{{ otherName(sel.entry.levels[sel.level - 1]) }}</p>
             <p class="track-line">{{ name(sel.entry.levels[5]) }} · {{ c.level(sel.level) }}</p>
             <p class="earned-line">{{ earnedLine(sel.result.earnedAt[sel.level - 1]) }}</p>
@@ -144,13 +142,13 @@ type Selection =
                 <button type="button" class="rung" [attr.aria-pressed]="l === sel.level" [attr.aria-label]="name(sel.entry.levels[l - 1])"
                   (click)="select({ kind: 'track', entry: sel.entry, result: sel.result, level: l })">
                   <iqra-badge-emblem [level]="l" [enamel]="sel.entry.id" [glyph]="sel.entry.glyph" [state]="stateOf(sel.result, l)"
-                    [imageUrl]="sel.entry.levels[l - 1].imageUrl" [size]="40" />
+                    [imageUrl]="img(sel.entry.levels[l - 1])" [size]="48" />
                 </button>
               }
             </div>
           } @else {
-            <iqra-badge-emblem level="special" enamel="special" [glyph]="sel.entry.glyph" [imageUrl]="sel.entry.imageUrl"
-              [state]="sel.result.earnedAt !== undefined ? 'earned' : 'next'" [size]="132" />
+            <iqra-badge-emblem level="special" enamel="special" [glyph]="sel.entry.glyph" [imageUrl]="img(sel.entry)"
+              [state]="sel.result.earnedAt !== undefined ? 'earned' : 'next'" [size]="176" />
             <p class="other-name">{{ otherName(sel.entry) }}</p>
             <p class="earned-line">{{ earnedLine(sel.result.earnedAt) }}</p>
             <h4>{{ c.howToEarn }}</h4>
@@ -182,8 +180,13 @@ type Selection =
     .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 4px; }
     h3 { margin: 0; font-size: 16px; font-weight: 600; }
     .lvl { flex: none; color: var(--muted); font-size: 12.5px; }
-    .row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin-top: 8px; }
-    .slot { position: relative; display: grid; place-items: center; min-height: 60px; padding: 2px 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+    /* Four badges show on a phone; the rest scroll sideways. Wide screens fit all six. */
+    .row {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(80px, 1fr); gap: 2px; margin: 8px -6px 0; padding: 2px 6px;
+      overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+    }
+    .row::-webkit-scrollbar { display: none; }
+    .slot { position: relative; display: grid; place-items: center; min-height: 80px; scroll-snap-align: start; padding: 2px 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
     .slot:hover { background: var(--surface-2); }
     .new {
       position: absolute; top: -2px; inset-inline-end: 0; padding: 1px 6px; border-radius: 999px;
@@ -195,7 +198,7 @@ type Selection =
     .ptext { flex: none; color: var(--muted); font-size: 12.5px; }
     .missing { margin: 10px 4px 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
     .link { border: 0; background: none; padding: 0 4px; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
-    .special-names { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin-top: 4px; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.3; }
+    .sname { margin-top: 2px; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.3; }
     .about-body p { line-height: 1.75; margin: 0 0 12px; }
     .motto { font-family: var(--book); font-size: 18px; font-weight: 600; color: var(--fg); }
     .prior { margin-top: 6px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
@@ -225,6 +228,7 @@ export class BadgesPage {
   private readonly subjectPrompt = inject(SubjectPromptService);
 
   protected readonly c = BADGES_COPY;
+  protected readonly img = badgeImage;
   protected readonly translate = translate;
   protected readonly groups = GROUPS;
   protected readonly levels = LEVELS;
@@ -246,9 +250,9 @@ export class BadgesPage {
   protected readonly priorPreview = computed(() => {
     const b = this.board();
     if (!b) return [];
-    const out: { key: string; level: number | 'special'; enamel: TrackEntry['id'] | 'special'; glyph: TrackEntry['glyph'] }[] = [];
-    for (const t of b.tracks) if (t.result.level) out.push({ key: t.entry.id, level: t.result.level, enamel: t.entry.id, glyph: t.entry.glyph });
-    for (const s of b.specials) if (s.result.earnedAt !== undefined) out.push({ key: s.entry.id, level: 'special', enamel: 'special', glyph: s.entry.glyph });
+    const out: { key: string; level: number | 'special'; enamel: TrackEntry['id'] | 'special'; glyph: TrackEntry['glyph']; imageUrl?: string }[] = [];
+    for (const t of b.tracks) if (t.result.level) out.push({ key: t.entry.id, level: t.result.level, enamel: t.entry.id, glyph: t.entry.glyph, imageUrl: badgeImage(t.entry.levels[t.result.level - 1]) });
+    for (const s of b.specials) if (s.result.earnedAt !== undefined) out.push({ key: s.entry.id, level: 'special', enamel: 'special', glyph: s.entry.glyph, imageUrl: badgeImage(s.entry) });
     return out.slice(0, 8);
   });
 
