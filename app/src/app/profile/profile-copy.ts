@@ -8,6 +8,6 @@ export const PROFILE_COPY = {
   setGoal: translate('Set a goal', 'حدّد هدفًا'),
   goalReached: translate('Goal reached', 'تحقق الهدف'),
   badges: translate('Badges', 'الأوسمة'),
-  soon: translate('Coming soon', 'قريبًا'),
-  badgesBody: translate('Earn badges for streaks, finished books and reviews.', 'اكسب أوسمة على الاستمرار وإنهاء الكتب والمراجعات.'),
+  badgesBody: translate('Earn badges for what you read, how you study and how you keep going.', 'اكسب أوسمة على ما تقرأ، وكيف تدرس، وكيف تواظب.'),
+  earned: (n: number) => translate(`${n} earned`, `${n} مكتسب`),
 };

@@ -74,16 +74,15 @@ describe('ProfilePage', () => {
     expect(el.querySelector('[data-testid="profile-sync"]')!.textContent).toBe(COPY.sync.synced);
   });
 
-  it('has a gear to Settings, the reading summary and a Badges card marked Coming soon', async () => {
+  it('has a gear to Settings, the reading summary and a Badges card that opens the badges page', async () => {
     const el = await create();
     const gear = el.querySelector('[data-testid="open-settings"]')!;
     expect(gear.getAttribute('href')).toBe('/settings');
     expect(gear.getAttribute('aria-label')).toBe('Settings');
     expect(el.querySelector('iqra-profile-summary')).not.toBeNull();
-    const badges = el.querySelector('[data-testid="badges-soon"]')!;
+    const badges = el.querySelector('[data-testid="open-badges"]')!;
     expect(badges.textContent).toContain('Badges');
-    expect(badges.textContent).toContain('Coming soon');
-    expect(badges.querySelector('a, button')).toBeNull();
+    expect(badges.getAttribute('href')).toBe('/profile/badges');
   });
 
   it('has no settings sections and no Downloads link', async () => {

@@ -76,12 +76,12 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   },
   categories: { name: str, order: num },
   upNext: { bookIds: list(str) },
-  goals: { categoryId: (v) => v === null || str(v), measure: oneOf('time', 'pages', 'books'), target: nonNeg, period: opt(oneOf('day', 'week', 'month', 'year')) },
+  goals: { categoryId: (v) => v === null || str(v), measure: oneOf('time', 'pages', 'books'), target: nonNeg, period: opt(oneOf('day', 'week', 'month', 'year')), createdAt: opt(num) },
   settings: {
     defaultProgressMode: oneOf('last-page', 'marked'), defaultPageMode: oneOf('swipe', 'scroll'), defaultView: oneOf('page', 'reflow'),
     readerTheme: oneOf('paper', 'sepia', 'night'), appTheme: opt(oneOf('light', 'calm', 'dark', 'system')),
     appLightTheme: opt(oneOf('light', 'calm')),
-    weekStartsOn: oneOf(0, 1, 6), cardDirection: oneOf('en-ar', 'ar-en', 'mixed'), introSeen: opt(bool),
+    weekStartsOn: oneOf(0, 1, 6), cardDirection: oneOf('en-ar', 'ar-en', 'mixed'), introSeen: opt(bool), badgesIntroSeen: opt(bool), badgesCelebrated: opt(list(str)), badgesViewed: opt(list(str)),
     reminders: shape({
       enabled: opt(bool), days: opt(list(oneOf(0, 1, 2, 3, 4, 5, 6))), time: opt(str), quoteSource: opt(oneOf('highlights', 'builtin', 'both')),
       customQuotes: opt(list(str)), calendarId: opt(str),
@@ -97,7 +97,7 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   readMarks: { bookId: str, page: num, read: bool },
   review: {
     text: str, translation: str, bookId: str, page: num, context: str, createdAt: num,
-    kind: oneOf('word', 'phrase', 'sentence', 'highlight', 'note'), sourceLang: oneOf('en', 'ar'), note: opt(str), tags: opt(list(str)), annotationId: opt(str), area: opt(rect),
+    kind: oneOf('word', 'phrase', 'sentence', 'highlight', 'note'), sourceLang: oneOf('en', 'ar'), note: opt(str), tags: opt(list(str)), annotationId: opt(str), area: opt(rect), reviewDays: opt(list(str)),
     srs: shape({ due: num, intervalDays: nonNeg, ease: num, reps: nonNeg, lapses: nonNeg }),
   },
   sessions: { bookId: str, startedAt: num, endedAt: num, activeMs: nonNeg, pagesRead: list(num) },

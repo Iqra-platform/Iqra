@@ -8,6 +8,7 @@ import { ViewportLayout } from './core/viewport-layout';
 import { BookDetailsService } from './books/details/book-details.service';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
 import { SubjectPromptSheet } from './books/subject/subject-prompt.sheet';
+import { BadgeCelebrationComponent } from './badges/badge-celebration';
 import { FilesService } from './books/files.service';
 import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
@@ -46,6 +47,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     RemoveBookSheetComponent,
     BookDetailsSheetComponent,
     SubjectPromptSheet,
+    BadgeCelebrationComponent,
   ],
   selector: 'app-root',
   styleUrls: ['./app.css', './app.desktop.css'],

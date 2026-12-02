@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Earn badges in nine tracks of six levels each, plus six special badges, from Profile › Badges. Badges count your earlier reading. A new badge is celebrated once when you close the reader and stays marked New on the Badges page until you see it. Tap a badge for how to earn it and your progress. The ! button explains how Iqra thinks about badges.
+
 - Give a book an optional subject, such as History or Science, from Book details. When you close a book you just finished, Iqra offers a one-tap subject choice that you can skip.
 - On desktop web, read the Profile overview before Goals and open Stats directly from the overview. Reduce gaps in Library, Notes, Review, Settings and Stats.
 

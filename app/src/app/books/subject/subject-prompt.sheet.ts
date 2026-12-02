@@ -15,7 +15,7 @@ import { SUBJECTS } from './subjects';
   selector: 'iqra-subject-prompt-sheet',
   template: `
     @let b = shown();
-    <f-sheet [open]="!!b" [title]="translate('What is this book about?', 'عن أي مجال هذا الكتاب؟')" (closed)="prompt.skip()">
+    <f-sheet [open]="!!b" [title]="translate('What is this book about?', 'عن أي مجال هذا الكتاب؟')" (closed)="prompt.dismiss()">
       @if (b) {
         <p class="lead" dir="auto">{{ b.title }}</p>
         <p class="hint">{{ translate('Pick one subject. It helps your subject badges, and you can change it in Book details.', 'اختر مجالًا واحدًا. يساعد ذلك في أوسمة المجالات، ويمكنك تغييره من تفاصيل الكتاب.') }}</p>
