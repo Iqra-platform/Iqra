@@ -1,11 +1,8 @@
 name: Android Dev
 
+# Run by hand from Actions > Android Dev > Run workflow. It builds the selected branch, normally develop.
 on:
-  push:
-    branches: [develop]
-  pull_request:
-    branches: [develop]
-    paths: ['app/**', '.github/workflows/android-dev.yml']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,7 +13,6 @@ concurrency:
 
 jobs:
   apk:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: development
     defaults:
@@ -26,8 +22,6 @@ jobs:
       IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: app/.node-version

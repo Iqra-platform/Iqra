@@ -6,6 +6,8 @@ on:
     paths: ['app/**', '.github/workflows/android.yml']
   push:
     tags: ['v*']
+  # Run by hand on main for a signed production APK without publishing it. Other branches build a debug APK.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +20,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: ${{ github.ref_type == 'tag' && 'production' || 'verification' }}
+    environment: ${{ (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && 'production' || 'verification' }}
     defaults:
       run:
         working-directory: app
@@ -41,7 +43,7 @@ jobs:
           cache: gradle
 
       - name: Verify and configure release
-        if: github.ref_type == 'tag'
+        if: (github.ref_type == 'tag' || github.ref == 'refs/heads/main')
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -52,7 +54,8 @@ jobs:
           set -euo pipefail
           git merge-base --is-ancestor HEAD origin/main
           version="$(node -p "require('./package.json').version")"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" == "v$version" ]]
           for setting in KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD VERSION_CODE_BASE IQRA_GOOGLE_CLIENT_ID; do
             if [[ -z "${!setting}" ]]; then
               echo "::error::$setting is required for a signed release"
@@ -70,11 +73,11 @@ jobs:
       - run: npx --no-install cap sync android
 
       - name: Build debug APK
-        if: github.ref_type != 'tag'
+        if: ${{ !(github.ref_type == 'tag' || github.ref == 'refs/heads/main') }}
         working-directory: app/android
         run: ./gradlew --no-daemon assembleDebug
       - name: Build signed APK
-        if: github.ref_type == 'tag'
+        if: (github.ref_type == 'tag' || github.ref == 'refs/heads/main')
         working-directory: app/android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -84,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: iqra-apk
-          path: app/android/app/build/outputs/apk/${{ github.ref_type == 'tag' && 'release/app-release.apk' || 'debug/app-debug.apk' }}
+          path: app/android/app/build/outputs/apk/${{ (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && 'release/app-release.apk' || 'debug/app-debug.apk' }}
           if-no-files-found: error
 
   publish:
