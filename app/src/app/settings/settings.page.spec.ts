@@ -14,7 +14,7 @@ import { SettingsPage } from './settings.page';
 
 describe('settings routes', () => {
   it('has lazy Settings and Downloads pages behind the signed-in guard', () => {
-    for (const path of ['settings', 'settings/downloads']) {
+    for (const path of ['settings', 'settings/privacy', 'settings/downloads']) {
       const route = routes.find((r) => r.path === path)!;
       expect(typeof route.loadComponent).toBe('function');
       expect(route.canActivate).toEqual([signedInGuard]);

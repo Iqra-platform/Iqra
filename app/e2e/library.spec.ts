@@ -301,7 +301,7 @@ test('Filter and Sort are borderless and the greeting stat line rotates', async 
 });
 
 test('Privacy and About open their legal labels in dialogs, and usage analytics can be turned off', async ({ page }) => {
-  await page.goto('/privacy');
+  await page.goto('/settings/privacy');
   await expect(page.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Report a problem' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Source code', exact: true })).toHaveCount(0);
@@ -316,7 +316,7 @@ test('Privacy and About open their legal labels in dialogs, and usage analytics 
   await expect(privacy.getByRole('heading', { name: 'Optional usage analytics' })).toBeVisible();
   await expect(privacy).not.toContainText(/in short|github|mit license/i);
   await expect(privacy.getByRole('switch')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page).toHaveURL(/\/settings\/privacy$/);
   await page.keyboard.press('Escape');
   await expect(privacy).toBeHidden();
   await expect(privacyButton).toBeFocused();

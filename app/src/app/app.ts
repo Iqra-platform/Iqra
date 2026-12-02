@@ -109,7 +109,7 @@ export class App {
     { ...this.tabs[4], group: translate('Account', 'الحساب') },
     { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats' },
     { path: '/settings', label: translate('Settings', 'الإعدادات'), icon: 'gear' },
-    { path: '/privacy', label: COPY.welcome.privacy, icon: 'lock' },
+    { path: '/settings/privacy', label: COPY.welcome.privacy, icon: 'lock' },
   ];
   protected readonly visibleTabs = computed(() => this.wideWeb() ? this.desktopTabs : this.tabs);
   protected readonly exactProfile = { exact: true };
@@ -125,6 +125,8 @@ export class App {
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
   protected readonly wideWeb = computed(() => this.showTabs() && this.desktopFits());
+
+  protected readonly inPrivacy = computed(() => /^\/settings\/privacy(?:[/?#]|$)/.test(this.url()));
 
   /** Settings opens from Profile, so the Profile tab stays lit there. */
   protected readonly inSettings = computed(() => /^\/(?:settings|privacy)(?:[/?#]|$)/.test(this.url()));

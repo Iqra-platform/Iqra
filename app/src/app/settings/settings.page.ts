@@ -114,7 +114,7 @@ class SectionHost implements OnInit {
             <section class="group">
               <h2>{{ group.title }}</h2>
               @for (item of group.sections; track item.id) {
-                <a class="entry" [routerLink]="item.id === 'privacy' ? '/privacy' : '/settings'"
+                <a class="entry" [routerLink]="item.id === 'privacy' ? '/settings/privacy' : '/settings'"
                   [queryParams]="item.id === 'privacy' ? null : { section: item.id }"
                   [attr.data-settings-link]="item.id" [attr.aria-current]="active()?.id === item.id ? 'page' : null">
                   <span class="entry-icon" [innerHTML]="markup(item.icon)"></span>
