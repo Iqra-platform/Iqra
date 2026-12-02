@@ -82,7 +82,7 @@ type Selection =
                 <button type="button" class="slot" [attr.aria-label]="name(s.entry) + ', ' + stateLabel(s.result.earnedAt !== undefined ? 'earned' : 'locked')"
                   (click)="select({ kind: 'special', entry: s.entry, result: s.result })">
                   <iqra-badge-emblem level="special" enamel="special" [glyph]="s.entry.glyph" [imageUrl]="img(s.entry)"
-                    [state]="s.result.earnedAt !== undefined ? 'earned' : 'locked'" [size]="82" />
+                    [state]="s.result.earnedAt !== undefined ? 'earned' : 'next'" [size]="82" />
                   @if (!img(s.entry)) {
                     <span class="sname">{{ name(s.entry) }}</span>
                   }
