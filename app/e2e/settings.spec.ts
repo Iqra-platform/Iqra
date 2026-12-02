@@ -10,7 +10,7 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await page.getByRole('link', { name: 'Profile' }).click();
   await expect(page.getByTestId('profile-name')).toHaveText('Test User');
   await expect(page.getByTestId('profile-email')).toHaveText('reader@example.test');
-  await expect(page.getByTestId('badges-soon')).toContainText('Coming soon');
+  await expect(page.getByTestId('open-badges')).toContainText('Badges');
   await page.getByTestId('open-settings').click();
   await expect(page).toHaveURL(/\/settings$/);
   // The old sections are gone.

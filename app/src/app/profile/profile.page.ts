@@ -5,13 +5,16 @@ import { AuthApi } from '../auth/auth.service';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
+import type { TrackId } from '../badges/badge-catalog';
 import { PROFILE_COPY } from './profile-copy';
 import { ProfileSummaryComponent } from './profile-summary.component';
+import { BadgeEmblemComponent } from '../badges/badge-emblem.component';
+import { BadgesService } from '../badges/badges.service';
 
 /** The Profile tab: who is signed in, a gear to Settings, the reading summary and the badges to come. */
 @Component({
   selector: 'iqra-profile-page',
-  imports: [RouterLink, ProfileSummaryComponent],
+  imports: [RouterLink, ProfileSummaryComponent, BadgeEmblemComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -31,18 +34,22 @@ import { ProfileSummaryComponent } from './profile-summary.component';
 
       <iqra-profile-summary />
 
-      <section class="card badges" data-testid="badges-soon" aria-labelledby="badges-title">
+      <a class="card badges" routerLink="/profile/badges" data-testid="open-badges" aria-labelledby="badges-title">
         <div class="head">
           <h2 id="badges-title">{{ c.badges }}</h2>
-          <span class="soon">{{ c.soon }}</span>
+          <span class="count">{{ earnedText() }}</span>
         </div>
         <div class="slots" aria-hidden="true">
-          @for (i of slots; track i) {
-            <span class="slot" [innerHTML]="slotIcon"></span>
+          @for (b of topBadges(); track b.key) {
+            <iqra-badge-emblem [level]="b.level" [enamel]="b.enamel" [glyph]="b.glyph" [imageUrl]="b.imageUrl" [size]="48" />
+          } @empty {
+            @for (i of slots; track i) {
+              <span class="slot" [innerHTML]="slotIcon"></span>
+            }
           }
         </div>
         <p class="body">{{ c.badgesBody }}</p>
-      </section>
+      </a>
     </section>
   `,
   styleUrl: './profile.desktop.css',
@@ -61,7 +68,10 @@ import { ProfileSummaryComponent } from './profile-summary.component';
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
     .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .soon { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
+    a.card { display: block; color: inherit; text-decoration: none; }
+    a.card:hover { background: var(--surface-2); }
+    a.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .count { flex: none; color: var(--accent); font-size: 13px; font-weight: 600; }
     .slots { display: flex; gap: 10px; }
     .slot { display: grid; place-items: center; width: 48px; height: 48px; border: 1.5px dashed var(--line); border-radius: 50%; color: var(--muted); opacity: .7; }
     .body { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
@@ -74,6 +84,19 @@ export class ProfilePage {
   protected readonly syncText = computed(() => COPY.sync[this.sync.status()]);
   protected readonly c = PROFILE_COPY;
   protected readonly slots = [0, 1, 2, 3];
+  private readonly badges = inject(BadgesService);
+  protected readonly earnedText = computed(() => PROFILE_COPY.earned(this.badges.board()?.earned.size ?? 0));
+  /** The highest level reached in each track, best first, then earned specials. */
+  protected readonly topBadges = computed(() => {
+    const b = this.badges.board();
+    if (!b) return [];
+    const tracks = b.tracks.filter((t) => t.result.level > 0).sort((x, y) => y.result.level - x.result.level)
+      .map((t) => ({ key: t.entry.id, level: t.result.level as number | 'special', enamel: t.entry.id as TrackId | 'special', glyph: t.entry.glyph,
+        imageUrl: t.entry.levels[t.result.level - 1].imageUrl }));
+    const specials = b.specials.filter((s) => s.result.earnedAt !== undefined)
+      .map((s) => ({ key: s.entry.id, level: 'special' as const, enamel: 'special' as const, glyph: s.entry.glyph, imageUrl: s.entry.imageUrl }));
+    return [...tracks, ...specials].slice(0, 5);
+  });
   protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));
   protected readonly slotIcon = this.sanitizer.bypassSecurityTrustHtml(icon('checkCircle', 22));
   protected readonly name = computed(() => this.auth.profile()?.name ?? COPY.nav.profile);

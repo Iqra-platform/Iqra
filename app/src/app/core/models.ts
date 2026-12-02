@@ -182,6 +182,8 @@ export interface Goal extends SyncMeta {
   target: number; // minutes, pages or books, per `period`
   /** How often the target repeats. Goals saved before periods existed have none and are weekly. Books goals use week, month or year. */
   period?: 'day' | 'week' | 'month' | 'year';
+  /** When the goal was set. Older goals have none; badges then count from updatedAt. */
+  createdAt?: number;
 }
 
 /** Reading reminders (spec 9.12). Every field is optional; the reminder code applies the defaults. */
@@ -212,6 +214,12 @@ export interface Settings extends SyncMeta {
   cardDirection: 'en-ar' | 'ar-en' | 'mixed'; // phase 2
   /** The first-run intro was shown (or skipped). Syncs, so it is not repeated on another device. */
   introSeen?: boolean;
+  /** The badges introduction was shown. Badges earned before it are summarized there instead of celebrated. */
+  badgesIntroSeen?: boolean;
+  /** Badge ids already celebrated at the end of a reading session. Undefined until the first check sets a baseline. */
+  badgesCelebrated?: string[];
+  /** Badge ids the reader has seen on the badges page; the others show a New marker. */
+  badgesViewed?: string[];
 }
 
 export interface ReadingSession extends SyncMeta {
@@ -251,6 +259,8 @@ export interface ReviewItem extends SyncMeta {
   /** The annotation this item was made from. */
   annotationId?: ID;
   srs: ReviewSrs;
+  /** Local 'YYYY-MM-DD' days on which the item was graded, each once. Feeds the review badges. */
+  reviewDays?: string[];
   createdAt: number;
 }
 

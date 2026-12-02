@@ -6,6 +6,7 @@ import { DB } from '../core/db';
 import { newId } from '../core/ids';
 import type { Annotation, ID, ReviewItem, ReviewLang } from '../core/models';
 import { Repo } from '../core/repo';
+import { dayKey } from '../stats/week';
 import { detectLang, grade, kindFor, newSrs, normalizeSelection, type Grade } from './review-logic';
 
 export interface NewReviewItem {
@@ -174,6 +175,11 @@ export class ReviewService {
 
   /** Records a practice grade and reschedules the item. */
   gradeItem(id: ID, g: Grade): Promise<ReviewItem | undefined> {
-    return this.repo.update<ReviewItem>('review', id, (cur) => ({ srs: grade(cur.srs, g, this.clock.now()) }));
+    const now = this.clock.now();
+    const today = dayKey(now);
+    return this.repo.update<ReviewItem>('review', id, (cur) => ({
+      srs: grade(cur.srs, g, now),
+      ...(cur.reviewDays?.includes(today) ? {} : { reviewDays: [...(cur.reviewDays ?? []), today] }),
+    }));
   }
 }

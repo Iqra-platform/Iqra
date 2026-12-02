@@ -35,6 +35,7 @@ export const routes: Routes = [
   { path: 'stats', redirectTo: 'profile/stats', pathMatch: 'full' },
   { path: 'community', loadComponent: () => import('./community/community.page').then((m) => m.CommunityPage), canActivate: [signedInGuard] },
   { path: 'profile', loadComponent: () => import('./profile/profile.page').then((m) => m.ProfilePage), canActivate: [signedInGuard] },
+  { path: 'profile/badges', loadComponent: () => import('./badges/badges.page').then((m) => m.BadgesPage), canActivate: [signedInGuard] },
   { path: 'profile/stats', loadComponent: () => import('./stats/stats.page').then((m) => m.StatsPage), canActivate: [signedInGuard] },
   { path: 'profile/privacy', redirectTo: '/settings?legal=privacy', pathMatch: 'full' },
   { path: 'profile/terms', redirectTo: '/settings?legal=terms', pathMatch: 'full' },

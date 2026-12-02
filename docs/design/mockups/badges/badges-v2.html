@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra — Badges mockup v2</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#F7F4EC; --surface:#FDFBF6; --surface-2:#EBE7DB; --line:#E2DDCF; --fg:#30352B; --muted:#686B5E; --accent:#596B48; --accent-soft:#E4E8DA;
+    --ar:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif; --en:"Instrument Sans",system-ui,sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#DCD7C9; color:var(--fg); font-family:var(--ar); font-size:14px; -webkit-font-smoothing:antialiased; }
+  .doc { max-width:1500px; margin:0 auto; padding:32px 28px 80px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lead { color:var(--muted); line-height:1.8; max-width:980px; margin:0 0 18px; }
+  .en { font-family:var(--en); direction:ltr; unicode-bidi:isolate; }
+  table.prog { border-collapse:collapse; background:var(--surface); border-radius:14px; overflow:hidden; font-size:13px; margin-bottom:10px; }
+  table.prog th, table.prog td { padding:8px 14px; border-bottom:1px solid var(--line); text-align:start; }
+  table.prog th { background:var(--surface-2); font-weight:600; }
+  section.style { margin-top:44px; }
+  section.style > h2 { font-size:22px; margin:0 0 4px; }
+  section.style > p { color:var(--muted); margin:0 0 14px; max-width:980px; line-height:1.7; }
+  .stage { background:radial-gradient(120% 140% at 50% 0%, #2A2E36 0%, #121419 60%, #0B0C10 100%); border-radius:22px; padding:26px 22px 22px; color:#E9E4D6; display:grid; gap:26px; }
+  .stage h3 { margin:0 0 10px; font-size:13px; font-weight:600; color:#A9A390; letter-spacing:.3px; }
+  .rowx { display:flex; flex-wrap:wrap; gap:14px 10px; justify-content:space-between; }
+  .cell { display:grid; justify-items:center; gap:4px; text-align:center; min-width:96px; }
+  .cell .n { font-size:13px; font-weight:600; }
+  .cell .s { font-size:11px; color:#9C978A; }
+  .light { background:var(--bg); border-radius:18px; padding:16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:14px; color:var(--fg); }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:13px 14px 14px; display:grid; gap:10px; }
+  .card .head { display:flex; justify-content:space-between; align-items:flex-start; }
+  .card .goal { font-weight:700; font-size:15.5px; }
+  .card .cur { font-size:12.5px; color:var(--muted); }
+  .card .cur b { color:var(--fg); font-weight:600; }
+  .lvl { font-size:11.5px; font-weight:600; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 9px; }
+  .row6 { display:flex; justify-content:space-between; align-items:center; }
+  .bar { height:5px; border-radius:9px; background:var(--surface-2); overflow:hidden; } .bar i { display:block; height:100%; background:var(--accent); }
+  .next { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); } .next b { color:var(--fg); }
+  .b { position:relative; display:inline-grid; place-items:center; }
+  .b svg { display:block; overflow:visible; }
+  .b.locked svg { filter:brightness(0) opacity(.13); }
+  .b.locked::after { content:""; position:absolute; width:13px; height:13px; border-radius:50%; background:#B9B4A6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Crect x='6' y='11' width='12' height='9' rx='2' fill='white'/%3E%3Cpath d='M8.5 11V8a3.5 3.5 0 0 1 7 0v3'/%3E%3C/svg%3E") center/9px no-repeat; }
+  .b.nextup svg { filter:grayscale(1) brightness(1.15) opacity(.45); }
+  .b.nextup::before { content:""; position:absolute; inset:-3px; border-radius:50%; border:1.5px dashed var(--accent); }
+  .b.earned svg { filter:drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+  .stage .b.earned svg { filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  .note { font-size:12px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>أوسمة اقرأ — إعادة تصميم (v2)</h1>
+  <p class="lead">3 اتجاهات بشكل أوسمة الألعاب. القلب مينا (enamel) داكنة بلون خاص بكل مسار، والإطار معدن بيتدرّج من برونزي لفضي لذهبي، وبعدين بيختلط الدهبي بالفضي، وتتضاف أكاليل وأحجار كريمة وأجنحة. عدد النجوم على الشريط هو رقم المستوى، فالمستوى يبان من أول نظرة. كل اتجاه معروض على خلفية داكنة، ومعروض كمان جوه كارت التطبيق على ثيم Calm.</p>
+  <table class="prog">
+    <tr><th>المستوى</th><th>الإطار</th><th>الحلية الداخلية</th><th>الإضافات</th></tr>
+    <tr><td>1</td><td>برونزي</td><td>برونزي</td><td>نجمة واحدة</td></tr>
+    <tr><td>2</td><td>فضي</td><td>فضي</td><td>نجمتان</td></tr>
+    <tr><td>3</td><td>ذهبي</td><td>ذهبي</td><td>3 نجوم + مسامير معدنية</td></tr>
+    <tr><td>4</td><td>ذهبي</td><td>فضي</td><td>4 نجوم + إكليل فضي</td></tr>
+    <tr><td>5</td><td>ذهبي</td><td>فضي</td><td>5 نجوم + إكليل ذهبي + أحجار ياقوت</td></tr>
+    <tr><td>6</td><td>ذهبي</td><td>فضي</td><td>6 نجوم + إكليل ذهبي + أجنحة أو أشعة + جوهرة كبيرة + توهج</td></tr>
+    <tr><td>خاص</td><td>ذهبي</td><td>فضي</td><td>قلب أسود (obsidian) + جوهرة، ومن غير نجوم</td></tr>
+  </table>
+  <div id="styles"></div>
+</div>
+
+<script>
+const METAL = {
+  bronze: ['#F7D0A6', '#C4804B', '#6E3815', '#E0A46E', '#4E250B'],
+  silver: ['#FFFFFF', '#BCC4CE', '#69727E', '#E8ECF1', '#454C56'],
+  gold:   ['#FFF4C4', '#E9B947', '#8A5D0B', '#F7D57C', '#5F3F05'],
+};
+const TIER = {
+  1: { f: 'bronze', t: 'bronze', stars: 1 },
+  2: { f: 'silver', t: 'silver', stars: 2 },
+  3: { f: 'gold', t: 'gold', stars: 3, studs: true },
+  4: { f: 'gold', t: 'silver', stars: 4, studs: true, laurel: 'silver' },
+  5: { f: 'gold', t: 'silver', stars: 5, studs: true, laurel: 'gold', gems: true },
+  6: { f: 'gold', t: 'silver', stars: 6, studs: true, laurel: 'gold', gems: true, crown: true },
+  s: { f: 'gold', t: 'silver', stars: 0, studs: true, gems: false, special: true },
+};
+const ENAMEL = {
+  horizons: ['#33A3A0', '#0E4B4F', '#04191A'], specialist: ['#5D6BD6', '#1F2766', '#090C26'], library: ['#C2425A', '#5A1325', '#1E0409'],
+  researcher: ['#4FA867', '#164A2A', '#05180B'], review: ['#9363CC', '#3A1E5E', '#130722'], days: ['#3D83CC', '#133A66', '#051226'],
+  hours: ['#CC8536', '#5C330D', '#1E0F02'], perseverance: ['#768595', '#2B3440', '#0C1015'], goals: ['#D9583A', '#6A1C0E', '#220703'],
+  special: ['#4A505B', '#15181D', '#030405'],
+};
+const GLYPHS = {
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/>',
+  target: '<circle cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="10.5" r="2.4"/><path d="M15.3 15.3L20.5 20.5"/>',
+  books: '<path d="M4.5 4.5h3.2v15H4.5zM9.7 4.5h3.2v15H9.7zM15 5.6l3-.8 3.2 14.4-3 .8z"/>',
+  quill: '<path d="M19.5 4.5c-6.5.8-11.3 5.7-13 12.2L5 19.5l2.8-1.4c6.4-1.8 11.1-6.6 11.7-13.6z"/><path d="M9.5 14.5l5-5"/>',
+  review: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.2v4.6h-4.6"/><path d="M9 11.5h6M9 14.5h4"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.4"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="M8.5 14.5l2 2 4-4"/>',
+  hourglass: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4.6 7.9 5.6 7.9 8.5S8 15.9 8 20.5M16 3.5c0 4.6-7.9 5.6-7.9 8.5S16 15.9 16 20.5"/>',
+  mountain: '<path d="M2.8 19.5l6.4-11 3.7 6.1 2.6-3.8 5.7 8.7z"/>',
+  flag: '<path d="M6.5 20.5v-16"/><path d="M6.5 4.5h11l-2.4 4 2.4 4h-11"/>',
+  sunrise: '<path d="M3.5 18.5h17"/><path d="M7 18.5a5 5 0 0 1 10 0"/><path d="M12 5.5v3M5.2 9.7l2 2M18.8 9.7l-2 2"/>',
+  moon: '<path d="M18.5 14.6A7.4 7.4 0 1 1 9.4 5.5a5.9 5.9 0 0 0 9.1 9.1z"/>',
+  sprout: '<path d="M12 20.5v-8.5"/><path d="M12 12C12 8.2 9.3 6 5.2 6c0 3.9 2.7 6 6.8 6z"/><path d="M12 14.2c0-3.8 2.7-6 6.8-6 0 3.9-2.7 6-6.8 6z"/>',
+  summit: '<path d="M2.8 20l7.2-12.3L17.2 20z"/><path d="M10 7.7V3.2l4.6 1.7L10 6.6"/>',
+  openbook: '<path d="M3 5.6c3.2-1.2 6-1 9 1v13.2c-3-2-5.8-2.2-9-1z"/><path d="M21 5.6c-3.2-1.2-6-1-9 1v13.2c3-2 5.8-2.2 9-1z"/>',
+  scales: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.8 6h5.6zM19 7l-2.8 6h5.6z"/>',
+};
+const TRACKS = [
+  ['horizons', 'compass', 'واسع الأفق'], ['specialist', 'target', 'المتخصص'], ['library', 'books', 'صرح المعرفة'],
+  ['researcher', 'quill', 'الباحث'], ['review', 'review', 'حارس المعرفة'], ['days', 'calendar', 'رفيق العمر'],
+  ['hours', 'hourglass', 'رحلة الألف ساعة'], ['perseverance', 'mountain', 'المثابر'], ['goals', 'flag', 'راسخ العزيمة'],
+];
+const SPECIAL = [['sprout', 'بداية جديدة'], ['sunrise', 'قارئ الفجر'], ['moon', 'أنيس الليل'], ['summit', 'قمة الألف'], ['openbook', 'القارئ الفعّال'], ['scales', 'القارئ المتوازن']];
+const LEVELS = ['بداية الرحلة', 'الرف الأول', 'رف عامر', 'مكتبة عامرة', 'دار المعرفة', 'صرح المعرفة'];
+const TIER_AR = ['برونزي', 'فضي', 'ذهبي', 'ذهبي وفضي', 'ذهبي وفضي + ياقوت', 'الأعلى'];
+
+let uid = 0;
+const P = (r, a, cx = 60, cy = 60) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+const f2 = n => n.toFixed(2);
+const starPts = (n, ro, ri, cx, cy, rot = -Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => P(i % 2 ? ri : ro, rot + i * Math.PI / n, cx, cy).map(f2).join(',')).join(' ');
+
+function defs(p, tier, enamel) {
+  const T = TIER[tier];
+  const lin = (id, m) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${METAL[m].map((c, i) => `<stop offset="${i / 4}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+  const e = ENAMEL[enamel];
+  const glyphMetal = tier === 1 ? 'bronze' : tier === 2 ? 'silver' : 'gold';
+  return `<defs>${lin(p + 'f', T.f)}${lin(p + 't', T.t)}${T.laurel ? lin(p + 'l', T.laurel) : ''}
+    <linearGradient id="${p}y" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22">${METAL[glyphMetal].map((c, i) => `<stop offset="${i / 4}" stop-color="${c}"/>`).join('')}</linearGradient>
+    <radialGradient id="${p}e" cx=".5" cy=".32" r=".78"><stop offset="0" stop-color="${e[0]}"/><stop offset=".55" stop-color="${e[1]}"/><stop offset="1" stop-color="${e[2]}"/></radialGradient>
+    <radialGradient id="${p}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE7A0" stop-opacity=".95"/><stop offset=".55" stop-color="#E9B947" stop-opacity=".25"/><stop offset="1" stop-color="#E9B947" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${p}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB3C0"/><stop offset=".45" stop-color="#D21F48"/><stop offset="1" stop-color="#5A0418"/></linearGradient>
+  </defs>`;
+}
+const glyph = (p, name, cx, cy, s) => {
+  const tr = `translate(${cx} ${cy}) scale(${s}) translate(-12 -12)`;
+  return `<g transform="${tr}" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#000" stroke-opacity=".6" stroke-width="3.6">${GLYPHS[name]}</g>
+    <g stroke="url(#${p}y)" stroke-width="2.2">${GLYPHS[name]}</g></g>`;
+};
+const gem = (p, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><polygon points="0,-7 6,-1 0,7 -6,-1" fill="url(#${p}r)" stroke="#2A0610" stroke-width="1.2"/><polygon points="0,-7 6,-1 0,-1.5 -6,-1" fill="#fff" opacity=".35"/></g>`;
+function stars(p, n, cy, metalId) {
+  const gap = 9.5, w = (n - 1) * gap;
+  return Array.from({ length: n }, (_, i) => `<polygon points="${starPts(5, 4.3, 1.9, 60 - w / 2 + i * gap, cy)}" fill="url(#${metalId})" stroke="#000" stroke-opacity=".55" stroke-width=".8"/>`).join('');
+}
+function laurel(p, cx, cy, r, from, to) {
+  // Two branches following a circle of radius r around (cx,cy), from angle `from` (bottom) up to `to`.
+  let out = '';
+  for (const side of [-1, 1]) {
+    const n = 7;
+    let d = '';
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI / 2 + side * (from + (to - from) * i / n);
+      const [x, y] = P(r, a, cx, cy);
+      d += (i ? 'L' : 'M') + f2(x) + ' ' + f2(y);
+      if (i > 0) {
+        const deg = a * 180 / Math.PI + (side > 0 ? 55 : -55) + 90;
+        out += `<ellipse cx="${f2(x)}" cy="${f2(y)}" rx="6.2" ry="2.6" transform="rotate(${f2(deg)} ${f2(x)} ${f2(y)})" fill="url(#${p}l)" stroke="#000" stroke-opacity=".45" stroke-width=".7"/>`;
+        const [x2, y2] = P(r + 4.5, a, cx, cy);
+        out += `<ellipse cx="${f2(x2)}" cy="${f2(y2)}" rx="5" ry="2.2" transform="rotate(${f2(deg - 70)} ${f2(x2)} ${f2(y2)})" fill="url(#${p}l)" stroke="#000" stroke-opacity=".45" stroke-width=".7"/>`;
+      }
+    }
+    out = `<path d="${d}" fill="none" stroke="url(#${p}l)" stroke-width="1.6"/>` + out;
+  }
+  return out;
+}
+function wings(p, cx, cy) {
+  let out = '';
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const len = 36 - i * 3, ang = (-2 - i * 16) * Math.PI / 180;
+      const x = cx + side * 24, y = cy - 2 + i * 2;
+      const ex = x + side * len * Math.cos(ang), ey = y + len * Math.sin(ang);
+      const mx = (x + ex) / 2, my = (y + ey) / 2;
+      out += `<path d="M${f2(x)} ${f2(y)} Q${f2(mx + side * 2)} ${f2(my - 7)} ${f2(ex)} ${f2(ey)} Q${f2(mx)} ${f2(my + 4)} ${f2(x)} ${f2(y + 5)}Z" fill="url(#${p}f)" stroke="#000" stroke-opacity=".5" stroke-width=".8"/>`;
+    }
+  }
+  return out;
+}
+const banner = (p, y, tier) => {
+  const T = TIER[tier];
+  const half = T.special ? 12 : Math.max(12, (T.stars - 1) * 4.75 + 8);
+  const x1 = 60 - half, x2 = 60 + half;
+  return `<path d="M${x1 - 8} ${y} H${x2 + 8} L${x2 + 2} ${y + 7} L${x2 + 8} ${y + 14} H${x1 - 8} L${x1 - 2} ${y + 7} Z" fill="#120F0A" opacity=".55" transform="translate(0 1.5)"/>
+    <path d="M${x1 - 8} ${y} H${x2 + 8} L${x2 + 2} ${y + 7} L${x2 + 8} ${y + 14} H${x1 - 8} L${x1 - 2} ${y + 7} Z" fill="url(#${p}e)" stroke="url(#${p}f)" stroke-width="2"/>
+    ${T.special ? gem(p, 60, y + 7, .8) : stars(p, T.stars, y + 7, p + 'f')}`;
+};
+
+// Style A: heraldic shield
+function shield(tier, track, glyphName) {
+  const p = 'a' + (uid++), T = TIER[tier];
+  const SH = 'M60 16 L93 27 V57 C93 80 79 94 60 103 C41 94 27 80 27 57 V27 Z';
+  let s = defs(p, tier, track);
+  if (T.crown) s += `<circle cx="60" cy="58" r="58" fill="url(#${p}g)"/>` + wings(p, 60, 46);
+  if (T.laurel) s += laurel(p, 60, 60, 44, .35, 2.15);
+  s += `<path d="${SH}" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="12" stroke-linejoin="round"/>`;
+  s += `<path d="${SH}" fill="url(#${p}e)" stroke="url(#${p}f)" stroke-width="8" stroke-linejoin="round"/>`;
+  s += `<path d="${SH}" fill="none" stroke="url(#${p}t)" stroke-width="1.8" transform="translate(60 60) scale(.8) translate(-60 -60)"/>`;
+  if (T.studs) s += [[34, 31], [86, 31], [32, 60], [88, 60]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="url(#${p}t)" stroke="#000" stroke-opacity=".5" stroke-width=".6"/>`).join('');
+  s += `<path d="M27 27 L60 16 V58 H27Z" fill="#fff" opacity=".06"/>`;
+  s += glyph(p, glyphName, 60, 55, 1.45);
+  if (T.gems) s += gem(p, 60, 16, T.crown ? 1.25 : .9);
+  if (T.crown) s += gem(p, 27, 27, .6) + gem(p, 93, 27, .6);
+  s += banner(p, 94, tier);
+  return s;
+}
+// Style B: medal with ribbon tails
+function medal(tier, track, glyphName) {
+  const p = 'b' + (uid++), T = TIER[tier];
+  let s = defs(p, tier, track);
+  const cy = 52;
+  if (T.crown) {
+    s += `<circle cx="60" cy="${cy}" r="58" fill="url(#${p}g)"/>` + wings(p, 60, cy - 6);
+    s += Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12; const [x1, y1] = P(44, a - .06, 60, cy), [x2, y2] = P(i % 2 ? 54 : 60, a, 60, cy), [x3, y3] = P(44, a + .06, 60, cy); return `<polygon points="${f2(x1)},${f2(y1)} ${f2(x2)},${f2(y2)} ${f2(x3)},${f2(y3)}" fill="url(#${p}f)" opacity=".95"/>`; }).join('');
+  }
+  // ribbon tails
+  for (const side of [-1, 1]) {
+    const x = 60 + side * 13;
+    s += `<path d="M${x - 9} 74 L${x - 9 + side * -4} 114 L${x} 106 L${x + 9 + side * -4} 114 L${x + 9} 74Z" fill="url(#${p}e)" stroke="url(#${p}f)" stroke-width="1.6" transform="rotate(${side * 14} ${x} 74)"/>`;
+    if (tier !== 1) s += `<path d="M${x} 76 V104" stroke="url(#${p}t)" stroke-width="2.4" transform="rotate(${side * 14} ${x} 74)"/>`;
+  }
+  if (T.laurel) s += laurel(p, 60, cy, 46, .3, 2.3);
+  s += `<circle cx="60" cy="${cy}" r="42" fill="#000" opacity=".6"/>`;
+  s += `<circle cx="60" cy="${cy}" r="36" fill="url(#${p}e)" stroke="url(#${p}f)" stroke-width="9"/>`;
+  if (T.studs) s += Array.from({ length: 20 }, (_, i) => { const [x, y] = P(36, i * Math.PI / 10, 60, cy); return `<circle cx="${f2(x)}" cy="${f2(y)}" r="1.35" fill="url(#${p}t)" stroke="#000" stroke-opacity=".4" stroke-width=".4"/>`; }).join('');
+  s += `<circle cx="60" cy="${cy}" r="29.5" fill="none" stroke="url(#${p}t)" stroke-width="1.6"/>`;
+  s += `<ellipse cx="52" cy="${cy - 18}" rx="20" ry="8" fill="#fff" opacity=".07" transform="rotate(-20 52 ${cy - 18})"/>`;
+  s += glyph(p, glyphName, 60, cy, 1.5);
+  if (T.gems) s += [[60, cy - 36], [96, cy], [24, cy]].map(([x, y]) => gem(p, x, y, .8)).join('');
+  if (T.crown) s += gem(p, 60, cy - 38, 1.3);
+  s += T.special ? gem(p, 60, cy + 36, .9) : stars(p, T.stars, cy + 36, p + 't');
+  return s;
+}
+// Style C: eight-point star emblem
+function emblem(tier, track, glyphName) {
+  const p = 'c' + (uid++), T = TIER[tier];
+  let s = defs(p, tier, track);
+  const cy = 54;
+  if (T.crown) {
+    s += `<circle cx="60" cy="${cy}" r="58" fill="url(#${p}g)"/>` + wings(p, 60, cy - 6);
+    s += Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8 + Math.PI / 16; const [x1, y1] = P(40, a - .09, 60, cy), [x2, y2] = P(57, a, 60, cy), [x3, y3] = P(40, a + .09, 60, cy); return `<polygon points="${f2(x1)},${f2(y1)} ${f2(x2)},${f2(y2)} ${f2(x3)},${f2(y3)}" fill="url(#${p}f)"/>`; }).join('');
+  }
+  if (T.laurel) s += laurel(p, 60, cy, 47, .25, 1.75);
+  if (tier === 5 || tier === 6 || T.special) s += `<polygon points="${starPts(8, 50, 41, 60, cy, -Math.PI / 2 + Math.PI / 8)}" fill="url(#${p}t)" stroke="#000" stroke-opacity=".6" stroke-width="1.2"/>`;
+  s += `<polygon points="${starPts(8, 47, 37, 60, cy)}" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="10" stroke-linejoin="round"/>`;
+  s += `<polygon points="${starPts(8, 47, 37, 60, cy)}" fill="url(#${p}e)" stroke="url(#${p}f)" stroke-width="6.5" stroke-linejoin="round"/>`;
+  s += `<circle cx="60" cy="${cy}" r="28" fill="none" stroke="url(#${p}t)" stroke-width="1.8"/>`;
+  s += `<polygon points="${starPts(8, 35, 27.5, 60, cy)}" fill="none" stroke="url(#${p}t)" stroke-width=".9" opacity=".7"/>`;
+  if (T.studs) s += Array.from({ length: 8 }, (_, i) => { const [x, y] = P(47, -Math.PI / 2 + i * Math.PI / 4, 60, cy); return T.gems && i % 2 === 0 ? gem(p, x, y, .62) : `<circle cx="${f2(x)}" cy="${f2(y)}" r="2.2" fill="url(#${p}t)" stroke="#000" stroke-opacity=".5" stroke-width=".6"/>`; }).join('');
+  s += glyph(p, glyphName, 60, cy, 1.4);
+  if (T.crown) s += gem(p, 60, cy - 50, 1.25);
+  s += banner(p, 96, tier);
+  return s;
+}
+
+const STYLES = [
+  ['أ) الدرع', 'Shield', shield, 'درع زي شعارات النبالة، وتحته شريط عليه النجوم. أقرب لشارات ألعاب المغامرات، وفيه وقار ورسمية.'],
+  ['ب) الميدالية', 'Medal', medal, 'ميدالية مستديرة بشرائط معلّقة، زي الأوسمة العسكرية والرياضية. سهل يتفهم إنه «وسام» من أول نظرة.'],
+  ['ج) النجمة الثمانية', 'Emblem', emblem, 'نجمة ثمانية من الزخرفة الإسلامية والعربية، بحلية داخلية وشريط تحتها. شكل مميز ومختلف عن أي تطبيق تاني، وبيكمّل هوية «اقرأ».'],
+];
+const svg = (fn, tier, track, g, size) => `<svg width="${size}" height="${size}" viewBox="0 0 120 120">${fn(tier, track, g)}</svg>`;
+const wrap = (inner, state) => `<span class="b ${state}">${inner}</span>`;
+
+document.getElementById('styles').innerHTML = STYLES.map(([title, en, fn, desc]) => {
+  const tiers = [1, 2, 3, 4, 5, 6].map(t => `<div class="cell">${wrap(svg(fn, t, 'library', 'books', 120), 'earned')}<div class="n">${t} · ${LEVELS[t - 1]}</div><div class="s">${TIER_AR[t - 1]}</div></div>`).join('');
+  const mixed = [3, 4, 2, 5, 2, 4, 3, 1, 6];
+  const tracks = TRACKS.map(([id, g, name], i) => `<div class="cell">${wrap(svg(fn, mixed[i], id, g, 92), 'earned')}<div class="n">${name}</div><div class="s">المستوى ${mixed[i]}</div></div>`).join('');
+  const specials = SPECIAL.map(([g, name]) => `<div class="cell">${wrap(svg(fn, 's', 'special', g, 92), 'earned')}<div class="n">${name}</div></div>`).join('');
+  const card = (id, g, name, have, cur, next, prog, pct) => `<div class="card"><div class="head"><div><div class="goal">${name}</div><div class="cur">مستواك: <b>${cur}</b></div></div><span class="lvl">${have} من 6</span></div>
+    <div class="row6">${[1, 2, 3, 4, 5, 6].map(t => wrap(svg(fn, t, id, g, 50), t <= have ? 'earned' : t === have + 1 ? 'nextup' : 'locked')).join('')}</div>
+    <div class="next"><span>التالي: <b>${next}</b></span><span>${prog}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  return `<section class="style"><h2>${title} <span class="en" style="color:var(--muted);font-size:15px">${en}</span></h2><p>${desc}</p>
+    <div class="stage">
+      <div><h3>المستويات الستة · مسار صرح المعرفة</h3><div class="rowx">${tiers}</div></div>
+      <div><h3>المسارات التسعة · كل مسار بلون مينا خاص بيه</h3><div class="rowx">${tracks}</div></div>
+      <div><h3>الأوسمة الخاصة</h3><div class="rowx">${specials}</div></div>
+    </div>
+    <div class="light" style="margin-top:14px">
+      ${card('library', 'books', 'صرح المعرفة', 3, 'رف عامر', 'مكتبة عامرة', '14 من 25 كتابًا', 56)}
+      ${card('researcher', 'quill', 'الباحث', 5, 'منتقي الجواهر', 'الباحث', '1640 من 2500 نقطة', 66)}
+    </div>
+    <div class="note">جوه التطبيق: اللي لسه ماتكسبش بيظهر ظل باهت عليه قفل، واللي عليه الدور بيظهر باهت وحواليه إطار منقط.</div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

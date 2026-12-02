@@ -1,0 +1,146 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const DAY = 864e5;
+
+/** Writes records straight into IndexedDB. Reload afterwards so live queries read them. */
+async function putRaw(page: Page, store: string, records: object[]): Promise<void> {
+  await page.evaluate(
+    ([name, recs]) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('iqra');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(name as string, 'readwrite');
+          for (const rec of recs as object[]) tx.objectStore(name as string).put(rec);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    [store, records] as const,
+  );
+}
+
+const meta = (id: string, at: number) => ({ id, updatedAt: at, deviceId: 'seed' });
+
+function book(id: string, title: string, finishedAt: number, extra: object = {}) {
+  return {
+    ...meta(id, finishedAt), title, author: 'Seed', driveFileId: '', fileName: `${id}.pdf`, sizeBytes: 1, sha256: id,
+    pageCount: 320, outline: [], language: 'en', direction: 'ltr', addedAt: finishedAt - 30 * DAY, status: 'finished',
+    finishedAt, categoryIds: [], tags: [], progressMode: 'last-page', pageMode: 'swipe', lastPageReached: 320, ...extra,
+  };
+}
+
+/** Seeds a reader with some history: finished books, reading days and notes. */
+async function seed(page: Page): Promise<void> {
+  const now = Date.now();
+  const books = [
+    book('b1', 'A History', now - 90 * DAY, { subject: 'history' }),
+    book('b2', 'More History', now - 60 * DAY, { subject: 'history' }),
+    book('b3', 'Big Science', now - 30 * DAY, { subject: 'science', pageCount: 620 }),
+    book('b4', 'No Subject Yet', now - 10 * DAY),
+    book('b5', 'Fresh', now - 2 * 3_600_000, { subject: 'poetry' }),
+  ];
+  const sessions = Array.from({ length: 12 }, (_, i) => {
+    const start = now - (i * 3 + 1) * DAY;
+    return { ...meta(`s${i}`, start), bookId: 'b1', startedAt: start, endedAt: start + 20 * 60_000, activeMs: 20 * 60_000, pagesRead: [i + 1] };
+  });
+  const annotations = Array.from({ length: 4 }, (_, i) => ({
+    ...meta(`a${i}`, now - i * DAY), bookId: 'b1', type: i ? 'note' : 'summary', tags: [], createdAt: now - i * DAY, body: 'x',
+  }));
+  await putRaw(page, 'books', books);
+  await putRaw(page, 'sessions', sessions);
+  await putRaw(page, 'annotations', annotations);
+}
+
+test('badges: tracks, the introduction, details and New markers', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/library');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  await seed(page);
+
+  await page.goto('/profile');
+  const card = page.getByTestId('open-badges');
+  await expect(card).toContainText('earned');
+  await card.click();
+  await expect(page).toHaveURL(/\/profile\/badges$/);
+
+  // First visit: the introduction opens once and summarizes earlier badges.
+  const intro = page.getByTestId('badges-intro');
+  await expect(intro).toBeVisible();
+  await expect(intro).toContainText('Your reading so far has already earned you');
+  if (process.env['BADGES_SHOTS']) await page.screenshot({ path: `${process.env['BADGES_SHOTS']}/1-intro.png` });
+  await page.getByTestId('badges-intro').getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(intro).toBeHidden();
+
+  await expect(page.getByTestId('track-library')).toContainText('Level 2 of 6');
+  await expect(page.getByTestId('track-horizons')).toContainText('Level 2 of 6');
+  await expect(page.getByTestId('track-specialist')).toContainText('1 finished book has no subject');
+  await expect(page.getByTestId('track-perseverance')).toContainText('Level 1 of 6');
+  await expect(page.getByTestId('badge-new').first()).toBeVisible();
+  if (process.env['BADGES_SHOTS']) await page.screenshot({ path: `${process.env['BADGES_SHOTS']}/2-page.png`, fullPage: true });
+
+  await page.getByTestId('track-library').getByRole('button', { name: /^First Shelf/ }).click();
+  const detail = page.getByTestId('badge-detail');
+  await expect(detail).toContainText('Finish 5 books.');
+  await expect(detail).toContainText('Earned');
+  if (process.env['BADGES_SHOTS']) await page.screenshot({ path: `${process.env['BADGES_SHOTS']}/3-detail.png` });
+  await detail.getByRole('button', { name: 'Done' }).click();
+
+  // The info button reopens the message; New markers clear on the next visit.
+  await page.getByTestId('badges-about').click();
+  await expect(intro).toContainText('Knowledge is the goal');
+  await intro.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.reload();
+  await expect(page.getByTestId('track-library')).toBeVisible();
+  await expect(intro).toBeHidden();
+  await expect(page.getByTestId('badge-new')).toHaveCount(0);
+});
+
+test('badges: Add subjects asks about finished books without one', async ({ page }) => {
+  await page.goto('/library');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  await seed(page);
+  await page.goto('/profile/badges');
+  await page.getByTestId('badges-intro').getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByTestId('track-horizons').getByTestId('add-subjects').click();
+  await expect(page.getByRole('dialog', { name: 'What is this book about?' })).toContainText('No Subject Yet');
+  await page.getByRole('dialog', { name: 'What is this book about?' }).getByRole('button', { name: 'Arts', exact: true }).click();
+  await expect(page.getByTestId('track-horizons')).toContainText('4 of 5 subjects');
+  await expect(page.getByTestId('add-subjects')).toHaveCount(0);
+});
+
+/** Navigates inside the app, as the router does for Back, so the reader opens and closes without a reload. */
+const navigate = (page: Page, url: string) =>
+  page.evaluate((u) => {
+    history.pushState({}, '', u);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, url);
+
+test('badges: a new badge is celebrated once when a reading session ends', async ({ page }) => {
+  const now = Date.now();
+  await page.goto('/library');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  await putRaw(page, 'books', [book('old', 'Old Tome', now - 40 * DAY, { pageCount: 1200 })]);
+  const celebration = page.getByTestId('badge-celebration');
+
+  // The first session end sets a baseline: badges from earlier reading go to the introduction instead.
+  await navigate(page, '/read/old');
+  await navigate(page, '/library');
+  await page.waitForTimeout(1500);
+  await expect(celebration).toHaveCount(0);
+
+  await putRaw(page, 'books', [book('new1', 'New Tome', now - 1000, { pageCount: 600 }), book('new2', 'Newer Tome', now - 500, { pageCount: 700 })]);
+  await navigate(page, '/read/new1');
+  await navigate(page, '/library');
+  await expect(celebration).toContainText('Long Hauler');
+  await celebration.getByRole('button', { name: 'Done', exact: true }).click();
+
+  await navigate(page, '/read/new1');
+  await navigate(page, '/library');
+  await page.waitForTimeout(1500);
+  await expect(celebration).toHaveCount(0);
+});
