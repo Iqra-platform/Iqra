@@ -122,11 +122,13 @@ describe('goals', () => {
 });
 
 describe('specials', () => {
-  it('earns Dawn and Night from session start times', () => {
-    const tracks = [] as never[];
-    const r = evaluateSpecials(input({ sessions: [session(at(1, 5), 15), session(at(2, 22), 15), session(at(3, 3), 30)] }), tracks);
-    expect(r.find((s) => s.id === 'dawn')?.earnedAt).toBeDefined();
-    expect(r.find((s) => s.id === 'night')?.earnedAt).toBeDefined();
+  it('earns Dawn and Night after 20 different days of sessions in their hours', () => {
+    const nights = Array.from({ length: 20 }, (_, d) => session(at(d, 22), 15, { id: `n${d}` }));
+    const dawns = Array.from({ length: 19 }, (_, d) => session(at(d, 5), 15, { id: `d${d}` }));
+    const extra = [session(at(0, 23), 15, { id: 'same-night' }), session(at(30, 3), 30, { id: 'too-early' }), session(at(31, 5), 5, { id: 'too-short' })];
+    const r = evaluateSpecials(input({ sessions: [...nights, ...dawns, ...extra] }), []);
+    expect(r.find((s) => s.id === 'night')?.earnedAt).toBe(at(19, 22) + 15 * 60_000);
+    expect(r.find((s) => s.id === 'dawn')?.earnedAt).toBeUndefined();
   });
 
   it('earns Fresh Start after a two-week break and three days back', () => {

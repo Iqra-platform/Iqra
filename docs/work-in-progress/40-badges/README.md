@@ -23,7 +23,7 @@ Approved by the project owner on 2026-12-02.
   - Level 6: wings, glow and a large gem.
   - Specials: obsidian with gold and a gem.
 - Badges page: one card per track with six levels side by side.
-  - Earned badges are lit, the next level is faded inside a dashed ring with a progress bar, and the rest are dark silhouettes with a lock.
+  - Earned badges are lit, the next level is faded with a progress bar, and the rest are dark silhouettes with a lock.
   - Tapping a badge opens its details: names, level, date earned, how to earn it, progress and the ladder.
 - An info (!) button beside the title opens the badges message. There is no "philosophy" heading. The first visit opens it automatically, with a summary of the badges earned from earlier reading.
 - A new badge is celebrated once, when the reader closes, never inside the reader. It shows **New** on the Badges page until the reader sees it there. The marker clears on the next visit.
@@ -49,8 +49,8 @@ Specials:
 | Badge | How to earn it |
 | --- | --- |
 | Fresh Start | Back after 14+ days without reading, then 3 reading days within a week. |
-| Dawn Reader | A 10+ minute session starting 4–7 AM, device time. |
-| Night Reader | A 10+ minute session starting 9 PM–midnight. |
+| Dawn Reader | 10+ minute sessions starting 4–7 AM, device time, on 20 different days. |
+| Night Reader | 10+ minute sessions starting 9 PM–midnight, on 20 different days. |
 | Thousand-Page Summit | Finish a 1000+ page PDF. |
 | Active Reader | Reading, a note, a summary and a review within one week. |
 | Balanced Reader | Level 2 in five tracks. |
