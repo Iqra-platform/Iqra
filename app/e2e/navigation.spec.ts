@@ -70,6 +70,7 @@ test.describe('back navigation', () => {
   test("Manage downloads' back arrow returns to Settings", async () => {
     await page.getByRole('link', { name: 'Profile' }).click();
     await page.getByTestId('open-settings').click();
+    await page.locator('[data-settings-link=storage]').click();
     await page.getByTestId('manage-downloads').click();
     await expect(page.getByTestId('dl-title')).toHaveText([TITLE]);
     await page.getByRole('link', { name: 'Back to settings' }).click();

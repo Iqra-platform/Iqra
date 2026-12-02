@@ -145,15 +145,6 @@ export const SETTINGS_COPY = {
       'تظهر التذكيرات في تقويم «Iqra»',
     ),
     days: translate('Days', 'الأيام'),
-    dayShort: [
-      translate('Sun', 'أحد'),
-      translate('Mon', 'اثن'),
-      translate('Tue', 'ثلا'),
-      translate('Wed', 'أرب'),
-      translate('Thu', 'خمي'),
-      translate('Fri', 'جمع'),
-      translate('Sat', 'سبت'),
-    ],
     dayLong: [
       translate('Sunday', 'الأحد'),
       translate('Monday', 'الاثنين'),

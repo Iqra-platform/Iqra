@@ -45,7 +45,7 @@
           [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
           (pointerdown)="preloadTab(tab.path)"
           (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="wideWeb() && tab.path === '/profile' ? exactProfile : inclusiveRoute"
+          [routerLinkActiveOptions]="wideWeb() && (tab.path === '/profile' || (tab.path === '/settings' && inPrivacy())) ? exactProfile : inclusiveRoute"
           [class.within]="!wideWeb() && tab.path === '/profile' && inSettings()">
           <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
           <span>{{ tab.label }}</span>

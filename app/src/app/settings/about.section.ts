@@ -1,5 +1,6 @@
+import { toSignal } from '@angular/core/rxjs-interop';
 import { translate } from '../core/app-language';
-import { ChangeDetectionStrategy, Component, afterNextRender, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, effect, inject, input, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { analyticsConsent, setAnalyticsConsent } from '../analytics/events';
 import { ANDROID_RELEASE, APP_VERSION } from '../core/app-version';
@@ -29,6 +30,7 @@ import { LegalDialog } from './legal.dialog';
       </div>
     }
     }
+    @if (privacyOnly()) {
     <label class="row analytics">
       <span>
         <strong id="usage-analytics-label">{{ translate('Share usage analytics', 'مشاركة إحصاءات الاستخدام') }}</strong>
@@ -37,12 +39,14 @@ import { LegalDialog } from './legal.dialog';
       <input type="checkbox" role="switch" aria-labelledby="usage-analytics-label" aria-describedby="usage-analytics-description"
         [checked]="consent()" (change)="setConsent($any($event.target).checked)" />
     </label>
-    <div class="row legal">
-      <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('privacy')">{{ translate('Privacy policy', 'سياسة الخصوصية') }}</button>
-      @if (!privacyOnly()) {
-        <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('terms')">{{ translate('Terms of use', 'شروط الاستخدام') }}</button>
-      }
-    </div>
+    <button class="document" type="button" aria-haspopup="dialog" (click)="legal().open('privacy')">
+      {{ translate('Privacy policy', 'سياسة الخصوصية') }}
+    </button>
+    } @else {
+      <button class="document" type="button" aria-haspopup="dialog" (click)="legal().open('terms')">
+        {{ translate('Terms of use', 'شروط الاستخدام') }}
+      </button>
+    }
     <iqra-legal-dialog />
   `,
   styles: `
@@ -52,7 +56,13 @@ import { LegalDialog } from './legal.dialog';
     a, .link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
     a { text-underline-offset: 2px; }
     .link { padding: 0 4px; border: 0; background: none; }
-    .legal { justify-content: flex-start; }
+    .document {
+      display: block; width: 100%; min-height: 44px; padding: 6px 8px; border: 0;
+      border-top: 1px solid var(--line); background: none; color: var(--accent);
+      text-align: start; font: 600 14px var(--ui); cursor: pointer;
+    }
+    .document:hover { background: var(--surface-2); }
+    .document:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .analytics { flex-wrap: nowrap; min-height: 66px; cursor: pointer; }
     .analytics .sub { display: block; }
     .analytics input { appearance: none; position: relative; flex: none; width: 42px; height: 24px; margin: 0; border: 1px solid var(--muted); border-radius: 999px; background: var(--surface-2); cursor: pointer; }
@@ -75,12 +85,20 @@ export class AboutSection {
   constructor() {
     const route = inject(ActivatedRoute);
     const router = inject(Router);
-    const type = route.snapshot.queryParamMap.get('legal');
-    if (type === 'privacy' || type === 'terms') {
-      afterNextRender(() => {
-        this.legal().open(type);
-        void router.navigate([], { relativeTo: route, queryParams: { legal: null }, queryParamsHandling: 'merge', replaceUrl: true });
-      });
-    }
+    const injector = inject(Injector);
+    const params = toSignal(route.queryParamMap, { initialValue: route.snapshot.queryParamMap });
+    effect(() => {
+      const type = params().get('legal');
+      if ((type === 'privacy' && this.privacyOnly()) || (type === 'terms' && !this.privacyOnly())) {
+        afterNextRender(() => {
+          if (params().get('legal') !== type) return;
+          this.legal().open(type);
+          void router.navigate([], {
+            relativeTo: route, queryParams: { legal: null, section: type === 'privacy' ? 'privacy' : 'about' },
+            queryParamsHandling: 'merge', replaceUrl: true,
+          });
+        }, { injector });
+      }
+    });
   }
 }

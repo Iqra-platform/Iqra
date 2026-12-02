@@ -102,11 +102,11 @@ describe('RemindersSection', () => {
   it('lists the days in the week order of the settings, 40px targets', async () => {
     await create({ enabled: true, calendarId: 'c' });
     const labels = () => Array.from(el.querySelectorAll('[data-testid="reminder-day"]')).map((b) => b.textContent!.trim());
-    expect(labels()).toEqual(['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+    expect(labels()).toEqual(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
     await settings.update({ weekStartsOn: 1 });
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(labels()[0]).toBe('Mon');
+      expect(labels()[0]).toBe('Monday');
     });
   });
 
@@ -114,11 +114,11 @@ describe('RemindersSection', () => {
     await create({ enabled: true, calendarId: 'c', days: [6, 0] });
     const rebuild = vi.spyOn(svc, 'rebuild').mockResolvedValue({ created: 0, removed: 0 });
     const day = (label: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="reminder-day"]')).find((b) => b.textContent!.trim() === label)!;
-    day('Mon').click();
-    day('Sun').click();
+    day('Monday').click();
+    day('Sunday').click();
     fixture.detectChanges();
-    expect(day('Mon').getAttribute('aria-pressed')).toBe('true');
-    expect(day('Sun').getAttribute('aria-pressed')).toBe('false');
+    expect(day('Monday').getAttribute('aria-pressed')).toBe('true');
+    expect(day('Sunday').getAttribute('aria-pressed')).toBe('false');
     await vi.advanceTimersByTimeAsync(600);
     await vi.waitFor(async () => expect((await stored())['days']).toEqual([1, 6]));
     await vi.waitFor(() => expect(rebuild).toHaveBeenCalledTimes(1));

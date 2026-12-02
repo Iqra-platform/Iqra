@@ -17,11 +17,27 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await expect(page.locator('[data-section="categories"], [data-section="defaults"]')).toHaveCount(0);
   await expect(page.getByTestId('quote-source')).toHaveCount(0);
 
+  await page.locator('[data-settings-link=account]').click();
   await page.getByTestId('sign-out').click();
   await page.getByTestId('clear-device').check();
   await page.getByTestId('confirm-sign-out').click();
   // The e2e build signs in again on load, so the reload lands back in the library: with an empty database.
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+});
+
+test('compact Settings search opens one section and Back returns to its index', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings');
+  const search = page.getByRole('searchbox', { name: 'Search settings' });
+  await search.fill('backup');
+  const results = page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link');
+  await expect(results).toHaveCount(1);
+  await results.first().click();
+  await expect(page.getByRole('heading', { name: 'Your data' })).toBeFocused();
+  await expect(search).toBeHidden();
+  await page.getByRole('link', { name: 'Back to settings' }).click();
+  await expect(search).toBeVisible();
+  await expect(results.first()).toBeFocused();
 });
 
 test('Android Back returns from Profile to the previous tab', async ({ page }) => {
@@ -41,12 +57,12 @@ test('/settings opens Settings with a back arrow to Profile', async ({ page }) =
   await expect(page).toHaveURL(/\/profile$/);
 });
 
-test('deep link /profile/downloads lands on /settings/downloads, and Android Back steps up to Settings', async ({ page }) => {
+test('deep link /profile/downloads lands on /settings/downloads, and Android Back steps up to Storage', async ({ page }) => {
   await page.goto('/profile/downloads');
   await expect(page).toHaveURL(/\/settings\/downloads$/);
   const handled = await page.evaluate(() => !window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
   expect(handled).toBe(true);
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\?section=storage$/);
 });
 
 test('Appearance offers Modern, Calm, Dark and System; System uses the last light theme by day', async ({ page }) => {
@@ -95,7 +111,7 @@ test.describe('Arabic system language', () => {
     await expect(root).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { name: 'مكتبتك في Google Drive الخاص بك' })).toBeVisible();
 
-    await page.goto('/settings');
+    await page.goto('/settings?section=appearance');
     await expect(page.getByRole('radio', { name: 'لغة النظام' })).toBeChecked();
     await page.getByRole('radio', { name: 'English' }).press('Space');
     await expect(root).toHaveAttribute('lang', 'en');
@@ -238,6 +254,7 @@ test('storage shows the Drive and device bars and manage downloads removes a boo
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
     await addSample(page);
     await openSettings(page);
+    await page.locator('[data-settings-link=storage]').click();
 
     const storage = page.locator('[data-section="storage"]');
     await expect(storage.getByTestId('drive-summary')).toBeVisible();
@@ -267,6 +284,7 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
     await addSample(a);
     await addHighlight(a);
     await openSettings(a);
+    await a.locator('[data-settings-link=data]').click();
     const data = a.locator('[data-section="data"]');
 
     const zipDownload = a.waitForEvent('download');
@@ -290,7 +308,7 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
     expect(parsed.tables['annotations']).toHaveLength(1);
 
     // A fresh device with nothing in it: restoring brings the book back.
-    const b = await openDevice(contextB, '/settings');
+    const b = await openDevice(contextB, '/settings?section=data');
     await expect(b.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     const input = b.locator('[data-section="data"]').getByTestId('restore-input');
 
@@ -321,14 +339,15 @@ test('notes export is a zip with one Markdown file per annotated book, and backu
 });
 
 test('reminders: turning on fills the Iqra calendar for 14 days, changing the time rebuilds, turning off can remove them', async ({ browser }) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
-    const page = await openDevice(context, '/settings');
-    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+    const page = await openDevice(context, '/settings?section=reminders');
+    await expect(page.getByRole('heading', { name: 'Reminders', exact: true })).toBeVisible();
     const live = () => page.evaluate(() => (window as unknown as E2eCalendar).__iqraCalendar?.live() ?? []);
 
     await page.getByTestId('reminders-switch').check();
     await expect(page.getByTestId('reminder-time')).toBeVisible();
+    await expect(page.getByTestId('reminder-day')).toHaveText(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
     await expect.poll(async () => (await live()).length).toBeGreaterThan(5);
     const first = await live();
     expect(first.length).toBeLessThanOrEqual(14);
@@ -358,6 +377,7 @@ test('sign out with "remove data" leaves an empty local database', async ({ brow
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
     await addSample(page);
     await openSettings(page);
+    await page.locator('[data-settings-link=account]').click();
     await page.getByTestId('sign-out').click();
     await page.getByTestId('clear-device').check();
     await page.getByTestId('confirm-sign-out').click();

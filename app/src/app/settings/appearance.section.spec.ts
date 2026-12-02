@@ -26,7 +26,7 @@ describe('AppearanceSection', () => {
 
   it('offers Modern, Calm, Dark and System, in that order', () => {
     const { fixture } = render({ appTheme: 'calm' });
-    const labels = [...fixture.nativeElement.querySelectorAll('fieldset:first-of-type .option span')].map((s) => (s as HTMLElement).textContent?.trim());
+    const labels = [...fixture.nativeElement.querySelectorAll('fieldset:first-of-type .option span:not([aria-hidden])')].map((s) => (s as HTMLElement).textContent?.trim());
     expect(labels).toEqual(['Modern', 'Calm', 'Dark', 'System']);
   });
 
