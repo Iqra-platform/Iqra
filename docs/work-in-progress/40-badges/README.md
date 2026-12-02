@@ -49,8 +49,8 @@ Specials:
 | Badge | How to earn it |
 | --- | --- |
 | Fresh Start | Back after 14+ days without reading, then 3 reading days within a week. |
-| Dawn Reader | 10+ minute sessions starting 4–7 AM, device time, on 20 different days. |
-| Night Reader | 10+ minute sessions starting 9 PM–midnight, on 20 different days. |
+| Dawn Reader | 25+ minutes of reading between 4 and 7 AM, device time, on 20 different days. |
+| Night Reader | 25+ minutes of reading between 9 PM and midnight on 20 different days. |
 | Thousand-Page Summit | Finish a 1000+ page PDF. |
 | Active Reader | Reading, a note, a summary and a review within one week. |
 | Balanced Reader | Level 2 in five tracks. |

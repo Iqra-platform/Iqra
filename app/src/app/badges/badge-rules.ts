@@ -36,8 +36,8 @@ export const SUMMIT_BOOK_PAGES = 1000;
 /** A reading day needs this much active time or these many pages. */
 export const READING_DAY_MS = 5 * 60_000;
 export const READING_DAY_PAGES = 3;
-/** Dawn and night sessions need this much active time, on this many different days. */
-export const TIMED_SESSION_MS = 10 * 60_000;
+/** Dawn and Night Reader: this much reading in their hours on one day, on this many different days. */
+export const TIMED_SESSION_MS = 25 * 60_000;
 export const TIMED_SESSION_DAYS = 20;
 export const DAWN_HOURS: readonly [number, number] = [4, 7]; // from 4:00 to before 7:00, device time
 export const NIGHT_HOURS: readonly [number, number] = [21, 24]; // from 9 PM to midnight, device time
@@ -242,18 +242,19 @@ function freshStart(days: number[]): number | undefined {
 
 function timedSession(sessions: ReadingSession[], [from, to]: readonly [number, number]): number | undefined {
   const hits = validSessions(sessions)
-    .filter((s) => s.activeMs >= TIMED_SESSION_MS)
     .filter((s) => {
       const h = new Date(s.startedAt).getHours();
       return h >= from && h < to;
     })
-    .map((s) => ({ day: dayKey(s.startedAt), at: Number.isFinite(s.endedAt) ? s.endedAt : s.startedAt }))
+    .map((s) => ({ day: dayKey(s.startedAt), ms: s.activeMs, at: Number.isFinite(s.endedAt) ? s.endedAt : s.startedAt }))
     .sort((a, b) => a.at - b.at);
-  // Counted once per day, so several sessions in one evening still make one night.
-  const days = new Set<string>();
+  // Sessions in the same night add up; a day counts once its reading reaches TIMED_SESSION_MS.
+  const perDay = new Map<string, number>();
+  let days = 0;
   for (const hit of hits) {
-    days.add(hit.day);
-    if (days.size === TIMED_SESSION_DAYS) return hit.at;
+    const before = perDay.get(hit.day) ?? 0;
+    perDay.set(hit.day, before + hit.ms);
+    if (before < TIMED_SESSION_MS && before + hit.ms >= TIMED_SESSION_MS && ++days === TIMED_SESSION_DAYS) return hit.at;
   }
   return undefined;
 }

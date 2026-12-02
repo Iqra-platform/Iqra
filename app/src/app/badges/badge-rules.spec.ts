@@ -122,12 +122,14 @@ describe('goals', () => {
 });
 
 describe('specials', () => {
-  it('earns Dawn and Night after 20 different days of sessions in their hours', () => {
-    const nights = Array.from({ length: 20 }, (_, d) => session(at(d, 22), 15, { id: `n${d}` }));
-    const dawns = Array.from({ length: 19 }, (_, d) => session(at(d, 5), 15, { id: `d${d}` }));
-    const extra = [session(at(0, 23), 15, { id: 'same-night' }), session(at(30, 3), 30, { id: 'too-early' }), session(at(31, 5), 5, { id: 'too-short' })];
+  it('earns Dawn and Night after 25 minutes in their hours on 20 different days', () => {
+    // Nights: 15 + 15 minutes add up to a counted night; the 20th night completes at 23:15.
+    const nights = Array.from({ length: 20 }, (_, d) => [session(at(d, 21), 15, { id: `n${d}a` }), session(at(d, 23), 15, { id: `n${d}b` })]).flat();
+    // Dawns: 19 full days, plus short and out-of-hours reading that never counts.
+    const dawns = Array.from({ length: 19 }, (_, d) => session(at(d, 5), 30, { id: `d${d}` }));
+    const extra = [session(at(30, 3), 40, { id: 'too-early' }), session(at(31, 5), 20, { id: 'too-short' })];
     const r = evaluateSpecials(input({ sessions: [...nights, ...dawns, ...extra] }), []);
-    expect(r.find((s) => s.id === 'night')?.earnedAt).toBe(at(19, 22) + 15 * 60_000);
+    expect(r.find((s) => s.id === 'night')?.earnedAt).toBe(at(19, 23) + 15 * 60_000);
     expect(r.find((s) => s.id === 'dawn')?.earnedAt).toBeUndefined();
   });
 
