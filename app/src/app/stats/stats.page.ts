@@ -88,6 +88,8 @@ const LOAD_TIMEOUT_MS = 8000;
           (bookChange)="bookFilter.set($event)"
         />
 
+        <div class="stats-sections">
+        <div class="stats-summary">
         <section class="card" data-testid="goals-card">
           <h2>{{ l.goalsTitle }}</h2>
           @if (goalRows().length === 0) {
@@ -136,6 +138,7 @@ const LOAD_TIMEOUT_MS = 8000;
         <p class="note">{{ l.overview.streakNote }}</p>
         </section>
 
+        </div>
         <section class="card" data-testid="period-card">
         <h2>{{ l.activityTitle }}</h2>
         <div class="seg periods" role="group" [attr.aria-label]="l.period.label">
@@ -264,7 +267,7 @@ const LOAD_TIMEOUT_MS = 8000;
           </div>
         }
         </section>
-
+        </div>
       }
       <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" (closed)="editorOpen.set(false)" />
     </section>

@@ -1,9 +1,17 @@
-:host-context([data-wide-web]) .card { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 20px; }
-:host-context([data-wide-web]) .head { grid-column: 1; }
-:host-context([data-wide-web]) .tiles { grid-column: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-:host-context([data-wide-web]) .goal,
-:host-context([data-wide-web]) .set-goal {
-  grid-column: 2; grid-row: 1 / span 2; align-self: start; border-top: 0;
-  border-inline-start: 1px solid var(--line); padding: 12px 0 12px 20px; margin: 0;
+:host-context([data-wide-web]) .card { margin-top: 12px; }
+:host-context([data-wide-web]) .head { margin-bottom: 8px; }
+:host-context([data-wide-web]) .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
 }
+:host-context([data-wide-web]) .goals {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+:host-context([data-wide-web]) .goal {
+  margin-top: 6px;
+  padding-top: 0;
+  border: 0;
+}
+:host-context([data-wide-web]) .set-goal { margin-top: 3px; }
 :host-context([data-wide-web]) .goal-line { flex-wrap: wrap; }
