@@ -1,3 +1,5 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ViewportLayout } from '../core/viewport-layout';
 import { annotationQuote } from '../annotations/annotation-quote';
 import { appLanguage, translate } from '../core/app-language';
 import { BookPickerComponent } from '../books/library/book-picker.component';
@@ -49,7 +51,7 @@ interface Row {
 /** Every highlight, note, summary and bookmark from all books, newest first, searchable and filterable. */
 @Component({
   selector: 'iqra-notes-page',
-  imports: [TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink],
+  imports: [TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -57,6 +59,7 @@ interface Row {
       @if (total() === 0) {
         <p class="empty">{{ copy.hubEmpty }}</p>
       } @else {
+        <div class="workbar">
         <label class="search">
           <input type="search" dir="auto" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
         </label>
@@ -68,12 +71,11 @@ interface Row {
         </div>
         <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
           [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
+        </div>
         @if (rows().length === 0 && importedRows().length === 0) {
           <p class="empty">{{ copy.hubNoResults }}</p>
         }
-        <ul class="list">
-          @for (r of rows(); track r.a.id) {
-            <li class="card" iqraExpandableCard [attr.data-type]="r.a.type">
+        <ng-template #noteContent let-r>
               <div class="meta">
                 <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
                 <span class="book" dir="auto">{{ r.book.title }}</span>
@@ -105,9 +107,37 @@ interface Row {
                   <span class="num" dir="auto">{{ r.where }}</span>
                 }
               </div>
-            </li>
-          }
-        </ul>
+        </ng-template>
+        @if (wide() && selectedRow(); as current) {
+          <div class="notes-desktop">
+            <ul class="note-list">
+              @for (r of rows(); track r.a.id) {
+                <li>
+                  <button type="button" class="note-row" [attr.aria-pressed]="r.a.id === current.a.id"
+                    (click)="selectedId.set(r.a.id)">
+                    <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
+                    <strong dir="auto">{{ r.book.title }}</strong>
+                    <span class="when" dir="auto">{{ r.where || r.added }}</span>
+                    @if (r.quote || r.text) { <span class="excerpt" dir="auto">{{ r.quote || r.text }}</span> }
+                  </button>
+                </li>
+              }
+            </ul>
+            @for (row of [current]; track row.a.id) {
+              <article class="card detail" iqraExpandableCard [attr.data-type]="row.a.type">
+                <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: row }" />
+              </article>
+            }
+          </div>
+        } @else {
+          <ul class="list">
+            @for (r of rows(); track r.a.id) {
+              <li class="card" iqraExpandableCard [attr.data-type]="r.a.type">
+                <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: r }" />
+              </li>
+            }
+          </ul>
+        }
         @if (importedRows().length) {
           <h2 class="imports-title">{{ translate('Imported reading data', 'بيانات القراءة المستوردة') }}</h2>
           <ul class="list" data-testid="unlinked-imports">
@@ -148,6 +178,7 @@ interface Row {
       />
     </section>
   `,
+  styleUrl: './notes.desktop.css',
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }
@@ -186,6 +217,11 @@ export class NotesPage {
   protected readonly translate = translate;
   protected readonly copy = COPY.annotations;
   protected readonly nc = NOTES_COPY;
+  protected readonly wide = inject(ViewportLayout).wideWeb;
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly selectedRow = computed(() =>
+    this.rows().find((row) => row.a.id === this.selectedId()) ?? this.rows()[0],
+  );
   protected readonly title = COPY.placeholder.notesTitle;
   protected readonly filters = FILTERS;
   protected readonly importSources = readingImportSources;

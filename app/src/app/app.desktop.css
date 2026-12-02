@@ -87,3 +87,19 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+:host([data-wide-web]) {
+  --desktop-page-width: 1380px;
+  --desktop-page-gutter: clamp(20px, 3vw, 44px);
+}
+
+:host([data-wide-web]) .nav-group {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding: 13px 12px 2px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+:host([data-wide-web]) .nav-group:first-child { border: 0; padding-block-start: 0; margin: 0; }

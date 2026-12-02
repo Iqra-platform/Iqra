@@ -1,0 +1,4 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+
+:host-context([data-wide-web]) .badges .slots { display: none; }
+:host-context([data-wide-web]) .badges { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding-inline: 0; }

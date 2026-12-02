@@ -269,6 +269,7 @@ const LOAD_TIMEOUT_MS = 8000;
       <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" (closed)="editorOpen.set(false)" />
     </section>
   `,
+  styleUrl: './stats.desktop.css',
   styles: `
     .period-chart { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }

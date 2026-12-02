@@ -147,7 +147,9 @@ test('wide web navigation mirrors in RTL and resizing preserves the Library filt
   const nav = page.getByRole('navigation', { name: 'Main' });
   const profile = page.getByRole('button', { name: 'Profile', exact: true });
   await expect(root).toHaveAttribute('data-wide-web', '');
-  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Profile']);
+  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Profile', 'Stats', 'Settings', 'Privacy']);
+  await nav.getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByRole('switch', { name: 'Share usage analytics' })).toBeVisible();
   await profile.click();
   await expect(page).toHaveURL(/\/profile$/);
   await nav.getByRole('link', { name: 'Library' }).click();

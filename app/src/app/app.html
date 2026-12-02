@@ -38,13 +38,15 @@
 
   @if (showTabs()) {
     <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
-      @for (tab of tabs; track tab.path) {
+      @for (tab of visibleTabs(); track tab.path) {
+        @if (tab.group; as group) { <span class="nav-group">{{ group }}</span> }
         <a class="tab" [routerLink]="tab.path"
           [attr.data-tour-target]="tab.path.slice(1)"
           [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
           (pointerdown)="preloadTab(tab.path)"
           (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
-          [class.within]="tab.path === '/profile' && inSettings()">
+          [routerLinkActiveOptions]="wideWeb() && tab.path === '/profile' ? exactProfile : inclusiveRoute"
+          [class.within]="!wideWeb() && tab.path === '/profile' && inSettings()">
           <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
           <span>{{ tab.label }}</span>
           @if (tab.path === '/review' && due() > 0) {

@@ -38,6 +38,7 @@ export const routes: Routes = [
   { path: 'profile/stats', loadComponent: () => import('./stats/stats.page').then((m) => m.StatsPage), canActivate: [signedInGuard] },
   { path: 'profile/privacy', redirectTo: '/settings?legal=privacy', pathMatch: 'full' },
   { path: 'profile/terms', redirectTo: '/settings?legal=terms', pathMatch: 'full' },
+  { path: 'privacy', loadComponent: () => import('./settings/privacy.page').then((m) => m.PrivacyPage), canActivate: [signedInGuard] },
   { path: 'settings', loadComponent: () => import('./settings/settings.page').then((m) => m.SettingsPage), canActivate: [signedInGuard] },
   { path: 'settings/downloads', loadComponent: () => import('./settings/downloads.page').then((m) => m.DownloadsPage), canActivate: [signedInGuard] },
   { path: 'profile/downloads', redirectTo: 'settings/downloads', pathMatch: 'full' },

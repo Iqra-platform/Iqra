@@ -45,6 +45,7 @@ import { ProfileSummaryComponent } from './profile-summary.component';
       </section>
     </section>
   `,
+  styleUrl: './profile.desktop.css',
   styles: `
     .page { padding: 20px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     .hdr { display: flex; align-items: center; gap: 14px; }

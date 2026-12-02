@@ -1,0 +1,5 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+
+:host-context([data-wide-web]) .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; align-items: start; }
+:host-context([data-wide-web]) .sec { margin-top: 0; }
+:host-context([data-wide-web]) .hdr { margin-bottom: 16px; }

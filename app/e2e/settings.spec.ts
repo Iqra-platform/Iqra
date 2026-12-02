@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Download, type Locator, type Pa
 import { join } from 'node:path';
 
 test('the Profile tab shows the account; sign out with clear wipes the device', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await expect(page.getByTestId('welcome')).toHaveText('Welcome, Test');

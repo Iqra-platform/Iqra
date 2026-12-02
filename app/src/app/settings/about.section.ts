@@ -1,5 +1,5 @@
 import { translate } from '../core/app-language';
-import { ChangeDetectionStrategy, Component, afterNextRender, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, inject, input, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { analyticsConsent, setAnalyticsConsent } from '../analytics/events';
 import { ANDROID_RELEASE, APP_VERSION } from '../core/app-version';
@@ -11,6 +11,7 @@ import { LegalDialog } from './legal.dialog';
   imports: [LegalDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (!privacyOnly()) {
     <div class="row">
       <div>
         <strong>Iqra</strong>
@@ -27,6 +28,7 @@ import { LegalDialog } from './legal.dialog';
         }
       </div>
     }
+    }
     <label class="row analytics">
       <span>
         <strong id="usage-analytics-label">{{ translate('Share usage analytics', 'مشاركة إحصاءات الاستخدام') }}</strong>
@@ -37,7 +39,9 @@ import { LegalDialog } from './legal.dialog';
     </label>
     <div class="row legal">
       <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('privacy')">{{ translate('Privacy policy', 'سياسة الخصوصية') }}</button>
-      <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('terms')">{{ translate('Terms of use', 'شروط الاستخدام') }}</button>
+      @if (!privacyOnly()) {
+        <button class="link" type="button" aria-haspopup="dialog" (click)="legal().open('terms')">{{ translate('Terms of use', 'شروط الاستخدام') }}</button>
+      }
     </div>
     <iqra-legal-dialog />
   `,
@@ -58,6 +62,7 @@ import { LegalDialog } from './legal.dialog';
   `,
 })
 export class AboutSection {
+  readonly privacyOnly = input(false);
   protected readonly translate = translate;
   protected readonly legal = viewChild.required(LegalDialog);
   protected readonly consent = analyticsConsent;

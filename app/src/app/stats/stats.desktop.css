@@ -1,0 +1,7 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+
+:host-context([data-wide-web]) .page { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; }
+:host-context([data-wide-web]) .page > * { grid-column: 1 / -1; margin-block-start: 0; }
+:host-context([data-wide-web]) [data-testid="period-card"] { grid-column: 1; grid-row: 3 / span 2; }
+:host-context([data-wide-web]) [data-testid="goals-card"] { grid-column: 2; grid-row: 3; }
+:host-context([data-wide-web]) [data-testid="overview-card"] { grid-column: 2; grid-row: 4; }
