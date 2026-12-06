@@ -191,8 +191,8 @@ test('badges: a new badge is celebrated once when a reading session ends', async
 test('reading session statistics and an earned badge share one sheet and opt-out keeps the badge', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const now = Date.now();
-  await page.goto('/settings?section=reading-session');
-  const toggle = page.getByRole('switch', { name: 'Show after leaving a book' });
+  await page.goto('/settings?section=reading');
+  const toggle = page.getByRole('switch', { name: 'Reading session summary' });
   await toggle.check();
   await expect.poll(async () => (await readSettings(page))?.showReadingSessionSummary).toBe(true);
   await putRaw(page, 'books', [book('old', 'Old Tome', now - 40 * DAY, { pageCount: 1200 })]);
@@ -219,7 +219,7 @@ test('reading session statistics and an earned badge share one sheet and opt-out
   await expect(page.getByTestId('badge-celebration')).toContainText('Long-Haul Reader');
   await page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') }).getByRole('button', { name: 'Done' }).click();
 
-  await page.goto('/settings?section=reading-session');
+  await page.goto('/settings?section=reading');
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await expect.poll(async () => (await readSettings(page))?.showReadingSessionSummary).toBe(true);

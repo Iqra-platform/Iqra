@@ -58,7 +58,7 @@ describe('ReviewPage', () => {
     await create();
     await vi.waitFor(async () => {
       await settle();
-      expect(el().querySelector('[data-testid="review-empty"]')?.textContent).toContain('Translate');
+      expect(el().querySelector('[data-testid="review-empty"]')?.textContent).toContain('Save a word, highlight, or note to Review');
     });
     expect(el().querySelector('[data-testid="start-practice"]')).toBeNull();
   });

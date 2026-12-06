@@ -135,14 +135,10 @@ export const COPY = {
     sort: translate('Sort', 'فرز'),
     emptyTitle: translate('Your shelf is waiting', 'رفّك ينتظر كتابه الأول'),
     emptyBody: translate(
-      'Add a PDF or EPUB and start reading on any of your devices.',
-      'أضف كتابًا بصيغة PDF أو EPUB، وابدأ القراءة على أي جهاز من أجهزتك.',
+      'Pick a PDF or EPUB to get started.',
+      'اختر كتابًا بصيغة PDF أو EPUB لتبدأ القراءة.',
     ),
     addFirst: translate('Add your first book', 'أضف كتابك الأول'),
-    emptyDropHint: translate(
-      'You can also drag PDF or EPUB files onto this page.',
-      'يمكنك أيضًا سحب ملفات PDF أو EPUB وإفلاتها في هذه الصفحة.',
-    ),
     emptyFiltered: translate('No books match these filters.', 'لا توجد كتب تطابق عوامل التصفية.'),
     clearFilters: translate('Clear filters', 'مسح عوامل التصفية'),
     uploadingElsewhere: translate('Uploading from another device', 'جارٍ الرفع من جهاز آخر'),
@@ -466,10 +462,12 @@ export const COPY = {
     showLess: translate('Show less', 'عرض أقل'),
     colorLabel: translate('Color', 'اللون'),
     scopeBook: translate('Whole book', 'الكتاب بالكامل'),
+    hubEmptyTitle: translate('Ideas worth keeping', 'أفكارك تستحق أن تبقى'),
     hubEmpty: translate(
-      'Highlights, notes and summaries from all your books will show up here.',
-      'ستظهر هنا التظليلات والملاحظات والملخّصات من جميع كتبك.',
+      'Write down your thoughts and what you learn as you read, so you can come back to them anytime.',
+      'أثناء القراءة، دوّن أفكارك وما تعلّمته لتتمكّن من العودة إليها ومراجعتها في أي وقت.',
     ),
+    hubEmptyHint: translate('Your notes will appear here as soon as you add them.', 'ستظهر هنا ملاحظاتك بمجرد إضافتها.'),
     hubNoResults: translate(
       'Nothing matches. Try fewer words or clear the filters.',
       'لا توجد نتائج مطابقة. جرّب كلمات أقل أو امسح عوامل التصفية.',

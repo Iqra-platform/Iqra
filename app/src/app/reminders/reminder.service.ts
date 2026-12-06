@@ -196,14 +196,14 @@ export class ReminderService {
         return;
       }
       this.phoneNeedsPermission.set(false);
-      const ctx = await this.context();
+      const { reading } = await this.context();
       const slots = reminderSlots(new Date(this.clock.now()), r);
-      await this.notifier.replaceAll(
-        buildPhoneNotifications(slots, (slot) => {
-          const e = this.buildEvent(slot, ctx);
-          return { title: e.title, body: e.description.split('\n\n')[0] };
-        }),
-      );
+      await this.notifier.replaceAll(buildPhoneNotifications(slots, () => ({
+        title: translate('Time to read', 'حان وقت القراءة'),
+        body: reading
+          ? translate('Pick up where you left off.', 'تابع القراءة من حيث توقّفت.')
+          : translate('Take a moment to open a book.', 'افتح كتابًا واقرأ بضع صفحات.'),
+      })));
     } catch (e) {
       console.warn('Phone reminders could not be scheduled', e);
     }
