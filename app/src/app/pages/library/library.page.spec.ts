@@ -251,12 +251,15 @@ describe('LibraryPage', () => {
     expect(getComputedStyle(bar.querySelector('.strip')!).overflowX).toBe('auto');
   });
 
-  it('shows the first-run empty state and its button opens the file picker', async () => {
+  it('shows the first-run empty state and opens Add before selecting device files', async () => {
     await create();
     await waitFor(() => el.textContent!.includes(COPY.library.emptyTitle));
     const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
     const click = vi.spyOn(input, 'click');
     button(COPY.library.addFirst).click();
+    await waitFor(() => el.querySelector('[data-testid="add-device"]') !== null);
+    expect(click).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('[data-testid="add-device"]')!.click();
     expect(click).toHaveBeenCalled();
   });
 
