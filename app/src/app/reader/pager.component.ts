@@ -17,7 +17,7 @@ import {
 } from '@angular/core';
 import type { Annotation, Rect } from '../core/models';
 import type { Place } from './jump-history';
-import { curlAngle, PAGE_CURL_MS, prefersReducedMotion } from './page-curl';
+import { animateFold, foldAt, foldPaper, PAGE_CURL_MS, prefersReducedMotion, type FoldPaper, type FoldPoint } from './page-curl';
 import { resolveSwipe } from './gestures';
 import { isReaderKeyIgnored } from './keys';
 import { PageViewComponent, type PageTheme } from './page-view.component';
@@ -76,9 +76,8 @@ interface Slot {
           [class.curl]="curlEnabled()"
           [class.settling]="animating()"
           [attr.data-turn-side]="curlSide()"
-          [style.--curl-angle]="curlRotation() + 'deg'"
-          [style.--curl-shade]="curlShade()"
           [style.--slot-width]="width() + 'px'"
+          [style.--paper-bounds]="paper()?.clip"
           [style.--turn-time]="animationMs + 'ms'"
           [style.transform]="'translate3d(' + ((curlEnabled() ? 0 : offset()) - width()) + 'px,0,0)'"
           [style.touch-action]="'pan-y'"
@@ -90,6 +89,7 @@ interface Slot {
                   [renderer]="renderer()"
                   [page]="slot.page"
                   [withText]="slot.role === 'cur'"
+                  [fold]="slot.role === 'cur' ? fold() : null"
                   [fitWidthPx]="width()"
                   [zoom]="zoom()"
                   [theme]="theme()"
@@ -116,27 +116,9 @@ interface Slot {
     .viewport.zoomed { touch-action: pan-x pan-y; }
     .track { display: flex; height: 100%; will-change: transform; }
     .track.settling { transition: transform var(--turn-time) ease-out; }
-    .track.curl { perspective: 1100px; perspective-origin: calc(1.5 * var(--slot-width)) center; }
-    .track.curl .slot[data-slot="cur"] {
-      position: relative;
-      z-index: 1;
-      transform: rotateY(var(--curl-angle));
-    }
-    .track.curl.settling .slot[data-slot="cur"] { transition: transform var(--turn-time) ease-out; }
-    .track.curl[data-turn-side="left"] .slot[data-slot="cur"] { transform-origin: left center; }
-    .track.curl[data-turn-side="right"] .slot[data-slot="cur"] { transform-origin: right center; }
-    .track.curl[data-turn-side="left"] .slot:last-child { transform: translateX(calc(-1 * var(--slot-width))); }
-    .track.curl[data-turn-side="right"] .slot:first-child { transform: translateX(var(--slot-width)); }
-    .track.curl[data-turn-side] .slot[data-slot='cur'] { background: var(--paper); }
-    .track.curl[data-turn-side] .slot[data-slot="cur"]::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, transparent 52%, #000 96%);
-      opacity: var(--curl-shade);
-      pointer-events: none;
-    }
-    .track.curl[data-turn-side="right"] .slot[data-slot="cur"]::after { transform: scaleX(-1); }
+    .track.curl .slot[data-slot="cur"] { position: relative; z-index: 1; }
+    .track.curl[data-turn-side="left"] .slot:last-child { transform: translateX(calc(-1 * var(--slot-width))); clip-path: var(--paper-bounds); }
+    .track.curl[data-turn-side="right"] .slot:first-child { transform: translateX(var(--slot-width)); clip-path: var(--paper-bounds); }
     /* A page taller than the viewport scrolls inside its slot. */
     .slot {
       flex: none; box-sizing: border-box; height: 100%; display: flex; align-items: flex-start; justify-content: center;
@@ -177,11 +159,18 @@ export class PagerComponent implements OnDestroy {
   protected readonly width = signal(0);
   protected readonly offset = signal(0);
   protected readonly animating = signal(false);
-  private readonly turnSide = signal<'left' | 'right' | null>(null);
+  protected readonly paper = signal<{ fold: FoldPaper; clip: string } | null>(null);
+  private readonly foldDelta = signal<FoldPoint>({ x: 0, y: 0 });
+  private stopFold: (() => void) | undefined;
   protected readonly curlEnabled = computed(() => this.curl() && !prefersReducedMotion());
-  protected readonly curlSide = computed(() => this.curlEnabled() ? this.turnSide() : null);
-  protected readonly curlRotation = computed(() => curlAngle(this.offset(), this.width()));
-  protected readonly curlShade = computed(() => Math.abs(this.curlRotation()) / 180);
+  protected readonly fold = computed(() => {
+    const paper = this.paper();
+    return paper && this.curlEnabled() ? foldAt(paper.fold, this.foldDelta()) : null;
+  });
+  protected readonly curlSide = computed(() => {
+    if (!this.fold()) return null;
+    return this.paper()?.fold.pickup.x === 0 ? 'right' : 'left';
+  });
   protected readonly zoomed = computed(() => this.zoom() > SWIPE_MAX_ZOOM);
 
   /** Prev/cur/next in left-to-right DOM order; an rtl book mirrors it so the next page sits on the left. */
@@ -213,6 +202,7 @@ export class PagerComponent implements OnDestroy {
       this.activeIds.clear();
       this.start = undefined;
       this.dragging = false;
+      this.resetFold();
     });
     // A newly shown page starts at its top, and the current page's slot takes keyboard focus so ArrowUp/ArrowDown scroll it.
     effect(() => {
@@ -264,6 +254,7 @@ export class PagerComponent implements OnDestroy {
   ngOnDestroy(): void {
     clearTimeout(this.timer);
     this.observer?.disconnect();
+    this.stopFold?.();
   }
 
   alignNextRender(): void {
@@ -294,7 +285,7 @@ export class PagerComponent implements OnDestroy {
     // A new primary pointer starts a fresh gesture: ids left behind by a destroyed element must not count.
     if (e.isPrimary) this.activeIds.clear();
     this.activeIds.add(e.pointerId);
-    this.turnSide.set(null);
+    this.resetFold();
     if (this.activeIds.size > 1) {
       // A second finger: this is a pinch, not a swipe.
       this.start = undefined;
@@ -330,14 +321,21 @@ export class PagerComponent implements OnDestroy {
     const dx = e.clientX - this.start.x;
     const dy = e.clientY - this.start.y;
     if (!this.dragging) {
-      if (Math.abs(dx) <= TAP_MAX_MOVE_PX || Math.abs(dy) > Math.abs(dx)) return;
+      if (Math.abs(dx) <= TAP_MAX_MOVE_PX || (!this.curlEnabled() && Math.abs(dy) > Math.abs(dx))) return;
       this.dragging = true;
     }
     // Moving right reveals the left slot: the previous page in ltr, the next one in rtl.
     const revealsNext = this.rtl() ? dx > 0 : dx < 0;
     const blocked = !this.hasPage(revealsNext ? 1 : -1);
-    this.turnSide.set(blocked ? null : dx < 0 ? 'left' : 'right');
-    this.offset.set(blocked && this.curlEnabled() ? 0 : blocked ? dx * EDGE_RESISTANCE : dx);
+    if (this.curlEnabled()) {
+      if (blocked) this.resetFold();
+      else {
+        this.prepareFold(dx, this.start.y);
+        this.foldDelta.set({ x: dx, y: dy });
+      }
+      return;
+    }
+    this.offset.set(blocked ? dx * EDGE_RESISTANCE : dx);
   }
 
   protected up(e: PointerEvent): void {
@@ -354,6 +352,7 @@ export class PagerComponent implements OnDestroy {
 
     if (Math.abs(dx) < TAP_MAX_MOVE_PX && Math.abs(dy) < TAP_MAX_MOVE_PX && dtMs < TAP_MAX_MS) {
       this.offset.set(0);
+      this.resetFold();
       // A tap on a page is the page view's to interpret (highlight, word, or bars); it re-emits through pageTap.
       if (!(e.target as Element | null)?.closest?.('iqra-page-view')) this.tap.emit();
       return;
@@ -383,26 +382,56 @@ export class PagerComponent implements OnDestroy {
     this.activeIds.delete(e.pointerId);
     this.start = undefined;
     this.dragging = false;
-    this.turnSide.set(null);
+    this.resetFold();
     this.offset.set(0);
+  }
+
+  private prepareFold(dx: number, clientY?: number): FoldPaper | undefined {
+    const fromRight = dx < 0;
+    const current = this.paper()?.fold;
+    if (current && (current.pickup.x !== 0) === fromRight) return current;
+    const viewport = this.viewport().nativeElement.getBoundingClientRect();
+    const page = this.host.nativeElement.querySelector('.slot[data-slot="cur"] iqra-page-view')?.getBoundingClientRect();
+    if (!page?.height || !page.width) return undefined;
+    const fold = foldPaper(page.width, page.height, clientY === undefined ? page.height : clientY - page.top, fromRight);
+    const clip = 'inset(' + [
+      page.top - viewport.top, viewport.right - page.right, viewport.bottom - page.bottom, page.left - viewport.left,
+    ].map((edge) => Math.max(0, edge) + 'px').join(' ') + ')';
+    this.paper.set({ fold, clip });
+    return fold;
+  }
+
+  private resetFold(): void {
+    this.stopFold?.();
+    this.stopFold = undefined;
+    this.paper.set(null);
+    this.foldDelta.set({ x: 0, y: 0 });
   }
 
   /** Animates the track to `target`, then (for a page turn) emits the new page and resets the track. */
   private settle(target: number, nextPage?: number): void {
     clearTimeout(this.timer);
-    if (this.curl() && prefersReducedMotion()) {
-      this.offset.set(0);
-      this.turnSide.set(null);
-      if (nextPage !== undefined) this.pageChange.emit(nextPage);
+    if (this.curl()) {
+      const paper = nextPage !== undefined ? this.prepareFold(target) : this.paper()?.fold;
+      if (!paper || prefersReducedMotion()) {
+        this.resetFold();
+        if (nextPage !== undefined) this.pageChange.emit(nextPage);
+        return;
+      }
+      this.animating.set(true);
+      const end = { x: nextPage === undefined ? 0 : Math.sign(target) * 2 * paper.width, y: 0 };
+      this.stopFold = animateFold(this.foldDelta(), end, (delta) => this.foldDelta.set(delta), () => {
+        this.animating.set(false);
+        this.resetFold();
+        if (nextPage !== undefined) this.pageChange.emit(nextPage);
+      });
       return;
     }
-    if (target) this.turnSide.set(target < 0 ? 'left' : 'right');
     this.animating.set(true);
     this.offset.set(target);
     this.timer = setTimeout(() => {
       this.animating.set(false);
       this.offset.set(0);
-      this.turnSide.set(null);
       if (nextPage !== undefined) this.pageChange.emit(nextPage);
     }, ANIMATION_MS);
   }

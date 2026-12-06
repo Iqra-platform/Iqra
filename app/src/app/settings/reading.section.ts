@@ -7,12 +7,14 @@ import { COPY } from '../ui/copy';
 import { SheetComponent } from '../ui/sheet.component';
 
 const copy = {
-  newBooks: translate('These choices apply to new books.', 'تُطبَّق هذه الاختيارات على الكتب الجديدة.'),
+  appearance: translate('Page appearance', 'مظهر الصفحة'),
+  newBooks: translate('Page turning and progress defaults apply to new books.', 'تُطبَّق الاختيارات الافتراضية للتقليب والتقدّم على الكتب الجديدة.'),
+  firstPdfView: translate('Used when the PDF has no saved reading position.', 'تُستخدم عند فتح ملف PDF بدون موضع قراءة محفوظ.'),
   applyAll: translate('Apply to existing books', 'تطبيق على الكتب الموجودة'),
   confirmTitle: translate('Apply reading preferences?', 'تطبيق تفضيلات القراءة؟'),
   confirmBody: translate(
-    'This replaces the supported preferences for all books in your library. It keeps your reading positions, marked pages, and notes.',
-    'يستبدل هذا الإعدادات المدعومة لكل الكتب في مكتبتك، مع الاحتفاظ بمواضع القراءة والصفحات المحددة والملاحظات.',
+    'This updates page turning and supported progress tracking for all books in your library. It keeps your reading positions, marked pages, and notes.',
+    'يحدّث هذا طريقة التقليب وتتبع التقدّم في الكتب التي تدعمه، مع الاحتفاظ بمواضع القراءة والصفحات المحددة والملاحظات.',
   ),
   apply: translate('Apply', 'تطبيق'),
   cancel: translate('Cancel', 'إلغاء'),
@@ -29,10 +31,29 @@ const copy = {
   imports: [SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="hint">{{ c.newBooks }}</p>
+    <fieldset [disabled]="busy()">
+      <legend>{{ c.appearance }}</legend>
+      <label class="row">
+        <span>{{ reader.pageColor }}</span>
+        <select #theme (change)="setTheme(theme)">
+          <option value="paper" [selected]="pageColor() === 'paper'">{{ reader.paper }}</option>
+          <option value="sepia" [selected]="pageColor() === 'sepia'">{{ reader.sepia }}</option>
+          <option value="night" [selected]="pageColor() === 'night'">{{ reader.night }}</option>
+        </select>
+      </label>
+    </fieldset>
 
+    <p class="hint defaults-hint">{{ c.newBooks }}</p>
     <fieldset [disabled]="busy()">
       <legend>PDF</legend>
+      <div class="row">
+        <label for="reading-default-view">{{ reader.view }}</label>
+        <select id="reading-default-view" #view aria-describedby="reading-default-view-hint" (change)="setView(view)">
+          <option value="page" [selected]="defaultView() === 'page'">{{ reader.pageView }}</option>
+          <option value="reflow" [selected]="defaultView() === 'reflow'">{{ reader.readingMode }}</option>
+        </select>
+        <span class="hint view-hint" id="reading-default-view-hint">{{ c.firstPdfView }}</span>
+      </div>
       <label class="row">
         <span>{{ reader.pageMode }}</span>
         <select #pdf (change)="setPdfTurn(pdf)">
@@ -83,9 +104,11 @@ const copy = {
   `,
   styles: `
     .hint { margin: 0; color: var(--muted); font-size: 14px; }
+    .defaults-hint { margin-top: 18px; }
     fieldset { min-width: 0; margin: 18px 0 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-card); }
     legend { color: var(--muted); padding: 0 5px; font-size: 13px; font-weight: 600; }
     .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: center; padding: 8px 0; }
+    .view-hint { grid-column: 1 / -1; }
     .row + .row { border-top: 1px solid var(--line); }
     select, button { min-height: 44px; min-width: 0; padding: 6px 10px; border: 1px solid var(--line);
       border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: inherit; }
@@ -105,6 +128,8 @@ export class ReadingSection {
   protected readonly c = copy;
   protected readonly reader = COPY.reader;
   protected readonly details = COPY.details;
+  protected readonly pageColor = computed(() => this.settings.settings().readerTheme);
+  protected readonly defaultView = computed(() => this.settings.settings().defaultView);
   protected readonly pdfTurn = computed(() => defaultTurn('pdf', this.settings.settings()));
   protected readonly epubTurn = computed(() => defaultTurn('epub', this.settings.settings()));
   protected readonly progressMode = computed(() => this.settings.settings().defaultProgressMode);
@@ -113,6 +138,17 @@ export class ReadingSection {
   protected readonly busy = computed(() => this.working() !== null);
   protected readonly status = signal<{ text: string; error?: boolean } | null>(null);
   protected readonly applyError = signal(false);
+
+  protected setTheme(select: HTMLSelectElement): void {
+    const value = select.value;
+    if (value === 'paper' || value === 'sepia' || value === 'night') {
+      void this.save({ readerTheme: value }, select, this.pageColor());
+    }
+  }
+
+  protected setView(select: HTMLSelectElement): void {
+    void this.save({ defaultView: select.value === 'reflow' ? 'reflow' : 'page' }, select, this.defaultView());
+  }
 
   protected setPdfTurn(select: HTMLSelectElement): void {
     const value = select.value;

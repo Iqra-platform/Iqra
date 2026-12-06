@@ -133,21 +133,31 @@ describe('PagerComponent', () => {
   });
 
   it('curls in the direction of the gesture and commits the logical next page in either direction', async () => {
+    let frameTime = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((paint) =>
+      window.setTimeout(() => paint(frameTime += 32), 0),
+    );
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((frame) => window.clearTimeout(frame));
     host.curl.set(true);
     for (const rtl of [false, true]) {
       host.rtl.set(rtl);
       fixture.detectChanges();
       const delta = rtl ? 130 : -130;
       const t = viewport();
+      const paper = track().querySelector('.slot[data-slot="cur"] iqra-page-view')!;
+      vi.spyOn(paper, 'getBoundingClientRect').mockReturnValue(new DOMRect(35, 0, 360, 500));
+      vi.spyOn(t, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 450));
       now = 1000;
-      t.dispatchEvent(pointer('pointerdown', 200));
+      t.dispatchEvent(pointer('pointerdown', 200, 100));
       now += 300;
-      t.dispatchEvent(pointer('pointermove', 200 + delta));
+      t.dispatchEvent(pointer('pointermove', 200 + delta, 110));
       fixture.detectChanges();
       expect(track().classList.contains('curl')).toBe(true);
-      expect(track().style.getPropertyValue('--curl-angle')).toBe((rtl ? 29.25 : -29.25) + 'deg');
+      expect(paper.querySelector<HTMLElement>('.box')?.style.clipPath).toContain('polygon');
+      expect(paper.querySelector('.fold-back')).not.toBeNull();
       expect(track().dataset['turnSide']).toBe(rtl ? 'right' : 'left');
-      t.dispatchEvent(pointer('pointerup', 200 + delta));
+      expect(track().style.getPropertyValue('--paper-bounds')).toBe('inset(0px 5px 0px 35px)');
+      t.dispatchEvent(pointer('pointerup', 200 + delta, 110));
       await settle();
     }
     expect(host.changes).toEqual([6, 6]);

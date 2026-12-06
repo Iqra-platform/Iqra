@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { EPUB_MIME, epubFixture } from './fixtures/epub.fixture';
 
 interface BookSettings {
+  id: string;
   fileName: string;
   pageMode: string;
   pageCurl?: boolean;
@@ -38,6 +39,8 @@ test('reading preferences apply to new books and update existing books only afte
   await page.getByRole('link', { name: /Reading preferences/ }).click();
   const pdfGroup = page.getByRole('group', { name: 'PDF', exact: true });
   const epubGroup = page.getByRole('group', { name: 'EPUB', exact: true });
+  const pdfView = pdfGroup.getByRole('combobox', { name: 'View', exact: true });
+  const pageColor = page.getByLabel('Page color');
   const pdfTurn = pdfGroup.getByLabel('Turn pages by');
   const epubTurn = epubGroup.getByLabel('Turn pages by');
   const pdfProgress = pdfGroup.getByLabel(/progress/i);
@@ -46,12 +49,16 @@ test('reading preferences apply to new books and update existing books only afte
   await pdfTurn.selectOption('curl');
   await pdfProgress.selectOption('marked');
   await epubTurn.selectOption('curl');
+  await pageColor.selectOption('sepia');
+  await pdfView.selectOption('reflow');
   const apply = page.getByRole('button', { name: 'Apply to existing books' });
   await expect(apply).toBeEnabled();
   await page.reload();
   await expect(pdfTurn).toHaveValue('curl');
   await expect(pdfProgress).toHaveValue('marked');
   await expect(epubTurn).toHaveValue('curl');
+  await expect(pdfView).toHaveValue('reflow');
+  await expect(pageColor).toHaveValue('sepia');
 
   const before = await books(page);
   expect(before.every((book) => !book.pageCurl && book.progressMode === 'last-page')).toBe(true);
@@ -77,4 +84,10 @@ test('reading preferences apply to new books and update existing books only afte
   const after = await books(page);
   expect(after.find((book) => book.fileName === 'sample.pdf')).toMatchObject({ pageMode: 'swipe', pageCurl: true, progressMode: 'marked' });
   expect(after.find((book) => book.fileName === 'early.epub')).toMatchObject({ pageMode: 'swipe', pageCurl: true, progressMode: 'last-page' });
+
+  const newPdf = after.find((book) => book.fileName === 'outline.pdf')!;
+  await page.goto('/read/' + newPdf.id);
+  await expect(page.locator('iqra-reflow-view')).toBeVisible();
+  await expect(page.locator('[data-rt="sepia"]')).toBeVisible();
+
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EPUB_MIME, epubFixture } from './fixtures/epub.fixture';
 
-const readerFrame = (page: Page) => page.frameLocator('iqra-epub-reader iframe');
+const readerFrame = (page: Page) => page.frameLocator('iqra-epub-reader iframe[data-reader-frame]');
 const tools = (page: Page) => page.getByRole('toolbar', { name: 'Reader tools' });
 
 async function tool(page: Page, label: string): Promise<void> {
@@ -85,7 +85,7 @@ for (const arabic of [false, true]) {
     if (arabic) {
       await page.keyboard.press(forward);
     } else {
-      const viewport = (await page.locator('iqra-epub-reader iframe').boundingBox())!;
+      const viewport = (await page.locator('iqra-epub-reader iframe[data-reader-frame]').boundingBox())!;
       const x = viewport.x + viewport.width - 12;
       const y = viewport.y + 110;
       const touch = await page.context().newCDPSession(page);
@@ -97,7 +97,9 @@ for (const arabic of [false, true]) {
         }
         if (inspect) {
           const reader = page.locator('iqra-epub-reader main');
-          await expect(reader).toHaveAttribute('style', /--epub-curl: -[1-9]/);
+          await expect(reader.locator('.fold-back')).toBeVisible();
+          await expect(reader.locator('.under-page')).toHaveClass(/revealed/);
+          await expect(reader.locator('iframe[data-reader-frame]')).toHaveCSS('transform', 'none');
           expect(await scrollX()).toBe(0);
         }
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -191,12 +193,12 @@ test('opens links and search results, saves EPUB notes and restores the location
 
   await tool(page, 'Reading settings');
   const settings = page.getByRole('dialog', { name: 'Reading settings' });
-  const increase = settings.getByRole('group', { name: 'Text size' }).getByRole('button', { name: 'A+', exact: true });
   await expect(settings.getByRole('radio', { name: 'Paper' })).toBeChecked();
-  for (let i = 0; i < 8; i++) await increase.click();
-  await expect(increase).toBeDisabled();
-  await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
   await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
+  for (let i = 0; i < 8; i++) await tool(page, 'Zoom in');
+  await expect(tools(page).getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+  await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await page.setViewportSize({ width: 620, height: 850 });
   await expect(frame.getByText('unique passage')).toBeInViewport();

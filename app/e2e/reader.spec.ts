@@ -282,6 +282,36 @@ test.describe('reader', () => {
     await expect(page.getByRole('button', { name: 'Contents & notes' })).toBeVisible();
   });
 
+  test('realistic PDF turns fold the paper without moving the viewport', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBook(page);
+    await showToolbar(page);
+    await page.getByRole('button', { name: 'Reading settings' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Reading settings' });
+    const curl = sheet.getByRole('radio', { name: 'Realistic turn' });
+    await curl.click();
+    await expect(curl).toHaveAttribute('aria-checked', 'true');
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+    const track = page.locator('iqra-pager .track');
+    const paper = track.locator('.slot[data-slot="cur"] .box');
+    await expect(paper.locator('canvas')).toBeVisible();
+    const box = (await paper.boundingBox())!;
+    const x = box.x + box.width - 8;
+    const y = box.y + box.height / 2;
+    const stationary = await track.evaluate((element) => getComputedStyle(element).transform);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 130, y - 35, { steps: 6 });
+    await expect(paper).toHaveCSS('clip-path', /polygon/);
+    await expect(track.locator('.fold-back')).toBeVisible();
+    await expect(track).toHaveCSS('transform', stationary);
+    await expect(paper).toHaveCSS('transform', 'none');
+    await expect(track.locator('.slot[data-slot="next"]')).toHaveCSS('clip-path', /inset/);
+    await page.mouse.up();
+    await expectPage(page, 2);
+  });
+
   test('the toolbar is a horizontal strip centred at the bottom, with zoom in it and no right-edge bar or zoom pair', async () => {
     await openBook(page);
     await showToolbar(page);
@@ -308,7 +338,9 @@ test.describe('reader', () => {
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await page.getByRole('button', { name: 'Reading settings' }).click();
-    await expect(page.locator('iqra-reading-settings-sheet .pct')).not.toHaveText('100%');
+    await expect(page.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
+    await expect(page.locator('iqra-reading-settings-sheet .stepper')).toHaveCount(0);
+    await expect(page.locator('iqra-reading-settings-sheet #rs-view')).toHaveCount(0);
   });
 
   test('the toolbar hides 3 s after the mouse leaves the bottom edge and a mouse near the edge brings it back', async () => {
