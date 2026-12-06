@@ -260,6 +260,20 @@ describe('LibraryPage', () => {
     expect(click).toHaveBeenCalled();
   });
 
+  it('links to the book sources from the empty state and from the Add sheet', async () => {
+    await create();
+    await waitFor(() => el.textContent!.includes(COPY.library.emptyTitle));
+    expect(el.querySelector('[data-testid="find-books"]')!.getAttribute('href')).toBe('/library/sources');
+    const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const click = vi.spyOn(input, 'click');
+    el.querySelector<HTMLButtonElement>('[data-tour-target="add-pdf"]')!.click();
+    await waitFor(() => el.querySelector('[data-testid="add-find-books"]') !== null);
+    expect(click).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="add-find-books"]')!.getAttribute('href')).toBe('/library/sources');
+    el.querySelector<HTMLButtonElement>('[data-testid="add-device"]')!.click();
+    expect(click).toHaveBeenCalled();
+  });
+
   it('shows the filtered empty state with a way to clear the filters', async () => {
     await seed([reading, paused, toRead]);
     await create();

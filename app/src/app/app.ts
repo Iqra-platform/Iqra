@@ -143,7 +143,7 @@ export class App {
     }
     const route = this.router.url;
     const fallback = backFallback(route);
-    if (!this.history.canGoBack() && /^\/(library|welcome)(?:[/?#]|$)/.test(route)) return;
+    if (!this.history.canGoBack() && /^\/(library|welcome)(?:[?#]|$)/.test(route)) return;
     event.preventDefault();
     this.history.back(fallback);
   }

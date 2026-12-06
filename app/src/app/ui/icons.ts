@@ -59,6 +59,9 @@ const ICON = {
   noteFill: '<path d="M5 4h10l4 4v12H5z" fill="currentColor"/><path d="M9 12h6M9 16h4" stroke="var(--surface, #fff)"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  // A link that leaves the app, and the reader's own device.
+  external: '<path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/>',
+  device: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
   notePlus: '<path d="M5 4h10l4 4v12H5z"/><path d="M12 10v6M9 13h6"/>',
 } as const;
 
