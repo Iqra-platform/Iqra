@@ -1,6 +1,6 @@
 import { Injectable, Signal, computed, inject } from '@angular/core';
 import { DB } from './db';
-import { DEFAULT_PAGE_MODE, DEFAULT_PROGRESS_MODE } from './defaults';
+import { DEFAULT_PAGE_MODE, DEFAULT_PROGRESS_MODE, DEFAULT_SHOW_READING_SUMMARY } from './defaults';
 import type { Book, Settings, SyncMeta } from './models';
 import { readingDefaults } from './reading-preferences';
 import { Repo } from './repo';
@@ -41,6 +41,10 @@ export class SettingsService {
   private readonly fallback = defaultSettings();
 
   readonly settings: Signal<Settings> = computed(() => this.stored() ?? this.fallback);
+
+  readonly readingSummaryEnabled = computed(() =>
+    this.settings().showReadingSessionSummary ?? DEFAULT_SHOW_READING_SUMMARY
+  );
 
   /** Saves the given fields over the current settings. */
   async update(patch: Partial<Omit<Settings, keyof SyncMeta>>): Promise<void> {

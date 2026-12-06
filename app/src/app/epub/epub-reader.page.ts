@@ -526,7 +526,10 @@ export class EpubReaderPage {
     const viewport = doc?.defaultView;
     if (!main || !viewport || !render || main.dataset['epubReady'] !== String(render.id)) return;
     const index = this.publication?.indexOf(render.target.path) ?? -1;
-    if (index >= 0) this.sectionIndex.set(index);
+    if (index >= 0) {
+      this.sectionIndex.set(index);
+      this.tracking?.pageChanged(index + 1);
+    }
     this.text = new ChapterText(main);
     this.pages = new EpubPages(this.text);
     const markers = doc.createElement('div');

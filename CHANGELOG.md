@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- See active reading time and pages or EPUB sections when you leave a book. The timer pauses in the background, and new badges share the summary. Turn the summary off from the sheet or Settings and keep badge celebrations.
+
 - Fold a page from the grabbed corner or side in PDF and EPUB. Reading settings keeps page direction visible while scrolling and leaves display and zoom controls in the toolbar. Set page color and the initial PDF view in Reading preferences.
 
 - Set default page turning for PDF and EPUB and default progress tracking for PDFs under Reading preferences. Apply the supported choices to existing books after confirmation.

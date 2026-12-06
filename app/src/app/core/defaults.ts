@@ -7,3 +7,6 @@ export const DEFAULT_PAGE_MODE: Book['pageMode'] = FAKE_DRIVE ? 'swipe' : 'scrol
 
 /** Owner default: progress follows the last page reached. */
 export const DEFAULT_PROGRESS_MODE: Book['progressMode'] = 'last-page';
+
+/** Existing browser scenarios opt in when a session summary is under test. */
+export const DEFAULT_SHOW_READING_SUMMARY = !FAKE_DRIVE;

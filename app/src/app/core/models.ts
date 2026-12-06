@@ -207,6 +207,8 @@ export interface Settings extends SyncMeta {
   defaultPageCurl?: boolean;
   defaultEpubPageCurl?: boolean;
   defaultView: 'page' | 'reflow';
+  /** Missing retains the default, which shows an exit summary. */
+  showReadingSessionSummary?: boolean;
   readerTheme: 'paper' | 'sepia' | 'night';
   /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
   appTheme?: 'light' | 'calm' | 'dark' | 'system';

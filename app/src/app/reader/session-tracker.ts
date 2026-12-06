@@ -21,6 +21,7 @@ export class SessionTracker {
   private last: number;
   private lastActivity: number;
   private activeMs = 0;
+  private pausedAt?: number;
   private page: number;
   private readonly pageMs = new Map<number, number>();
   private readonly read = new Set<number>();
@@ -43,15 +44,27 @@ export class SessionTracker {
     this.page = page;
   }
 
+  pause(now: number): void {
+    this.advance(now);
+    this.pausedAt ??= this.last;
+  }
+
+  resume(now: number): void {
+    if (this.pausedAt === undefined) return;
+    this.advance(now);
+    this.pausedAt = undefined;
+    this.lastActivity = this.last;
+  }
+
   tick(now: number): { ended: boolean } {
     this.advance(now);
-    return { ended: this.last - this.lastActivity >= IDLE_END_MS };
+    return { ended: this.pausedAt === undefined && this.last - this.lastActivity >= IDLE_END_MS };
   }
 
   snapshot(now: number): SessionSnapshot {
     this.advance(now);
     // The session ends where activity stopped counting, not where the idle wait was noticed.
-    const endedAt = Math.min(this.last, this.lastActivity + IDLE_PAUSE_MS);
+    const endedAt = Math.min(this.pausedAt ?? this.last, this.lastActivity + IDLE_PAUSE_MS);
     return { startedAt: this.startedAt, endedAt, activeMs: this.activeMs, pagesRead: [...this.read] };
   }
 
@@ -62,7 +75,7 @@ export class SessionTracker {
   /** Moves the clock to `now` and books the active part of the elapsed time on the current page. */
   private advance(now: number): void {
     const to = Math.max(now, this.last);
-    const activeUntil = Math.min(to, this.lastActivity + IDLE_PAUSE_MS);
+    const activeUntil = Math.min(this.pausedAt ?? to, this.lastActivity + IDLE_PAUSE_MS);
     const delta = Math.max(0, activeUntil - this.last);
     this.last = to;
     if (delta === 0) return;

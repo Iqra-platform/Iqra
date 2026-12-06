@@ -79,6 +79,7 @@ describe('SessionService', () => {
     reading.activity();
     await reading.end();
     expect(await db.sessions.toArray()).toMatchObject([{ bookId: 'epub-book', activeMs: 8000, pagesRead: [] }]);
+    expect(await service.takeCompletion()).toMatchObject({ format: 'epub', activeMs: 8000, readCount: 1 });
   });
 
   it('three pages read set startedAt and status reading once', async () => {
@@ -162,7 +163,7 @@ describe('SessionService', () => {
     const setVisibility = (state: 'visible' | 'hidden') =>
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
 
-    it('the app going to the background ends the run and writes the session', async () => {
+    it('going to the background checkpoints the session and pauses time', async () => {
       const h = service.start(book(), 1);
       clock.t += 8_000;
       h.activity();
@@ -180,23 +181,27 @@ describe('SessionService', () => {
       vi.restoreAllMocks();
     });
 
-    it('coming back to the foreground starts a second record', async () => {
+    it('coming back resumes the same record without counting background time', async () => {
       const h = service.start(book(), 1);
       clock.t += 8_000;
       h.activity();
       const vis = setVisibility('hidden');
       document.dispatchEvent(new Event('visibilitychange'));
       await vi.waitFor(async () => expect(await db.sessions.count()).toBe(1));
+      clock.t += 3_600_000;
       vis.mockReturnValue('visible');
       document.dispatchEvent(new Event('visibilitychange'));
+      h.pageChanged(2);
       clock.t += 8_000;
       h.activity();
       await h.end();
-      expect(await db.sessions.count()).toBe(2);
+      expect(await db.sessions.toArray()).toMatchObject([{ activeMs: 16_000, pagesRead: [1, 2] }]);
+      expect(await service.takeCompletion()).toMatchObject({ activeMs: 16_000, readCount: 2 });
+      expect(service.takeCompletion()).toBeUndefined();
       vi.restoreAllMocks();
     });
 
-    it('pagehide ends the run', async () => {
+    it('pagehide checkpoints the run', async () => {
       const h = service.start(book(), 1);
       clock.t += 8_000;
       h.activity();
