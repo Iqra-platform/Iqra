@@ -758,7 +758,7 @@ export class EpubReaderPage {
       const finished = await this.completion.finish(book, book.pageCount);
       if (finished) {
         this.book.set(finished);
-        this.toast.show(translate('Book finished', 'اكتملت قراءة الكتاب'));
+        this.toast.show(translate('You finished this book. Well done!', 'أنهيت هذا الكتاب. أحسنت!'));
         this.subjectPrompt.ask(finished);
       }
     } catch { this.toast.show(COPY.annotations.saveFailed); }

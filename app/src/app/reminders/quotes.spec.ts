@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_QUOTES } from './builtin-quotes';
+import { BUILTIN_QUOTES, QUOTE_PAIRS } from './builtin-quotes';
 import { pickQuote } from './quotes';
 
 const long = (n: number) => 'x'.repeat(n);
@@ -46,5 +46,11 @@ describe('BUILTIN_QUOTES', () => {
     expect(BUILTIN_QUOTES).toHaveLength(40);
     expect(new Set(BUILTIN_QUOTES).size).toBe(40);
     expect(BUILTIN_QUOTES.every((q) => q.length > 0 && q.length <= 120)).toBe(true);
+  });
+
+  it('has a distinct Arabic line for every English line', () => {
+    const arabic = QUOTE_PAIRS.map(([, ar]) => ar);
+    expect(new Set(arabic).size).toBe(QUOTE_PAIRS.length);
+    expect(arabic.every((ar) => /[؀-ۿ]/.test(ar) && ar.length <= 120)).toBe(true);
   });
 });

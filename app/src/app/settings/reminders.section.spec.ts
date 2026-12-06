@@ -1,3 +1,4 @@
+import { SETTINGS_COPY } from './settings-copy';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../auth/auth.service';
@@ -213,8 +214,7 @@ describe('RemindersSection', () => {
       const { CalendarTransientError } = await import('../reminders/calendar-api');
       cal.failWith = new CalendarTransientError('x', 403, 'accessNotConfigured');
       await turnOn();
-      expect(msg().textContent).toContain("Google Calendar API isn't enabled for this project");
-      expect(msg().textContent).toContain('Google Calendar API');
+      expect(msg().textContent).toContain(SETTINGS_COPY.reminders.apiDisabled);
       expect(detail()!.textContent).toContain('403 accessNotConfigured');
       expect(console.warn).toHaveBeenCalled();
       expect(q<HTMLInputElement>('[data-testid="reminders-switch"]').checked).toBe(false);
@@ -224,7 +224,7 @@ describe('RemindersSection', () => {
       const { CalendarAuthError } = await import('../reminders/calendar-api');
       cal.failWith = new CalendarAuthError('x', 403, 'insufficientPermissions');
       await turnOn();
-      expect(msg().textContent).toContain("Google didn't grant calendar access. Check the consent screen scopes.");
+      expect(msg().textContent).toContain(SETTINGS_COPY.reminders.scopeNotGranted);
       expect(detail()!.textContent).toContain('insufficientPermissions');
     });
 
@@ -238,7 +238,8 @@ describe('RemindersSection', () => {
       const { CalendarTransientError } = await import('../reminders/calendar-api');
       cal.failWith = new CalendarTransientError('x', 500, 'backendError');
       await turnOn();
-      expect(msg().textContent).toContain('Google Calendar returned an error (500 backendError).');
+      expect(msg().textContent).toContain(SETTINGS_COPY.reminders.apiError);
+      expect(detail()!.textContent).toContain('500 backendError');
       expect(msg().textContent).not.toContain("Couldn't reach");
     });
 

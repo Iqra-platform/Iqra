@@ -594,23 +594,23 @@ describe('StatsPage', () => {
     it('shows an empty state for a month or year with nothing read, and no NaN', async () => {
       await create();
       period('month').click();
-      await settle(() => expect(text()).toContain('Nothing read this month yet.'));
+      await settle(() => expect(text()).toContain('No reading recorded this month yet.'));
       expect(cells()).toHaveLength(0);
       expect(text()).not.toContain('NaN');
       nav('prev').click();
-      await settle(() => expect(text()).toContain('Nothing read in this period.'));
+      await settle(() => expect(text()).toContain('No reading recorded in this period.'));
       // The date is kept, so this is 2026 again: the current year.
       period('year').click();
-      await settle(() => expect(text()).toContain('Nothing read this year yet.'));
+      await settle(() => expect(text()).toContain('No reading recorded this year yet.'));
       nav('prev').click();
-      await settle(() => expect(text()).toContain('Nothing read in this period.'));
+      await settle(() => expect(text()).toContain('No reading recorded in this period.'));
       expect(text()).not.toContain('NaN');
     });
 
     it('a past week with nothing read says so', async () => {
       await create();
       nav('prev').click();
-      await settle(() => expect(text()).toContain('Nothing read in this period.'));
+      await settle(() => expect(text()).toContain('No reading recorded in this period.'));
     });
 
     it('follows weekStartsOn in the month calendar: Monday weeks start each row on Monday', async () => {

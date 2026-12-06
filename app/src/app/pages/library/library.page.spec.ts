@@ -364,7 +364,7 @@ describe('LibraryPage', () => {
       stats().dispatchEvent(new Event('mouseleave'));
       vi.advanceTimersByTime(3000);
       fixture.detectChanges();
-      expect(stats().textContent).toContain('pages read in total');
+      expect(stats().textContent).toContain('pages read so far');
     } finally {
       vi.useRealTimers();
     }

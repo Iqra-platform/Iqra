@@ -375,7 +375,7 @@ export class ReaderActions {
     if (!sel || !canSpeak()) return;
     const done = () => this.listening.set(false);
     const failed = () => this.toast.show(translate(
-      'Could not play this selection. Try a shorter passage or check your device voices.',
+      'Couldn’t play this selection. Try a shorter passage or check your device voices.',
       'تعذّرت قراءة النص صوتيًا. جرّب مقطعًا أقصر أو تحقّق من إعدادات الصوت في جهازك.',
     ));
     if (speak(normalizeArabicForms(sel.quote), detectLang(sel.quote), done, failed)) this.listening.set(true);

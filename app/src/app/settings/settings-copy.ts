@@ -80,7 +80,7 @@ export const SETTINGS_COPY = {
       'يحفظ نسخة من الكتاب في مجلد التنزيلات على جهازك.',
     ),
     saveCopyFailed: translate('Couldn’t save a copy. Try again.', 'تعذّر حفظ نسخة. حاول مرة أخرى.'),
-    savedCopy: (title: string) => translate(`Saved a copy of ${title}`, `تم حفظ نسخة من ${title}`),
+    savedCopy: (title: string) => translate(`Saved a copy of ${title}`, `حُفظت نسخة من ${title}`),
     total: (size: string) => translate(`${size} on this device`, `${size} على هذا الجهاز`),
     removeAll: translate('Remove all downloads', 'إزالة جميع التنزيلات'),
     remove: translate('Remove download', 'إزالة التنزيل'),
@@ -118,28 +118,25 @@ export const SETTINGS_COPY = {
       'لم تمنح Google إذن الوصول إلى التقويم. ستظل التذكيرات متوقفة.',
     ),
     apiDisabled: translate(
-      "Google Calendar API isn't enabled for this project. Enable it in Google Cloud Console (APIs & Services → Library → Google Calendar API).",
-      'واجهة برمجة تطبيقات تقويم Google غير مفعّلة لهذا المشروع. فعّلها من مكتبة واجهات برمجة التطبيقات في Google Cloud Console.',
+      'Calendar reminders aren’t available right now. Try again later, or use phone notifications.',
+      'تذكيرات التقويم غير متاحة حاليًا. حاول لاحقًا، أو استخدم إشعارات الهاتف.',
     ),
     signInAgain: translate(
       'Google Calendar needs you to sign in again. Try turning reminders on once more.',
       'يطلب تقويم Google تسجيل الدخول مجددًا. حاول تفعيل التذكيرات مرة أخرى.',
     ),
     scopeNotGranted: translate(
-      "Google didn't grant calendar access. Check the consent screen scopes.",
-      'لم تمنح Google إذن الوصول إلى التقويم. تحقّق من الأذونات في شاشة الموافقة.',
+      'Iqra doesn’t have access to your calendar. Turn reminders on again and allow calendar access.',
+      'لا يملك اقرأ إذن الوصول إلى تقويمك. فعّل التذكيرات مرة أخرى واسمح بالوصول إلى التقويم.',
     ),
     unreachable: translate(
       "Couldn't reach Google. Check your connection and try again.",
       'تعذّر الاتصال بـ Google. تحقّق من اتصالك وحاول مرة أخرى.',
     ),
-    apiError: (detail: string) =>
-      detail
-        ? translate(
-            `Google Calendar returned an error (${detail}).`,
-            `أعاد تقويم Google خطأً (${detail}).`,
-          )
-        : translate('Google Calendar returned an error.', 'أعاد تقويم Google خطأً.'),
+    apiError: translate(
+      'Couldn’t update your Google Calendar. Try again in a moment.',
+      'تعذّر تحديث تقويم Google. حاول مرة أخرى بعد قليل.',
+    ),
     calendarNote: translate(
       'Reminders appear in your "Iqra" calendar',
       'تظهر التذكيرات في تقويم «Iqra»',
@@ -169,8 +166,8 @@ export const SETTINGS_COPY = {
       'Remove upcoming reminders from the calendar?',
       'هل تريد إزالة التذكيرات القادمة من التقويم؟',
     ),
-    yes: translate('Yes', 'نعم'),
-    no: translate('No', 'لا'),
+    yes: translate('Remove from calendar', 'إزالتها من التقويم'),
+    no: translate('Keep in calendar', 'إبقاؤها في التقويم'),
   },
   data: {
     exportNotes: translate('Export notes (Markdown zip)', 'تصدير الملاحظات (ملف Markdown مضغوط)'),
@@ -189,8 +186,8 @@ export const SETTINGS_COPY = {
       'استعد نسخة احتياطية على هذا الجهاز. تُحفظ البيانات الأحدث الموجودة على الجهاز.',
     ),
     noNotes: translate('No notes to export yet.', 'لا توجد ملاحظات لتصديرها بعد.'),
-    exported: translate('Notes exported', 'تم تصدير الملاحظات'),
-    backedUp: translate('Backup saved', 'تم حفظ النسخة الاحتياطية'),
+    exported: translate('Notes exported', 'صُدّرت الملاحظات'),
+    backedUp: translate('Backup saved', 'حُفظت النسخة الاحتياطية'),
     exportFailed: translate(
       "Couldn't create the file. Try again.",
       'تعذّر إنشاء الملف. حاول مرة أخرى.',
@@ -203,7 +200,7 @@ export const SETTINGS_COPY = {
       ),
     restoreConfirm: translate('Restore', 'استعادة'),
     restoreCancel: translate('Cancel', 'إلغاء'),
-    restored: translate('Backup restored', 'تمت استعادة النسخة الاحتياطية'),
+    restored: translate('Backup restored', 'استُعيدت النسخة الاحتياطية'),
     restoreFailed: translate(
       "Couldn't restore the backup. Nothing was changed.",
       'تعذّرت استعادة النسخة الاحتياطية. لم تتغير بياناتك.',

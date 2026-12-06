@@ -12,7 +12,7 @@ export const SESSION_SUMMARY_COPY = {
   encouragement: translate('Nice work. Keep reading!', 'أحسنت القراءة. واصل رحلتك!'),
   optOut: translate('Don’t show again', 'عدم الإظهار مرة أخرى'),
   optOutHint: translate('Turn it back on in Settings › Reading session summary.', 'يمكنك إظهاره مجددًا من الإعدادات › ملخص جلسة القراءة.'),
-  saveError: translate('Could not save your preference. Try again.', 'تعذّر حفظ تفضيلك. حاول مرة أخرى.'),
+  saveError: translate('Couldn’t save your preference. Try again.', 'تعذّر حفظ تفضيلك. حاول مرة أخرى.'),
 };
 
 export function sessionDuration(ms: number): string {

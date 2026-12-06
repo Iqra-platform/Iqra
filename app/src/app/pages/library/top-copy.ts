@@ -1,4 +1,5 @@
 import { translate } from '../../core/app-language';
+import { AR, arCount } from '../../core/plural';
 import type { GoalPeriod } from '../../stats/goal-period';
 
 const periodLabel = {
@@ -15,39 +16,39 @@ export const TOP_COPY = {
   streakDays: (n: number) =>
     n === 1
       ? translate('1-day streak', 'سلسلة قراءة ليوم واحد')
-      : translate(`${n}-day streak`, `سلسلة قراءة لمدة ${n} يوم`),
+      : translate(`${n}-day streak`, `سلسلة قراءة لمدة ${arCount(n, AR.day)}`),
   streakNone: translate('No streak yet', 'لا توجد سلسلة قراءة بعد'),
-  timeRead: (t: string) => translate(`${t} read`, `وقت القراءة: ${t}`),
+  timeRead: (t: string) => translate(`${t} read`, `قرأت ${t}`),
   finishedCount: (n: number) =>
     n === 1
-      ? translate('1 book finished', 'كتاب واحد مكتمل')
-      : translate(`${n} books finished`, `الكتب المكتملة: ${n}`),
-  timeToday: (t: string) => translate(`${t} read today`, `وقت القراءة اليوم: ${t}`),
+      ? translate('1 book finished', 'أنهيت كتابًا واحدًا')
+      : translate(`${n} books finished`, `أنهيت ${arCount(n, AR.book)}`),
+  timeToday: (t: string) => translate(`${t} read today`, `قرأت اليوم ${t}`),
   pagesToday: (n: number) =>
     n === 1
-      ? translate('1 page today', 'صفحة واحدة اليوم')
-      : translate(`${n} pages today`, `الصفحات اليوم: ${n}`),
+      ? translate('1 page today', 'قرأت اليوم صفحة واحدة')
+      : translate(`${n} pages today`, `قرأت اليوم ${arCount(n, AR.page)}`),
   pagesLeft: (n: number, period: GoalPeriod) =>
     translate(
       `${n === 1 ? '1 page' : `${n} pages`} to go ${periodLabel[period]}`,
-      `المتبقي ${n} صفحة ${periodLabel[period]}`,
+      `تحتاج إلى قراءة ${arCount(n, AR.page)} ${periodLabel[period]}`,
     ),
   booksLeft: (n: number, period: GoalPeriod) =>
     translate(
       `${n === 1 ? '1 book' : `${n} books`} to finish ${periodLabel[period]}`,
-      `المتبقي ${n === 1 ? 'كتاب واحد' : `${n} كتب`} لإكماله ${periodLabel[period]}`,
+      `تحتاج إلى إنهاء ${arCount(n, AR.book)} ${periodLabel[period]}`,
     ),
   timeLeft: (t: string, period: GoalPeriod) =>
-    translate(`${t} to go ${periodLabel[period]}`, `المتبقي ${t} ${periodLabel[period]}`),
-  goalReached: translate('Goal reached', 'تم تحقيق الهدف'),
+    translate(`${t} to go ${periodLabel[period]}`, `تحتاج إلى ${t} من القراءة ${periodLabel[period]}`),
+  goalReached: translate('Goal reached!', 'حققت هدفك!'),
   pagesAll: (n: number) =>
     n === 1
-      ? translate('1 page read in total', 'صفحة واحدة مقروءة إجمالًا')
-      : translate(`${n} pages read in total`, `إجمالي الصفحات المقروءة: ${n}`),
-  timeAll: (t: string) => translate(`${t} read in total`, `إجمالي وقت القراءة: ${t}`),
+      ? translate('1 page read so far', 'قرأت صفحة واحدة حتى الآن')
+      : translate(`${n} pages read so far`, `قرأت ${arCount(n, AR.page)} حتى الآن`),
+  timeAll: (t: string) => translate(`${t} read so far`, `قرأت ${t} حتى الآن`),
   todaysQuote: translate('Today\u2019s quote', 'اقتباس اليوم'),
   closeQuote: translate('Close', 'إغلاق'),
   continue: translate('Continue reading', 'متابعة القراءة'),
-  percentRead: (n: number) => translate(`${n}% read`, `المقروء ${n}٪`),
+  percentRead: (n: number) => translate(`${n}% read`, `قرأت ${n}٪`),
   openBook: (title: string) => translate(`Open ${title}`, `فتح ${title}`),
 } as const;

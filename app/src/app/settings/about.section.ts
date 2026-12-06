@@ -25,7 +25,7 @@ import { LegalDialog } from './legal.dialog';
         @if (update.kind === 'web') {
           <button type="button" class="link" (click)="update.install()">{{ translate('Update now', 'التحديث الآن') }}</button>
         } @else {
-          <a [href]="androidRelease">{{ translate('Get update', 'الحصول على التحديث') }}</a>
+          <a [href]="androidRelease">{{ translate('Download update', 'تنزيل التحديث') }}</a>
         }
       </div>
     }

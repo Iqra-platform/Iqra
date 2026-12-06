@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read clearer, calmer wording across the app in English and Arabic. Reminders now come in Arabic too, sync and calendar errors say what to do next and that your changes are safe, and Arabic counts read naturally.
+
 - Find books from Library’s Add sheet or empty library. Where to find books lists legal Arabic and English sources, filtered by price and book language, and marks which ones give files that open in Iqra.
 
 ## 1.11.4 (2026-12-06)

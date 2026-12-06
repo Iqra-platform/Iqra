@@ -149,7 +149,7 @@ export class App {
   }
 
   protected dueLabel(n: number): string {
-    return translate(`${n} due today`, `البطاقات المستحقة اليوم: ${n}`);
+    return translate(`${n} due today`, `${n} للمراجعة اليوم`);
   }
 
   /** Icon markup comes from the static ICON table in icons.ts, so it is safe to trust. */
