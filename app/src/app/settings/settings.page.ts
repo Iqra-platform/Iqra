@@ -11,7 +11,6 @@ import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
 import { BackLinkDirective } from '../ui/back-link.directive';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
-import { SESSION_SUMMARY_COPY } from '../reader/session-summary-copy';
 import { SETTINGS_COPY } from './settings-copy';
 
 interface SectionDef {
@@ -37,12 +36,8 @@ const GROUPS: readonly SectionGroup[] = [
         icon: 'textSettings', load: () => import('./appearance.section').then((m) => m.AppearanceSection) },
       { id: 'reading', title: translate('Reading preferences', 'تفضيلات القراءة'),
         description: translate('Defaults for new books', 'الإعدادات الافتراضية للكتب الجديدة'),
-        keywords: 'pdf epub realistic page turn scroll progress page color layout view تقليب صفحات تمرير تقدم لون العرض',
+        keywords: 'pdf epub realistic page turn scroll progress page color layout view reading session summary stats ملخص جلسة القراءة تقليب صفحات تمرير تقدم لون العرض',
         icon: 'bookOpen', load: () => import('./reading.section').then((m) => m.ReadingSection) },
-      { id: 'reading-session', title: SESSION_SUMMARY_COPY.title,
-        description: translate('Show reading time and progress on exit', 'عرض وقت القراءة والتقدّم بعد الخروج'),
-        keywords: 'reading session summary stats الإحصائيات ملخص جلسة', icon: 'stats',
-        load: () => import('./reading-session.section').then((m) => m.ReadingSessionSection) },
       { id: 'reminders', title: SETTINGS_COPY.sections.reminders,
         description: translate('Reading schedule and calendar', 'جدول القراءة والتقويم'), keywords: 'notification time إشعارات وقت تنبيه',
         icon: 'history', load: () => import('./reminders.section').then((m) => m.RemindersSection) },
@@ -183,7 +178,7 @@ export class SettingsPage {
     const legal = params.get('legal');
     const section = legal === 'terms' ? 'about' : legal === 'privacy' ? 'privacy' :
       params.get('section') ?? this.route.snapshot.data['section'];
-    return SECTIONS.find((item) => item.id === section) ?? (this.wide() ? SECTIONS[0] : undefined);
+    return SECTIONS.find((item) => item.id === (section === 'reading-session' ? 'reading' : section)) ?? (this.wide() ? SECTIONS[0] : undefined);
   });
 
   protected readonly filtered = computed(() => {

@@ -1,8 +1,8 @@
 import { translate } from '../core/app-language';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { Notifier } from './phone-notifications';
+import { REVIEW_NOTIFICATION_OFFSET, type Notifier } from './phone-notifications';
 
-const CHANNEL_ID = 'reading-reminders';
+const isReview = (id: number) => id > REVIEW_NOTIFICATION_OFFSET && id < REVIEW_NOTIFICATION_OFFSET + 100;
 
 export const localNotifier: Notifier = {
   async permission(ask) {
@@ -14,25 +14,34 @@ export const localNotifier: Notifier = {
     return status.display === 'granted';
   },
 
-  async replaceAll(items) {
-    await this.cancelAll();
+  async replaceAll(items, kind = 'reading') {
+    await this.cancelAll(kind);
     if (!items.length) return;
     // Android 8 and later need a channel; creating it again is harmless.
-    await LocalNotifications.createChannel({ id: CHANNEL_ID, name: translate('Reading reminders', 'تذكيرات القراءة'), importance: 3, visibility: 1 });
+    const channelId = kind + '-reminders';
+    const name = kind === 'review' ? translate('Review reminders', 'تذكيرات المراجعة') : translate('Reading reminders', 'تذكيرات القراءة');
+    await LocalNotifications.createChannel({ id: channelId, name, importance: 3, visibility: 1 });
     await LocalNotifications.schedule({
       notifications: items.map((n) => ({
         id: n.id,
         title: n.title,
         body: n.body,
-        channelId: CHANNEL_ID,
+        channelId,
         schedule: { at: n.at, allowWhileIdle: true },
         smallIcon: 'ic_stat_iqra',
       })),
     });
   },
 
-  async cancelAll() {
+  async cancelAll(kind = 'reading') {
     const { notifications } = await LocalNotifications.getPending();
-    if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map((n) => ({ id: n.id })) });
+    const matching = notifications.filter(({ id }) => kind === 'review' ? isReview(id) : id > 0 && id < REVIEW_NOTIFICATION_OFFSET);
+    if (matching.length) await LocalNotifications.cancel({ notifications: matching.map(({ id }) => ({ id })) });
+  },
+
+  async onReviewOpened(open) {
+    await LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+      if (isReview(notification.id)) open();
+    });
   },
 };

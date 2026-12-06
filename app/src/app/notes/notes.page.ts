@@ -57,7 +57,12 @@ interface Row {
     <section class="page">
       <h1>{{ title }}</h1>
       @if (total() === 0) {
-        <p class="empty">{{ copy.hubEmpty }}</p>
+        <section class="empty notes-empty" aria-labelledby="notes-empty-title">
+          <span class="notes-empty-icon" aria-hidden="true" [innerHTML]="emptyIcon"></span>
+          <h2 id="notes-empty-title">{{ copy.hubEmptyTitle }}</h2>
+          <p>{{ copy.hubEmpty }}</p>
+          <p>{{ copy.hubEmptyHint }}</p>
+        </section>
       } @else {
         <div class="workbar">
         <label class="search">
@@ -182,6 +187,10 @@ interface Row {
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    .empty.notes-empty { max-width: 34ch; margin-inline: auto; }
+    .notes-empty-icon { display: inline-block; margin-block-end: 8px; }
+    .notes-empty h2 { margin-block: 0 12px; color: var(--fg); font: 600 23px var(--book); }
+    .notes-empty p { margin-block: 0 10px; }
     .empty { margin: 32px 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
     .search { display: block; margin-bottom: 10px; }
     .search input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
@@ -215,6 +224,7 @@ interface Row {
 })
 export class NotesPage {
   protected readonly translate = translate;
+  protected readonly emptyIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 30));
   protected readonly copy = COPY.annotations;
   protected readonly nc = NOTES_COPY;
   protected readonly wide = inject(ViewportLayout).wideWeb;
