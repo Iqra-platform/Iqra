@@ -93,7 +93,31 @@ class Archive {
   }
 
   async text(path: string, signal?: AbortSignal): Promise<string> {
-    return new TextDecoder('utf-8', { fatal: true }).decode(await this.bytes(path, HTML_LIMIT, signal));
+    return decodeMarkup(await this.bytes(path, HTML_LIMIT, signal));
+  }
+}
+
+/**
+ * Decodes an XML or XHTML file of the archive. EPUB requires UTF-8 or UTF-16; older converters also wrote legacy
+ * code pages (Windows-1256, ISO-8859-6, Windows-1252) and declared them. Uses the byte-order mark, then the XML
+ * declaration or a meta charset, and otherwise strict UTF-8. Throws EpubError('unreadable') for text it can't decode.
+ */
+export function decodeMarkup(bytes: Uint8Array): string {
+  let label = 'utf-8';
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) label = 'utf-16le';
+  else if (bytes[0] === 0xfe && bytes[1] === 0xff) label = 'utf-16be';
+  else if (bytes[0] === 0x3c && bytes[1] === 0x00) label = 'utf-16le';
+  else if (bytes[0] === 0x00 && bytes[1] === 0x3c) label = 'utf-16be';
+  else if (!(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)) {
+    const head = String.fromCharCode(...bytes.subarray(0, 1024)).replace(/[^\x09\x0a\x0d\x20-\x7e]/g, ' ');
+    const declared = /^\s*<\?xml[^>]*?\sencoding\s*=\s*["']([\w.:-]+)["']/i.exec(head)?.[1]
+      ?? /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(head)?.[1];
+    if (declared && !/^utf-?16/i.test(declared)) label = declared;
+  }
+  try {
+    return new TextDecoder(label, { fatal: true }).decode(bytes);
+  } catch {
+    throw new EpubError('unreadable');
   }
 }
 
@@ -137,7 +161,6 @@ export class EpubPublication {
         (meta.getAttribute('name') === 'fixed-layout' && meta.getAttribute('content') === 'true')
       ))) throw new EpubError('layout');
       for (const item of elements(opf, 'item', OPF)) {
-        if (item.hasAttribute('media-overlay')) throw new EpubError('media');
         const id = item.getAttribute('id');
         const target = epubTarget(packageFile, item.getAttribute('href') ?? '');
         if (!id || !target || !archive.files.has(target.path)) continue;

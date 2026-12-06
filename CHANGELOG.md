@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open more EPUBs: books with read-aloud audio now open as text, and older EPUBs saved in UTF-16 or in Windows-1256, ISO-8859-6 or Windows-1252 encodings now open too. PDFs that use Asian character maps or leave standard Latin fonts unembedded show their text correctly.
+
 - Read clearer, calmer wording across the app in English and Arabic. Reminders now come in Arabic too, sync and calendar errors say what to do next and that your changes are safe, and Arabic counts read naturally.
 
 - Find books from Library’s Add sheet or empty library. Where to find books lists legal Arabic and English sources, filtered by price and book language, and marks which ones give files that open in Iqra.
