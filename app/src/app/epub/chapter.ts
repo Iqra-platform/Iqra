@@ -10,6 +10,14 @@ const XHTML = 'http://www.w3.org/1999/xhtml';
 const SVG = 'http://www.w3.org/2000/svg';
 const XLINK = 'http://www.w3.org/1999/xlink';
 const XML = 'http://www.w3.org/XML/1998/namespace';
+/** Quranic annotation signs (small high letters, pause and sajdah marks, end of ayah): their presence marks Quranic text. */
+const QURANIC_MARK = /[\u06D6-\u06ED\u08F0-\u08F2]/;
+/** Text between ornate parentheses ﴿ ﴾, the way Arabic books quote a verse inside prose. */
+const ORNATE_QUOTE = /[\uFD3E\uFD3F][^\uFD3E\uFD3F\n]{1,2000}[\uFD3E\uFD3F]/g;
+/** Where the Quran font is served; absolute because the frame has no base URL. */
+export function quranFontUrl(): string {
+  return new URL('assets/fonts/amiri-quran-arabic-400-normal.woff2', typeof document === 'undefined' ? 'http://localhost/' : document.baseURI).href;
+}
 
 interface Chapter {
   main: HTMLElement;
@@ -73,10 +81,50 @@ export function buildChapter(source: Element, path: string, language: string): C
   attributes(source.ownerDocument.documentElement, main);
   attributes(source, main);
   for (const child of source.childNodes) append(child, main);
+  markQuranicText(main);
   return { main, images };
 }
 
+/**
+ * Sets Quranic text in the Uthmani Quran font: verses quoted between ornate parentheses get their own span, and an
+ * element whose text carries Quranic annotation signs is set whole. Only adds elements and classes; text is unchanged.
+ */
+function markQuranicText(main: HTMLElement): void {
+  const doc = main.ownerDocument;
+  const walker = doc.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  for (let next = walker.nextNode(); next; next = walker.nextNode()) nodes.push(next as Text);
+  for (const node of nodes) {
+    if (node.parentElement?.closest('.quran')) continue;
+    const quotes = [...node.data.matchAll(ORNATE_QUOTE)];
+    if (quotes.length) {
+      const parts: Node[] = [];
+      let at = 0;
+      for (const match of quotes) {
+        if (match.index > at) parts.push(doc.createTextNode(node.data.slice(at, match.index)));
+        const span = doc.createElement('span');
+        span.className = 'quran';
+        span.textContent = match[0];
+        parts.push(span);
+        at = match.index + match[0].length;
+      }
+      if (at < node.data.length) parts.push(doc.createTextNode(node.data.slice(at)));
+      node.replaceWith(...parts);
+    } else if (QURANIC_MARK.test(node.data)) {
+      const parent = node.parentElement;
+      if (parent && parent !== main) parent.classList.add('quran');
+      else {
+        const span = doc.createElement('span');
+        span.className = 'quran';
+        node.replaceWith(span);
+        span.append(node);
+      }
+    }
+  }
+}
+
 const FRAME_STYLE = `
+  @font-face { font-family: 'Iqra Quran'; src: url(QURAN_FONT_URL) format('woff2'); font-display: swap; }
   :root { color-scheme: light; --paper: #fbf7ed; --ink: #252421; --link: #245a68; --size: 18px; --leading: 1.65; }
   html { background: var(--paper); color: var(--ink); }
   body { margin: 0; padding-block: 1.25rem 4.5rem; }
@@ -94,6 +142,7 @@ const FRAME_STYLE = `
   .epub-paged img { max-height: calc(100vh - 5.25rem); }
   .epub-paged figure { margin-inline: 0; }
   main:lang(ar), [lang|=ar] { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', Arial, serif; }
+  .quran { font-family: 'Iqra Quran', 'Noto Naskh Arabic', 'Traditional Arabic', serif; line-height: max(var(--leading), 2); }
   img { height: auto; max-width: min(100%, 45em); object-fit: contain; }
   a { color: var(--link); }
   blockquote { margin-inline: 1em; padding-inline-start: 1em; border-inline-start: 2px solid; }
@@ -130,7 +179,8 @@ export async function chapterDocument(book: EpubPublication, path: string, rende
       const url = urls.get(src);
       if (url) image.src = url;
     }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>${FRAME_STYLE}</style></head><body>${chapter.main.outerHTML}</body></html>`;
+    const fontUrl = quranFontUrl();
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; font-src ${fontUrl}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>${FRAME_STYLE.replace('QURAN_FONT_URL', fontUrl)}</style></head><body>${chapter.main.outerHTML}</body></html>`;
     return { html, release };
   } catch (error) {
     release();

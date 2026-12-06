@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read Quranic verses in EPUBs in a Uthmani Quran font. Verses quoted between ﴿ ﴾ and text with Quranic marks show their pause and recitation signs clearly.
+
 ## 1.11.5 (2026-12-07)
 
 - Find a simpler empty Library, Notes, and Review, with a Google Drive option in Add book and a single filtered list of book sources.
