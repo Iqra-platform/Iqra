@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { translate } from '../core/app-language';
 import { CLOCK } from '../core/clock';
@@ -29,14 +29,22 @@ export class ReviewReminderService {
 
   constructor() {
     if (!isNativeApp()) return;
+    const cards = this.review.items();
+    const resumed = signal(0);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') resumed.update((value) => value + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
     void this.notifier.onReviewOpened?.(() => void this.router.navigateByUrl('/review'))
       .catch((error: unknown) => console.warn('Could not handle review notification taps', error));
     effect(() => {
       if (!this.settings()) return;
+      resumed();
       const schedule = this.schedule();
-      const cards = schedule.enabled ? this.review.items()() : [];
-      if (!cards) return;
-      const firstDue = cards.reduce((earliest, card) => Math.min(earliest, card.srs.due), Infinity);
+      const available = schedule.enabled ? cards() : [];
+      if (!available) return;
+      const firstDue = available.reduce((earliest, card) => Math.min(earliest, card.srs.due), Infinity);
       this.updating = this.updating.then(() => this.sync(schedule, firstDue))
         .catch((error: unknown) => console.warn('Could not schedule review reminders', error));
     });
