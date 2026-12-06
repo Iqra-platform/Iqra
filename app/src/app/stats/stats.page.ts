@@ -302,7 +302,8 @@ const LOAD_TIMEOUT_MS = 8000;
     .tile .bar { margin-top: 6px; }
     .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .totals .tile { padding: 10px 10px; min-width: 0; }
-    .totals .tile > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .totals .tile > span { overflow-wrap: anywhere; }
+    .totals .tile .d { line-height: 1.4; }
     .totals .v { font-size: 20px; }
     .split { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--accent); font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
     .split:hover { background: var(--surface-2); }

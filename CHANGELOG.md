@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Swipe down on open mobile sheets or press Android Back to close the top sheet. The Library uses Add book, badge titles follow the app language, Profile links have arrows, and mobile reading comparisons wrap.
+
 - Find preferences through grouped, searchable Settings on web and Android. Open the Privacy policy and Terms of use from their labels, preview app themes, and choose reading reminder days by their full names.
 
 - Earn badges in nine tracks of six levels each, plus six special badges, from Profile › Badges. Badges count your earlier reading. A new badge is celebrated once when you close the reader and stays marked New on the Badges page until you see it. Tap a badge for how to earn it and your progress. The ! button explains how Iqra thinks about badges.

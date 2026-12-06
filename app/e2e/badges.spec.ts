@@ -90,6 +90,31 @@ test('badges: tracks, the introduction, details and New markers', async ({ page 
   if (process.env['BADGES_SHOTS']) await page.screenshot({ path: `${process.env['BADGES_SHOTS']}/3-detail.png` });
   await detail.getByRole('button', { name: 'Done' }).click();
 
+  const firstBadge = page.getByTestId('track-library').getByRole('button', { name: /^First Shelf/ });
+  await firstBadge.click();
+  const body = page.locator('f-sheet .body').filter({ has: detail });
+  await body.evaluate(async (el) => {
+    await Promise.all(el.parentElement!.getAnimations().map((animation) => animation.finished));
+  });
+  const bounds = (await body.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const point = { x: bounds.x + 6, y: bounds.y + 24 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  for (const dy of [12, 36, 80, 110]) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, y: point.y + dy }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(detail).toBeHidden();
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await cdp.detach();
+
+  await firstBadge.click();
+  await expect(detail).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
+  await expect(detail).toBeHidden();
+  await expect(page).toHaveURL(/\/profile\/badges$/);
+
   // The info button reopens the message; New markers clear on the next visit.
   await page.getByTestId('badges-about').click();
   await expect(intro).toContainText('Knowledge is the goal');

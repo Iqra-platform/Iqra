@@ -124,7 +124,6 @@ type Selection =
           @if (sel.kind === 'track') {
             <iqra-badge-emblem [level]="sel.level" [enamel]="sel.entry.id" [glyph]="sel.entry.glyph"
               [state]="stateOf(sel.result, sel.level) === 'earned' ? 'earned' : 'next'" [imageUrl]="img(sel.entry.levels[sel.level - 1])" [size]="176" />
-            <p class="other-name">{{ otherName(sel.entry.levels[sel.level - 1]) }}</p>
             <p class="track-line">{{ name(sel.entry.levels[5]) }} · {{ c.level(sel.level) }}</p>
             <p class="earned-line">{{ earnedLine(sel.result.earnedAt[sel.level - 1]) }}</p>
             <h4>{{ c.howToEarn }}</h4>
@@ -149,7 +148,6 @@ type Selection =
           } @else {
             <iqra-badge-emblem level="special" enamel="special" [glyph]="sel.entry.glyph" [imageUrl]="img(sel.entry)"
               [state]="sel.result.earnedAt !== undefined ? 'earned' : 'next'" [size]="176" />
-            <p class="other-name">{{ otherName(sel.entry) }}</p>
             <p class="earned-line">{{ earnedLine(sel.result.earnedAt) }}</p>
             <h4>{{ c.howToEarn }}</h4>
             <p>{{ requirement(sel) }}</p>
@@ -209,8 +207,7 @@ type Selection =
     .detail { display: flex; flex-direction: column; align-items: center; text-align: center; }
     .detail h4 { align-self: stretch; margin: 18px 0 6px; text-align: start; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .detail > p { align-self: stretch; margin: 0; text-align: start; line-height: 1.6; }
-    .detail > .other-name, .detail > .track-line, .detail > .earned-line { text-align: center; }
-    .other-name { color: var(--muted); font-size: 13px; margin-top: 4px !important; }
+    .detail > .track-line, .detail > .earned-line { text-align: center; }
     .track-line { margin-top: 8px !important; font-weight: 600; }
     .earned-line { margin-top: 4px !important; color: var(--muted); font-size: 13px; }
     .detail .progress { align-self: stretch; margin: 10px 0 0; }
@@ -277,10 +274,6 @@ export class BadgesPage {
 
   protected name(n: { ar: string; en: string }): string {
     return translate(n.en, n.ar);
-  }
-
-  protected otherName(n: { ar: string; en: string }): string {
-    return translate(n.ar, n.en);
   }
 
   protected selName(sel: Selection): string {

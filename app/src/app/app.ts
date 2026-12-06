@@ -1,3 +1,4 @@
+import { SheetStack } from './ui/sheet-stack.service';
 import { Component, DOCUMENT, HostListener, afterNextRender, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
@@ -5,11 +6,9 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { AuthApi } from './auth/auth.service';
 import { ViewportLayout } from './core/viewport-layout';
-import { BookDetailsService } from './books/details/book-details.service';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
 import { SubjectPromptSheet } from './books/subject/subject-prompt.sheet';
 import { BadgeCelebrationComponent } from './badges/badge-celebration';
-import { FilesService } from './books/files.service';
 import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
@@ -62,8 +61,7 @@ export class App {
   protected readonly profileLabel = COPY.nav.profile;
   private readonly desktopFits = inject(ViewportLayout).wideWeb;
   private readonly history = inject(NavHistory);
-  private readonly files = inject(FilesService);
-  private readonly details = inject(BookDetailsService);
+  private readonly sheets = inject(SheetStack);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly tabIcons = new Map<IconName, SafeHtml>();
   /** Items due now, shown as a badge on the Review tab. */
@@ -139,14 +137,8 @@ export class App {
       dialog.close();
       return;
     }
-    if (this.files.openSheetBook()) {
+    if (this.sheets.closeTop()) {
       event.preventDefault();
-      this.files.closeOpenSheet();
-      return;
-    }
-    if (this.details.openBook()) {
-      event.preventDefault();
-      this.details.close();
       return;
     }
     const route = this.router.url;

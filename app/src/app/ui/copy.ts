@@ -99,7 +99,7 @@ export const COPY = {
   },
   library: {
     title: translate('Library', 'المكتبة'),
-    add: translate('Import book', 'استيراد كتاب'),
+    add: translate('Add book', 'إضافة كتاب'),
     tabs: {
       reading: translate('Reading', 'قيد القراءة'),
       'to-read': translate('To read', 'للقراءة لاحقًا'),
@@ -118,7 +118,7 @@ export const COPY = {
       'Import a PDF or EPUB to read it on your devices.',
       'استورد ملف PDF أو EPUB لقراءته على أجهزتك.',
     ),
-    addFirst: translate('Import your first book', 'استورد كتابك الأول'),
+    addFirst: translate('Add your first book', 'أضف كتابك الأول'),
     emptyDropHint: translate(
       'You can also drop PDF and EPUB files anywhere on this page.',
       'يمكنك أيضًا إسقاط ملفات PDF وEPUB في أي مكان في هذه الصفحة.',

@@ -21,6 +21,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Settings index and search at `/settings`, sections at `/settings?section=…`, Privacy at `/settings/privacy`, Downloads, consent and updates | `settings/settings.page.ts`, `settings/`, `analytics/`, `core/app-update.ts`, [Settings browser scenarios](../app/e2e/settings.spec.ts) |
 | Community (Circles and Leaderboard, coming soon) | `community/community.page.ts`, [browser scenario](../app/e2e/community.spec.ts) |
 | Desktop web layout | `app.ts`, `app.desktop.css`, `core/viewport-layout.ts`, feature-level desktop styles, Profile’s Overview and Goals, the Notes list/detail view, the shared Privacy controls and shared `ui/sheet.component.ts`. Verify wide and narrow layouts in [navigation browser tests](../app/e2e/navigation.spec.ts). |
+| Shared bottom sheets and Android Back | `ui/sheet.component.ts`, `ui/sheet-stack.service.ts`, `app.ts` |
 | App themes (Modern, Calm, Dark, System) and the black selection toolbar | `ui/tokens.css`, `settings/appearance.section.ts`, `app.ts` (`data-theme`, `data-light-theme`), `reader/selection-toolbar.component.ts`, [palette](design/palette-warm-paper-olive.md) |
 
 See [product screenshots](../brand/product/README.md) for visual examples.

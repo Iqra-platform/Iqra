@@ -37,7 +37,7 @@ import { BadgesService } from '../badges/badges.service';
       <a class="card badges" routerLink="/profile/badges" data-testid="open-badges" aria-labelledby="badges-title">
         <div class="head">
           <h2 id="badges-title">{{ c.badges }}</h2>
-          <span class="count">{{ earnedText() }}</span>
+          <span class="count">{{ earnedText() }}<span class="forward" [innerHTML]="forwardIcon"></span></span>
         </div>
         <div class="slots" aria-hidden="true">
           @for (b of topBadges(); track b.key) {
@@ -71,7 +71,9 @@ import { BadgesService } from '../badges/badges.service';
     a.card { display: block; color: inherit; text-decoration: none; }
     a.card:hover { background: var(--surface-2); }
     a.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .count { flex: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+    .count { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+    .forward { display: inline-flex; }
+    :host-context([dir="rtl"]) .forward { transform: scaleX(-1); }
     .slots { display: flex; gap: 10px; }
     .slot { display: grid; place-items: center; width: 48px; height: 48px; border: 1.5px dashed var(--line); border-radius: 50%; color: var(--muted); opacity: .7; }
     .body { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
@@ -97,6 +99,7 @@ export class ProfilePage {
       .map((s) => ({ key: s.entry.id, level: 'special' as const, enamel: 'special' as const, glyph: s.entry.glyph, imageUrl: badgeImage(s.entry) }));
     return [...tracks, ...specials].slice(0, 5);
   });
+  protected readonly forwardIcon = this.sanitizer.bypassSecurityTrustHtml(icon('chevR', 16));
   protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));
   protected readonly slotIcon = this.sanitizer.bypassSecurityTrustHtml(icon('checkCircle', 22));
   protected readonly name = computed(() => this.auth.profile()?.name ?? COPY.nav.profile);

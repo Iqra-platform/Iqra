@@ -15,7 +15,6 @@ const AFTER_SESSION_MS = 700;
 export interface CelebratedBadge {
   id: string;
   name: string;
-  otherName: string;
   description: string;
   level: number | 'special';
   enamel: TrackId | 'special';
@@ -28,14 +27,14 @@ export function describeBadge(id: string): CelebratedBadge | null {
   if (kind === 'special') {
     const s = SPECIALS.find((x) => x.id === rest);
     if (!s) return null;
-    return { id, name: translate(s.en, s.ar), otherName: translate(s.ar, s.en), description: SPECIAL_REQUIREMENT[s.id](),
+    return { id, name: translate(s.en, s.ar), description: SPECIAL_REQUIREMENT[s.id](),
       level: 'special', enamel: 'special', glyph: s.glyph, imageUrl: badgeImage(s) };
   }
   const t = TRACKS.find((x) => x.id === kind);
   const level = Number(rest);
   const n = t?.levels[level - 1];
   if (!t || !n) return null;
-  return { id, name: translate(n.en, n.ar), otherName: translate(n.ar, n.en), description: levelRequirement(t.id, level),
+  return { id, name: translate(n.en, n.ar), description: levelRequirement(t.id, level),
     level, enamel: t.id, glyph: t.glyph, imageUrl: badgeImage(n) };
 }
 
@@ -88,7 +87,6 @@ export class BadgeCelebrationService {
             <iqra-badge-emblem [level]="list[0].level" [enamel]="list[0].enamel" [glyph]="list[0].glyph" [imageUrl]="list[0].imageUrl" [size]="140" />
           </div>
           <p class="name">{{ list[0].name }}</p>
-          <p class="other">{{ list[0].otherName }}</p>
           <p class="desc">{{ list[0].description }}</p>
           @if (list.length > 1) {
             <div class="more">
@@ -114,7 +112,6 @@ export class BadgeCelebrationService {
     @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
     .name { margin: 10px 0 0; font-family: var(--book); font-size: 22px; font-weight: 600; }
-    .other { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
     .desc { margin: 10px 0 0; line-height: 1.6; }
     .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
     .mini { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; font-size: 11.5px; color: var(--muted); }

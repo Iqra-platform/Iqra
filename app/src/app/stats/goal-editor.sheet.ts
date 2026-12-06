@@ -16,7 +16,7 @@ import { STATS_COPY } from './stats-copy';
   imports: [SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <f-sheet [open]="open()" [title]="goal() ? c.editTitle : c.newTitle" [swipeToClose]="true" (closed)="closed.emit()">
+    <f-sheet [open]="open()" [title]="goal() ? c.editTitle : c.newTitle" (closed)="closed.emit()">
       <span class="lbl" id="ge-books">{{ c.books }}</span>
       <div class="chips scroll-rail" role="group" aria-labelledby="ge-books" data-testid="goal-categories">
         <button type="button" class="chip" [attr.aria-pressed]="categoryId() === null" (click)="categoryId.set(null)">{{ allBooks }}</button>
