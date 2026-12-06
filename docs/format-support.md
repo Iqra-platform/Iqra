@@ -35,7 +35,7 @@ Which PDF and EPUB variants Iqra reads, with a focus on Arabic and English. Shar
 | Publisher CSS and embedded fonts | Removed; Iqra's own typography is applied | Nearly every book | 5–6 |
 | Fixed layout (children's books, comics) | Rejected | 2–5% | 6 |
 | MathML | Removed | 1–2% | 3 |
-| Quranic marks in reflowed text | Depends on the device's Naskh font | Religious texts | 3 |
+| Quranic text in reflowed EPUBs | Supported: verses inside ﴿ ﴾ and elements with Quranic annotation signs use the bundled Amiri Quran font (`epub/chapter.ts`) | Religious texts | — |
 | Font obfuscation (IDPF and Adobe) | Accepted | Common | — |
 | DRM (Adobe ADEPT, Readium LCP, Kindle) | Rejected by design | Store purchases | 9+ |
 

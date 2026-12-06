@@ -20,7 +20,7 @@ export function epubFixture(options: { arabic?: boolean; fixed?: boolean; protec
     ...(options.ncx ? [encode('OEBPS/toc.ncx', '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="first"><navLabel><text>Legacy contents</text></navLabel><content src="parts/one.xhtml"/></navPoint></navMap></ncx>')] : []),
     encode('OEBPS/nav.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="parts/one.xhtml">First chapter</a></li><li><a href="parts/two.xhtml#passage">Second chapter</a></li></ol></nav></body></html>'),
     encode('OEBPS/parts/one.xhtml', `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${lang}" dir="${direction}"><head><style>body { background: url(https://example.invalid/style.png); }</style></head><body>
-      <h1>${title}</h1><p dir="auto">مقطع عربي with mixed direction.</p><img src="../img.png" alt="Embedded illustration" />
+      <h1>${title}</h1><p dir="auto">مقطع عربي with mixed direction.</p>${options.arabic ? '<p>قال تعالى: ﴿إِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرٗا﴾</p>' : ''}<img src="../img.png" alt="Embedded illustration" />
       <script>document.body.dataset.untrustedScript = 'ran'</script><img src="https://example.invalid/pixel.png" alt="Remote image"/>
       <form action="https://example.invalid/form"><input name="sender"/></form><p><a href="two.xhtml#passage">Jump to the passage</a></p></body></html>`),
     encode('OEBPS/parts/two.xhtml', `<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1>

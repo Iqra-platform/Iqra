@@ -50,6 +50,9 @@ test('imports an Arabic EPUB, embeds local images, and isolates publication cont
   await expect(frame.locator('main').locator('script, form, img[alt="Remote image"]')).toHaveCount(0);
   await expect(frame.locator('body[data-untrusted-script]')).toHaveCount(0);
   expect(requests).toEqual([]);
+  const verse = frame.locator('span.quran');
+  await expect(verse).toHaveText('﴿إِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرٗا﴾');
+  expect(await verse.evaluate(async (element) => (await element.ownerDocument.fonts.load("20px 'Iqra Quran'", element.textContent ?? '')).length)).toBe(1);
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByText('Section 2 of 2')).toBeVisible();
 });
