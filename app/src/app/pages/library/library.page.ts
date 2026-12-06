@@ -239,12 +239,10 @@ function hasFiles(e: DragEvent): boolean {
           </svg>
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
-          <button type="button" class="add big" (click)="pickFirstBook()" [disabled]="picking()">
+          <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
             <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.addFirst }}
           </button>
-          <p class="hint">{{ copy.emptyDropHint }}</p>
           <a class="link" routerLink="/library/sources" data-testid="find-books">{{ findBooksLink }}</a>
-          <a class="link" routerLink="/import-reading">{{ readingImportLabel }}</a>
         </div>
       } @else if (noMatches()) {
         <div class="empty">
@@ -263,11 +261,16 @@ function hasFiles(e: DragEvent): boolean {
           <span class="opt-ic" aria-hidden="true" [innerHTML]="deviceIcon"></span>
           <span class="opt-text"><b>{{ localFilesLabel }}</b><span>PDF · EPUB</span></span>
         </button>
-        @if (driveKey()) {
-          <button type="button" class="opt" (click)="pickDriveFile()">
+        @if (native || driveKey()) {
+          <button type="button" class="opt" data-testid="add-drive" (click)="pickDriveFile()">
             <span class="opt-ic" aria-hidden="true" [innerHTML]="cloudIcon"></span>
-            <span class="opt-text"><b>Google Drive</b><span>{{ driveHint }}</span></span>
+            <span class="opt-text"><b>{{ driveLabel }}</b><span>{{ native ? nativeDriveHint : driveHint }}</span></span>
           </button>
+        } @else {
+          <a class="opt" data-testid="add-drive" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer" (click)="importMenu.set(false)">
+            <span class="opt-ic" aria-hidden="true" [innerHTML]="cloudIcon"></span>
+            <span class="opt-text"><b>{{ driveLabel }}</b><span>{{ webDriveHint }}</span></span>
+          </a>
         }
         <a class="opt find" routerLink="/library/sources" data-testid="add-find-books" (click)="importMenu.set(false)">
           <span class="opt-ic" aria-hidden="true" [innerHTML]="searchIcon"></span>
@@ -532,7 +535,6 @@ function hasFiles(e: DragEvent): boolean {
     .first h2 { margin: 0 0 8px; color: var(--fg); font-family: var(--book); font-size: 22px; font-weight: 600; }
     .first p { max-width: 36ch; }
     .big { min-height: 48px; padding: 10px 20px; margin: 4px 0 14px; font-size: 15px; }
-    .first .hint { margin: 0; font-size: 13px; }
     .link {
       min-height: 40px;
       padding: 8px;
@@ -558,7 +560,6 @@ function hasFiles(e: DragEvent): boolean {
   `,
 })
 export class LibraryPage {
-  protected readonly readingImportLabel = COPY.import.readingData;
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
   private readonly completion = inject(BookCompletionService);
@@ -574,7 +575,11 @@ export class LibraryPage {
   protected readonly copy = COPY.library;
   protected readonly acceptedFiles = BOOK_FILE_ACCEPT;
   protected readonly localFilesLabel = translate('Device files', 'ملفات الجهاز');
-  protected readonly driveHint = translate('From your Drive files', 'من ملفاتك على Drive');
+  protected readonly native = isNativeApp();
+  protected readonly driveLabel = translate('From Google Drive', 'من Google Drive');
+  protected readonly driveHint = translate('Choose a book from Drive', 'اختر كتابًا من Drive');
+  protected readonly nativeDriveHint = translate('Choose Drive in the file picker', 'اختر Drive من منتقي الملفات');
+  protected readonly webDriveHint = translate('Open Drive to download a book', 'افتح Drive لتنزيل كتاب');
   protected readonly findBooksTitle = translate('Need books?', 'تبحث عن كتب؟');
   protected readonly findBooksHint = translate('Trusted places for free and paid books', 'أماكن موثوقة لكتب مجانية ومدفوعة');
   protected readonly findBooksLink = translate('No books yet? See where to find some', 'ليس لديك كتب؟ اعرف أين تجدها');
@@ -878,12 +883,6 @@ export class LibraryPage {
     this.importMenu.set(true);
   }
 
-  /** The empty state's main button skips the sheet, since the way to find books is linked right below it. */
-  protected pickFirstBook(): void {
-    if (isNativeApp() || !this.driveKey()) this.pickDeviceFiles();
-    else this.importMenu.set(true);
-  }
-
   protected pickDeviceFiles(): void {
     if (isNativeApp()) {
       this.importMenu.set(false);
@@ -899,6 +898,10 @@ export class LibraryPage {
   }
 
   protected async pickDriveFile(): Promise<void> {
+    if (this.native) {
+      this.pickDeviceFiles();
+      return;
+    }
     if (this.picking()) return;
     this.importMenu.set(false);
     this.picking.set(true);

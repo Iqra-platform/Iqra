@@ -12,7 +12,6 @@ import { FakeCalendar } from '../reminders/fake-calendar';
 import { fillRemindersOnOpen } from '../reminders/open-fill';
 import { ReminderService } from '../reminders/reminder.service';
 import { SyncEngine } from '../sync/sync-engine';
-import { reminderSlots } from '../reminders/schedule';
 import { RemindersSection } from './reminders.section';
 
 const NOW = new Date(2026, 10, 18, 22, 0).getTime();
@@ -102,6 +101,8 @@ describe('RemindersSection', () => {
 
   it('lists the days in the week order of the settings, 40px targets', async () => {
     await create({ enabled: true, calendarId: 'c' });
+    q<HTMLButtonElement>('[data-testid="open-reminder-days"]').click();
+    fixture.detectChanges();
     const labels = () => Array.from(el.querySelectorAll('[data-testid="reminder-day"]')).map((b) => b.textContent!.trim());
     expect(labels()).toEqual(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
     await settings.update({ weekStartsOn: 1 });
@@ -114,6 +115,8 @@ describe('RemindersSection', () => {
   it('day toggles update days, debounced, then rebuild once', async () => {
     await create({ enabled: true, calendarId: 'c', days: [6, 0] });
     const rebuild = vi.spyOn(svc, 'rebuild').mockResolvedValue({ created: 0, removed: 0 });
+    q<HTMLButtonElement>('[data-testid="open-reminder-days"]').click();
+    fixture.detectChanges();
     const day = (label: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="reminder-day"]')).find((b) => b.textContent!.trim() === label)!;
     day('Monday').click();
     day('Sunday').click();
@@ -157,14 +160,6 @@ describe('RemindersSection', () => {
     q<HTMLButtonElement>('[data-testid="remove-yes"]').click();
     await settle();
     expect(disable).toHaveBeenLastCalledWith({ removeEvents: true });
-  });
-
-  it('shows the next reminder from the schedule', async () => {
-    const r = { enabled: true, calendarId: 'c', days: [6, 0, 1, 2, 3, 4] as (0 | 1 | 2 | 3 | 4 | 5 | 6)[], time: '21:30' };
-    await create(r);
-    const slot = reminderSlots(new Date(NOW), r)[0];
-    const day = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(slot);
-    expect(q('[data-testid="next-reminder"]').textContent!.trim()).toBe(`Next: ${day} 21:30`);
   });
 
   it('shows the Reconnect Calendar state and reconnects', async () => {

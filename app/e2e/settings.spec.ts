@@ -347,7 +347,9 @@ test('reminders: turning on fills the Iqra calendar for 14 days, changing the ti
 
     await page.getByTestId('reminders-switch').check();
     await expect(page.getByTestId('reminder-time')).toBeVisible();
+    await page.getByTestId('open-reminder-days').click();
     await expect(page.getByTestId('reminder-day')).toHaveText(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+    await page.getByRole('dialog', { name: 'Days' }).getByRole('button', { name: 'Done' }).click();
     await expect.poll(async () => (await live()).length).toBeGreaterThan(5);
     const first = await live();
     expect(first.length).toBeLessThanOrEqual(14);

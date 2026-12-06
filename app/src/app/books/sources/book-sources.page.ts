@@ -3,7 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { appLanguage, translate, type AppLanguage } from '../../core/app-language';
 import { BackLinkDirective } from '../../ui/back-link.directive';
 import { icon } from '../../ui/icons';
-import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceFilter, type SourcePrice } from './book-sources';
+import { BOOK_SOURCES, filterSources, type BookSource, type PriceFilter, type SourcePrice } from './book-sources';
 
 /** A curated list of legal places to get books, opened from Library's Add sheet and empty state. */
 @Component({
@@ -34,10 +34,8 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
         </label>
       </div>
 
-      @for (g of groups(); track g.price) {
-        <h2 class="grp">{{ groupLabel[g.price] }}</h2>
-        <ul class="list">
-          @for (s of g.sources; track s.id) {
+      <ul class="list">
+          @for (s of sources(); track s.id) {
             <li>
               <a class="src" [href]="s.url" target="_blank" rel="noopener noreferrer" [attr.data-testid]="'source-' + s.id">
                 <span class="mono" aria-hidden="true" [style.background]="s.tint">{{ s.mark }}</span>
@@ -46,10 +44,7 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
                   <span class="desc">{{ describe(s) }}</span>
                   <span class="tags">
                     <span class="tag">{{ priceLabel[s.price] }}</span>
-                    <span class="tag" dir="ltr">{{ s.formats.join(' · ') }}</span>
-                    @if (s.compatibility === 'yes') {
-                      <span class="tag ok">✓ {{ t('Opens in Iqra', 'يُفتح في اقرأ') }}</span>
-                    } @else {
+                    @if (s.id === 'google-play-books') {
                       <span class="tag some">◐ {{ t('Some books only', 'بعض الكتب فقط') }}</span>
                     }
                   </span>
@@ -59,8 +54,8 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
               </a>
             </li>
           }
-        </ul>
-      } @empty {
+      </ul>
+      @if (!sources().length) {
         <p class="none">{{ t('No sources match this filter yet.', 'لا توجد مصادر تطابق هذا الاختيار بعد.') }}</p>
       }
 
@@ -92,7 +87,7 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
       min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control);
       background: var(--surface); color: var(--fg); font: 600 13px var(--ui);
     }
-    .grp { margin: 18px 4px 8px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+    .list:empty { display: none; }
     .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
     li + li { border-top: 1px solid var(--line); }
     .src { display: flex; align-items: flex-start; gap: 12px; padding: 14px; color: inherit; text-decoration: none; }
@@ -104,7 +99,6 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
     .desc { color: var(--muted); font-size: 13px; line-height: 1.5; }
     .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
     .tag { padding: 2px 8px; border-radius: 7px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; font-weight: 600; }
-    .tag.ok { background: var(--accent-soft); color: var(--accent); }
     .tag.some { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); color: color-mix(in srgb, var(--warn) 70%, var(--fg)); }
     .ext { flex: none; color: var(--muted); line-height: 0; }
     :host-context([dir='rtl']) .ext { transform: scaleX(-1); }
@@ -128,16 +122,11 @@ export class BookSourcesPage {
     { id: 'paid', label: translate('Paid', 'مدفوع') },
   ];
   protected readonly priceLabel: Record<SourcePrice, string> = {
-    free: translate('Free', 'مجاني'),
+    free: translate('Free only', 'مجاني فقط'),
     both: translate('Free and paid', 'مجاني ومدفوع'),
     paid: translate('Paid', 'مدفوع'),
   };
-  protected readonly groupLabel: Record<SourcePrice, string> = {
-    free: translate('Free and legal', 'مجاني وقانوني'),
-    both: translate('Free and paid', 'مجاني ومدفوع'),
-    paid: translate('Paid', 'مدفوع'),
-  };
-  protected readonly groups = computed(() => groupSources(filterSources(BOOK_SOURCES, this.language(), this.price())));
+  protected readonly sources = computed(() => filterSources(BOOK_SOURCES, this.language(), this.price()));
 
   protected setLanguage(event: Event): void {
     this.language.set((event.target as HTMLSelectElement).value === 'ar' ? 'ar' : 'en');

@@ -11,7 +11,7 @@ export const SESSION_SUMMARY_COPY = {
   sections: translate('Sections read', 'أقسام مقروءة'),
   encouragement: translate('Nice work. Keep reading!', 'أحسنت القراءة. واصل رحلتك!'),
   optOut: translate('Don’t show again', 'عدم الإظهار مرة أخرى'),
-  optOutHint: translate('Turn it back on in Settings › Reading session summary.', 'يمكنك إظهاره مجددًا من الإعدادات › ملخص جلسة القراءة.'),
+  optOutHint: translate('Turn it back on in Settings › Reading preferences.', 'يمكنك إظهاره مجددًا من الإعدادات › تفضيلات القراءة.'),
   saveError: translate('Couldn’t save your preference. Try again.', 'تعذّر حفظ تفضيلك. حاول مرة أخرى.'),
 };
 
