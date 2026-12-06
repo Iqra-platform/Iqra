@@ -4,6 +4,7 @@
 - [High-level design](architecture/high-level.md) and [low-level design](architecture/low-level.md)
 - [Cloudflare, Android and configuration](operations.md)
 - [Release and promotion process](releasing.md)
+- [Voice and tone](design/voice-and-tone.md)
 - [Work in progress and task handoffs](work-in-progress/README.md)
 - [Google OAuth and APIs](setup-google.md)
 - [Reading data import](reading-import.md)

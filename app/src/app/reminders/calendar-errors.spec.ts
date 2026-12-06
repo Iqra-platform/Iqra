@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CalendarAuthError, CalendarHttpError, CalendarTransientError } from './calendar-api';
 import { describeCalendarError } from './calendar-errors';
 
-const API_OFF =
-  "Google Calendar API isn't enabled for this project. Enable it in Google Cloud Console (APIs & Services → Library → Google Calendar API).";
-const SCOPE = "Google didn't grant calendar access. Check the consent screen scopes.";
-const NETWORK = "Couldn't reach Google. Check your connection and try again.";
+import { SETTINGS_COPY } from '../settings/settings-copy';
+
+const { apiDisabled: API_OFF, scopeNotGranted: SCOPE, unreachable: NETWORK, apiError: FAILED } = SETTINGS_COPY.reminders;
 
 describe('describeCalendarError', () => {
   it.each(['accessNotConfigured', 'SERVICE_DISABLED'])('403 %s says the Calendar API is not enabled, with the reason kept', (reason) => {
@@ -41,12 +40,13 @@ describe('describeCalendarError', () => {
     expect(describeCalendarError(new DOMException('aborted', 'AbortError')).message).toBe(NETWORK);
   });
 
-  it('anything else shows the status and reason, never the "couldn\'t reach" text', () => {
+  it('anything else gives a friendly message and keeps the status and reason for the log', () => {
     const p = describeCalendarError(new CalendarTransientError('boom', 500, 'backendError'));
-    expect(p.message).toBe('Google Calendar returned an error (500 backendError).');
-    expect(p.message).not.toContain("Couldn't reach");
-    expect(describeCalendarError(new CalendarHttpError('x', 404, '')).message).toBe('Google Calendar returned an error (404).');
-    expect(describeCalendarError(new Error('odd')).message).toBe('Google Calendar returned an error (odd).');
-    expect(describeCalendarError('weird').message).toBe('Google Calendar returned an error.');
+    expect(p.message).toBe(FAILED);
+    expect(p).toMatchObject({ status: 500, reason: 'backendError' });
+    expect(p.message).not.toBe(NETWORK);
+    expect(describeCalendarError(new CalendarHttpError('x', 404, '')).message).toBe(FAILED);
+    expect(describeCalendarError(new Error('odd')).message).toBe(FAILED);
+    expect(describeCalendarError('weird').message).toBe(FAILED);
   });
 });

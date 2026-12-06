@@ -1,29 +1,9 @@
 import { appLanguage, translate } from '../core/app-language';
+import { AR, arCount, enCount } from '../core/plural';
 import type { SpecialId, TrackId } from './badge-catalog';
 import { THRESHOLDS } from './badge-rules';
 
-/** Arabic counted noun: [one, two, few (3–10), many (11–99, accusative)]. Hundreds and thousands take `one`. */
-type ArNoun = readonly [string, string, string, string];
-
-function arCount(n: number, [one, two, few, many]: ArNoun): string {
-  if (n === 1) return `${one} واحد`.replace(/ة واحد$/, 'ة واحدة');
-  if (n === 2) return two;
-  const rest = n % 100;
-  if (rest >= 3 && rest <= 10) return `${n} ${few}`;
-  if (rest >= 11) return `${n} ${many}`;
-  return `${n} ${one}`;
-}
-
-const AR = {
-  book: ['كتاب', 'كتابين', 'كتب', 'كتابًا'],
-  subject: ['مجال', 'مجالين', 'مجالات', 'مجالًا'],
-  point: ['نقطة', 'نقطتين', 'نقاط', 'نقطة'],
-  day: ['يوم', 'يومين', 'أيام', 'يومًا'],
-  hour: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'],
-  time: ['مرة', 'مرتين', 'مرات', 'مرة'],
-} as const satisfies Record<string, ArNoun>;
-
-const en = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const en = enCount;
 
 /** What earning a level takes, for the detail sheet. */
 export function levelRequirement(track: TrackId, level: number): string {

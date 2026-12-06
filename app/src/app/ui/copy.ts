@@ -82,6 +82,26 @@ export const COPY = {
     reconnectBanner: translate('Reconnect to keep syncing', 'أعد الاتصال لمتابعة المزامنة'),
     reconnect: translate('Reconnect', 'إعادة الاتصال'),
     error: translate('Sync failed · Tap to retry', 'فشلت المزامنة · اضغط لإعادة المحاولة'),
+    failed: translate(
+      'Couldn’t sync. Your changes are saved on this device. Try again.',
+      'تعذّرت المزامنة. تغييراتك محفوظة على هذا الجهاز. حاول مرة أخرى.',
+    ),
+    busy: translate(
+      'Google Drive isn’t responding right now. Your changes are saved on this device. Try again in a moment.',
+      'لا يستجيب Google Drive الآن. تغييراتك محفوظة على هذا الجهاز. حاول بعد قليل.',
+    ),
+    slow: translate(
+      'Google Drive is taking too long to respond. Your changes are saved on this device.',
+      'يتأخر Google Drive في الاستجابة. تغييراتك محفوظة على هذا الجهاز.',
+    ),
+    timedOut: translate(
+      'Sync is taking too long. Your changes are saved on this device. Try again.',
+      'تستغرق المزامنة وقتًا طويلًا. تغييراتك محفوظة على هذا الجهاز. حاول مرة أخرى.',
+    ),
+    network: translate(
+      'Couldn’t reach Google Drive. Check your connection. Your changes are saved on this device.',
+      'تعذّر الاتصال بـ Google Drive. تحقّق من اتصالك. تغييراتك محفوظة على هذا الجهاز.',
+    ),
     unreadable: (name: string) =>
       translate(
         `${name} can't be read. It may have been made by a newer version of Iqra.`,
@@ -89,7 +109,7 @@ export const COPY = {
       ),
     driveFull: translate(
       'Your Google Drive is full. Free up space to keep syncing.',
-      'امتلأت مساحة Google Drive. أفرغ بعض المساحة لمتابعة المزامنة.',
+      'امتلأت مساحة Google Drive. وفّر بعض المساحة لمتابعة المزامنة.',
     ),
     wrongAccount: (other: string, stored: string) =>
       translate(
@@ -113,15 +133,15 @@ export const COPY = {
     section: translate('Library', 'المكتبة'),
     filter: translate('Filter', 'تصفية'),
     sort: translate('Sort', 'فرز'),
-    emptyTitle: translate('Your library is empty', 'مكتبتك فارغة'),
+    emptyTitle: translate('Your shelf is waiting', 'رفّك ينتظر كتابه الأول'),
     emptyBody: translate(
-      'Import a PDF or EPUB to read it on your devices.',
-      'استورد ملف PDF أو EPUB لقراءته على أجهزتك.',
+      'Add a PDF or EPUB and start reading on any of your devices.',
+      'أضف كتابًا بصيغة PDF أو EPUB، وابدأ القراءة على أي جهاز من أجهزتك.',
     ),
     addFirst: translate('Add your first book', 'أضف كتابك الأول'),
     emptyDropHint: translate(
-      'You can also drop PDF and EPUB files anywhere on this page.',
-      'يمكنك أيضًا إسقاط ملفات PDF وEPUB في أي مكان في هذه الصفحة.',
+      'You can also drag PDF or EPUB files onto this page.',
+      'يمكنك أيضًا سحب ملفات PDF أو EPUB وإفلاتها في هذه الصفحة.',
     ),
     emptyFiltered: translate('No books match these filters.', 'لا توجد كتب تطابق عوامل التصفية.'),
     clearFilters: translate('Clear filters', 'مسح عوامل التصفية'),
@@ -175,7 +195,7 @@ export const COPY = {
       'يوجد تصنيف بهذا الاسم بالفعل.',
     ),
     empty: translate('Enter a name.', 'أدخل اسمًا.'),
-    deleted: (name: string) => translate(`Deleted ${name}`, `تم حذف ${name}`),
+    deleted: (name: string) => translate(`Deleted ${name}`, `حُذف ${name}`),
     selectedCount: (n: number) => translate(`${n} categories`, `التصنيفات: ${n}`),
     loadFailed: translate('Categories couldn\u2019t load', 'تعذّر تحميل التصنيفات'),
     retry: translate('Retry', 'إعادة المحاولة'),
@@ -200,7 +220,7 @@ export const COPY = {
       ),
     added: (c: number) =>
       c === 1
-        ? translate('Book added', 'تمت إضافة الكتاب')
+        ? translate('Book added', 'أُضيف الكتاب')
         : translate(`${c} books added`, `عدد الكتب المضافة: ${c}`),
     uploading: (p: number) =>
       translate(`Uploading to Drive · ${p}%`, `جارٍ الرفع إلى Google Drive · ${p}٪`),
@@ -220,7 +240,7 @@ export const COPY = {
       'اتصل بالإنترنت للقراءة من Google Drive أو لتنزيل الكتاب.',
     ),
     downloading: (p: number) => translate(`Downloading · ${p}%`, `جارٍ التنزيل · ${p}٪`),
-    downloadingUnknown: translate('Downloading...', 'جارٍ التنزيل…'),
+    downloadingUnknown: translate('Downloading…', 'جارٍ التنزيل…'),
     downloaded: (title: string) =>
       translate(`${title} is ready to read offline.`, `يمكنك قراءة ${title} دون اتصال.`),
     failed: translate(
@@ -240,12 +260,12 @@ export const COPY = {
       'Removes the book and its notes from your devices and deletes its file from Google Drive.',
       'يزيل الكتاب وملاحظاته من أجهزتك ويحذف ملفه من Google Drive.',
     ),
-    removedDevice: translate('Removed from this device', 'تمت الإزالة من هذا الجهاز'),
+    removedDevice: translate('Removed from this device', 'أُزيل من هذا الجهاز'),
     stillUploading: translate(
       'Still uploading to Drive. Remove it after the upload finishes.',
       'لا يزال الملف يُرفع إلى Google Drive. انتظر حتى ينتهي الرفع ثم أزله.',
     ),
-    deleted: (t: string) => translate(`Deleted ${t}`, `تم حذف ${t}`),
+    deleted: (t: string) => translate(`Deleted ${t}`, `حُذف ${t}`),
   },
   details: {
     title: translate('Book details', 'تفاصيل الكتاب'),
@@ -273,7 +293,7 @@ export const COPY = {
     removeDownload: translate('Remove download', 'إزالة التنزيل'),
     remove: translate('Remove book', 'إزالة الكتاب'),
     save: translate('Save', 'حفظ'),
-    saved: translate('Book details saved', 'تم حفظ تفاصيل الكتاب'),
+    saved: translate('Book details saved', 'حُفظت تفاصيل الكتاب'),
     ratingNone: '—',
     ratingOf: (n: number) => `${n}/10`,
     fileInfo: (mb: string, pages: number) =>
@@ -289,7 +309,7 @@ export const COPY = {
     title: translate('Reset reading progress?', 'هل تريد إعادة ضبط تقدّم القراءة؟'),
     body: translate(
       'This clears your read pages and saved position. Your notes, highlights, bookmarks and reading history are kept.',
-      'يؤدي هذا إلى مسح الصفحات المقروءة وموضع القراءة المحفوظ. تبقى الملاحظات والتظليلات والإشارات المرجعية وسجل القراءة.',
+      'سيُمسح تحديد الصفحات المقروءة وموضع القراءة المحفوظ. تبقى ملاحظاتك وتظليلاتك وإشاراتك المرجعية وسجل قراءتك كما هي.',
     ),
     confirm: translate('Reset progress', 'إعادة ضبط التقدّم'),
     saveFailed: translate(
@@ -401,13 +421,13 @@ export const COPY = {
       blue: translate('Blue', 'أزرق'),
       pink: translate('Pink', 'وردي'),
     },
-    highlightSaved: translate('Highlight saved', 'تم حفظ التظليل'),
-    addToReview: translate('Add to Review', 'إضافة للمراجعة'),
+    highlightSaved: translate('Highlight saved', 'حُفظ التظليل'),
+    addToReview: translate('Add to Review', 'إضافة إلى المراجعة'),
     inReview: translate('In Review', 'في المراجعة'),
-    addedToReview: translate('Added to Review', 'تمت الإضافة للمراجعة'),
+    addedToReview: translate('Added to Review', 'أُضيف إلى المراجعة'),
     reviewFailed: translate(
       'Couldn’t add that to Review. Try again.',
-      'تعذّرت الإضافة للمراجعة. حاول مرة أخرى.',
+      'تعذّرت الإضافة إلى المراجعة. حاول مرة أخرى.',
     ),
     area: translate('Highlight an area', 'تظليل منطقة'),
     sideNote: translate('Side note', 'ملاحظة جانبية'),
@@ -421,7 +441,7 @@ export const COPY = {
     bookmark: translate('Bookmark', 'إشارة مرجعية'),
     addBookmark: translate('Bookmark this page', 'إضافة إشارة مرجعية لهذه الصفحة'),
     removeBookmark: translate('Remove bookmark', 'إزالة الإشارة المرجعية'),
-    bookmarkAdded: translate('Bookmarked', 'تمت إضافة الإشارة المرجعية'),
+    bookmarkAdded: translate('Bookmarked', 'أُضيفت الإشارة المرجعية'),
     noBookmarks: translate(
       'No bookmarks yet. Tap the bookmark button while reading.',
       'لا توجد إشارات مرجعية بعد. اضغط زر الإشارة المرجعية أثناء القراءة.',
@@ -429,8 +449,8 @@ export const COPY = {
     onThisPage: translate('On this page', 'في هذه الصفحة'),
     restOfBook: translate('Rest of the book', 'بقية الكتاب'),
     noNotes: translate(
-      'No notes yet. Select text to highlight it.',
-      'لا توجد ملاحظات بعد. حدّد نصًا لتظليله.',
+      'Ideas worth keeping will live here. Select text to highlight it or add a note.',
+      'هنا تبقى الأفكار التي تستحق. حدّد نصًا لتظليله أو أضف ملاحظة.',
     ),
     filters: {
       all: translate('All', 'الكل'),

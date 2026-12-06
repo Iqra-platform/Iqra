@@ -162,12 +162,12 @@ test.describe('progress and stats', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByText('0 of 3 chapters done')).toBeVisible();
     await expect(page.locator('.row')).toHaveCount(3);
-    const rings = page.getByRole('button', { name: /^Mark chapter read \(0 % read\)$/ });
+    const rings = page.getByRole('button', { name: /^Mark chapter as read \(0% read\)$/ });
     await expect(rings).toHaveCount(3);
     await rings.first().click();
     await expect(page.getByText('1 of 3 chapters done')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Unmark chapter (100 % read)' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: /^Mark chapter read/ })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Unmark chapter as read (100% read)' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Mark chapter as read/ })).toHaveCount(2);
   });
 
   test('book stats tab shows totals after a session', async () => {
@@ -286,7 +286,7 @@ test.describe('stats heat map', () => {
     // Filter by the category through the legend, then by a category that has no reading.
     await page.locator('.legend').getByRole('button', { name: 'Uncategorized' }).click();
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('0');
-    await expect(page.getByText('Nothing read this year yet.')).toBeVisible();
+    await expect(page.getByText('No reading recorded this year yet.')).toBeVisible();
     await page.locator('.legend').getByRole('button', { name: 'Fiqh' }).click();
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
   });

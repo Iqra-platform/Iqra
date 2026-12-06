@@ -27,9 +27,9 @@ let previewQueue = Promise.resolve();
         </div>
       </dialog>
     } @else if (attempted() && !failed()) {
-      <p role="status">{{ translate('Loading selected area...', 'جارٍ تحميل المنطقة المحددة…') }}</p>
+      <p role="status">{{ translate('Loading selected area…', 'جارٍ تحميل المنطقة المحددة…') }}</p>
     } @else {
-      @if (failed()) { <p role="status">{{ translate('Could not load the selected area. Open the book or try again.', 'تعذّر تحميل المنطقة المحددة. افتح الكتاب أو حاول مجددًا.') }}</p> }
+      @if (failed()) { <p role="status">{{ translate('Couldn’t load the selected area. Open the book or try again.', 'تعذّر تحميل المنطقة المحددة. افتح الكتاب أو حاول مرة أخرى.') }}</p> }
       <button type="button" class="action" (click)="load()">{{ failed() ? translate('Try again', 'حاول مرة أخرى') : translate('Load selected area', 'تحميل المنطقة المحددة') }}</button>
     }
   `,

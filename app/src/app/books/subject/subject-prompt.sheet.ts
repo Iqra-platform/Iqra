@@ -66,7 +66,7 @@ export class SubjectPromptSheet {
       await this.prompt.choose(id);
     } catch (error) {
       console.warn('Could not save the subject', error);
-      this.toast.show(translate('Could not save the subject', 'تعذّر حفظ المجال'));
+      this.toast.show(translate('Couldn’t save the subject. Try again.', 'تعذّر حفظ المجال. حاول مرة أخرى.'));
     }
   }
 }

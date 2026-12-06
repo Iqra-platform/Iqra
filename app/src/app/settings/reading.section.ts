@@ -20,10 +20,10 @@ const copy = {
   cancel: translate('Cancel', 'إلغاء'),
   saving: translate('Saving…', 'جارٍ الحفظ…'),
   applying: translate('Applying…', 'جارٍ التطبيق…'),
-  applied: translate('Reading preferences applied.', 'تم تطبيق تفضيلات القراءة.'),
+  applied: translate('Reading preferences applied.', 'طُبّقت تفضيلات القراءة.'),
   unchanged: translate('No books needed changes.', 'لا توجد كتب تحتاج إلى تعديل.'),
-  saveError: translate('Could not save reading preferences. Try again.', 'تعذّر حفظ تفضيلات القراءة. حاول مرة أخرى.'),
-  applyError: translate('Could not apply the preferences. Try again.', 'تعذّر تطبيق التفضيلات. حاول مرة أخرى.'),
+  saveError: translate('Couldn’t save reading preferences. Try again.', 'تعذّر حفظ تفضيلات القراءة. حاول مرة أخرى.'),
+  applyError: translate('Couldn’t apply the preferences. Try again.', 'تعذّر تطبيق التفضيلات. حاول مرة أخرى.'),
 };
 
 @Component({
