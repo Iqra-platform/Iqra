@@ -356,6 +356,7 @@ export const COPY = {
     pageMode: translate('Turn pages by', 'تقليب الصفحات عبر'),
     swipe: translate('Swiping', 'السحب'),
     scroll: translate('Scrolling', 'التمرير'),
+    realisticTurn: translate('Realistic turn', 'تقليب واقعي'),
     zoom: translate('Zoom', 'التكبير'),
     textSize: translate('Text size', 'حجم النص'),
     pageColor: translate('Page color', 'لون الصفحة'),

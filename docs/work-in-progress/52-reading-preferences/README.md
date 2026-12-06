@@ -4,14 +4,13 @@
 
 ## Status
 
-Planning from the integrated EPUB and PDF page-turn reader. Confirm first-use placement and acceptance before implementation.
+Owner approved Settings-only placement and confirmed bulk application. Implementation uses per-format defaults and a single transaction for existing books.
 
-## Proposed scope
+## Scope
 
 - Add a searchable Reading preferences section under Settings. Show per-format page behavior, including Realistic turn where available, and progress tracking where supported.
 - Reuse existing global defaults and persist format-specific choices for new books. Apply them to fresh book imports. Preserve the choices on duplicate imports, restores and records received through sync.
 - Add a confirmed Apply to all books action. Update supported preferences only. Keep positions, annotations and progress history. Keep reader and book-details overrides available.
-- Offer the same settings at first use with Skip if the owner chooses onboarding.
 
 ## Verification
 

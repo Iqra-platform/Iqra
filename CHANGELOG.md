@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Set default page turning for PDF and EPUB and default progress tracking for PDFs under Reading preferences. Apply the supported choices to existing books after confirmation.
+
 - Choose Realistic turn in Reading settings for interactive page turning in PDF and EPUB. The turn follows the book direction, and EPUB text is laid out in pages when the option is selected.
 
 - Swipe down on open mobile sheets or press Android Back to close the top sheet. The Library uses Add book, badge titles follow the app language, Profile links have arrows, and mobile reading comparisons wrap.

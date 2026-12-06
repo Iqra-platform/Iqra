@@ -165,7 +165,7 @@ export class ReadingSettingsSheetComponent {
   protected readonly modes = computed<Choice<'swipe' | 'scroll' | 'curl'>[]>(() => [
     ...(this.state() ? [{ value: 'swipe' as const, label: COPY.reader.swipe }] : []),
     { value: 'scroll', label: COPY.reader.scroll },
-    { value: 'curl', label: translate('Realistic turn', 'تقليب واقعي') },
+    { value: 'curl', label: COPY.reader.realisticTurn },
   ]);
   protected readonly pageTurnMode = computed(() => {
     const book = this.book();

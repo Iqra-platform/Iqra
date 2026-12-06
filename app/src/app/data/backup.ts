@@ -79,6 +79,7 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   goals: { categoryId: (v) => v === null || str(v), measure: oneOf('time', 'pages', 'books'), target: nonNeg, period: opt(oneOf('day', 'week', 'month', 'year')), createdAt: opt(num) },
   settings: {
     defaultProgressMode: oneOf('last-page', 'marked'), defaultPageMode: oneOf('swipe', 'scroll'), defaultView: oneOf('page', 'reflow'),
+    defaultPageCurl: opt(bool), defaultEpubPageCurl: opt(bool),
     readerTheme: oneOf('paper', 'sepia', 'night'), appTheme: opt(oneOf('light', 'calm', 'dark', 'system')),
     appLightTheme: opt(oneOf('light', 'calm')),
     weekStartsOn: oneOf(0, 1, 6), cardDirection: oneOf('en-ar', 'ar-en', 'mixed'), introSeen: opt(bool), badgesIntroSeen: opt(bool), badgesCelebrated: opt(list(str)), badgesViewed: opt(list(str)),
