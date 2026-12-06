@@ -118,7 +118,7 @@ function hasFiles(e: DragEvent): boolean {
           ></button>
           }
           <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()" [disabled]="picking()">
-            <span [innerHTML]="addIcon"></span>{{ copy.add }}
+            <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.add }}
           </button>
           <input #fileInput type="file" [accept]="acceptedFiles" multiple hidden (change)="onPicked($event)" />
         </div>
@@ -240,7 +240,7 @@ function hasFiles(e: DragEvent): boolean {
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
           <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
-            <span [innerHTML]="addIcon"></span>{{ copy.addFirst }}
+            <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.addFirst }}
           </button>
           <p class="hint">{{ copy.emptyDropHint }}</p>
           <a class="link" routerLink="/import-reading">{{ readingImportLabel }}</a>
@@ -325,6 +325,15 @@ function hasFiles(e: DragEvent): boolean {
       font-size: 13px;
       font-weight: 600;
       white-space: nowrap;
+    }
+
+    .add-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      inline-size: 20px;
+      block-size: 20px;
+      line-height: 0;
     }
 
     .search {
@@ -546,7 +555,7 @@ export class LibraryPage {
   private focusSearch = false;
 
   protected readonly searchIcon = this.svg('search', 22);
-  protected readonly addIcon = this.svg('plus', 17);
+  protected readonly addIcon = this.svg('plus', 20);
   protected readonly filterIcon = this.svg('filter', 16);
   protected readonly closeIcon = this.svg('x', 14);
 
