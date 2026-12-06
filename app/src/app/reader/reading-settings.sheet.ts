@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, vi
 import { DB } from '../core/db';
 import { translate } from '../core/app-language';
 import type { Book } from '../core/models';
+import { pageTurnFields, pageTurnForBook, type PageTurnPreference } from '../core/reading-preferences';
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
 import { COPY } from '../ui/copy';
@@ -162,16 +163,12 @@ export class ReadingSettingsSheetComponent {
     { value: 'page', label: COPY.reader.pageView },
     { value: 'reflow', label: COPY.reader.readingMode },
   ];
-  protected readonly modes = computed<Choice<'swipe' | 'scroll' | 'curl'>[]>(() => [
+  protected readonly modes = computed<Choice<PageTurnPreference>[]>(() => [
     ...(this.state() ? [{ value: 'swipe' as const, label: COPY.reader.swipe }] : []),
     { value: 'scroll', label: COPY.reader.scroll },
     { value: 'curl', label: COPY.reader.realisticTurn },
   ]);
-  protected readonly pageTurnMode = computed(() => {
-    const book = this.book();
-    if (book.pageCurl && book.pageMode === 'swipe') return 'curl';
-    return this.epub() ? 'scroll' : book.pageMode;
-  });
+  protected readonly pageTurnMode = computed(() => pageTurnForBook(this.book()));
   protected readonly directions: Choice<NonNullable<Book['textDirection']>>[] = [
     { value: 'auto', label: CHROME_COPY.dirAuto },
     { value: 'rtl', label: CHROME_COPY.dirRtl },
@@ -219,9 +216,9 @@ export class ReadingSettingsSheetComponent {
     return this.saveBook({ textDirection }, 'text direction');
   }
 
-  protected async setPageMode(mode: Book['pageMode'] | 'curl'): Promise<void> {
+  protected async setPageMode(mode: PageTurnPreference): Promise<void> {
     if (mode !== this.pageTurnMode()) {
-      await this.saveBook({ pageMode: mode === 'curl' ? 'swipe' : mode, pageCurl: mode === 'curl' }, 'page mode');
+      await this.saveBook(pageTurnFields(mode), 'page mode');
     }
     if (mode === 'curl' && this.state()?.view() === 'reflow') this.state()?.setView('page');
   }

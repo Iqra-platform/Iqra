@@ -11,12 +11,19 @@ export function defaultTurn(format: Book['format'], settings?: ReadingSettings):
   return mode === 'swipe' && settings?.defaultPageCurl ? 'curl' : mode;
 }
 
+export function pageTurnForBook(book: Pick<Book, 'format' | 'pageMode' | 'pageCurl'>): PageTurnPreference {
+  if (book.pageMode === 'swipe' && book.pageCurl) return 'curl';
+  return book.format === 'epub' ? 'scroll' : book.pageMode;
+}
+
+export function pageTurnFields(turn: PageTurnPreference): Pick<Book, 'pageMode' | 'pageCurl'> {
+  return { pageMode: turn === 'curl' ? 'swipe' : turn, pageCurl: turn === 'curl' };
+}
+
 /** The settings relevant to the format, expressed in the book's backward-compatible fields. */
 export function readingDefaults(format: Book['format'], settings?: ReadingSettings): Pick<Book, 'pageMode' | 'pageCurl' | 'progressMode'> {
-  const turn = defaultTurn(format, settings);
   return {
-    pageMode: turn === 'curl' ? 'swipe' : turn,
-    ...(turn === 'curl' ? { pageCurl: true } : {}),
+    ...pageTurnFields(defaultTurn(format, settings)),
     progressMode: format === 'epub' ? 'last-page' : settings?.defaultProgressMode ?? DEFAULT_PROGRESS_MODE,
   };
 }

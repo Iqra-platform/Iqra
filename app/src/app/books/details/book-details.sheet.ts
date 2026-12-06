@@ -13,6 +13,7 @@ import {
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
+import { pageTurnFields, pageTurnForBook, type PageTurnPreference } from '../../core/reading-preferences';
 import type { Book, BookSubject, ID } from '../../core/models';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
@@ -36,8 +37,8 @@ interface Draft {
   rating: number | undefined;
   review: string;
   upNext: boolean | null;
-  progressMode: Book['progressMode'];
-  pageMode: Book['pageMode'];
+  progressMode: Book['progressMode'] | null;
+  pageMode: PageTurnPreference | null;
 }
 
 function draftOf(b: Book): Draft {
@@ -50,8 +51,8 @@ function draftOf(b: Book): Draft {
     rating: b.rating,
     review: b.review ?? '',
     upNext: null,
-    progressMode: b.progressMode,
-    pageMode: b.pageMode,
+    progressMode: null,
+    pageMode: null,
   };
 }
 
@@ -165,25 +166,31 @@ function draftOf(b: Book): Draft {
             @if (b.format !== 'epub') {
             <span class="lbl" id="bd-progress-lbl">{{ copy.progressMode }}</span>
             <div class="seg" role="group" aria-labelledby="bd-progress-lbl">
-              <button type="button" [attr.aria-pressed]="d.progressMode === 'last-page'" (click)="set('progressMode', 'last-page')">
+              <button type="button" [attr.aria-pressed]="(d.progressMode ?? b.progressMode) === 'last-page'" (click)="set('progressMode', 'last-page')">
                 {{ copy.lastPage }}
               </button>
-              <button type="button" [attr.aria-pressed]="d.progressMode === 'marked'" (click)="set('progressMode', 'marked')">
+              <button type="button" [attr.aria-pressed]="(d.progressMode ?? b.progressMode) === 'marked'" (click)="set('progressMode', 'marked')">
                 {{ copy.marked }}
               </button>
             </div>
 
+            }
+
+            @let turn = d.pageMode ?? pageTurnForBook(b);
             <span class="lbl" id="bd-page-lbl">{{ copy.pageMode }}</span>
             <div class="seg" role="group" aria-labelledby="bd-page-lbl">
-              <button type="button" [attr.aria-pressed]="d.pageMode === 'swipe'" (click)="set('pageMode', 'swipe')">
-                {{ copy.swipe }}
-              </button>
-              <button type="button" [attr.aria-pressed]="d.pageMode === 'scroll'" (click)="set('pageMode', 'scroll')">
+              @if (b.format !== 'epub') {
+                <button type="button" [attr.aria-pressed]="turn === 'swipe'" (click)="set('pageMode', 'swipe')">
+                  {{ copy.swipe }}
+                </button>
+              }
+              <button type="button" [attr.aria-pressed]="turn === 'scroll'" (click)="set('pageMode', 'scroll')">
                 {{ copy.scroll }}
               </button>
+              <button type="button" [attr.aria-pressed]="turn === 'curl'" (click)="set('pageMode', 'curl')">
+                {{ realisticTurn }}
+              </button>
             </div>
-
-            }
           </section>
           <section class="detail-card" aria-labelledby="bd-file-lbl">
             <h4 id="bd-file-lbl">{{ copy.file }}</h4>
@@ -387,6 +394,8 @@ export class BookDetailsSheetComponent {
   private readonly injector = inject(Injector);
 
   protected readonly copy = COPY.details;
+  protected readonly realisticTurn = COPY.reader.realisticTurn;
+  protected readonly pageTurnForBook = pageTurnForBook;
   protected readonly reread = COPY.reread;
   protected readonly removeCopy = COPY.remove;
   protected readonly common = COPY.common;
@@ -579,8 +588,8 @@ export class BookDetailsSheetComponent {
         status: d.status,
         categoryIds: d.categoryIds,
         subject: d.subject,
-        progressMode: d.progressMode,
-        pageMode: d.pageMode,
+        ...(d.progressMode && { progressMode: d.progressMode }),
+        ...(d.pageMode && pageTurnFields(d.pageMode)),
         rating: d.rating,
         review: d.review.trim() ? d.review : undefined,
       }, resetConfirmed);
