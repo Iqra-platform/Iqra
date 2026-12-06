@@ -193,12 +193,12 @@ test('opens links and search results, saves EPUB notes and restores the location
 
   await tool(page, 'Reading settings');
   const settings = page.getByRole('dialog', { name: 'Reading settings' });
-  const increase = settings.getByRole('group', { name: 'Text size' }).getByRole('button', { name: 'A+', exact: true });
   await expect(settings.getByRole('radio', { name: 'Paper' })).toBeChecked();
-  for (let i = 0; i < 8; i++) await increase.click();
-  await expect(increase).toBeDisabled();
-  await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
   await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
+  for (let i = 0; i < 8; i++) await tool(page, 'Zoom in');
+  await expect(tools(page).getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+  await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await page.setViewportSize({ width: 620, height: 850 });
   await expect(frame.getByText('unique passage')).toBeInViewport();
