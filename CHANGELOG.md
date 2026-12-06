@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- See math formulas in EPUB textbooks. Iqra now shows equations written in MathML instead of leaving them out.
+
 - Read Quranic verses in EPUBs in a Uthmani Quran font. Verses quoted between ﴿ ﴾ and text with Quranic marks show their pause and recitation signs clearly.
 
 - Open more EPUBs: books with read-aloud audio now open as text, and older EPUBs saved in UTF-16 or in Windows-1256, ISO-8859-6 or Windows-1252 encodings now open too. PDFs that use Asian character maps or leave standard Latin fonts unembedded show their text correctly.

@@ -4,12 +4,18 @@ import { REFLOW_NAVIGATION_STYLES } from '../reader/reflow-navigation';
 import { epubTarget, type EpubPublication } from './publication';
 
 const ALLOWED = new Set('a abbr article aside b blockquote br caption cite code dd div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i kbd li ol p pre q rp rt ruby s samp section small span strong sub sup table tbody td th thead tr u ul var'.split(' '));
-const DROP = new Set('audio button canvas embed form iframe input link math meta noscript object script select source style textarea video'.split(' '));
+const DROP = new Set('audio button canvas embed form iframe input link meta noscript object script select source style textarea video'.split(' '));
 const BLOCK = new Set('article aside blockquote br dd div dl dt figcaption figure h1 h2 h3 h4 h5 h6 hr li ol p pre section table tr ul'.split(' '));
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const SVG = 'http://www.w3.org/2000/svg';
 const XLINK = 'http://www.w3.org/1999/xlink';
 const XML = 'http://www.w3.org/XML/1998/namespace';
+const MATHML = 'http://www.w3.org/1998/Math/MathML';
+/** MathML presentation elements the reader renders natively. Others are unwrapped; annotations are dropped. */
+const MATH_ALLOWED = new Set('math menclose merror mfenced mfrac mi mmultiscripts mn mo mover mpadded mphantom mprescripts mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover none semantics'.split(' '));
+const MATH_DROP = new Set(['annotation', 'annotation-xml']);
+/** Layout attributes only: no links, styles, colours or event handlers. */
+const MATH_ATTRIBUTES = 'accent accentunder close columnalign columnspan depth dir display displaystyle fence form height largeop linethickness lspace mathsize mathvariant maxsize minsize movablelimits notation open rowalign rowspan rspace scriptlevel separator separators stretchy symmetric voffset width'.split(' ');
 /** Quranic annotation signs (small high letters, pause and sajdah marks, end of ayah): their presence marks Quranic text. */
 const QURANIC_MARK = /[\u06D6-\u06ED\u08F0-\u08F2]/;
 /** Text between ornate parentheses ﴿ ﴾, the way Arabic books quote a verse inside prose. */
@@ -31,16 +37,16 @@ export function buildChapter(source: Element, path: string, language: string): C
   main.dataset['epubReady'] = '';
   const images: Chapter['images'] = [];
 
-  function attributes(from: Element, to: HTMLElement): void {
+  function attributes(from: Element, to: Element): void {
     const id = from.getAttribute('id') ?? from.getAttributeNS(XML, 'id') ?? from.getAttribute('name');
     if (id) to.id = id;
     const dir = from.getAttribute('dir');
-    if (dir === 'ltr' || dir === 'rtl' || dir === 'auto') to.dir = dir;
+    if (dir === 'ltr' || dir === 'rtl' || dir === 'auto') to.setAttribute('dir', dir);
     const lang = from.getAttribute('lang') ?? from.getAttributeNS(XML, 'lang');
-    if (lang) to.lang = lang;
+    if (lang) to.setAttribute('lang', lang);
   }
 
-  function append(node: Node, to: HTMLElement): void {
+  function append(node: Node, to: Element): void {
     if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
       to.append(node.textContent ?? '');
       return;
@@ -49,6 +55,20 @@ export function buildChapter(source: Element, path: string, language: string): C
     const old = node as Element;
     const tag = old.localName;
     if (DROP.has(tag)) return;
+    if (old.namespaceURI === MATHML) {
+      if (MATH_DROP.has(tag)) return;
+      if (MATH_ALLOWED.has(tag)) {
+        const element = doc.createElementNS(MATHML, tag);
+        attributes(old, element);
+        for (const name of MATH_ATTRIBUTES) {
+          const value = old.getAttribute(name);
+          if (value !== null && name !== 'dir') element.setAttribute(name, value);
+        }
+        to.append(element);
+        for (const child of old.childNodes) append(child, element);
+        return;
+      }
+    }
     if ((old.namespaceURI === XHTML && tag === 'img') || (old.namespaceURI === SVG && tag === 'image')) {
       const target = epubTarget(path, old.getAttribute('src') ?? old.getAttribute('href') ?? old.getAttributeNS(XLINK, 'href') ?? '');
       if (!target) return;
@@ -62,7 +82,7 @@ export function buildChapter(source: Element, path: string, language: string): C
     const element = ALLOWED.has(tag) && old.namespaceURI === XHTML ? doc.createElement(tag) : to;
     if (element !== to) {
       attributes(old, element);
-      if (tag === 'a' && old.hasAttribute('href')) {
+      if (tag === 'a' && old.hasAttribute('href') && element instanceof HTMLElement) {
         const target = epubTarget(path, old.getAttribute('href')!);
         if (target) {
           element.setAttribute('href', '#');
@@ -143,6 +163,7 @@ const FRAME_STYLE = `
   .epub-paged figure { margin-inline: 0; }
   main:lang(ar), [lang|=ar] { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', Arial, serif; }
   .quran { font-family: 'Iqra Quran', 'Noto Naskh Arabic', 'Traditional Arabic', serif; line-height: max(var(--leading), 2); }
+  math[display=block] { display: block math; margin-block: 0.75em; overflow-x: auto; overflow-y: hidden; }
   img { height: auto; max-width: min(100%, 45em); object-fit: contain; }
   a { color: var(--link); }
   blockquote { margin-inline: 1em; padding-inline-start: 1em; border-inline-start: 2px solid; }
