@@ -109,6 +109,14 @@ describe('BookDetailsSheetComponent', () => {
     expect(stored?.title).toBe('كليلة ودمنة');
   });
 
+  it('shows and can override a realistic page-turn default for one book', async () => {
+    await db.books.put(makeBook({ pageCurl: true }));
+    await waitFor(() => buttonByText(COPY.reader.realisticTurn).getAttribute('aria-pressed') === 'true');
+    click(buttonByText(COPY.details.swipe));
+    await save();
+    expect(await db.books.get('book-1')).toMatchObject({ pageMode: 'swipe', pageCurl: false });
+  });
+
   it('adds a category using the form and saves it on the book', async () => {
     click(buttonByText('+ ' + COPY.details.newCategory));
     const field = el.querySelector<HTMLInputElement>('.category-entry input')!;

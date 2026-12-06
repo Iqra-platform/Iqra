@@ -65,15 +65,39 @@ export class Repo {
     return this.modify(table, id, patcher, false);
   }
 
+  /** Updates a single settings record atomically, using the given initial record when absent. */
+  upsert<T extends SyncMeta>(table: TableName, initial: T, patch: Partial<T>): Promise<T | undefined> {
+    return this.modify(table, initial.id, () => patch, true, initial);
+  }
+
+  /** Updates every matching live record together and emits sync changes only after commit. */
+  async updateAll<T extends SyncMeta>(table: TableName, patcher: (current: T) => Partial<T> | null): Promise<number> {
+    const store = this.table(table);
+    const stored = await this.db.transaction('rw', store, async () => {
+      const changed: T[] = [];
+      const timestamp = this.clock.now();
+      for (const current of await store.toArray() as T[]) {
+        if (current.deleted) continue;
+        const patch = patcher(current);
+        if (patch) changed.push({ ...current, ...patch, updatedAt: timestamp, deviceId: this.deviceId });
+      }
+      if (changed.length) await store.bulkPut(changed);
+      return changed;
+    });
+    for (const rec of stored) this.changes.next({ table, rec: rec as unknown as SyncRecord });
+    return stored.length;
+  }
+
   private async modify<T extends SyncMeta>(
     table: TableName,
     id: ID,
     patcher: (current: T) => Partial<T> | null,
     includeDeleted: boolean,
+    initial?: T,
   ): Promise<T | undefined> {
     const store = this.table(table);
     const stored = await this.db.transaction('rw', store, async () => {
-      const existing = (await store.get(id)) as T | undefined;
+      const existing = (await store.get(id) as T | undefined) ?? initial;
       const patch = existing && (includeDeleted || !existing.deleted) ? patcher(existing) : null;
       if (!patch) return undefined;
       const rec = { ...existing, ...patch, updatedAt: this.clock.now(), deviceId: this.deviceId } as T;

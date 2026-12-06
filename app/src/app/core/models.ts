@@ -204,6 +204,8 @@ export interface Settings extends SyncMeta {
   id: 'settings';
   defaultProgressMode: Book['progressMode'];
   defaultPageMode: Book['pageMode'];
+  defaultPageCurl?: boolean;
+  defaultEpubPageCurl?: boolean;
   defaultView: 'page' | 'reflow';
   readerTheme: 'paper' | 'sepia' | 'night';
   /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
