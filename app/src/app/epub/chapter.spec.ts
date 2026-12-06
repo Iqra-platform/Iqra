@@ -38,3 +38,29 @@ describe('EPUB chapter Quranic text', () => {
     expect(quranFontUrl()).toMatch(/\/assets\/fonts\/amiri-quran-arabic-400-normal\.woff2$/);
   });
 });
+
+describe('EPUB chapter MathML', () => {
+  const M = 'http://www.w3.org/1998/Math/MathML';
+
+  it('keeps presentation MathML with layout attributes and drops links, styles, handlers and annotations', () => {
+    const { main } = buildChapter(body(
+      `<p>Area: <math xmlns="${M}" display="block"><semantics><mrow><mi mathvariant="normal" href="https://example.invalid" style="color:red" onclick="alert(1)">A</mi><mo>=</mo><mi>π</mi><msup><mi>r</mi><mn>2</mn></msup></mrow>`
+      + `<annotation encoding="application/x-tex">A = \pi r^2</annotation><annotation-xml encoding="text/html"><script xmlns="http://www.w3.org/1999/xhtml">1</script></annotation-xml></semantics></math></p>`,
+    ), 'OEBPS/a.xhtml', 'en');
+    const math = main.querySelector('math')!;
+    expect(math.namespaceURI).toBe(M);
+    expect(math.getAttribute('display')).toBe('block');
+    expect(main.querySelector('msup')?.textContent).toBe('r2');
+    const a = main.querySelector('mi')!;
+    expect(a.getAttribute('mathvariant')).toBe('normal');
+    for (const name of ['href', 'style', 'onclick']) expect(a.hasAttribute(name)).toBe(false);
+    expect(main.querySelector('annotation, annotation-xml, script')).toBeNull();
+    expect(math.textContent).toBe('A=πr2');
+  });
+
+  it('unwraps MathML elements outside the allowed set but keeps their text', () => {
+    const { main } = buildChapter(body(`<p><math xmlns="${M}"><maction actiontype="toggle"><mi>x</mi></maction></math></p>`), 'OEBPS/a.xhtml', 'en');
+    expect(main.querySelector('maction')).toBeNull();
+    expect(main.querySelector('math mi')?.textContent).toBe('x');
+  });
+});
