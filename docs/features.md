@@ -15,7 +15,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | First-use reader guide and replay | `reader/reader-guide.component.ts`, `reader/reading-settings.sheet.ts`, `reader/reader-toolbar.component.ts`, [browser scenario](../app/e2e/reader.spec.ts) |
 | Highlights, bookmarks and notes | `annotations/`, `reader/highlight-layer.component.ts`, `notes/` |
 | Reading history migration | `data/reading-imports/`, [formats and behavior](reading-import.md), [browser tests](../app/e2e/reading-import.spec.ts) |
-| Review, progress and reminders | `review/`, `progress/`, `stats/`, `reminders/`, `settings/reminders.section.ts` (schedule and day picker) |
+| Review, progress and reminders | `review/`, `progress/`, `stats/`, `reminders/`, `settings/reminders.section.ts` (schedule and day picker), `reminders/review-reminder.service.ts` (Android-only Review notification schedule) |
 | Reading goals (time, pages, books finished; day/week/month/year) | `stats/goal-editor.sheet.ts`, `stats/goal-period.ts`, `stats/aggregate.ts` (`goalProgress`), `stats/goal.service.ts`, `stats/next-goal.ts`, `stats/goal-text.ts`, `pages/library/greeting.ts`, [browser scenario](../app/e2e/stats.spec.ts) |
 | Reading stats at `/profile/stats`: totals, books read, category/book distribution, week and heat map day lists | `stats/stats.page.ts`, `stats/overview.ts`, `stats/distribution.ts`, `stats/donut.component.ts`, `stats/chart.component.ts`, `stats/heatmap.ts`, [browser scenario](../app/e2e/stats.spec.ts) |
 | Backups, offline storage and sync | `data/backup.ts`, `core/`, `sync/sync-engine.ts`, `sync/merge.ts`, `sync/google-drive.ts` |
