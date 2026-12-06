@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fold a page from the grabbed corner or side in PDF and EPUB. Reading settings keeps page direction visible while scrolling and leaves display and zoom controls in the toolbar. Set page color and the initial PDF view in Reading preferences.
+
 - Set default page turning for PDF and EPUB and default progress tracking for PDFs under Reading preferences. Apply the supported choices to existing books after confirmation.
 
 - Choose Realistic turn in Reading settings for interactive page turning in PDF and EPUB. The turn follows the book direction, and EPUB text is laid out in pages when the option is selected.

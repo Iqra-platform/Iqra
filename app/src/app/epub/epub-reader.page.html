@@ -35,11 +35,14 @@
   @if (book(); as item) {
     <iqra-reading-settings-sheet [open]="settingsOpen()" [book]="item" [epub]="appearance()" [guideReady]="!loading() && !error() && !needsFile() && total() > 0"
       [contentsOpen]="panel() !== undefined" (guideSettingsChange)="settingsOpen.set($event)" (guideCloseContents)="panel.set(undefined)"
-      (bookChange)="book.set($event)" (textStep)="stepTextSize($event)" (spacingChange)="setSpacing($event)" (closed)="closeReadingSettings()" />
+      (bookChange)="book.set($event)" (spacingChange)="setSpacing($event)" (closed)="closeReadingSettings()" />
   }
 
-  <main [attr.aria-busy]="loading()" [class.curl-settling]="curlSettling()" [class.curl-right]="curlRotation() > 0"
-    [style.--epub-curl]="curlRotation() + 'deg'" [style.--epub-shade]="curlShade()">
+  <main [attr.aria-busy]="loading()" [class.curl-settling]="curlSettling()">
+    @if (paginated()) {
+      <iframe #turnPreview class="under-page" [class.revealed]="underPageReady() && !!fold()"
+        sandbox="allow-same-origin" tabindex="-1" aria-hidden="true" inert title="" (load)="prepareUnderPage()"></iframe>
+    }
     @if (loading()) {
       <p class="status" role="status">{{ copy.reader.loading }}</p>
     } @else if (error()) {
@@ -47,7 +50,13 @@
     } @else if (needsFile()) {
       <div class="status"><p>{{ copy.open.title }}</p><button type="button" (click)="fetchBook()">{{ copy.open.download }}</button></div>
     }
-    <iframe sandbox="allow-same-origin" #frame [title]="book()?.title || 'EPUB'" [class.waiting]="loading() || !!error() || needsFile()" (load)="frameLoaded()"></iframe>
+    <iframe sandbox="allow-same-origin" data-reader-frame #frame [title]="book()?.title || 'EPUB'"
+      [class.waiting]="loading() || !!error() || needsFile()" [style.clip-path]="fold()?.front ?? null" (load)="frameLoaded()"></iframe>
+    @if (fold(); as paper) {
+      <div class="fold-shadow" aria-hidden="true">
+        <div class="fold-back" [style.clip-path]="paper.back" [style.background-image]="paper.shading"></div>
+      </div>
+    }
     @if (paginated() && !loading() && !error() && !needsFile()) {
       @for (edge of ['left', 'right']; track edge) {
         <div class="page-edge" [class.right]="edge === 'right'" aria-hidden="true"

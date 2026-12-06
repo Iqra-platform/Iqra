@@ -36,7 +36,7 @@ const GROUPS: readonly SectionGroup[] = [
         icon: 'textSettings', load: () => import('./appearance.section').then((m) => m.AppearanceSection) },
       { id: 'reading', title: translate('Reading preferences', 'تفضيلات القراءة'),
         description: translate('Defaults for new books', 'الإعدادات الافتراضية للكتب الجديدة'),
-        keywords: 'pdf epub realistic page turn scroll progress تقليب صفحات تمرير تقدم',
+        keywords: 'pdf epub realistic page turn scroll progress page color layout view تقليب صفحات تمرير تقدم لون العرض',
         icon: 'bookOpen', load: () => import('./reading.section').then((m) => m.ReadingSection) },
       { id: 'reminders', title: SETTINGS_COPY.sections.reminders,
         description: translate('Reading schedule and calendar', 'جدول القراءة والتقويم'), keywords: 'notification time إشعارات وقت تنبيه',

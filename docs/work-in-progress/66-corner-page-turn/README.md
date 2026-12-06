@@ -8,3 +8,5 @@
 - In Reading settings remove the duplicate display mode and size controls. The reader toolbar retains them. Always show page direction and disable its controls while scrolling, without clearing the saved direction.
 - In Settings, Reading preferences exposes the shared page color and the PDF display default. Use the existing default display field when no position is saved. Keep restore and bulk application behavior for existing positions.
 - Verify component tests, the rendered page and gestures in Chromium, Android packaging and integrated Dev deployment before owner acceptance.
+
+Local verification passed: 49 focused unit tests and five Chromium scenarios covering PDF and EPUB folds, reader toolbar controls, and initial PDF view and page color.

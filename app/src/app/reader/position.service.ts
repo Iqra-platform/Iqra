@@ -64,10 +64,11 @@ export class PositionService {
           .filter((entry) => !entry.deleted && entry.kind === 'progress' && entry.sha256 === book.sha256 && entry.resumePage)
           .sort((a, b) => (b.sourceDate ?? b.updatedAt) - (a.sourceDate ?? a.updatedAt))[0]
         : undefined;
+      const settings = book.format === 'epub' ? undefined : await this.db.settings.get('settings');
       return {
         place: { page: clampPage(imported?.resumePage ?? Math.max(1, book.lastPageReached), book), offset: 0 },
         zoom: 1,
-        view: 'page',
+        view: settings?.defaultView ?? 'page',
         fromOtherDevice: false,
       };
     }
