@@ -29,6 +29,7 @@ export const routes: Routes = [
   { path: '', redirectTo: 'library', pathMatch: 'full' },
   { path: 'welcome', loadComponent: () => import('./pages/welcome.component').then((m) => m.WelcomePage), canActivate: [signedOutGuard] },
   { path: 'library', component: LibraryPage, canActivate: [signedInGuard] },
+  { path: 'library/sources', loadComponent: () => import('./books/sources/book-sources.page').then((m) => m.BookSourcesPage), canActivate: [signedInGuard] },
   { path: 'notes', loadComponent: loadNotesPage, canActivate: [signedInGuard] },
   { path: 'import-reading', loadComponent: () => import('./data/reading-imports/reading-import.page').then((m) => m.ReadingImportPage), canActivate: [signedInGuard] },
   { path: 'review', loadComponent: loadReviewPage, canActivate: [signedInGuard] },

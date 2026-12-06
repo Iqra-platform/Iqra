@@ -239,10 +239,11 @@ function hasFiles(e: DragEvent): boolean {
           </svg>
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
-          <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
+          <button type="button" class="add big" (click)="pickFirstBook()" [disabled]="picking()">
             <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.addFirst }}
           </button>
           <p class="hint">{{ copy.emptyDropHint }}</p>
+          <a class="link" routerLink="/library/sources" data-testid="find-books">{{ findBooksLink }}</a>
           <a class="link" routerLink="/import-reading">{{ readingImportLabel }}</a>
         </div>
       } @else if (noMatches()) {
@@ -256,14 +257,25 @@ function hasFiles(e: DragEvent): boolean {
       </section>
     </section>
 
-    @if (driveKey()) {
-      <f-sheet [title]="copy.add" [open]="importMenu()" (closed)="importMenu.set(false)">
-        <div class="import-sources">
-          <button type="button" class="add" (click)="pickLocalFiles()">{{ localFilesLabel }}</button>
-          <button type="button" class="add" (click)="pickDriveFile()">Google Drive</button>
-        </div>
-      </f-sheet>
-    }
+    <f-sheet [title]="copy.add" [open]="importMenu()" (closed)="importMenu.set(false)">
+      <div class="import-sources" data-testid="add-sheet">
+        <button type="button" class="opt" data-testid="add-device" (click)="pickDeviceFiles()">
+          <span class="opt-ic" aria-hidden="true" [innerHTML]="deviceIcon"></span>
+          <span class="opt-text"><b>{{ localFilesLabel }}</b><span>PDF · EPUB</span></span>
+        </button>
+        @if (driveKey()) {
+          <button type="button" class="opt" (click)="pickDriveFile()">
+            <span class="opt-ic" aria-hidden="true" [innerHTML]="cloudIcon"></span>
+            <span class="opt-text"><b>Google Drive</b><span>{{ driveHint }}</span></span>
+          </button>
+        }
+        <a class="opt find" routerLink="/library/sources" data-testid="add-find-books" (click)="importMenu.set(false)">
+          <span class="opt-ic" aria-hidden="true" [innerHTML]="searchIcon"></span>
+          <span class="opt-text"><b>{{ findBooksTitle }}</b><span>{{ findBooksHint }}</span></span>
+          <span class="opt-chev" aria-hidden="true" [innerHTML]="chevIcon"></span>
+        </a>
+      </div>
+    </f-sheet>
 
     @if (dropActive()) {
       <div class="drop" aria-hidden="true">{{ copy.dropHint }}</div>
@@ -310,7 +322,23 @@ function hasFiles(e: DragEvent): boolean {
       color: var(--fg);
     }
     .icon-btn:hover, .icon-btn[aria-pressed='true'] { background: var(--surface-2); }
-    .import-sources { display: flex; gap: 8px; flex-wrap: wrap; }
+    .import-sources { display: grid; }
+    .opt {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 4px;
+      border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg);
+      font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+    }
+    .opt:first-child { border-top: 0; }
+    .opt:hover { background: var(--surface-2); }
+    .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .opt.find { margin-top: 8px; border-top: 8px solid var(--surface-2); padding-top: 14px; }
+    .opt-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+    .opt.find .opt-ic { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: color-mix(in srgb, var(--warn) 75%, var(--fg)); }
+    .opt-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+    .opt-text b { font-size: 15px; font-weight: 600; }
+    .opt-text span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+    .opt-chev { flex: none; color: var(--muted); line-height: 0; }
+    :host-context([dir='rtl']) .opt-chev { transform: scaleX(-1); }
     .add {
       display: inline-flex;
       align-items: center;
@@ -546,6 +574,10 @@ export class LibraryPage {
   protected readonly copy = COPY.library;
   protected readonly acceptedFiles = BOOK_FILE_ACCEPT;
   protected readonly localFilesLabel = translate('Device files', 'ملفات الجهاز');
+  protected readonly driveHint = translate('From your Drive files', 'من ملفاتك على Drive');
+  protected readonly findBooksTitle = translate('Need books?', 'تبحث عن كتب؟');
+  protected readonly findBooksHint = translate('Trusted places for free and paid books', 'أماكن موثوقة لكتب مجانية ومدفوعة');
+  protected readonly findBooksLink = translate('No books yet? See where to find some', 'ليس لديك كتب؟ اعرف أين تجدها');
   protected readonly picking = signal(false);
   protected readonly importMenu = signal(false);
   protected readonly driveKey = signal('');
@@ -556,6 +588,9 @@ export class LibraryPage {
 
   protected readonly searchIcon = this.svg('search', 22);
   protected readonly addIcon = this.svg('plus', 20);
+  protected readonly deviceIcon = this.svg('device', 20);
+  protected readonly cloudIcon = this.svg('cloud', 20);
+  protected readonly chevIcon = this.svg('chevR', 18);
   protected readonly filterIcon = this.svg('filter', 16);
   protected readonly closeIcon = this.svg('x', 14);
 
@@ -838,11 +873,21 @@ export class LibraryPage {
     if (books.length > 0) void this.importer.importFiles(books);
   }
 
+  /** Add opens a short sheet: device files, Google Drive when available, and where to find books. */
   protected pickFiles(): void {
+    this.importMenu.set(true);
+  }
+
+  /** The empty state's main button skips the sheet, since the way to find books is linked right below it. */
+  protected pickFirstBook(): void {
+    if (isNativeApp() || !this.driveKey()) this.pickDeviceFiles();
+    else this.importMenu.set(true);
+  }
+
+  protected pickDeviceFiles(): void {
     if (isNativeApp()) {
+      this.importMenu.set(false);
       void this.pickAndroidFiles();
-    } else if (this.driveKey()) {
-      this.importMenu.set(true);
     } else {
       this.pickLocalFiles();
     }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Find books from Library’s Add sheet or empty library. Where to find books lists legal Arabic and English sources, filtered by price and book language, and marks which ones give files that open in Iqra.
+
 ## 1.11.4 (2026-12-06)
 
 - See active reading time and pages or EPUB sections when you leave a book. The timer pauses in the background, and new badges share the summary. Turn the summary off from the sheet or Settings and keep badge celebrations.

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Iqra — Where to find books (mockup)</title>
+<style>
+  :root{
+    --bg:#F7F4EC; --surface:#FDFBF6; --surface-2:#EBE7DB; --line:#E2DDCF;
+    --fg:#30352B; --muted:#686B5E; --accent:#596B48; --accent-fg:#fff; --accent-soft:#E4E8DA;
+    --gold:#B38A52; --warn:#9A6A1E; --warn-soft:#F3E8D2;
+    --ui:"Instrument Sans","IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#DCD8CC;font-family:var(--ui);color:var(--fg);padding:28px}
+  h1.page{font-size:20px;margin:0 0 4px} p.lead{margin:0 0 22px;color:#4c5044;font-size:14px}
+  .row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  .cap{font-size:13px;font-weight:600;margin:0 0 8px;color:#3d4136;max-width:360px}
+  .cap small{display:block;font-weight:400;color:#5d6055;margin-top:2px}
+  .phone{width:360px;height:740px;background:var(--bg);border-radius:34px;border:8px solid #22251f;overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.18)}
+  .status{height:26px;font-size:11px;display:flex;justify-content:space-between;padding:6px 18px;color:var(--muted)}
+  .scroll{position:absolute;inset:26px 0 0 0;overflow:hidden}
+  /* library */
+  .card{background:var(--surface);margin:12px;border-radius:18px;padding:16px;border:1px solid var(--line)}
+  .lib-head{display:flex;justify-content:space-between;align-items:center}
+  .lib-head h2{margin:0;font-size:17px}
+  .btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:12px;padding:9px 14px;font:600 13px var(--ui);display:inline-flex;gap:6px;align-items:center}
+  .btn.big{padding:12px 20px;font-size:14px}
+  .empty{text-align:center;padding:26px 10px 8px}
+  .empty h3{margin:12px 0 6px;font-size:18px}
+  .empty p{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.6}
+  .link{color:var(--accent);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px;display:block;margin-top:12px}
+  .link.dim{color:var(--muted);font-weight:500}
+  .new{outline:2px dashed var(--gold);outline-offset:4px;border-radius:8px}
+  .scrim{position:absolute;inset:0;background:rgba(30,32,26,.38)}
+  .sheet{position:absolute;inset:auto 0 0 0;background:var(--surface);border-radius:22px 22px 0 0;padding:10px 16px 22px}
+  .grab{width:38px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+  .sheet h4{margin:0 0 12px;font-size:16px}
+  .opt{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .opt:last-child{border-bottom:0}
+  .ico{width:36px;height:36px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:17px;flex:none}
+  .opt b{display:block;font-size:14px}.opt span{font-size:12px;color:var(--muted)}
+  .opt .chev{margin-inline-start:auto;color:var(--muted)}
+  .sep{height:8px;background:var(--surface-2);margin:4px -16px}
+  /* sources screen */
+  .bar{display:flex;align-items:center;gap:10px;padding:8px 14px}
+  .back{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px}
+  .bar h2{margin:0;font-size:18px}
+  .sub{margin:0 16px 12px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .filters{display:flex;gap:8px;padding:0 16px 12px;align-items:center}
+  .seg{display:flex;background:var(--surface-2);border-radius:11px;padding:3px}
+  .seg i{font-style:normal;font-size:12.5px;padding:6px 11px;border-radius:9px;color:var(--muted);font-weight:600}
+  .seg i.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .chip{margin-inline-start:auto;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:6px 10px;display:flex;gap:5px;align-items:center}
+  .grp{font-size:12px;font-weight:700;color:var(--muted);margin:6px 18px 6px;letter-spacing:.02em}
+  .list{background:var(--surface);margin:0 12px 10px;border-radius:16px;border:1px solid var(--line)}
+  .src{display:flex;gap:12px;padding:12px;border-bottom:1px solid var(--line);align-items:flex-start}
+  .src:last-child{border-bottom:0}
+  .mono{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:16px;flex:none;color:#fff}
+  .src .body{flex:1;min-width:0}
+  .src b{font-size:14px;display:block}
+  .src p{margin:2px 0 6px;font-size:12px;color:var(--muted);line-height:1.5}
+  .tags{display:flex;gap:5px;flex-wrap:wrap}
+  .tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:7px;background:var(--surface-2);color:#4d5145}
+  .tag.ok{background:var(--accent-soft);color:var(--accent)}
+  .tag.some{background:var(--warn-soft);color:var(--warn)}
+  .ext{color:var(--muted);font-size:14px;margin-top:2px}
+  .foot{margin:6px 18px 20px;font-size:11px;color:var(--muted);line-height:1.6}
+  [dir=ltr]{font-family:"Instrument Sans","Segoe UI",sans-serif}
+  .notes{max-width:1180px;margin-top:26px;background:#fff;border-radius:14px;padding:16px 20px;font-size:13px;line-height:1.7}
+</style>
+</head>
+<body dir="rtl">
+<h1 class="page">مكان وشكل «أماكن تلاقي فيها كتب»</h1>
+<p class="lead">الخط المنقّط الدهبي = الحاجة الجديدة. باقي الشاشة زي ما هي في التطبيق.</p>
+
+<div class="row">
+
+  <!-- 1 Add sheet -->
+  <div>
+    <p class="cap">١ — المدخل الأساسي: جوه قائمة «إضافة»<small>نفس المكان اللي المستخدم بيروحه لما يكون عايز كتاب. سطر واحد زيادة، مفيش تاب جديد.</small></p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="card"><div class="lib-head"><h2>مكتبتي</h2><span class="btn">＋ إضافة</span></div>
+          <div style="height:430px"></div></div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>إضافة كتاب</h4>
+          <div class="opt"><div class="ico">📱</div><div><b>من الجهاز</b><span>PDF أو EPUB</span></div></div>
+          <div class="opt"><div class="ico">△</div><div><b>Google Drive</b><span>من ملفاتك على درايف</span></div></div>
+          <div class="sep"></div>
+          <div class="opt new"><div class="ico" style="background:#F1E7D6;color:var(--gold)">⌕</div><div><b>معندكش كتب؟</b><span>أماكن موثوقة تجيب منها كتب مجانية أو مدفوعة</span></div><span class="chev">‹</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 Empty library -->
+  <div>
+    <p class="cap">٢ — المكتبة فاضية (أول مرة)<small>رابط نصي تحت الزرار الأساسي، وما بيشدش الانتباه منه. بيختفي أول ما يبقى فيه كتب.</small></p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="card">
+          <div class="lib-head"><h2>مكتبتي</h2><span class="btn">＋ إضافة</span></div>
+          <div class="empty">
+            <svg width="120" height="96" viewBox="0 0 120 96" aria-hidden="true"><rect x="14" y="26" width="18" height="64" rx="3" fill="#596B48" opacity=".55"/><rect x="36" y="14" width="20" height="76" rx="3" fill="#596B48"/><rect x="60" y="30" width="18" height="60" rx="3" fill="#596B48" opacity=".35" transform="rotate(-6 69 90)"/><path d="M4 91h112" stroke="#E2DDCF" stroke-width="2"/></svg>
+            <h3>مكتبتك لسه فاضية</h3>
+            <p>ضيف أول كتاب PDF أو EPUB وابدأ القراية.</p>
+            <span class="btn big">＋ أضف أول كتاب</span>
+            <a class="link new">معندكش كتب؟ شوف أماكن تجيب منها كتب</a>
+            <a class="link dim">استورد سجل قرايتك من تطبيق تاني</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 Sources screen AR -->
+  <div>
+    <p class="cap">٣ — الشاشة نفسها (عربي)<small>الكتب العربية الأول على حسب لغة التطبيق. فلتر واحد للسعر، وكل مصدر عليه علامة توضح لو كتبه هتفتح في إقرأ.</small></p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="bar"><span class="back">→</span><h2>أماكن تلاقي فيها كتب</h2></div>
+        <p class="sub">نزّل الكتاب من الموقع، وبعدين افتحه أو ضيفه في إقرأ.</p>
+        <div class="filters">
+          <div class="seg"><i class="on">الكل</i><i>مجاني</i><i>مدفوع</i></div>
+          <span class="chip">عربي ▾</span>
+        </div>
+        <div class="grp">مجاني وقانوني</div>
+        <div class="list">
+          <div class="src"><div class="mono" style="background:#8C5A3C">ه</div><div class="body"><b>مؤسسة هنداوي</b><p>آلاف الكتب العربية والمترجمة، مرخّصة للتحميل المجاني.</p><div class="tags"><span class="tag">مجاني</span><span class="tag">EPUB · PDF</span><span class="tag ok">✓ يفتح في إقرأ</span></div></div><span class="ext">↗</span></div>
+          <div class="src"><div class="mono" style="background:#3E5C76">A</div><div class="body"><b>Arabic Collections Online</b><p>أكتر من ١٢ ألف كتاب عربي قديم من مكتبات جامعات عالمية.</p><div class="tags"><span class="tag">مجاني</span><span class="tag">PDF</span><span class="tag ok">✓ يفتح في إقرأ</span></div></div><span class="ext">↗</span></div>
+          <div class="src"><div class="mono" style="background:#5C6B73">و</div><div class="body"><b>ويكي مصدر</b><p>نصوص عربية متاحة للعامة، تتحمّل EPUB.</p><div class="tags"><span class="tag">مجاني</span><span class="tag">EPUB</span><span class="tag ok">✓ يفتح في إقرأ</span></div></div><span class="ext">↗</span></div>
+        </div>
+        <div class="grp">مجاني ومدفوع</div>
+        <div class="list">
+          <div class="src"><div class="mono" style="background:#4A7A5C">G</div><div class="body"><b>Google Play Books</b><p>متجر كبير. كتب كتير محمية وتتقري في تطبيقهم بس.</p><div class="tags"><span class="tag">مجاني ومدفوع</span><span class="tag some">◐ بعض الكتب بس</span></div></div><span class="ext">↗</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Sources screen EN -->
+  <div dir="ltr">
+    <p class="cap" dir="rtl">٤ — نفس الشاشة (إنجليزي) والفلتر على «مجاني»<small>لما لغة التطبيق إنجليزي، المصادر الإنجليزي هي اللي تظهر. وتقدر تغيّرها من زرار اللغة.</small></p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="bar"><span class="back">←</span><h2>Where to find books</h2></div>
+        <p class="sub">Download from the site, then open or add the file in Iqra.</p>
+        <div class="filters">
+          <div class="seg"><i>All</i><i class="on">Free</i><i>Paid</i></div>
+          <span class="chip">English ▾</span>
+        </div>
+        <div class="grp">FREE &amp; LEGAL</div>
+        <div class="list">
+          <div class="src"><div class="mono" style="background:#6B4E3D">S</div><div class="body"><b>Standard Ebooks</b><p>Beautifully edited public-domain classics.</p><div class="tags"><span class="tag">Free</span><span class="tag">EPUB</span><span class="tag ok">✓ Opens in Iqra</span></div></div><span class="ext">↗</span></div>
+          <div class="src"><div class="mono" style="background:#7A3B3B">P</div><div class="body"><b>Project Gutenberg</b><p>75,000+ public-domain books.</p><div class="tags"><span class="tag">Free</span><span class="tag">EPUB</span><span class="tag ok">✓ Opens in Iqra</span></div></div><span class="ext">↗</span></div>
+          <div class="src"><div class="mono" style="background:#3F4A55">I</div><div class="body"><b>Internet Archive</b><p>Millions of public-domain texts and scans.</p><div class="tags"><span class="tag">Free</span><span class="tag">PDF · EPUB</span><span class="tag ok">✓ Opens in Iqra</span></div></div><span class="ext">↗</span></div>
+          <div class="src"><div class="mono" style="background:#2F6B70">D</div><div class="body"><b>DOAB · OAPEN</b><p>Open-access academic books.</p><div class="tags"><span class="tag">Free</span><span class="tag">PDF · EPUB</span><span class="tag ok">✓ Opens in Iqra</span></div></div><span class="ext">↗</span></div>
+        </div>
+        <p class="foot">These are independent sites. Iqra isn’t affiliated with them and lists only legal sources. Books marked “some” may be locked (DRM) and read only in the seller’s app.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
