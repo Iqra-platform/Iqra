@@ -72,7 +72,7 @@ describe('SettingsPage', () => {
     const el = await create();
     const links = () => Array.from(el.querySelectorAll('a[data-settings-link]'));
     expect(links().map((link) => link.getAttribute('data-settings-link'))).toEqual([
-      'appearance', 'reading', 'reminders', 'account', 'privacy', 'storage', 'data', 'about',
+      'appearance', 'reading', 'reading-session', 'reminders', 'account', 'privacy', 'storage', 'data', 'about',
     ]);
     expect(el.querySelector('[data-section="data"]')).toBeNull();
     const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;

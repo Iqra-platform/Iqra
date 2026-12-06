@@ -2,15 +2,17 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, computed, i
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { SubjectPromptService } from '../books/subject/subject-prompt.service';
 import { translate } from '../core/app-language';
+import { SettingsService } from '../core/settings.service';
+import { SESSION_SUMMARY_COPY, sessionCount, sessionDuration } from '../reader/session-summary-copy';
+import { SessionService, type CompletedReading } from '../reader/session.service';
+import { ToastService } from '../ui/toast.service';
 import { SheetComponent } from '../ui/sheet.component';
 import { SPECIALS, TRACKS, badgeImage, type GlyphName, type TrackId } from './badge-catalog';
 import { BadgeEmblemComponent } from './badge-emblem.component';
 import { BADGES_COPY, SPECIAL_REQUIREMENT, levelRequirement } from './badges-copy';
 import { BadgesService } from './badges.service';
-
-/** Wait for the reader to save the session before badges are checked. */
-const AFTER_SESSION_MS = 700;
 
 export interface CelebratedBadge {
   id: string;
@@ -45,21 +47,34 @@ export function describeBadge(id: string): CelebratedBadge | null {
 @Injectable({ providedIn: 'root' })
 export class BadgeCelebrationService {
   private readonly badges = inject(BadgesService);
+  private readonly sessions = inject(SessionService);
+  private readonly settings = inject(SettingsService);
   private readonly queue = signal<CelebratedBadge[]>([]);
+  private readonly completed = signal<CompletedReading | undefined>(undefined);
+  readonly summary = this.completed.asReadonly();
+  private checking = Promise.resolve();
   readonly current = computed(() => this.queue());
 
   /** Starts watching for the end of reading sessions. Called once by the app shell. */
   watch(router: Router, destroyRef: DestroyRef): void {
     let inReader = router.url.startsWith('/read/');
+    if (!inReader) {
+      const pending = this.sessions.takeCompletion();
+      if (pending) this.checking = this.check(pending);
+    }
     const sub = router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
       const reading = e.urlAfterRedirects.startsWith('/read/');
-      if (inReader && !reading) setTimeout(() => void this.check(), AFTER_SESSION_MS);
+      if (inReader && !reading) {
+        const outcome = this.sessions.takeCompletion();
+        this.checking = this.checking.then(() => this.check(outcome));
+      }
       inReader = reading;
     });
     destroyRef.onDestroy(() => sub.unsubscribe());
   }
 
-  async check(): Promise<void> {
+  async check(outcome?: Promise<CompletedReading | undefined>): Promise<void> {
+    const summary = await outcome;
     try {
       const board = await this.badges.loadBoard();
       const fresh = (await this.badges.takeUncelebrated(board)).map(describeBadge).filter((b): b is CelebratedBadge => !!b);
@@ -67,9 +82,15 @@ export class BadgeCelebrationService {
     } catch (error) {
       console.warn('Could not check badges', error);
     }
+    if (summary && this.settings.readingSummaryEnabled()) this.completed.set(summary);
+  }
+
+  hideSummary(): void {
+    this.completed.set(undefined);
   }
 
   close(): void {
+    this.hideSummary();
     this.queue.set([]);
   }
 }
@@ -80,11 +101,24 @@ export class BadgeCelebrationService {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let list = shown();
-    <f-sheet [open]="list.length > 0" [title]="list.length > 1 ? c.newBadges(list.length) : c.newBadgeEarned" (closed)="celebration.close()">
+    @let summary = shownSummary();
+    <f-sheet [open]="list.length > 0 || !!summary"
+      [title]="summary ? sessionCopy.title : list.length > 1 ? c.newBadges(list.length) : c.newBadgeEarned" (closed)="celebration.close()">
+      @if (summary) {
+        <section class="summary" data-testid="reading-session-summary">
+          <p class="book-title" dir="auto">{{ summary.title }}</p>
+          <dl>
+            <div><dt>{{ sessionCopy.activeTime }}</dt><dd>{{ duration(summary.activeMs) }}</dd></div>
+            <div><dt>{{ summary.format === 'epub' ? sessionCopy.sections : sessionCopy.pages }}</dt><dd>{{ count(summary.readCount) }}</dd></div>
+          </dl>
+          <p class="encouragement">{{ sessionCopy.encouragement }}</p>
+        </section>
+      }
       @if (list.length) {
-        <div class="cele" data-testid="badge-celebration">
+        <div class="cele" [class.combined]="!!summary" data-testid="badge-celebration">
+          @if (summary) { <h4>{{ list.length > 1 ? c.newBadges(list.length) : c.newBadgeEarned }}</h4> }
           <div class="glow">
-            <iqra-badge-emblem [level]="list[0].level" [enamel]="list[0].enamel" [glyph]="list[0].glyph" [imageUrl]="list[0].imageUrl" [size]="140" />
+            <iqra-badge-emblem [level]="list[0].level" [enamel]="list[0].enamel" [glyph]="list[0].glyph" [imageUrl]="list[0].imageUrl" [size]="summary ? 76 : 140" />
           </div>
           <p class="name">{{ list[0].name }}</p>
           <p class="desc">{{ list[0].description }}</p>
@@ -98,15 +132,38 @@ export class BadgeCelebrationService {
               }
             </div>
           }
-          <div class="actions">
-            <button type="button" class="btn-ghost" (click)="celebration.close()">{{ c.done }}</button>
+        </div>
+      }
+      @if (summary || list.length) {
+        <div class="actions">
+          <button type="button" [class.btn-primary]="!list.length" [class.btn-ghost]="list.length" (click)="celebration.close()">{{ c.done }}</button>
+          @if (list.length) {
             <button type="button" class="btn-primary" (click)="open()">{{ c.viewBadges }}</button>
-          </div>
+          }
+        </div>
+      }
+      @if (summary) {
+        <div class="opt-out">
+          <button type="button" class="btn-ghost" [disabled]="saving()" (click)="turnOffSummary()">{{ sessionCopy.optOut }}</button>
+          <p>{{ sessionCopy.optOutHint }}</p>
         </div>
       }
     </f-sheet>
   `,
   styles: `
+    .book-title { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+    .summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+    .summary dl div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-control); }
+    dt, .opt-out p { color: var(--muted); font-size: 13px; }
+    dd { margin: 0; color: var(--fg); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .encouragement { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .combined { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .combined h4 { margin: 0 0 3px; font-size: 14px; }
+    .combined .name { margin-top: 3px; font-size: 18px; }
+    .combined .desc { margin-top: 5px; font-size: 14px; }
+    .opt-out { margin-top: 4px; text-align: end; }
+    .opt-out p { margin: 0; }
+    .opt-out button { padding-inline: 0; color: var(--accent); }
     .cele { display: flex; flex-direction: column; align-items: center; text-align: center; }
     .glow { padding: 8px; border-radius: 50%; background: radial-gradient(circle, rgba(233, 185, 71, .28), transparent 70%); animation: pop .5s ease-out; }
     @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -123,13 +180,36 @@ export class BadgeCelebrationService {
 export class BadgeCelebrationComponent {
   protected readonly celebration = inject(BadgeCelebrationService);
   private readonly router = inject(Router);
+  private readonly subjectPrompt = inject(SubjectPromptService);
   protected readonly c = BADGES_COPY;
+  protected readonly sessionCopy = SESSION_SUMMARY_COPY;
+  protected readonly duration = sessionDuration;
+  protected readonly count = sessionCount;
+  protected readonly saving = signal(false);
+  private readonly settings = inject(SettingsService);
+  private readonly toast = inject(ToastService);
   private readonly url = toSignal(
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),
     { initialValue: this.router.url },
   );
-  /** Waiting badges, held back while a book is open so the celebration never covers the reader. */
-  protected readonly shown = computed(() => (this.url().startsWith('/read/') ? [] : this.celebration.current()));
+  // The finished-book subject question and the celebration each need their own turn.
+  private readonly waiting = computed(() => this.url().startsWith('/read/') || !!this.subjectPrompt.book());
+  protected readonly shown = computed(() => this.waiting() ? [] : this.celebration.current());
+
+  protected readonly shownSummary = computed(() => this.waiting() ? undefined : this.celebration.summary());
+
+  protected async turnOffSummary(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.settings.update({ showReadingSessionSummary: false });
+      this.celebration.hideSummary();
+    } catch {
+      this.toast.show(SESSION_SUMMARY_COPY.saveError);
+    } finally {
+      this.saving.set(false);
+    }
+  }
 
   constructor() {
     this.celebration.watch(this.router, inject(DestroyRef));

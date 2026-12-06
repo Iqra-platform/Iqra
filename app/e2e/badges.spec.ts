@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const DAY = 864e5;
@@ -22,6 +23,19 @@ async function putRaw(page: Page, store: string, records: object[]): Promise<voi
       }),
     [store, records] as const,
   );
+}
+
+function readSettings(page: Page): Promise<{ badgesCelebrated?: string[]; showReadingSessionSummary?: boolean } | undefined> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('iqra');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction('settings').objectStore('settings').get('settings');
+      read.onsuccess = () => { db.close(); resolve(read.result); };
+      read.onerror = () => { db.close(); reject(read.error); };
+    };
+  }));
 }
 
 const meta = (id: string, at: number) => ({ id, updatedAt: at, deviceId: 'seed' });
@@ -154,18 +168,61 @@ test('badges: a new badge is celebrated once when a reading session ends', async
 
   // The first session end sets a baseline: badges from earlier reading go to the introduction instead.
   await navigate(page, '/read/old');
+  await expect(page.locator('iqra-reader-page')).toBeVisible();
   await navigate(page, '/library');
   await page.waitForTimeout(1500);
   await expect(celebration).toHaveCount(0);
 
   await putRaw(page, 'books', [book('new1', 'New Tome', now - 1000, { pageCount: 600 }), book('new2', 'Newer Tome', now - 500, { pageCount: 700 })]);
   await navigate(page, '/read/new1');
+  await expect(page.locator('iqra-reader-page')).toBeVisible();
   await navigate(page, '/library');
   await expect(celebration).toContainText('Long-Haul Reader');
-  await celebration.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('dialog').filter({ has: celebration }).getByRole('button', { name: 'Done', exact: true }).click();
 
   await navigate(page, '/read/new1');
+  await expect(page.locator('iqra-reader-page')).toBeVisible();
   await navigate(page, '/library');
   await page.waitForTimeout(1500);
   await expect(celebration).toHaveCount(0);
+});
+
+
+test('reading session statistics and an earned badge share one sheet and opt-out keeps the badge', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const now = Date.now();
+  await page.goto('/settings?section=reading-session');
+  const toggle = page.getByRole('switch', { name: 'Show after leaving a book' });
+  await toggle.check();
+  await expect.poll(async () => (await readSettings(page))?.showReadingSessionSummary).toBe(true);
+  await putRaw(page, 'books', [book('old', 'Old Tome', now - 40 * DAY, { pageCount: 1200 })]);
+  await navigate(page, '/read/old');
+  await expect(page.locator('iqra-reader-page')).toBeVisible();
+  await navigate(page, '/library');
+  await expect.poll(async () => Array.isArray((await readSettings(page))?.badgesCelebrated)).toBe(true);
+
+  await page.locator('input[type=file]').setInputFiles(join(__dirname, 'fixtures', 'sample.pdf'));
+  await page.locator('iqra-book-card button.book').filter({ hasNotText: 'Old Tome' }).click();
+  await expect(page.locator('iqra-pager canvas').first()).toBeVisible();
+  await putRaw(page, 'books', [book('fresh1', 'New Tome', now - 1000, { pageCount: 600 }),
+    book('fresh2', 'Newer Tome', now - 500, { pageCount: 700 })]);
+  await page.waitForTimeout(5_200);
+  await page.getByRole('link', { name: 'Back to library' }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Reading session summary' });
+  await expect(sheet.getByTestId('reading-session-summary')).toContainText('Pages read');
+  await expect(sheet.getByTestId('reading-session-summary').locator('dd').last()).toHaveText('1');
+  await expect(sheet.getByTestId('badge-celebration')).toContainText('Long-Haul Reader');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await sheet.getByRole('button', { name: 'Don’t show again' }).click();
+  await expect(page.getByTestId('reading-session-summary')).toHaveCount(0);
+  await expect(page.getByTestId('badge-celebration')).toContainText('Long-Haul Reader');
+  await page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') }).getByRole('button', { name: 'Done' }).click();
+
+  await page.goto('/settings?section=reading-session');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(async () => (await readSettings(page))?.showReadingSessionSummary).toBe(true);
+  await page.reload();
+  await expect(toggle).toBeChecked();
 });

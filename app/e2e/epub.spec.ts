@@ -204,6 +204,9 @@ test('opens links and search results, saves EPUB notes and restores the location
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await expect.poll(async () => (await marker.locator('svg').boundingBox())!.y < (await frame.locator('#passage em').boundingBox())!.y).toBe(true);
   await page.getByRole('link', { name: 'Back to library' }).click();
+  const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
+  await expect(celebration).toContainText('Note Taker');
+  await celebration.getByRole('button', { name: 'Done', exact: true }).click();
   await context.setOffline(true);
   await page.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
   await expect(page.getByText('Section 2 of 2')).toBeVisible();

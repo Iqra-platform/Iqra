@@ -10,6 +10,13 @@ const CHECKPOINT_MS = 30_000;
 const FIRST_WRITE_MS = 1_000;
 const STARTED_AFTER_PAGES = 3;
 
+export interface CompletedReading {
+  title: string;
+  format: Book['format'];
+  activeMs: number;
+  readCount: number;
+}
+
 export interface ReaderSessionHandle {
   activity(): void;
   pageChanged(page: number): void;
@@ -81,41 +88,72 @@ export class SessionService {
   private readonly repo = inject(Repo);
   private readonly clock = inject(CLOCK);
 
+  private completion?: Promise<CompletedReading | undefined>;
+
+  takeCompletion(): Promise<CompletedReading | undefined> | undefined {
+    const result = this.completion;
+    this.completion = undefined;
+    return result;
+  }
+
   start(book: Book, page: number): ReaderSessionHandle {
     let current = page;
     let run: Run | undefined;
-    let over = false;
+    let paused = document.visibilityState === 'hidden';
+    let ended: Promise<void> | undefined;
+    let writes = Promise.resolve();
+    let activeMs = 0;
+    const read = new Set<number>();
 
-    const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const begin = () => {
       run = new Run(book.id, this.clock.now(), current, this.db, this.repo, book.format !== 'epub');
     };
-    const finishRun = async () => {
+    const finishRun = () => {
       const r = run;
       run = undefined;
-      if (r) await r.write(r.tracker.end(this.clock.now()), true);
+      if (r) {
+        const snapshot = r.tracker.end(this.clock.now());
+        activeMs += snapshot.activeMs;
+        for (const unit of snapshot.pagesRead) read.add(unit);
+        writes = Promise.all([writes, r.write(snapshot, true)]).then(() => undefined);
+      }
+      return writes;
     };
-    const onTick = () => {
+    const checkpoint = () => {
       if (!run) return;
       const now = this.clock.now();
-      const { ended } = run.tracker.tick(now);
-      if (ended) void finishRun();
+      if (run.tracker.tick(now).ended) void finishRun();
       else void run.write(run.tracker.snapshot(now), false);
     };
-    const onHide = () => {
-      if (over) return;
-      if (hidden()) void finishRun();
-      else if (!run) begin();
+    const pause = () => {
+      if (paused || ended) return;
+      paused = true;
+      run?.tracker.pause(this.clock.now());
+      checkpoint();
     };
-    const onPageHide = () => void finishRun();
+    const resume = () => {
+      if (!paused || ended || document.visibilityState === 'hidden') return;
+      paused = false;
+      if (run) {
+        const now = this.clock.now();
+        run.tracker.resume(now);
+        run.tracker.pageChanged(now, current);
+      } else begin();
+    };
+    const visibilityChanged = () => {
+      if (document.visibilityState === 'hidden') pause();
+      else resume();
+    };
 
-    if (!hidden()) begin();
-    const timer = setInterval(onTick, CHECKPOINT_MS);
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onPageHide);
+    if (!paused) begin();
+    const timer = setInterval(() => { if (!paused) checkpoint(); }, CHECKPOINT_MS);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('pageshow', resume);
 
     const ensure = (): Run | undefined => {
-      if (!run && !over && !hidden()) begin();
+      if (ended || paused || document.visibilityState === 'hidden') return undefined;
+      if (!run) begin();
       return run;
     };
 
@@ -125,13 +163,17 @@ export class SessionService {
         current = p;
         ensure()?.tracker.pageChanged(this.clock.now(), p);
       },
-      end: async () => {
-        if (over) return;
-        over = true;
+      end: () => {
+        if (ended) return ended;
         clearInterval(timer);
-        document.removeEventListener('visibilitychange', onHide);
-        window.removeEventListener('pagehide', onPageHide);
-        await finishRun();
+        document.removeEventListener('visibilitychange', visibilityChanged);
+        window.removeEventListener('pagehide', pause);
+        window.removeEventListener('pageshow', resume);
+        this.completion = finishRun().then(() => activeMs >= FIRST_WRITE_MS || read.size
+          ? { title: book.title, format: book.format, activeMs, readCount: read.size }
+          : undefined);
+        ended = this.completion.then(() => undefined);
+        return ended;
       },
     };
   }
