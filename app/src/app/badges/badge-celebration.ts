@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, computed, i
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { SubjectPromptService } from '../books/subject/subject-prompt.service';
 import { translate } from '../core/app-language';
 import { SettingsService } from '../core/settings.service';
 import { SESSION_SUMMARY_COPY, sessionCount, sessionDuration } from '../reader/session-summary-copy';
@@ -179,6 +180,7 @@ export class BadgeCelebrationService {
 export class BadgeCelebrationComponent {
   protected readonly celebration = inject(BadgeCelebrationService);
   private readonly router = inject(Router);
+  private readonly subjectPrompt = inject(SubjectPromptService);
   protected readonly c = BADGES_COPY;
   protected readonly sessionCopy = SESSION_SUMMARY_COPY;
   protected readonly duration = sessionDuration;
@@ -190,10 +192,11 @@ export class BadgeCelebrationComponent {
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),
     { initialValue: this.router.url },
   );
-  /** Waiting badges, held back while a book is open so the celebration never covers the reader. */
-  protected readonly shown = computed(() => (this.url().startsWith('/read/') ? [] : this.celebration.current()));
+  // The finished-book subject question and the celebration each need their own turn.
+  private readonly waiting = computed(() => this.url().startsWith('/read/') || !!this.subjectPrompt.book());
+  protected readonly shown = computed(() => this.waiting() ? [] : this.celebration.current());
 
-  protected readonly shownSummary = computed(() => this.url().startsWith('/read/') ? undefined : this.celebration.summary());
+  protected readonly shownSummary = computed(() => this.waiting() ? undefined : this.celebration.summary());
 
   protected async turnOffSummary(): Promise<void> {
     if (this.saving()) return;

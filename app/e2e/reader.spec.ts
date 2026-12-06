@@ -551,6 +551,9 @@ test.describe('reader', () => {
     const subject = page.getByRole('dialog', { name: 'What is this book about?' });
     await subject.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(subject).toBeHidden();
+    const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
+    await expect(celebration).toContainText('Journey Begins');
+    await celebration.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('tab', { name: 'Finished' }).click();
     await bookCard(page).getByRole('button', { name: 'Book details: Outline Book' }).click();
     const details = page.getByRole('dialog');

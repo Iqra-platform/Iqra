@@ -25,6 +25,19 @@ async function putRaw(page: Page, store: string, records: object[]): Promise<voi
   );
 }
 
+function readSettings(page: Page): Promise<{ badgesCelebrated?: string[]; showReadingSessionSummary?: boolean } | undefined> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('iqra');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction('settings').objectStore('settings').get('settings');
+      read.onsuccess = () => { db.close(); resolve(read.result); };
+      read.onerror = () => { db.close(); reject(read.error); };
+    };
+  }));
+}
+
 const meta = (id: string, at: number) => ({ id, updatedAt: at, deviceId: 'seed' });
 
 function book(id: string, title: string, finishedAt: number, extra: object = {}) {
@@ -181,21 +194,12 @@ test('reading session statistics and an earned badge share one sheet and opt-out
   await page.goto('/settings?section=reading-session');
   const toggle = page.getByRole('switch', { name: 'Show after leaving a book' });
   await toggle.check();
-  await expect(toggle).toBeEnabled();
+  await expect.poll(async () => (await readSettings(page))?.showReadingSessionSummary).toBe(true);
   await putRaw(page, 'books', [book('old', 'Old Tome', now - 40 * DAY, { pageCount: 1200 })]);
   await navigate(page, '/read/old');
   await expect(page.locator('iqra-reader-page')).toBeVisible();
   await navigate(page, '/library');
-  await expect.poll(() => page.evaluate(() => new Promise<boolean>((resolve, reject) => {
-    const request = indexedDB.open('iqra');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const read = db.transaction('settings').objectStore('settings').get('settings');
-      read.onsuccess = () => { db.close(); resolve(Array.isArray(read.result?.badgesCelebrated)); };
-      read.onerror = () => { db.close(); reject(read.error); };
-    };
-  }))).toBe(true);
+  await expect.poll(async () => Array.isArray((await readSettings(page))?.badgesCelebrated)).toBe(true);
 
   await page.locator('input[type=file]').setInputFiles(join(__dirname, 'fixtures', 'sample.pdf'));
   await page.locator('iqra-book-card button.book').filter({ hasNotText: 'Old Tome' }).click();
@@ -218,7 +222,7 @@ test('reading session statistics and an earned badge share one sheet and opt-out
   await page.goto('/settings?section=reading-session');
   await expect(toggle).not.toBeChecked();
   await toggle.check();
-  await expect(toggle).toBeEnabled();
+  await expect.poll(async () => (await readSettings(page))?.showReadingSessionSummary).toBe(true);
   await page.reload();
   await expect(toggle).toBeChecked();
 });
