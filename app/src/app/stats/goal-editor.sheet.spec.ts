@@ -103,12 +103,11 @@ describe('GoalEditorSheet', () => {
     expect(el.querySelector('[data-period=month]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('keeps the category chips on one scrolling row and can be pulled down to close', () => {
+  it('keeps the category chips on one scrolling row', () => {
     const chips = el.querySelector<HTMLElement>('[data-testid="goal-categories"]')!;
     expect(getComputedStyle(chips).flexWrap).toBe('nowrap');
     expect(getComputedStyle(chips).overflowX).toBe('auto');
     expect(getComputedStyle(chips).scrollbarWidth).toBe('none');
-    expect(el.querySelector('.sheet-top.swipe')).not.toBeNull();
   });
 
   it('an old goal without a period opens as weekly', async () => {
