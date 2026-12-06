@@ -110,7 +110,8 @@ test('the cover menu opens organized details and Back dismisses a download witho
     expect(cover.y + cover.height - bounds.y - bounds.height).toBeLessThan(10);
     await menu.click();
     await expect(a.getByRole('heading', { name: 'Book information' })).toBeVisible();
-    await expect(a.getByRole('heading', { name: 'Reading settings' })).toBeVisible();
+    await expect(a.getByRole('heading', { name: 'Reading settings' })).toHaveCount(0);
+    await expect(a.getByRole('heading', { name: 'File', exact: true })).toHaveCount(0);
     await expect(a.getByRole('textbox', { name: 'Tags' })).toHaveCount(0);
     await a.getByRole('button', { name: 'Stats', exact: true }).click();
     await expect(a.locator('iqra-book-stats .stat-card').first()).toBeVisible();

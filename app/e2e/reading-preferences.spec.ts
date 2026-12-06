@@ -50,6 +50,7 @@ test('reading preferences apply to new books and update existing books only afte
   await pdfProgress.selectOption('marked');
   await epubTurn.selectOption('curl');
   await sepia.click();
+  await expect(sepia).toHaveAttribute('aria-pressed', 'true');
   await pdfView.selectOption('reflow');
   const apply = page.getByRole('button', { name: 'Apply to existing books' });
   await expect(apply).toBeEnabled();

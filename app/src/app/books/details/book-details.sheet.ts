@@ -295,15 +295,6 @@ function draftOf(b: Book): Draft {
     }
     .switch[aria-checked="true"] { background: var(--accent); }
     .switch[aria-checked="true"]::after { transform: translateX(18px); }
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: var(--surface-2);
-      font-size: 13px;
-      margin-top: 14px;
-    }
     .btn-primary, .btn-ghost {
       min-height: 40px;
       border: 0;
