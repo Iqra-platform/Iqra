@@ -40,7 +40,7 @@ test('reading preferences apply to new books and update existing books only afte
   const pdfGroup = page.getByRole('group', { name: 'PDF', exact: true });
   const epubGroup = page.getByRole('group', { name: 'EPUB', exact: true });
   const pdfView = pdfGroup.getByRole('combobox', { name: 'View', exact: true });
-  const pageColor = page.getByLabel('Page color');
+  const sepia = page.getByRole('group', { name: 'Page color' }).getByRole('button', { name: 'Sepia' });
   const pdfTurn = pdfGroup.getByLabel('Turn pages by');
   const epubTurn = epubGroup.getByLabel('Turn pages by');
   const pdfProgress = pdfGroup.getByLabel(/progress/i);
@@ -49,7 +49,7 @@ test('reading preferences apply to new books and update existing books only afte
   await pdfTurn.selectOption('curl');
   await pdfProgress.selectOption('marked');
   await epubTurn.selectOption('curl');
-  await pageColor.selectOption('sepia');
+  await sepia.click();
   await pdfView.selectOption('reflow');
   const apply = page.getByRole('button', { name: 'Apply to existing books' });
   await expect(apply).toBeEnabled();
@@ -58,7 +58,7 @@ test('reading preferences apply to new books and update existing books only afte
   await expect(pdfProgress).toHaveValue('marked');
   await expect(epubTurn).toHaveValue('curl');
   await expect(pdfView).toHaveValue('reflow');
-  await expect(pageColor).toHaveValue('sepia');
+  await expect(sepia).toHaveAttribute('aria-pressed', 'true');
 
   const before = await books(page);
   expect(before.every((book) => !book.pageCurl && book.progressMode === 'last-page')).toBe(true);

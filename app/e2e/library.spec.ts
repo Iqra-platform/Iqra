@@ -206,7 +206,7 @@ test('adds and assigns a category inside Book Details on a phone viewport', asyn
     const detailsButton = card.getByRole('button', { name: 'Book details: Sample Book' });
     await detailsButton.tap();
     const details = page.getByRole('dialog', { name: 'Book details' });
-    await details.getByRole('button', { name: '+ New category', exact: true }).tap();
+    await details.getByRole('button', { name: 'New category', exact: true }).tap();
     await details.getByRole('textbox', { name: 'New category' }).fill('Science');
     await details.getByRole('button', { name: 'Add category', exact: true }).tap();
     await expect(details.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');

@@ -33,14 +33,14 @@ const copy = {
   template: `
     <fieldset [disabled]="busy()">
       <legend>{{ c.appearance }}</legend>
-      <label class="row">
-        <span>{{ reader.pageColor }}</span>
-        <select #theme (change)="setTheme(theme)">
-          <option value="paper" [selected]="pageColor() === 'paper'">{{ reader.paper }}</option>
-          <option value="sepia" [selected]="pageColor() === 'sepia'">{{ reader.sepia }}</option>
-          <option value="night" [selected]="pageColor() === 'night'">{{ reader.night }}</option>
-        </select>
-      </label>
+      <div class="tone" role="group" [attr.aria-label]="reader.pageColor">
+        @for (theme of themes; track theme.value) {
+          <button class="tone-option" type="button" [attr.data-tone]="theme.value"
+            [attr.aria-pressed]="pageColor() === theme.value" (click)="setTheme(theme.value)">
+            <span class="tone-sample" aria-hidden="true"></span>{{ theme.label }}
+          </button>
+        }
+      </div>
     </fieldset>
 
     <p class="hint defaults-hint">{{ c.newBooks }}</p>
@@ -104,10 +104,16 @@ const copy = {
   `,
   styles: `
     .hint { margin: 0; color: var(--muted); font-size: 14px; }
-    .defaults-hint { margin-top: 18px; }
-    fieldset { min-width: 0; margin: 18px 0 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-card); }
-    legend { color: var(--muted); padding: 0 5px; font-size: 13px; font-weight: 600; }
-    .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: center; padding: 8px 0; }
+    .defaults-hint { margin-block: 20px 12px; }
+    fieldset { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+    legend { padding: 0; margin-block-end: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; align-items: center; padding: 7px 0; }
+    .tone { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .tone-option { display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 6px; }
+    .tone-option[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+    .tone-sample { display: block; width: 17px; height: 17px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--paper-light); }
+    [data-tone='sepia'] .tone-sample { background: var(--paper-sepia); }
+    [data-tone='night'] .tone-sample { background: var(--paper-night); }
     .view-hint { grid-column: 1 / -1; }
     .row + .row { border-top: 1px solid var(--line); }
     select, button { min-height: 44px; min-width: 0; padding: 6px 10px; border: 1px solid var(--line);
@@ -120,7 +126,7 @@ const copy = {
     .primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
     .message { margin: 0; }
     .error, .hint[role='alert'] { color: var(--danger); }
-    @media (max-width: 440px) { .row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+    @media (max-width: 344px) { .row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
   `,
 })
 export class ReadingSection {
@@ -128,6 +134,11 @@ export class ReadingSection {
   protected readonly c = copy;
   protected readonly reader = COPY.reader;
   protected readonly details = COPY.details;
+  protected readonly themes = [
+    { value: 'paper', label: COPY.reader.paper },
+    { value: 'sepia', label: COPY.reader.sepia },
+    { value: 'night', label: COPY.reader.night },
+  ] as const;
   protected readonly pageColor = computed(() => this.settings.settings().readerTheme);
   protected readonly defaultView = computed(() => this.settings.settings().defaultView);
   protected readonly pdfTurn = computed(() => defaultTurn('pdf', this.settings.settings()));
@@ -139,11 +150,8 @@ export class ReadingSection {
   protected readonly status = signal<{ text: string; error?: boolean } | null>(null);
   protected readonly applyError = signal(false);
 
-  protected setTheme(select: HTMLSelectElement): void {
-    const value = select.value;
-    if (value === 'paper' || value === 'sepia' || value === 'night') {
-      void this.save({ readerTheme: value }, select, this.pageColor());
-    }
+  protected setTheme(readerTheme: Settings['readerTheme']): void {
+    if (readerTheme !== this.pageColor()) void this.save({ readerTheme });
   }
 
   protected setView(select: HTMLSelectElement): void {
@@ -189,7 +197,7 @@ export class ReadingSection {
     }
   }
 
-  private async save(patch: Partial<Settings>, select: HTMLSelectElement, previous: string): Promise<void> {
+  private async save(patch: Partial<Settings>, select?: HTMLSelectElement, previous?: string): Promise<void> {
     if (this.busy()) return;
     this.working.set('save');
     this.status.set({ text: copy.saving });
@@ -197,7 +205,7 @@ export class ReadingSection {
       await this.settings.update(patch);
       this.status.set(null);
     } catch (error) {
-      select.value = previous;
+      if (select && previous !== undefined) select.value = previous;
       console.warn('Could not save reading preferences', error);
       this.status.set({ text: copy.saveError, error: true });
     } finally {

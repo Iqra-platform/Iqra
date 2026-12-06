@@ -96,7 +96,7 @@ interface Choice<T> {
     .direction.dimmed { opacity: .65; }
     .direction button:disabled { cursor: default; }
     .spacing { width: 100%; accent-color: var(--accent); }
-    .guide { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
+    .guide { display: grid; place-items: center start; flex: none; width: 40px; height: 44px; padding: 0 2px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
     .guide span { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; }
     .guide:hover { background: var(--surface-2); }
     .guide:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

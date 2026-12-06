@@ -490,7 +490,7 @@ test.describe('reader', () => {
     await openBook(page);
     await showToolbar(page);
     await page.getByRole('button', { name: 'Reading settings' }).click();
-    await page.getByRole('radio', { name: 'Scrolling' }).click();
+    await page.getByRole('radio', { name: 'Scroll vertically' }).click();
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(page.locator('iqra-scroller')).toBeVisible();
 
@@ -983,7 +983,7 @@ test.describe('annotations', () => {
 async function useScrolling(page: Page): Promise<void> {
   await showToolbar(page);
   await page.getByRole('button', { name: 'Reading settings' }).click();
-  await page.getByRole('radio', { name: 'Scrolling' }).click();
+  await page.getByRole('radio', { name: 'Scroll vertically' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('iqra-scroller')).toBeVisible();
 }
