@@ -542,7 +542,6 @@ export class EpubReaderPage {
     }, { passive: true });
     viewport.addEventListener('resize', () => {
       if (render !== this.render) return;
-      this.resetTurn();
       if (this.scrollEnabled) {
         this.suppressScroll = performance.now() + 250;
         this.scrollToOffset(this.currentOffset);
@@ -628,6 +627,11 @@ export class EpubReaderPage {
       this.suppressScroll = performance.now() + 250;
       this.scrollToOffset(position);
     }
+  }
+
+  protected closeReadingSettings(): void {
+    this.settingsOpen.set(false);
+    this.frame().nativeElement.focus();
   }
 
   protected stepTextSize(increase: boolean): void {

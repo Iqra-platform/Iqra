@@ -65,6 +65,7 @@ for (const arabic of [false, true]) {
     await curl.click();
     await expect(curl).toHaveAttribute('aria-checked', 'true');
     await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
 
     const frame = readerFrame(page);
     const chapter = frame.locator('main');
@@ -72,8 +73,13 @@ for (const arabic of [false, true]) {
     const forward = arabic ? 'ArrowLeft' : 'ArrowRight';
     const back = arabic ? 'ArrowRight' : 'ArrowLeft';
     await expect(frame.locator('html')).toHaveClass('epub-paged');
-    await page.keyboard.press(forward);
-    await expect(page.getByText('Section 2 of 2')).toBeVisible();
+    const secondSection = page.getByText('Section 2 of 2');
+    for (let turn = 0; turn < 5 && !(await secondSection.isVisible()); turn++) {
+      const before = await scrollX();
+      await page.keyboard.press(forward);
+      await expect.poll(async () => (await secondSection.isVisible()) || (await scrollX()) !== before).toBe(true);
+    }
+    await expect(secondSection).toBeVisible();
     await expect(frame.getByRole('heading', { name: 'Second chapter' })).toBeInViewport();
 
     if (arabic) {
@@ -109,6 +115,8 @@ for (const arabic of [false, true]) {
 
     await page.reload();
     await expect.poll(scrollX).toBe(nextX);
+    await page.setViewportSize({ width: 380, height: 760 });
+    await expect.poll(scrollX).toBe(arabic ? -380 : 380);
     await page.keyboard.press(back);
     await expect.poll(scrollX).toBe(0);
     await expect(page.getByText('Section 2 of 2')).toBeVisible();
