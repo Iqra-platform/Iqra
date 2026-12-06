@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { icon } from '../ui/icons';
 import { ViewportLayout } from '../core/viewport-layout';
 import { COPY } from '../ui/copy';
 import { RouterLink } from '@angular/router';
@@ -23,7 +25,7 @@ import { PROFILE_COPY } from './profile-copy';
     <section class="card" data-testid="profile-summary" aria-labelledby="summary-title">
       <div class="head">
         <h2 id="summary-title">{{ l.overview.title }}</h2>
-        <a class="more" routerLink="/profile/stats" data-testid="all-stats">{{ wide() ? statsLabel : c.allStats }}</a>
+        <a class="more" routerLink="/profile/stats" data-testid="all-stats">{{ wide() ? statsLabel : c.allStats }}<span class="forward" [innerHTML]="forwardIcon"></span></a>
       </div>
       <div class="tiles">
         @for (t of tiles(); track t.key) {
@@ -74,6 +76,9 @@ import { PROFILE_COPY } from './profile-copy';
     .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .more, .set-goal { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; border-radius: 10px; color: var(--accent); font-weight: 600; font-size: 14px; text-decoration: none; }
+    .more { gap: 4px; }
+    .forward { display: inline-flex; flex: none; }
+    :host-context([dir="rtl"]) .forward { transform: scaleX(-1); }
     .more:hover, .set-goal:hover { background: var(--surface-2); }
     .more:focus-visible, .set-goal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -93,6 +98,7 @@ import { PROFILE_COPY } from './profile-copy';
 })
 export class ProfileSummaryComponent {
   protected readonly l = STATS_COPY;
+  protected readonly forwardIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('chevR', 16));
   protected readonly wide = inject(ViewportLayout).wideWeb;
   protected readonly statsLabel = COPY.nav.stats;
   protected readonly c = PROFILE_COPY;

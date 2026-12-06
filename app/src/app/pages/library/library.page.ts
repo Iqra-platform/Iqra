@@ -118,7 +118,7 @@ function hasFiles(e: DragEvent): boolean {
           ></button>
           }
           <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()" [disabled]="picking()">
-            <span [innerHTML]="uploadIcon"></span>{{ copy.add }}
+            <span [innerHTML]="addIcon"></span>{{ copy.add }}
           </button>
           <input #fileInput type="file" [accept]="acceptedFiles" multiple hidden (change)="onPicked($event)" />
         </div>
@@ -240,7 +240,7 @@ function hasFiles(e: DragEvent): boolean {
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
           <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
-            <span [innerHTML]="uploadIcon"></span>{{ copy.addFirst }}
+            <span [innerHTML]="addIcon"></span>{{ copy.addFirst }}
           </button>
           <p class="hint">{{ copy.emptyDropHint }}</p>
           <a class="link" routerLink="/import-reading">{{ readingImportLabel }}</a>
@@ -546,7 +546,7 @@ export class LibraryPage {
   private focusSearch = false;
 
   protected readonly searchIcon = this.svg('search', 22);
-  protected readonly uploadIcon = this.svg('upload', 17);
+  protected readonly addIcon = this.svg('plus', 17);
   protected readonly filterIcon = this.svg('filter', 16);
   protected readonly closeIcon = this.svg('x', 14);
 

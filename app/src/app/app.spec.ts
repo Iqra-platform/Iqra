@@ -1,3 +1,4 @@
+import { SheetStack } from './ui/sheet-stack.service';
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
@@ -96,6 +97,20 @@ describe('App shell', () => {
     tab.click();
     await fixture.whenStable();
     expect(router.url).toBe('/review');
+  });
+
+  it('closes the top sheet on Android Back before navigating', async () => {
+    await go('/library');
+    await go('/profile');
+    const goBack = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+    const close = vi.fn();
+    const remove = TestBed.inject(SheetStack).add(close);
+    const back = new Event('iqra-back', { cancelable: true });
+    window.dispatchEvent(back);
+    expect(close).toHaveBeenCalledOnce();
+    expect(back.defaultPrevented).toBe(true);
+    expect(goBack).not.toHaveBeenCalled();
+    remove();
   });
 
   it('handles Android Back by going to the previous in-app route', async () => {
