@@ -16,7 +16,7 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
         <a class="back" iqraBack="/library" data-testid="sources-back" [attr.aria-label]="t('Back', 'رجوع')" [innerHTML]="backIcon"></a>
         <h1>{{ title }}</h1>
       </header>
-      <p class="sub">{{ t('Download a PDF or EPUB from the site, then add it to Iqra.', 'نزّل ملف PDF أو EPUB من الموقع، ثم أضفه إلى إقرأ.') }}</p>
+      <p class="sub">{{ t('Download a PDF or EPUB from the site, then add it to Iqra.', 'نزّل ملف PDF أو EPUB من الموقع، ثم أضفه إلى اقرأ.') }}</p>
 
       <div class="filters">
         <div class="seg" role="radiogroup" [attr.aria-label]="t('Price', 'السعر')">
@@ -48,7 +48,7 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
                     <span class="tag">{{ priceLabel[s.price] }}</span>
                     <span class="tag" dir="ltr">{{ s.formats.join(' · ') }}</span>
                     @if (s.compatibility === 'yes') {
-                      <span class="tag ok">✓ {{ t('Opens in Iqra', 'يُفتح في إقرأ') }}</span>
+                      <span class="tag ok">✓ {{ t('Opens in Iqra', 'يُفتح في اقرأ') }}</span>
                     } @else {
                       <span class="tag some">◐ {{ t('Some books only', 'بعض الكتب فقط') }}</span>
                     }
@@ -67,7 +67,7 @@ import { BOOK_SOURCES, filterSources, groupSources, type BookSource, type PriceF
       <p class="foot">
         {{ t(
           'These are independent sites. Iqra isn’t affiliated with them and lists only legal sources. Books marked “Some books only” may be locked (DRM) to the seller’s app.',
-          'هذه مواقع مستقلة، وإقرأ غير تابع لها ويعرض المصادر القانونية فقط. الكتب في المصادر الموسومة «بعض الكتب فقط» قد تكون مقفولة (DRM) على تطبيق البائع.'
+          'هذه مواقع مستقلة، واقرأ غير تابع لها ويعرض المصادر القانونية فقط. الكتب في المصادر الموسومة «بعض الكتب فقط» قد تكون مقفولة (DRM) على تطبيق البائع.'
         ) }}
       </p>
     </section>
