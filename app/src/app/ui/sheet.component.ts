@@ -46,7 +46,7 @@ const FOCUSABLE =
       (touchstart)="startTouch($event)" (touchmove)="moveTouch($event)"
       (touchend)="finishDrag()" (touchcancel)="cancelDrag()"
     >
-      <div class="sheet-top">
+      <div class="sheet-top" [class.desktop-swipe]="desktopSwipeToClose()">
         <div class="grab" aria-hidden="true"></div>
         <header class="head">
           <div class="heading">
@@ -125,7 +125,8 @@ const FOCUSABLE =
     .panel.dialog .grab { display: none; }
     .panel.dragging { transition-duration: 0s; }
     .sheet-top { display: flow-root; flex: none; }
-    .panel:not(.dialog) .sheet-top { cursor: grab; }
+    .panel:not(.dialog) .sheet-top, .sheet-top.desktop-swipe { cursor: grab; }
+    .panel.dialog .sheet-top.desktop-swipe { touch-action: none; }
 
     .grab {
       width: 38px;
@@ -177,6 +178,7 @@ export class SheetComponent {
   readonly title = input('');
   readonly tall = input(false);
   readonly roomyDesktop = input(false);
+  readonly desktopSwipeToClose = input(false);
   readonly closed = output<void>();
 
   protected readonly titleId = `sheet-title-${nextId++}`;
@@ -251,7 +253,8 @@ export class SheetComponent {
   }
 
   private canStart(target: EventTarget | null): boolean {
-    if (!this.open() || this.wide() || !this.stack.isTop(this.dismiss) || !(target instanceof Element)) return false;
+    if (!this.open() || !this.stack.isTop(this.dismiss) || !(target instanceof Element)) return false;
+    if (this.wide() && !(this.desktopSwipeToClose() && target.closest('.sheet-top'))) return false;
     if (target.closest('button, a, input, textarea, select, label, summary, [contenteditable], [tabindex], [role="button"]')) return false;
     const panel = this.panel().nativeElement;
     for (let element: Element | null = target; element && element !== panel; element = element.parentElement) {
