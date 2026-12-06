@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose Realistic turn in Reading settings for interactive page turning in PDF and EPUB. The turn follows the book direction, and EPUB text is laid out in pages when the option is selected.
+
 - Swipe down on open mobile sheets or press Android Back to close the top sheet. The Library uses Add book, badge titles follow the app language, Profile links have arrows, and mobile reading comparisons wrap.
 
 - Find preferences through grouped, searchable Settings on web and Android. Open the Privacy policy and Terms of use from their labels, preview app themes, and choose reading reminder days by their full names.

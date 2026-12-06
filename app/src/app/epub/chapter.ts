@@ -82,6 +82,17 @@ const FRAME_STYLE = `
   body { margin: 0; padding-block: 1.25rem 4.5rem; }
   main { box-sizing: border-box; margin: auto; max-width: 45em; padding-inline: clamp(1rem, 6vw, 3rem);
     font: var(--size)/var(--leading) Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+  html.epub-paged { overflow: hidden; touch-action: pan-y; }
+  .epub-paged body { padding: 0; }
+  .epub-paged main {
+    --page-inset: clamp(1rem, 6vw, 3rem);
+    width: 100vw; height: 100vh; max-width: none; margin: 0;
+    padding: 1.25rem var(--page-inset) 4rem;
+    column-width: calc(100vw - 2 * var(--page-inset)); column-gap: calc(2 * var(--page-inset));
+    column-fill: auto;
+  }
+  .epub-paged img { max-height: calc(100vh - 5.25rem); }
+  .epub-paged figure { margin-inline: 0; }
   main:lang(ar), [lang|=ar] { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', Arial, serif; }
   img { height: auto; max-width: min(100%, 45em); object-fit: contain; }
   a { color: var(--link); }

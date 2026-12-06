@@ -44,17 +44,19 @@ interface Choice<T> {
             }
           </div>
         </section>
+      }
 
+      @if (state() || epub()) {
         <section class="group">
           <h4 id="rs-mode">{{ copy.pageMode }}</h4>
           <div class="seg" role="radiogroup" aria-labelledby="rs-mode">
-            @for (c of modes; track c.value) {
-              <button type="button" role="radio" [attr.aria-checked]="book().pageMode === c.value" [class.on]="book().pageMode === c.value" (click)="setPageMode(c.value)">{{ c.label }}</button>
+            @for (c of modes(); track c.value) {
+              <button type="button" role="radio" [attr.aria-checked]="pageTurnMode() === c.value" [class.on]="pageTurnMode() === c.value" (click)="setPageMode(c.value)">{{ c.label }}</button>
             }
           </div>
         </section>
 
-        @if (book().pageMode === 'swipe') {
+        @if (pageTurnMode() !== 'scroll') {
           <section class="group">
             <h4 id="rs-dir">{{ chrome.textDirection }}</h4>
             <div class="seg" role="radiogroup" aria-labelledby="rs-dir">
@@ -160,10 +162,16 @@ export class ReadingSettingsSheetComponent {
     { value: 'page', label: COPY.reader.pageView },
     { value: 'reflow', label: COPY.reader.readingMode },
   ];
-  protected readonly modes: Choice<'swipe' | 'scroll'>[] = [
-    { value: 'swipe', label: COPY.reader.swipe },
+  protected readonly modes = computed<Choice<'swipe' | 'scroll' | 'curl'>[]>(() => [
+    ...(this.state() ? [{ value: 'swipe' as const, label: COPY.reader.swipe }] : []),
     { value: 'scroll', label: COPY.reader.scroll },
-  ];
+    { value: 'curl', label: translate('Realistic turn', 'تقليب واقعي') },
+  ]);
+  protected readonly pageTurnMode = computed(() => {
+    const book = this.book();
+    if (book.pageCurl && book.pageMode === 'swipe') return 'curl';
+    return this.epub() ? 'scroll' : book.pageMode;
+  });
   protected readonly directions: Choice<NonNullable<Book['textDirection']>>[] = [
     { value: 'auto', label: CHROME_COPY.dirAuto },
     { value: 'rtl', label: CHROME_COPY.dirRtl },
@@ -211,8 +219,11 @@ export class ReadingSettingsSheetComponent {
     return this.saveBook({ textDirection }, 'text direction');
   }
 
-  protected setPageMode(pageMode: Book['pageMode']): Promise<void> {
-    return this.saveBook({ pageMode }, 'page mode');
+  protected async setPageMode(mode: Book['pageMode'] | 'curl'): Promise<void> {
+    if (mode !== this.pageTurnMode()) {
+      await this.saveBook({ pageMode: mode === 'curl' ? 'swipe' : mode, pageCurl: mode === 'curl' }, 'page mode');
+    }
+    if (mode === 'curl' && this.state()?.view() === 'reflow') this.state()?.setView('page');
   }
 
   private async saveBook(patch: Partial<Book>, what: string): Promise<void> {

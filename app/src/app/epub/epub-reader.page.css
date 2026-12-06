@@ -14,7 +14,30 @@
 .reader[data-theme-reader='night'] { --paper: var(--paper-night); --ink: var(--ink-night); }
 
 button { min-height: 40px; padding: 4px 9px; font: inherit; font-size: .82rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--fg); cursor: pointer; }
-main { position: relative; flex: 1; min-height: 0; }
+main { position: relative; flex: 1; min-height: 0; overflow: hidden; perspective: 1100px; }
+main::after, iframe { transform: rotateY(var(--epub-curl, 0deg)); transform-origin: left center; }
+main::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: var(--epub-shade, 0);
+  background: linear-gradient(90deg, transparent 52%, #000 96%);
+  pointer-events: none;
+}
+.curl-right::after, .curl-right iframe { transform-origin: right center; }
+.curl-right::after { background: linear-gradient(270deg, transparent 52%, #000 96%); }
+.curl-settling::after, .curl-settling iframe { transition: transform 220ms ease-out, opacity 220ms ease-out; }
 iframe { display: block; width: 100%; height: 100%; border: 0; }
 .waiting { visibility: hidden; }
 .status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding: 1rem; }
+
+/* The paper gutters stay stationary while the page folds out of the way of the drag. */
+.page-edge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: clamp(1rem, 6vw, 3rem);
+  touch-action: none;
+  cursor: grab;
+}
+.page-edge.right { inset: 0 0 0 auto; }

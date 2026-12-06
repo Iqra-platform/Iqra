@@ -37,6 +37,7 @@ class FakeRenderer implements PageRenderer {
     [page]="page()"
     [zoom]="zoom()"
     [rtl]="rtl()"
+    [curl]="curl()"
     theme="paper"
     (pageChange)="changes.push($event)"
     (zoomChange)="zooms.push($event)"
@@ -49,6 +50,7 @@ class HostComponent {
   page = signal(5);
   zoom = signal(1);
   rtl = signal(false);
+  curl = signal(false);
   tool = signal<'none' | 'area'>('none');
   changes: number[] = [];
   zooms: number[] = [];
@@ -128,6 +130,27 @@ describe('PagerComponent', () => {
     await drag(120, 400);
     await settle();
     expect(host.changes).toEqual([4, 6]);
+  });
+
+  it('curls in the direction of the gesture and commits the logical next page in either direction', async () => {
+    host.curl.set(true);
+    for (const rtl of [false, true]) {
+      host.rtl.set(rtl);
+      fixture.detectChanges();
+      const delta = rtl ? 130 : -130;
+      const t = viewport();
+      now = 1000;
+      t.dispatchEvent(pointer('pointerdown', 200));
+      now += 300;
+      t.dispatchEvent(pointer('pointermove', 200 + delta));
+      fixture.detectChanges();
+      expect(track().classList.contains('curl')).toBe(true);
+      expect(track().style.getPropertyValue('--curl-angle')).toBe((rtl ? 29.25 : -29.25) + 'deg');
+      expect(track().dataset['turnSide']).toBe(rtl ? 'right' : 'left');
+      t.dispatchEvent(pointer('pointerup', 200 + delta));
+      await settle();
+    }
+    expect(host.changes).toEqual([6, 6]);
   });
 
   it('does not turn the page while the area tool is active', async () => {

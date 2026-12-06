@@ -57,6 +57,7 @@ export interface Book extends SyncMeta {
   review?: string;
   progressMode: 'last-page' | 'marked'; // per book [decided]
   pageMode: 'swipe' | 'scroll'; // per book
+  pageCurl?: boolean; // optional for older books and backups
   lastPageReached: number; // furthest page opened (for last-page mode)
 }
 

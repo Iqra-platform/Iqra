@@ -172,6 +172,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                   [placeOffset]="s.offset()"
                   [zoom]="s.zoom()"
                   [rtl]="rtl()"
+                  [curl]="!!b.pageCurl"
                   [theme]="theme()"
                   [annotations]="annotations()"
                   [flashId]="s.flash()"
