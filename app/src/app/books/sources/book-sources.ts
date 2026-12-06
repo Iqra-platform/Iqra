@@ -191,7 +191,7 @@ export const BOOK_SOURCES: readonly BookSource[] = [
     name: { en: 'Kobo', ar: 'Kobo' },
     description: {
       en: 'A large store. Only books marked DRM-free open in Iqra.',
-      ar: 'متجر كبير. الكتب الموسومة DRM-free فقط هي التي تُفتح في إقرأ.',
+      ar: 'متجر كبير. الكتب الموسومة DRM-free فقط هي التي تُفتح في اقرأ.',
     },
     url: 'https://www.kobo.com/ebooks',
     languages: ['en'],
