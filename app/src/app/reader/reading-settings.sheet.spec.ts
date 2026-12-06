@@ -77,6 +77,13 @@ describe('ReadingSettingsSheetComponent', () => {
     expect(host.changed[0].pageMode).toBe('scroll');
   });
 
+  it('persistently opts a PDF into realistic page turning without adding a new page mode', async () => {
+    radio(COPY.reader.readingMode).click();
+    radio('Realistic turn').click();
+    await vi.waitFor(async () => expect(await db.books.get('b1')).toMatchObject({ pageMode: 'swipe', pageCurl: true }));
+    expect(host.state.view()).toBe('page');
+  });
+
   it('Page direction starts on Auto and a choice is saved on the book', async () => {
     expect(radio(CHROME_COPY.dirAuto).getAttribute('aria-checked')).toBe('true');
     radio(CHROME_COPY.dirRtl).click();

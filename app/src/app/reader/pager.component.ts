@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import type { Annotation, Rect } from '../core/models';
 import type { Place } from './jump-history';
+import { curlAngle, PAGE_CURL_MS, prefersReducedMotion } from './page-curl';
 import { resolveSwipe } from './gestures';
 import { isReaderKeyIgnored } from './keys';
 import { PageViewComponent, type PageTheme } from './page-view.component';
@@ -25,7 +26,7 @@ import { SelectionService } from './selection.service';
 import { annotationsByPage } from './annotations-by-page';
 
 const SWIPE_MAX_ZOOM = 1.05;
-const ANIMATION_MS = 220;
+const ANIMATION_MS = PAGE_CURL_MS;
 const TAP_MAX_MOVE_PX = 6;
 const TAP_MAX_MS = 300;
 const EDGE_RESISTANCE = 0.3;
@@ -72,8 +73,14 @@ interface Slot {
       } @else {
         <div
           class="track"
-          [style.transform]="'translate3d(' + (offset() - width()) + 'px,0,0)'"
-          [style.transition]="animating() ? 'transform ' + animationMs + 'ms ease-out' : 'none'"
+          [class.curl]="curlEnabled()"
+          [class.settling]="animating()"
+          [attr.data-turn-side]="curlSide()"
+          [style.--curl-angle]="curlRotation() + 'deg'"
+          [style.--curl-shade]="curlShade()"
+          [style.--slot-width]="width() + 'px'"
+          [style.--turn-time]="animationMs + 'ms'"
+          [style.transform]="'translate3d(' + ((curlEnabled() ? 0 : offset()) - width()) + 'px,0,0)'"
           [style.touch-action]="'pan-y'"
         >
           @for (slot of slots(); track slot.page ?? slot.role) {
@@ -108,6 +115,28 @@ interface Slot {
     /* Zoomed: the browser may pan but never pinch-zooms the whole app (that is the directive's job). */
     .viewport.zoomed { touch-action: pan-x pan-y; }
     .track { display: flex; height: 100%; will-change: transform; }
+    .track.settling { transition: transform var(--turn-time) ease-out; }
+    .track.curl { perspective: 1100px; perspective-origin: calc(1.5 * var(--slot-width)) center; }
+    .track.curl .slot[data-slot="cur"] {
+      position: relative;
+      z-index: 1;
+      transform: rotateY(var(--curl-angle));
+    }
+    .track.curl.settling .slot[data-slot="cur"] { transition: transform var(--turn-time) ease-out; }
+    .track.curl[data-turn-side="left"] .slot[data-slot="cur"] { transform-origin: left center; }
+    .track.curl[data-turn-side="right"] .slot[data-slot="cur"] { transform-origin: right center; }
+    .track.curl[data-turn-side="left"] .slot:last-child { transform: translateX(calc(-1 * var(--slot-width))); }
+    .track.curl[data-turn-side="right"] .slot:first-child { transform: translateX(var(--slot-width)); }
+    .track.curl[data-turn-side] .slot[data-slot='cur'] { background: var(--paper); }
+    .track.curl[data-turn-side] .slot[data-slot="cur"]::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 52%, #000 96%);
+      opacity: var(--curl-shade);
+      pointer-events: none;
+    }
+    .track.curl[data-turn-side="right"] .slot[data-slot="cur"]::after { transform: scaleX(-1); }
     /* A page taller than the viewport scrolls inside its slot. */
     .slot {
       flex: none; box-sizing: border-box; height: 100%; display: flex; align-items: flex-start; justify-content: center;
@@ -121,6 +150,7 @@ export class PagerComponent implements OnDestroy {
   readonly page = input.required<number>();
   readonly zoom = input<number>(1);
   readonly rtl = input<boolean>(false);
+  readonly curl = input(false);
   readonly theme = input<PageTheme>('paper');
   readonly pageChange = output<number>();
   readonly zoomChange = output<number>();
@@ -147,6 +177,11 @@ export class PagerComponent implements OnDestroy {
   protected readonly width = signal(0);
   protected readonly offset = signal(0);
   protected readonly animating = signal(false);
+  private readonly turnSide = signal<'left' | 'right' | null>(null);
+  protected readonly curlEnabled = computed(() => this.curl() && !prefersReducedMotion());
+  protected readonly curlSide = computed(() => this.curlEnabled() ? this.turnSide() : null);
+  protected readonly curlRotation = computed(() => curlAngle(this.offset(), this.width()));
+  protected readonly curlShade = computed(() => Math.abs(this.curlRotation()) / 180);
   protected readonly zoomed = computed(() => this.zoom() > SWIPE_MAX_ZOOM);
 
   /** Prev/cur/next in left-to-right DOM order; an rtl book mirrors it so the next page sits on the left. */
@@ -259,6 +294,7 @@ export class PagerComponent implements OnDestroy {
     // A new primary pointer starts a fresh gesture: ids left behind by a destroyed element must not count.
     if (e.isPrimary) this.activeIds.clear();
     this.activeIds.add(e.pointerId);
+    this.turnSide.set(null);
     if (this.activeIds.size > 1) {
       // A second finger: this is a pinch, not a swipe.
       this.start = undefined;
@@ -300,7 +336,8 @@ export class PagerComponent implements OnDestroy {
     // Moving right reveals the left slot: the previous page in ltr, the next one in rtl.
     const revealsNext = this.rtl() ? dx > 0 : dx < 0;
     const blocked = !this.hasPage(revealsNext ? 1 : -1);
-    this.offset.set(blocked ? dx * EDGE_RESISTANCE : dx);
+    this.turnSide.set(blocked ? null : dx < 0 ? 'left' : 'right');
+    this.offset.set(blocked && this.curlEnabled() ? 0 : blocked ? dx * EDGE_RESISTANCE : dx);
   }
 
   protected up(e: PointerEvent): void {
@@ -346,17 +383,26 @@ export class PagerComponent implements OnDestroy {
     this.activeIds.delete(e.pointerId);
     this.start = undefined;
     this.dragging = false;
+    this.turnSide.set(null);
     this.offset.set(0);
   }
 
   /** Animates the track to `target`, then (for a page turn) emits the new page and resets the track. */
   private settle(target: number, nextPage?: number): void {
     clearTimeout(this.timer);
+    if (this.curl() && prefersReducedMotion()) {
+      this.offset.set(0);
+      this.turnSide.set(null);
+      if (nextPage !== undefined) this.pageChange.emit(nextPage);
+      return;
+    }
+    if (target) this.turnSide.set(target < 0 ? 'left' : 'right');
     this.animating.set(true);
     this.offset.set(target);
     this.timer = setTimeout(() => {
       this.animating.set(false);
       this.offset.set(0);
+      this.turnSide.set(null);
       if (nextPage !== undefined) this.pageChange.emit(nextPage);
     }, ANIMATION_MS);
   }
