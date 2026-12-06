@@ -7,13 +7,13 @@ import { SESSION_SUMMARY_COPY } from '../reader/session-summary-copy';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <label>
-      <span>{{ copy.toggle }}</span>
+      <span>{{ copy.title }}</span>
       <input #toggle type="checkbox" role="switch" [checked]="enabled()" [disabled]="saving()" (change)="save(toggle)" />
     </label>
-    <p>{{ copy.description }}</p>
     @if (error()) { <p role="alert">{{ copy.saveError }}</p> }
   `,
   styles: `
+    :host { display: block; border-top: 1px solid var(--line); padding-top: 8px; }
     label { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 44px; cursor: pointer; }
     input { width: 40px; height: 24px; flex: none; accent-color: var(--accent); }
     p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }

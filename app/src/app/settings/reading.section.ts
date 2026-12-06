@@ -5,11 +5,11 @@ import type { Settings } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { COPY } from '../ui/copy';
 import { SheetComponent } from '../ui/sheet.component';
+import { ReadingSessionSection } from './reading-session.section';
 
 const copy = {
   appearance: translate('Page appearance', 'مظهر الصفحة'),
   newBooks: translate('Page turning and progress defaults apply to new books.', 'تُطبَّق الاختيارات الافتراضية للتقليب والتقدّم على الكتب الجديدة.'),
-  firstPdfView: translate('Used when the PDF has no saved reading position.', 'تُستخدم عند فتح ملف PDF بدون موضع قراءة محفوظ.'),
   applyAll: translate('Apply to existing books', 'تطبيق على الكتب الموجودة'),
   confirmTitle: translate('Apply reading preferences?', 'تطبيق تفضيلات القراءة؟'),
   confirmBody: translate(
@@ -28,7 +28,7 @@ const copy = {
 
 @Component({
   selector: 'iqra-reading-section',
-  imports: [SheetComponent],
+  imports: [SheetComponent, ReadingSessionSection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset [disabled]="busy()">
@@ -48,11 +48,10 @@ const copy = {
       <legend>PDF</legend>
       <div class="row">
         <label for="reading-default-view">{{ reader.view }}</label>
-        <select id="reading-default-view" #view aria-describedby="reading-default-view-hint" (change)="setView(view)">
+        <select id="reading-default-view" #view (change)="setView(view)">
           <option value="page" [selected]="defaultView() === 'page'">{{ reader.pageView }}</option>
           <option value="reflow" [selected]="defaultView() === 'reflow'">{{ reader.readingMode }}</option>
         </select>
-        <span class="hint view-hint" id="reading-default-view-hint">{{ c.firstPdfView }}</span>
       </div>
       <label class="row">
         <span>{{ reader.pageMode }}</span>
@@ -81,6 +80,8 @@ const copy = {
         </select>
       </label>
     </fieldset>
+
+    <iqra-reading-session-section />
 
     <div class="actions">
       <button type="button" [disabled]="busy()" (click)="openConfirmation()">{{ c.applyAll }}</button>
@@ -114,7 +115,6 @@ const copy = {
     .tone-sample { display: block; width: 17px; height: 17px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--paper-light); }
     [data-tone='sepia'] .tone-sample { background: var(--paper-sepia); }
     [data-tone='night'] .tone-sample { background: var(--paper-night); }
-    .view-hint { grid-column: 1 / -1; }
     .row + .row { border-top: 1px solid var(--line); }
     select, button { min-height: 44px; min-width: 0; padding: 6px 10px; border: 1px solid var(--line);
       border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: inherit; }

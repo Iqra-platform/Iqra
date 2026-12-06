@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Find a simpler empty Library, Notes, and Review, with a Google Drive option in Add book and a single filtered list of book sources.
+- Find the session summary switch inside Reading preferences. Choose reading reminder days in a sheet and see shorter Android notifications.
+
 - Open more EPUBs: books with read-aloud audio now open as text, and older EPUBs saved in UTF-16 or in Windows-1256, ISO-8859-6 or Windows-1252 encodings now open too. PDFs that use Asian character maps or leave standard Latin fonts unembedded show their text correctly.
 
 - Read clearer, calmer wording across the app in English and Arabic. Reminders now come in Arabic too, sync and calendar errors say what to do next and that your changes are safe, and Arabic counts read naturally.

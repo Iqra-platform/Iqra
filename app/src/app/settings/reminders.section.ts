@@ -1,10 +1,9 @@
-import { appLanguage } from '../core/app-language';
+import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { CLOCK } from '../core/clock';
 import type { ReminderSettings } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { ReminderService } from '../reminders/reminder.service';
-import { REMINDER_DEFAULTS, reminderSlots } from '../reminders/schedule';
+import { REMINDER_DEFAULTS } from '../reminders/schedule';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
 import { describeCalendarError } from '../reminders/calendar-errors';
@@ -19,6 +18,7 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
   imports: [SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <h3 class="reminder-heading">{{ readingTitle }}</h3>
     <label class="row toggle">
       <span class="grow">
         <span class="lbl">{{ service.phoneAvailable ? c.calendarLabel : c.master }}</span>
@@ -56,11 +56,9 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     }
 
     @if (enabled() || phoneOn()) {
-      <span class="cap" id="rem-days">{{ c.days }}</span>
-      <div class="days" role="group" aria-labelledby="rem-days">
-        @for (d of dayOrder(); track d) {
-          <button type="button" class="day" data-testid="reminder-day" [attr.aria-pressed]="view().days.includes(d)" (click)="toggleDay(d)">{{ c.dayLong[d] }}</button>
-        }
+      <div class="row">
+        <span class="grow lbl">{{ c.days }}</span>
+        <button class="btn" type="button" data-testid="open-reminder-days" [attr.aria-label]="c.days + ' · ' + daysLabel()" aria-haspopup="dialog" (click)="choosingDays.set(true)">{{ daysLabel() }}</button>
       </div>
 
       <label class="row time">
@@ -68,10 +66,17 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
         <input type="time" class="timebox" data-testid="reminder-time" [value]="view().time" (change)="setTime($event)" />
       </label>
 
-      <div class="row">
-        <p class="grow status" data-testid="next-reminder">{{ nextText() }}</p>
-      </div>
+
     }
+
+    <f-sheet [open]="choosingDays()" [title]="c.days" (closed)="choosingDays.set(false)">
+      <div class="days" role="group" [attr.aria-label]="c.days">
+        @for (d of dayOrder(); track d) {
+          <button type="button" class="day" data-testid="reminder-day" [attr.aria-pressed]="view().days.includes(d)" (click)="toggleDay(d)">{{ c.dayLong[d] }}</button>
+        }
+      </div>
+      <div sheet-foot class="foot-row"><div class="spacer"></div><button type="button" class="btn" (click)="choosingDays.set(false)">{{ done }}</button></div>
+    </f-sheet>
 
     <f-sheet [open]="confirming()" [title]="c.confirmTitle" (closed)="confirming.set(false)">
       <div sheet-foot class="foot-row">
@@ -84,7 +89,8 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
   styles: `
     :host { display: block; }
     .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-    .row:first-child { border-top: 0; }
+    .reminder-heading { margin: 0 0 8px; font: 600 17px var(--ui); }
+    .reminder-heading + .row { border-top: 0; }
     .grow { flex: 1; min-width: 0; }
     .lbl { display: block; font-size: 15px; }
     .sub { display: block; font-size: 13px; color: var(--muted); margin: 0; }
@@ -92,8 +98,8 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     .err { color: var(--danger); }
     .toggle { cursor: pointer; }
     .toggle input { width: 40px; height: 24px; flex: none; accent-color: var(--accent); }
-    .cap { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .days { display: flex; flex-wrap: wrap; gap: 6px; }
+    .days { display: grid; gap: 6px; }
+    .day { text-align: start; }
     .day { flex: 0 1 auto; min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font: 600 13px var(--ui); cursor: pointer; }
     .day[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .timebox, .textbox { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 15px var(--ui); }
@@ -111,10 +117,17 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export class RemindersSection implements OnDestroy {
   protected readonly service = inject(ReminderService);
   private readonly settings = inject(SettingsService);
-  private readonly clock = inject(CLOCK);
   private readonly toast = inject(ToastService);
 
   protected readonly c = SETTINGS_COPY.reminders;
+  protected readonly readingTitle = translate('Reading reminders', 'التذكير بالقراءة');
+  protected readonly done = translate('Done', 'تم');
+  protected readonly choosingDays = signal(false);
+  protected readonly daysLabel = computed(() => {
+    const days = this.view().days;
+    return days.length === 7 ? translate('Every day', 'كل يوم') :
+      translate(`${days.length} selected`, `الأيام المحددة: ${days.length}`);
+  });
   protected readonly connecting = signal(false);
   protected readonly confirming = signal(false);
   protected readonly message = signal<string | null>(null);
@@ -139,14 +152,6 @@ export class RemindersSection implements OnDestroy {
   protected readonly dayOrder = computed(() => {
     const start = this.settings.settings().weekStartsOn;
     return Array.from({ length: 7 }, (_, i) => ((start + i) % 7) as Day);
-  });
-
-  protected readonly nextText = computed(() => {
-    const slot = reminderSlots(new Date(this.clock.now()), { ...this.merged(), ...this.view() })[0];
-    if (!slot) return this.c.none;
-    const day = new Intl.DateTimeFormat(appLanguage, { weekday: 'short' }).format(slot);
-    const two = (n: number) => String(n).padStart(2, '0');
-    return this.c.next(`${day} ${two(slot.getHours())}:${two(slot.getMinutes())}`);
   });
 
   ngOnDestroy(): void {

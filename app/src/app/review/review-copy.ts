@@ -64,10 +64,10 @@ export const REVIEW_COPY = {
     ),
   },
   empty: {
-    title: translate('No cards to review yet', 'لا توجد بطاقات للمراجعة بعد'),
+    title: translate('Come back to what you learned', 'عُد إلى ما تعلّمته'),
     body: translate(
-      'Select a word or a sentence while you read, tap Translate, then Save to Review. You can also add a highlight or a note to Review. It will show up here, ready to practice.',
-      'حدّد كلمة أو جملة أثناء القراءة، ثم اختر «ترجمة» و«حفظ للمراجعة». يمكنك أيضًا إضافة تظليل أو ملاحظة لمراجعتها هنا.',
+      'Save a word, highlight, or note to Review while you read. You’ll find it here whenever you want to revisit it.',
+      'أضف كلمة أو تظليلًا أو ملاحظة إلى المراجعة أثناء القراءة. ستجدها هنا متى أردت الرجوع إليها.',
     ),
     practiceNone: translate(
       'You’re all caught up. Come back later, or practice all cards anyway.',
