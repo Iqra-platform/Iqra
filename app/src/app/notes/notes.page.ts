@@ -187,7 +187,7 @@ interface Row {
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }
-    .notes-empty { max-width: 34ch; margin-inline: auto; }
+    .empty.notes-empty { max-width: 34ch; margin-inline: auto; }
     .notes-empty-icon { display: inline-block; margin-block-end: 8px; }
     .notes-empty h2 { margin-block: 0 12px; color: var(--fg); font: 600 23px var(--book); }
     .notes-empty p { margin-block: 0 10px; }

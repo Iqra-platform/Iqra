@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.11.5 (2026-12-07)
+
 - Find a simpler empty Library, Notes, and Review, with a Google Drive option in Add book and a single filtered list of book sources.
 - Find the session summary switch inside Reading preferences. Choose reading reminder days in a sheet and see shorter Android notifications.
 - Set separate Review reminders on Android. Choose the days and time, and get a reminder when cards are ready.
@@ -10,7 +12,7 @@
 
 - Read clearer, calmer wording across the app in English and Arabic. Reminders now come in Arabic too, sync and calendar errors say what to do next and that your changes are safe, and Arabic counts read naturally.
 
-- Find books from Library’s Add sheet or empty library. Where to find books lists legal Arabic and English sources, filtered by price and book language, and marks which ones give files that open in Iqra.
+- Find books from Library’s Add sheet or empty library. Where to find books lists legal Arabic and English sources, filtered by price and book language.
 
 ## 1.11.4 (2026-12-06)
 
