@@ -14,7 +14,7 @@ Verify the empty states, Add sheet order, book source filters and RTL, Settings 
 
 ## Separate review reminder
 
-Proposed independent enable switch, days, and time. On Android, show a short review notification when cards are ready. Confirm Google Calendar behavior with the owner before implementation. Verify that turning off either schedule preserves the other and that existing reading schedules still work after updating.
+The owner approved Android-only Review reminders with independent days, time, and enable switch. Keep the schedule on this device and schedule only times at or after the next card is due. Rebuild when the Review schedule or cards change. Tap the notification to open Review. Verify that turning off either schedule preserves the other and that existing reading schedules still work after updating.
 
 ## Archive investigation
 

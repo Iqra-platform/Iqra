@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import type { ReminderSettings } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { ReminderService } from '../reminders/reminder.service';
+import { ReviewReminderService } from '../reminders/review-reminder.service';
 import { REMINDER_DEFAULTS } from '../reminders/schedule';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
@@ -58,7 +59,7 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     @if (enabled() || phoneOn()) {
       <div class="row">
         <span class="grow lbl">{{ c.days }}</span>
-        <button class="btn" type="button" data-testid="open-reminder-days" [attr.aria-label]="c.days + ' · ' + daysLabel()" aria-haspopup="dialog" (click)="choosingDays.set(true)">{{ daysLabel() }}</button>
+        <button class="btn" type="button" data-testid="open-reminder-days" [attr.aria-label]="c.days + ' · ' + daysLabel(view().days)" aria-haspopup="dialog" (click)="choosingDays.set('reading')">{{ daysLabel(view().days) }}</button>
       </div>
 
       <label class="row time">
@@ -69,13 +70,39 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
     }
 
-    <f-sheet [open]="choosingDays()" [title]="c.days" (closed)="choosingDays.set(false)">
+    @if (service.phoneAvailable) {
+      <section class="review-reminders" aria-labelledby="review-reminders-title">
+        <h3 class="reminder-heading" id="review-reminders-title">{{ reviewTitle }}</h3>
+        <label class="row toggle">
+          <span class="grow">
+            <span class="lbl">{{ c.phoneLabel }}</span>
+            <span class="sub">{{ reviewHint }}</span>
+          </span>
+          <input type="checkbox" role="switch" [checked]="review.schedule().enabled" [disabled]="reviewBusy()" (change)="toggleReview($event)" />
+        </label>
+        @if (reviewDenied() || review.permissionNeeded()) {
+          <p class="sub err" role="alert">{{ c.phoneNeedsPermission }}</p>
+        }
+        @if (review.schedule().enabled) {
+          <div class="row">
+            <span class="grow lbl">{{ c.days }}</span>
+            <button type="button" class="btn" [attr.aria-label]="c.days + ' · ' + daysLabel(review.schedule().days)" aria-haspopup="dialog" (click)="choosingDays.set('review')">{{ daysLabel(review.schedule().days) }}</button>
+          </div>
+          <label class="row time">
+            <span class="grow lbl">{{ c.time }}</span>
+            <input type="time" class="timebox" [value]="review.schedule().time" (change)="setReviewTime($event)" />
+          </label>
+        }
+      </section>
+    }
+
+    <f-sheet [open]="!!choosingDays()" [title]="c.days" (closed)="choosingDays.set(null)">
       <div class="days" role="group" [attr.aria-label]="c.days">
         @for (d of dayOrder(); track d) {
-          <button type="button" class="day" data-testid="reminder-day" [attr.aria-pressed]="view().days.includes(d)" (click)="toggleDay(d)">{{ c.dayLong[d] }}</button>
+          <button type="button" class="day" data-testid="reminder-day" [attr.aria-pressed]="pickerDays().includes(d)" (click)="togglePickerDay(d)">{{ c.dayLong[d] }}</button>
         }
       </div>
-      <div sheet-foot class="foot-row"><div class="spacer"></div><button type="button" class="btn" (click)="choosingDays.set(false)">{{ done }}</button></div>
+      <div sheet-foot class="foot-row"><div class="spacer"></div><button type="button" class="btn" (click)="choosingDays.set(null)">{{ done }}</button></div>
     </f-sheet>
 
     <f-sheet [open]="confirming()" [title]="c.confirmTitle" (closed)="confirming.set(false)">
@@ -90,6 +117,7 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     :host { display: block; }
     .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
     .reminder-heading { margin: 0 0 8px; font: 600 17px var(--ui); }
+    .review-reminders { margin-block-start: 20px; padding-block-start: 16px; border-top: 1px solid var(--line); }
     .reminder-heading + .row { border-top: 0; }
     .grow { flex: 1; min-width: 0; }
     .lbl { display: block; font-size: 15px; }
@@ -116,18 +144,58 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 })
 export class RemindersSection implements OnDestroy {
   protected readonly service = inject(ReminderService);
+  protected readonly review = inject(ReviewReminderService);
   private readonly settings = inject(SettingsService);
   private readonly toast = inject(ToastService);
 
   protected readonly c = SETTINGS_COPY.reminders;
   protected readonly readingTitle = translate('Reading reminders', 'التذكير بالقراءة');
   protected readonly done = translate('Done', 'تم');
-  protected readonly choosingDays = signal(false);
-  protected readonly daysLabel = computed(() => {
-    const days = this.view().days;
+  protected readonly reviewTitle = translate('Review reminders', 'التذكير بالمراجعة');
+  protected readonly reviewHint = translate('Get a reminder when cards are ready to review.', 'يصل التذكير عندما تكون لديك بطاقات جاهزة للمراجعة.');
+  protected readonly reviewBusy = signal(false);
+  protected readonly reviewDenied = signal(false);
+  protected readonly choosingDays = signal<'reading' | 'review' | null>(null);
+  protected readonly pickerDays = computed(() => this.choosingDays() === 'review' ? this.review.schedule().days : this.view().days);
+
+  protected daysLabel(days: readonly Day[]): string {
     return days.length === 7 ? translate('Every day', 'كل يوم') :
       translate(`${days.length} selected`, `الأيام المحددة: ${days.length}`);
-  });
+  }
+
+  protected async toggleReview(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    this.reviewDenied.set(false);
+    if (!input.checked) {
+      this.review.update({ enabled: false });
+      return;
+    }
+    this.reviewBusy.set(true);
+    try {
+      if (await this.review.enable()) return;
+      this.reviewDenied.set(true);
+    } catch {
+      this.reviewDenied.set(true);
+    } finally {
+      input.checked = this.review.schedule().enabled;
+      this.reviewBusy.set(false);
+    }
+  }
+
+  protected setReviewTime(event: Event): void {
+    const time = (event.target as HTMLInputElement).value;
+    if (time) this.review.update({ time });
+  }
+
+  protected togglePickerDay(day: Day): void {
+    if (this.choosingDays() === 'reading') {
+      this.toggleDay(day);
+      return;
+    }
+    const days = this.pickerDays();
+    const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day];
+    if (next.length) this.review.update({ days: next });
+  }
   protected readonly connecting = signal(false);
   protected readonly confirming = signal(false);
   protected readonly message = signal<string | null>(null);
