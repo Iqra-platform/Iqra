@@ -96,14 +96,17 @@ export function loadPdfjs(): Promise<typeof import('pdfjs-dist')> {
 }
 
 /**
- * Where pdf.js finds its wasm decoders (JBIG2 also decodes CCITT scans; JPX; ICC colour) and ICC profiles.
+ * Where pdf.js finds its wasm decoders (JBIG2 also decodes CCITT scans; JPX; ICC colour), ICC profiles, the Adobe
+ * CMaps for CID fonts with predefined encodings, and the standard fonts that stand in for fonts a PDF doesn't embed.
  * Absolute, because the worker resolves relative URLs against its own script, and under the document's base href.
  */
-export function pdfjsAssetOptions(): { wasmUrl: string; iccUrl: string } {
+export function pdfjsAssetOptions(): { wasmUrl: string; iccUrl: string; cMapUrl: string; standardFontDataUrl: string } {
   const base = typeof document === 'undefined' ? 'http://localhost/' : document.baseURI;
   return {
     wasmUrl: new URL('assets/pdfjs/wasm/', base).href,
     iccUrl: new URL('assets/pdfjs/iccs/', base).href,
+    cMapUrl: new URL('assets/pdfjs/cmaps/', base).href,
+    standardFontDataUrl: new URL('assets/pdfjs/standard_fonts/', base).href,
   };
 }
 

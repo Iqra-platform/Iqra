@@ -1,6 +1,7 @@
 # Documentation
 
 - [Feature and source index](features.md)
+- [Book format support](format-support.md)
 - [High-level design](architecture/high-level.md) and [low-level design](architecture/low-level.md)
 - [Cloudflare, Android and configuration](operations.md)
 - [Release and promotion process](releasing.md)
