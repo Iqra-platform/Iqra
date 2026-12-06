@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scroll categories in one row in Book details, with Add category always visible. Rate a book with a slider. Use the gear for Reading settings and drag empty space in mobile Contents to close it. Reading preferences groups page colors and defaults more compactly.
+
 - Fold a page from the grabbed corner or side in PDF and EPUB. Reading settings keeps page direction visible while scrolling and leaves display and zoom controls in the toolbar. Set page color and the initial PDF view in Reading preferences.
 
 - Set default page turning for PDF and EPUB and default progress tracking for PDFs under Reading preferences. Apply the supported choices to existing books after confirmation.

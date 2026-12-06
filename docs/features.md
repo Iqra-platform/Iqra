@@ -7,6 +7,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Navigation: Library, Notes, Review, Community and Profile tabs; Android Back fallbacks | `app.ts` (`tabs`, `onNativeBack`), `ui/back-fallback.ts`, `app.routes.ts` (`/stats` → `/profile/stats`, `/profile/downloads` → `/settings/downloads`), [browser scenario](../app/e2e/community.spec.ts) |
 | Onboarding and Google sign-in | `pages/welcome.component.ts`, `onboarding/`, `auth/auth.service.ts`, `auth/native-google.ts`, `auth/scope-grant.ts` |
 | Library, book import and organization | `pages/library/library.page.ts`, `books/import/`, `books/` |
+| Book details, rating slider and category strip | `books/details/book-details.sheet.ts`, `books/details/book-details.sheet.spec.ts` |
 | Book subject (optional, one per book; fixed list) and the finish prompt | `books/subject/subjects.ts`, `books/subject/subject-prompt.service.ts`, `books/subject/subject-prompt.sheet.ts`, `books/details/book-details.sheet.ts`, `data/backup.ts` |
 | PDF and EPUB readers | `reader/reader.page.ts`, `reader/page-view.component.ts`, `reader/reflow-view.component.ts` (PDF Reading Mode and page navigation), `epub/` |
 | Interactive corner page turning for PDF and EPUB | `reader/reading-settings.sheet.ts`, `reader/page-curl.ts`, `reader/pager.component.ts`, `epub/epub-pages.ts`, [EPUB browser tests](../app/e2e/epub.spec.ts) |

@@ -117,6 +117,30 @@ describe('DrawerComponent', () => {
     expect(document.activeElement).toBe(last);
   });
 
+  it('closes by dragging blank space, and keeps buttons and upward scrolling available', async () => {
+    await create(390);
+    const body = panel().querySelector('.body')!;
+    const button = body.querySelector('button')!;
+    const touch = (target: Element, type: string, x: number, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: y }] });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    touch(button, 'touchstart', 20, 130);
+    expect(touch(button, 'touchmove', 120, 130).defaultPrevented).toBe(false);
+    touch(button, 'touchend', 120, 130);
+    touch(body, 'touchstart', 20, 130);
+    expect(touch(body, 'touchmove', 20, 30).defaultPrevented).toBe(false);
+    touch(body, 'touchend', 20, 30);
+    expect(host.closes).toBe(0);
+    touch(body, 'touchstart', 20, 130);
+    expect(touch(body, 'touchmove', 120, 135).defaultPrevented).toBe(true);
+    touch(body, 'touchend', 120, 135);
+    expect(host.closes).toBe(1);
+  });
+
   it('follows a resize between docked and narrow', async () => {
     await create(1280);
     window.innerWidth = 500;

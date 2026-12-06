@@ -69,15 +69,22 @@ async function table<T>(page: Page, name: string): Promise<T[]> {
   ) as Promise<T[]>;
 }
 
-/** Opens the book's details with a right click and sets how its progress is tracked (and optionally its status). */
-async function configureBook(page: Page, opts: { mode?: 'Pages I mark as read'; status?: 'Reading' }): Promise<void> {
+async function markBookAsReading(page: Page): Promise<void> {
   await bookCard(page).click({ button: 'right' });
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  if (opts.status) await dialog.getByRole('button', { name: opts.status, exact: true }).click();
-  if (opts.mode) await dialog.getByRole('button', { name: opts.mode, exact: true }).click();
+  await dialog.getByRole('button', { name: 'Reading', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
+}
+
+async function trackMarkedPages(page: Page): Promise<void> {
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  const marked = settings.getByRole('radio', { name: 'Pages I mark as read' });
+  await marked.click();
+  await expect(marked).toBeChecked();
+  await settings.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
 interface SessionRec { bookId: string; activeMs: number; pagesRead: number[]; deleted?: boolean }
@@ -107,10 +114,11 @@ test.describe('progress and stats', () => {
   });
 
   test('marked mode: Mark read toggles and the library progress changes', async () => {
-    await configureBook(page, { mode: 'Pages I mark as read', status: 'Reading' });
+    await markBookAsReading(page);
     await page.getByRole('tab', { name: /Reading/ }).click();
     await expect(bookCard(page)).toContainText('0%');
     await openBook(page);
+    await trackMarkedPages(page);
     const mark = page.locator('button[data-tool="mark"]');
     await expect(mark).toHaveAttribute('aria-pressed', 'false');
     await showToolbar(page);
@@ -144,8 +152,8 @@ test.describe('progress and stats', () => {
   });
 
   test('contents: chapter rings mark the range and "N of M chapters done" follows', async () => {
-    await configureBook(page, { mode: 'Pages I mark as read' });
     await openBook(page);
+    await trackMarkedPages(page);
     await showToolbar(page);
     await page.getByRole('button', { name: 'Contents & notes', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
