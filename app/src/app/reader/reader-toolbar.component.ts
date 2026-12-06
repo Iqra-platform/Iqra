@@ -158,7 +158,7 @@ export class ReaderToolbarComponent implements OnDestroy {
       },
       { id: 'area', label: a.area, icon: 'areaSelect', shortcut: 'A', pressed: this.tool() === 'area', off: reflow, group: 1 },
       { id: 'mode', label: reflow ? r.pageView : r.readingMode, icon: reflow ? 'pageview' : 'bookOpen', shortcut: 'R', group: 2 },
-      { id: 'settings', label: r.settings, icon: 'textSettings', group: 2 },
+      { id: 'settings', label: r.settings, icon: 'gear', group: 2 },
       { id: 'zoomOut', label: CHROME_COPY.zoomOut, icon: 'zoomOut', off: !this.canZoomOut(), group: 3 },
       { id: 'zoomIn', label: CHROME_COPY.zoomIn, icon: 'zoomIn', off: !this.canZoomIn(), group: 3 },
       { id: 'undo', label: CHROME_COPY.undo, icon: 'undo', shortcut: 'Ctrl+Z', off: !this.canUndo(), group: 4 },

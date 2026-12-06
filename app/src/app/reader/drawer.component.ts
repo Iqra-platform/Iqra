@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { SheetStack } from '../ui/sheet-stack.service';
 import { icon } from '../ui/icons';
 import { CHROME_COPY } from './chrome-copy';
 
@@ -28,6 +29,12 @@ let nextId = 0;
       [attr.inert]="open() ? null : ''"
       [class.open]="open()"
       [class.left]="onLeft()"
+      [class.dragging]="offset() !== null"
+      [style.translate]="offset()"
+      (pointerdown)="startPointer($event)" (pointermove)="movePointer($event)"
+      (pointerup)="endPointer($event)" (pointercancel)="cancelPointer($event)" (lostpointercapture)="cancelPointer($event)"
+      (touchstart)="startTouch($event)" (touchmove)="moveTouch($event)"
+      (touchend)="finishDrag()" (touchcancel)="resetDrag()"
     >
       <header class="head">
         <h3 [id]="titleId">{{ title() }}</h3>
@@ -47,8 +54,9 @@ let nextId = 0;
       display: flex; flex-direction: column; box-sizing: border-box;
       width: min(88vw, 420px, calc(100vw - var(--reader-toolbar-w, 52px)));
       background: var(--surface); color: var(--fg); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow);
-      transform: translateX(105%); visibility: hidden; transition: transform 220ms cubic-bezier(.2, .8, .2, 1), visibility 220ms;
+      transform: translateX(105%); visibility: hidden; transition: transform 220ms cubic-bezier(.2, .8, .2, 1), translate 220ms ease-out, visibility 220ms;
     }
+    .panel.dragging { transition: none; }
     .panel.open { transform: none; visibility: visible; }
     .panel.left { right: auto; left: 0; transform: translateX(-105%); border-inline-start: 0; border-inline-end: 1px solid var(--line); }
     .panel.left.open { transform: none; }
@@ -79,15 +87,22 @@ export class DrawerComponent {
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly injector = inject(Injector);
   private opener: HTMLElement | null = null;
+  private readonly stack = inject(SheetStack);
+  private readonly dismiss = () => this.closed.emit();
+  protected readonly offset = signal<string | null>(null);
+  private drag?: { x: number; y: number; pointerId?: number; canGoDown: boolean; axis?: 'x' | 'y' };
+  private distance = 0;
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const open = this.open();
       untracked(() => {
         if (open) {
+          onCleanup(this.stack.add(this.dismiss));
           this.opener = document.activeElement as HTMLElement | null;
           afterNextRender(() => this.focusFirst(), { injector: this.injector });
         } else if (this.opener) {
+          this.resetDrag();
           // Give focus back to what opened the drawer, unless the user has already gone elsewhere.
           const el = this.opener;
           this.opener = null;
@@ -100,9 +115,85 @@ export class DrawerComponent {
 
   @HostListener('document:keydown.escape', ['$event'])
   protected onEscape(e: Event): void {
-    if (!this.open() || e.defaultPrevented) return;
+    if (!this.stack.isTop(this.dismiss) || e.defaultPrevented) return;
     this.closed.emit();
     e.preventDefault();
+  }
+
+  protected startPointer(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0) return;
+    this.startDrag(event.target, event.clientX, event.clientY, event.pointerId);
+  }
+
+  protected movePointer(event: PointerEvent): void {
+    if (this.drag?.pointerId !== event.pointerId || !this.moveDrag(event.clientX, event.clientY)) return;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
+
+  protected endPointer(event: PointerEvent): void {
+    if (this.drag?.pointerId === event.pointerId) this.finishDrag();
+  }
+
+  protected cancelPointer(event: PointerEvent): void {
+    if (this.drag?.pointerId === event.pointerId) this.resetDrag();
+  }
+
+  protected startTouch(event: TouchEvent): void {
+    if (event.touches.length !== 1) {
+      this.resetDrag();
+      return;
+    }
+    const touch = event.touches[0];
+    this.startDrag(event.target, touch.clientX, touch.clientY);
+  }
+
+  protected moveTouch(event: TouchEvent): void {
+    if (!this.drag || this.drag.pointerId !== undefined) return;
+    if (!event.cancelable || event.touches.length !== 1) {
+      this.resetDrag();
+      return;
+    }
+    const touch = event.touches[0];
+    if (this.moveDrag(touch.clientX, touch.clientY)) event.preventDefault();
+  }
+
+  private startDrag(target: EventTarget | null, x: number, y: number, pointerId?: number): void {
+    if (!this.narrow() || !this.stack.isTop(this.dismiss) || !(target instanceof Element) ||
+        target.closest('button, a, input, textarea, select, label, summary, [contenteditable], [tabindex], [role="button"]')) return;
+    const body = target.closest<HTMLElement>('.body');
+    this.drag = { x, y, pointerId, canGoDown: !body || body.scrollTop <= 0 };
+  }
+
+  private moveDrag(x: number, y: number): boolean {
+    const drag = this.drag;
+    if (!drag) return false;
+    const dx = x - drag.x;
+    const dy = y - drag.y;
+    if (!drag.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return false;
+      if (dx > Math.abs(dy)) drag.axis = 'x';
+      else if (drag.canGoDown && dy > Math.abs(dx)) drag.axis = 'y';
+      else {
+        this.resetDrag();
+        return false;
+      }
+    }
+    this.distance = Math.max(0, drag.axis === 'x' ? dx : dy);
+    this.offset.set(drag.axis === 'x' ? this.distance + 'px 0' : '0 ' + this.distance + 'px');
+    return true;
+  }
+
+  protected finishDrag(): void {
+    const close = this.distance >= 72;
+    this.resetDrag();
+    if (close) this.dismiss();
+  }
+
+  protected resetDrag(): void {
+    this.drag = undefined;
+    this.distance = 0;
+    this.offset.set(null);
   }
 
   @HostListener('window:resize')

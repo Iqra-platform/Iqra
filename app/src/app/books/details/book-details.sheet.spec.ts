@@ -109,16 +109,26 @@ describe('BookDetailsSheetComponent', () => {
     expect(stored?.title).toBe('كليلة ودمنة');
   });
 
-  it('shows and can override a realistic page-turn default for one book', async () => {
-    await db.books.put(makeBook({ pageCurl: true }));
-    await waitFor(() => buttonByText(COPY.reader.realisticTurn).getAttribute('aria-pressed') === 'true');
-    click(buttonByText(COPY.details.swipe));
+  it('saves a rating from the slider and supports clearing it', async () => {
+    const slider = input('bd-rating');
+    expect(slider.min).toBe('1');
+    expect(slider.max).toBe('10');
+    slider.value = '7';
+    slider.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('.rate-value')?.textContent).toContain(COPY.details.ratingOf(7));
     await save();
-    expect(await db.books.get('book-1')).toMatchObject({ pageMode: 'swipe', pageCurl: false });
+    expect((await db.books.get('book-1'))?.rating).toBe(7);
+    details.open('book-1');
+    await waitFor(() => !!el.querySelector('.clear-rating'));
+    click(buttonByText('Clear rating'));
+    await save();
+    expect((await db.books.get('book-1'))?.rating).toBeUndefined();
+    expect(el.querySelector('#bd-reading, #bd-file-lbl')).toBeNull();
   });
 
   it('adds a category using the form and saves it on the book', async () => {
-    click(buttonByText('+ ' + COPY.details.newCategory));
+    click(el.querySelector<HTMLButtonElement>('.add-category')!);
     const field = el.querySelector<HTMLInputElement>('.category-entry input')!;
     field.value = '  Science  ';
     field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -159,25 +169,6 @@ describe('BookDetailsSheetComponent', () => {
     expect((await db.sessions.get('session'))?.pagesRead).toEqual([2]);
   });
 
-  it('clears the rating when the chosen rating is tapped again', async () => {
-    click(buttonByText('8'));
-    expect(buttonByText('8').getAttribute('aria-pressed')).toBe('true');
-    click(buttonByText('8'));
-    expect(buttonByText('8').getAttribute('aria-pressed')).toBe('false');
-
-    click(buttonByText('8'));
-    await save();
-
-    expect((await db.books.get('book-1'))?.rating).toBe(8);
-
-    details.open('book-1');
-    await waitFor(() => el.querySelector('#bd-title') !== null);
-    click(buttonByText('8'));
-    await save();
-
-    expect((await db.books.get('book-1'))?.rating).toBeUndefined();
-  });
-
   it('does not show tag editing and keeps existing book tags on save', async () => {
     const book = (await db.books.get('book-1'))!;
     await db.books.put({ ...book, tags: ['big-question'] });
@@ -191,7 +182,9 @@ describe('BookDetailsSheetComponent', () => {
   it('discards edits and leaves the store unchanged on Cancel', async () => {
     input('bd-title').value = 'Changed';
     input('bd-title').dispatchEvent(new Event('input'));
-    click(buttonByText('8'));
+    const slider = input('bd-rating');
+    slider.value = '8';
+    slider.dispatchEvent(new Event('input'));
 
     click(buttonByText(COPY.common.cancel));
     await waitFor(() => details.openBook() === null);

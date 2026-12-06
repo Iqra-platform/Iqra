@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 1.11.4 (2026-12-06)
+
 - See active reading time and pages or EPUB sections when you leave a book. The timer pauses in the background, and new badges share the summary. Turn the summary off from the sheet or Settings and keep badge celebrations.
+
+- Scroll categories in one row in Book details, with Add category always visible. Rate a book with a slider. Use the gear for Reading settings and drag empty space in mobile Contents to close it. Reading preferences groups page colors and defaults more compactly.
 
 - Fold a page from the grabbed corner or side in PDF and EPUB. Reading settings keeps page direction visible while scrolling and leaves display and zoom controls in the toolbar. Set page color and the initial PDF view in Reading preferences.
 
