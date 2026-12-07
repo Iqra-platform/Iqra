@@ -65,10 +65,6 @@ import { LegalDialog } from './legal.dialog';
     .document:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .analytics { flex-wrap: nowrap; min-height: 66px; cursor: pointer; }
     .analytics .sub { display: block; }
-    .analytics input { appearance: none; position: relative; flex: none; width: 42px; height: 24px; margin: 0; border: 1px solid var(--muted); border-radius: 999px; background: var(--surface-2); cursor: pointer; }
-    .analytics input::before { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
-    .analytics input:checked { border-color: var(--accent); background: var(--accent); }
-    .analytics input:checked::before { inset-inline-start: 21px; background: var(--accent-fg); }
   `,
 })
 export class AboutSection {

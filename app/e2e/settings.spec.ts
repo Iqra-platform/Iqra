@@ -345,11 +345,15 @@ test('reminders: turning on fills the Iqra calendar for 14 days, changing the ti
     await expect(page.getByRole('heading', { name: 'Reminders', exact: true })).toBeVisible();
     const live = () => page.evaluate(() => (window as unknown as E2eCalendar).__iqraCalendar?.live() ?? []);
 
-    await page.getByTestId('reminders-switch').check();
+    // Off: one invitation and one button, no summary line or test notification.
+    await expect(page.getByText('A small habit, every day')).toBeVisible();
+    await expect(page.getByTestId('test-reminder')).toHaveCount(0);
+    await page.getByTestId('reminders-enable').click();
+    await expect(page.getByTestId('reminders-switch')).toBeChecked();
     await expect(page.getByTestId('reminder-time')).toBeVisible();
-    await page.getByTestId('open-reminder-days').click();
-    await expect(page.getByTestId('reminder-day')).toHaveText(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
-    await page.getByRole('dialog', { name: 'Days' }).getByRole('button', { name: 'Done' }).click();
+    const days = page.getByRole('group', { name: 'Days' }).getByTestId('reminder-day');
+    await expect(days).toHaveText(['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']);
+    expect(await days.evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))).toEqual(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
     await expect.poll(async () => (await live()).length).toBeGreaterThan(5);
     const first = await live();
     expect(first.length).toBeLessThanOrEqual(14);
@@ -367,6 +371,7 @@ test('reminders: turning on fills the Iqra calendar for 14 days, changing the ti
     await page.getByTestId('remove-yes').click();
     await expect.poll(async () => (await live()).length).toBe(0);
     await expect(page.getByTestId('reminder-time')).toHaveCount(0);
+    await expect(page.getByTestId('reminders-enable')).toBeVisible();
   } finally {
     await context.close();
   }
