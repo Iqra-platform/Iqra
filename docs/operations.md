@@ -22,7 +22,11 @@ Public OAuth IDs are centralized as defaults in `app/src/environments/deployment
 
 ## Android signing and public delivery
 
-The Android workflow builds debug APKs for relevant PRs and signs production tags. Configure the GitHub `production` environment.
+Apply the `android-apk` label to a pull request to build a debug APK for its current revision. Remove and reapply the label to build a later revision, or open **Actions › Android › Run workflow** and select the feature branch. The run uploads an `iqra-apk` artifact.
+
+Every push to `main`, normally a merged PR, builds a signed production APK and publishes it as a GitHub release. The first build uses `v<version>`. Later builds without a version bump use `v<version>-build.<version code>`. Running Android by hand on `main` does the same. Configure the GitHub `production` environment.
+
+The Android Dev workflow signs `io.github.ibrahimdiab1.iqra.dev`. It runs only by hand: Actions › Android Dev › Run workflow, normally on `develop`, also from GitHub Mobile. Each run publishes a pre-release `android-dev-<version>-build.<run>` with a direct `iqra-dev.apk` download, linked from the run summary. Configure the GitHub `development` environment with the independent `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` secrets and the preview Web client's `IQRA_GOOGLE_CLIENT_ID` variable. The Dev key uses alias `iqra-dev` and the same password for the keystore and key. Dev builds use a `-dev` version suffix and the workflow run number as the version code. Share its link, version, commit, and corresponding web preview for acceptance. Dev builds omit Firebase Analytics and the production update feed.
 
 - Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The package ID and signing certificate must match the Android OAuth registration.
 - Variables `IQRA_GOOGLE_CLIENT_ID`, `IQRA_ANDROID_ORIGIN`, `ANDROID_VERSION_CODE_BASE`, `R2_ENDPOINT`, and `R2_BUCKET`. The base is 36, the last legacy workflow run number. Keep it fixed or raise it deliberately if CI is migrated again.
@@ -30,6 +34,8 @@ The Android workflow builds debug APKs for relevant PRs and signs production tag
 - A successful release attaches the signed `iqra.apk` to the private GitHub release. When `IQRA_ANDROID_ORIGIN` is configured, it also uploads `/android/<version>/iqra.apk`, `/android/iqra.apk`, and finally `/android/latest.json` to R2. The manifest contains version, version code, and SHA-256. The site hides the APK link when its build has no downloads origin.
 
 ## Verify and roll back
+
+**Verify app** runs unit tests, a production web build, and two Playwright shards on PRs to `develop` and `main`, and on pushes to `main`. Check the PR runs before merging into `develop`. Cloudflare runs its branch preview build on the merged commit.
 
 After web deployment, verify the entry page, direct routes, Google sign-in, opening and resuming a sample book, and offline reload. Check the relevant scenarios in the feature index. Roll back a web regression from Cloudflare Deployments, then revert or repair `main`. For a bad Android release, publish a corrected build with a higher version code and retain the previous versioned APK for diagnosis.
 

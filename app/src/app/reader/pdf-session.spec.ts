@@ -63,6 +63,8 @@ describe('PdfSession', () => {
     await PdfSession.open(local());
     const arg = c.getDocument.mock.calls[0][0];
     expect(arg.wasmUrl).toMatch(/^https?:\/\/.+\/assets\/pdfjs\/wasm\/$/);
+    expect(arg.cMapUrl).toMatch(/^https?:\/\/.+\/assets\/pdfjs\/cmaps\/$/);
+    expect(arg.standardFontDataUrl).toMatch(/^https?:\/\/.+\/assets\/pdfjs\/standard_fonts\/$/);
     expect(arg.iccUrl).toMatch(/^https?:\/\/.+\/assets\/pdfjs\/iccs\/$/);
   });
 

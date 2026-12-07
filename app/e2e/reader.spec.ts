@@ -48,6 +48,144 @@ async function expectPage(page: Page, n: number): Promise<void> {
   await expect(label(page)).toContainText(`p. ${n} / 12`);
 }
 
+test('reader guide points to five live controls and can be replayed from settings', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.removeItem('iqra.device.readerGuideSeen'));
+  await openBook(page);
+  const guide = page.getByRole('dialog', { name: 'Reader guide' });
+  await expect(guide).toBeVisible();
+  await expect(guide).toContainText('Tap Contents & notes to open the side menu');
+  await page.getByRole('button', { name: 'Contents & notes' }).click();
+  await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('Tap Settings to customize your reading experience');
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await expect(guide).toContainText('Track progress by');
+  await expect(page.getByRole('radiogroup', { name: 'Track progress by' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('then tap Note');
+  await selectFirstSpan(page);
+  const note = selectionToolbar(page).getByRole('button', { name: 'Note', exact: true });
+  await expect(note).toBeVisible();
+  await expect.poll(async () => {
+    const rect = await note.boundingBox();
+    const ring = await page.locator('iqra-reader-guide .spotlight').boundingBox();
+    return !!rect && !!ring && Math.abs(rect.x - ring.x) < 1 && Math.abs(rect.y - ring.y) < 1;
+  }).toBe(true);
+  await note.click();
+  const editor = page.getByRole('dialog').filter({ has: page.getByRole('textbox', { name: 'Note' }) });
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Close' }).click();
+  await expect(editor).toBeHidden();
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide).toContainText('Undo and Redo');
+  await guide.getByRole('button', { name: 'Done' }).click();
+  await expect(guide).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('iqra.device.readerGuideSeen'))).toBe('true');
+  await expectPage(page, 1);
+  await page.reload();
+  await expectPage(page, 1);
+  await expect(guide).toBeHidden();
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  const replay = page.locator('iqra-reading-settings-sheet .head').getByRole('button', { name: 'Replay reader tips' });
+  await replay.click();
+  await expect(guide).toContainText('1 of 5');
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+  await expect(replay).toBeFocused();
+});
+
+test('reader guide opens the side menu in a PDF without a chapter list', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.removeItem('iqra.device.readerGuideSeen'));
+  await page.locator('input[type="file"]').setInputFiles([SAMPLE]);
+  await page.getByRole('tab', { name: /To read/ }).click();
+  await page.locator('[data-grid="main"] li').filter({ hasText: 'Sample Book' }).click();
+  const guide = page.getByRole('dialog', { name: 'Reader guide' });
+  await expect(guide).toContainText('Tap Contents & notes to open the side menu');
+  const contents = page.getByRole('button', { name: 'Contents & notes' });
+  await expect.poll(async () => {
+    const button = await contents.boundingBox();
+    const ring = await page.locator('iqra-reader-guide .spotlight').boundingBox();
+    return !!button && !!ring && Math.abs(button.x - ring.x) < 1 && Math.abs(button.y - ring.y) < 1;
+  }).toBe(true);
+  await contents.click();
+  await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
+});
+
+test('Reading Mode turns past an image-only cover and blank PDF pages', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedPng(Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0QkAAAAASUVORK5CYII=', 'base64',
+  ));
+  pdf.addPage().drawImage(image, { x: 40, y: 400, width: 240, height: 240 });
+  pdf.addPage().drawText('First text page', { x: 40, y: 700 });
+  pdf.addPage();
+  pdf.addPage().drawText('Second text page', { x: 40, y: 700 });
+  pdf.addPage();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'Blank Pages.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await page.getByRole('tab', { name: /To read/ }).click();
+  await page.locator('[data-grid="main"] li').filter({ hasText: 'Blank Pages' }).click();
+  await expect(label(page)).toContainText('p. 1 / 5');
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading mode' }).click();
+
+  const reader = page.locator('iqra-reflow-view');
+  const previous = reader.getByRole('button', { name: 'Previous page' });
+  const next = reader.getByRole('button', { name: 'Next page' });
+  const empty = reader.getByText('This page has no selectable text.');
+  await expect(empty).toBeVisible();
+  await expect(previous).toHaveCount(0);
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await next.click();
+  await expect(label(page)).toContainText('p. 3 / 5');
+  await expect(empty).toBeVisible();
+  await next.click();
+  await expect(reader.getByText('Second text page')).toBeVisible();
+  await next.click();
+  await expect(label(page)).toContainText('p. 5 / 5');
+  await expect(empty).toBeVisible();
+  await expect(next).toHaveCount(0);
+  await previous.click();
+  await previous.click();
+  await expect(label(page)).toContainText('p. 3 / 5');
+  await expect(empty).toBeVisible();
+  await previous.click();
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await previous.click();
+  await expect(empty).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(empty).toBeVisible();
+
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  const rtl = settings.getByRole('radio', { name: 'Right to left' });
+  await rtl.click();
+  await expect(rtl).toHaveAttribute('aria-checked', 'true');
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
+  await next.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(reader.getByText('First text page')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(empty).toBeVisible();
+  await reader.getByRole('button', { name: 'Show page' }).click();
+  await expect(page.locator('iqra-pager [data-slot="cur"] canvas')).toBeVisible();
+  await expect(label(page)).toContainText('p. 1 / 5');
+});
+
 /** Pages forward with the arrow key, one turn at a time (a key pressed during the 220 ms slide is ignored). */
 async function readTo(page: Page, from: number, to: number): Promise<void> {
   for (let p = from + 1; p <= to; p++) {
@@ -144,6 +282,36 @@ test.describe('reader', () => {
     await expect(page.getByRole('button', { name: 'Contents & notes' })).toBeVisible();
   });
 
+  test('realistic PDF turns fold the paper without moving the viewport', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBook(page);
+    await showToolbar(page);
+    await page.getByRole('button', { name: 'Reading settings' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Reading settings' });
+    const curl = sheet.getByRole('radio', { name: 'Realistic turn' });
+    await curl.click();
+    await expect(curl).toHaveAttribute('aria-checked', 'true');
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+    const track = page.locator('iqra-pager .track');
+    const paper = track.locator('.slot[data-slot="cur"] .box');
+    await expect(paper.locator('canvas')).toBeVisible();
+    const box = (await paper.boundingBox())!;
+    const x = box.x + box.width - 8;
+    const y = box.y + box.height / 2;
+    const stationary = await track.evaluate((element) => getComputedStyle(element).transform);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 130, y - 35, { steps: 6 });
+    await expect(paper).toHaveCSS('clip-path', /polygon/);
+    await expect(track.locator('.fold-back')).toBeVisible();
+    await expect(track).toHaveCSS('transform', stationary);
+    await expect(paper).toHaveCSS('transform', 'none');
+    await expect(track.locator('.slot[data-slot="next"]')).toHaveCSS('clip-path', /inset/);
+    await page.mouse.up();
+    await expectPage(page, 2);
+  });
+
   test('the toolbar is a horizontal strip centred at the bottom, with zoom in it and no right-edge bar or zoom pair', async () => {
     await openBook(page);
     await showToolbar(page);
@@ -170,7 +338,9 @@ test.describe('reader', () => {
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await page.getByRole('button', { name: 'Reading settings' }).click();
-    await expect(page.locator('iqra-reading-settings-sheet .pct')).not.toHaveText('100%');
+    await expect(page.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
+    await expect(page.locator('iqra-reading-settings-sheet .stepper')).toHaveCount(0);
+    await expect(page.locator('iqra-reading-settings-sheet #rs-view')).toHaveCount(0);
   });
 
   test('the toolbar hides 3 s after the mouse leaves the bottom edge and a mouse near the edge brings it back', async () => {
@@ -220,6 +390,94 @@ test.describe('reader', () => {
       await expect(bar).not.toHaveClass(/away/);
       await expect(bar).toHaveClass(/away/, { timeout: 5000 });
       expect(await tp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally {
+      await touch.close();
+    }
+  });
+
+  test('touch, zoomed in: a drag in the page pans it; past a side edge on screen it turns the page and keeps the zoom', async ({ browser }) => {
+    const touch = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 780 } });
+    try {
+      const tp = await openDevice(touch);
+      await addBook(tp);
+      await bookCard(tp).tap();
+      await expectPage(tp, 1);
+      const stage = (await tp.locator('main.stage').boundingBox())!;
+      await tp.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height * 0.7);
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      await expect(tp.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
+      const pan = tp.locator('iqra-pager .pan');
+      await expect.poll(() => pan.evaluate((p) => p.scrollWidth > p.clientWidth + 20)).toBe(true);
+      const cdp = await touch.newCDPSession(tp);
+      const swipe = async (fromX: number, toX: number) => {
+        const y = stage.y + stage.height / 2;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y }] });
+        for (let i = 1; i <= 8; i++) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: fromX + ((toX - fromX) * i) / 8, y }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      // Away from the edges the drag pans the page and never turns it.
+      await pan.evaluate((p) => (p.scrollLeft = (p.scrollWidth - p.clientWidth) / 2));
+      const before = await pan.evaluate((p) => p.scrollLeft);
+      await swipe(300, 120);
+      await expect.poll(() => pan.evaluate((p) => p.scrollLeft)).toBeGreaterThan(before + 50);
+      await expectPage(tp, 1);
+      // At the right edge, pulling on turns to the next page, which opens at its top left, still zoomed.
+      // The zoom may still be settling: keep scrolling to the right edge until the browser leaves that drag to the pager.
+      await expect.poll(() => pan.evaluate((p) => {
+        p.scrollLeft = p.scrollWidth;
+        return getComputedStyle(p).touchAction;
+      })).toBe('pan-left pan-y');
+      await swipe(300, 80);
+      await expectPage(tp, 2);
+      await expect(tp.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
+      await expect.poll(() => pan.evaluate((p) => [p.scrollLeft, p.scrollTop])).toEqual([0, 0]);
+      // At the left edge, pulling back returns to page 1, at its bottom right.
+      await expect.poll(() => pan.evaluate((p) => getComputedStyle(p).touchAction)).toBe('pan-right pan-y');
+      await swipe(80, 300);
+      await expectPage(tp, 1);
+      await expect.poll(() => pan.evaluate((p) => p.scrollLeft + p.clientWidth >= p.scrollWidth - 1)).toBe(true);
+    } finally {
+      await touch.close();
+    }
+  });
+
+  test('touch, zoomed in with realistic turns: pulling past a side edge zooms out and the same drag curls the page', async ({ browser }) => {
+    const touch = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 780 } });
+    try {
+      const tp = await openDevice(touch);
+      await addBook(tp);
+      await bookCard(tp).tap();
+      await expectPage(tp, 1);
+      const stage = (await tp.locator('main.stage').boundingBox())!;
+      await tp.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height * 0.7);
+      await tp.getByRole('button', { name: 'Reading settings' }).click();
+      const sheet = tp.getByRole('dialog', { name: 'Reading settings' });
+      await sheet.getByRole('radio', { name: 'Realistic turn' }).click();
+      await sheet.getByRole('button', { name: 'Close' }).click();
+      await expect(sheet).toBeHidden();
+      await tp.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height * 0.7);
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      const pan = tp.locator('iqra-pager .pan');
+      await expect.poll(() => pan.evaluate((p) => p.scrollWidth > p.clientWidth + 20)).toBe(true);
+      // The zoom may still be settling: keep scrolling to the right edge until the browser leaves that drag to the pager.
+      await expect.poll(() => pan.evaluate((p) => {
+        p.scrollLeft = p.scrollWidth;
+        return getComputedStyle(p).touchAction;
+      })).toBe('pan-left pan-y');
+      const cdp = await touch.newCDPSession(tp);
+      const y = stage.y + stage.height / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 340, y }] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 340 - i * 25, y }] });
+        await tp.waitForTimeout(30);
+      }
+      await expect(tp.locator('iqra-pager .viewport')).not.toHaveClass(/zoomed/);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expectPage(tp, 2);
     } finally {
       await touch.close();
     }
@@ -320,7 +578,7 @@ test.describe('reader', () => {
     await openBook(page);
     await showToolbar(page);
     await page.getByRole('button', { name: 'Reading settings' }).click();
-    await page.getByRole('radio', { name: 'Scrolling' }).click();
+    await page.getByRole('radio', { name: 'Scroll vertically' }).click();
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(page.locator('iqra-scroller')).toBeVisible();
 
@@ -377,6 +635,13 @@ test.describe('reader', () => {
     await goTo.press('Enter');
     await expectPage(page, 12);
     await page.getByRole('link', { name: 'Back to library' }).click();
+    // Closing a finished book offers its subject once; skip it.
+    const subject = page.getByRole('dialog', { name: 'What is this book about?' });
+    await subject.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(subject).toBeHidden();
+    const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
+    await expect(celebration).toContainText('Journey Begins');
+    await celebration.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('tab', { name: 'Finished' }).click();
     await bookCard(page).getByRole('button', { name: 'Book details: Outline Book' }).click();
     const details = page.getByRole('dialog');
@@ -747,7 +1012,7 @@ test.describe('annotations', () => {
 
     await page.goto('/notes');
     await page.getByRole('searchbox').fill('zebra');
-    const row = page.locator('li.card').filter({ hasText: 'zebra crossing' });
+    const row = page.locator('iqra-notes-page .card').filter({ hasText: 'zebra crossing' });
     await expect(row).toHaveCount(1);
     await row.getByRole('button', { name: 'Open in book' }).click();
     await expectPage(page, 2);
@@ -788,7 +1053,7 @@ test.describe('annotations', () => {
 
     await page.goto('/notes');
     await page.getByRole('searchbox').fill('keep my place');
-    await page.locator('li.card').filter({ hasText: 'keep my place' }).getByRole('button', { name: 'Open in book' }).click();
+    await page.locator('iqra-notes-page .card').filter({ hasText: 'keep my place' }).getByRole('button', { name: 'Open in book' }).click();
     await expectPage(page, 2);
     // The open-at-annotation parameters are consumed and removed from the address.
     await expect(page).not.toHaveURL(/[?&](page|a)=/);
@@ -809,7 +1074,7 @@ test.describe('annotations', () => {
 async function useScrolling(page: Page): Promise<void> {
   await showToolbar(page);
   await page.getByRole('button', { name: 'Reading settings' }).click();
-  await page.getByRole('radio', { name: 'Scrolling' }).click();
+  await page.getByRole('radio', { name: 'Scroll vertically' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('iqra-scroller')).toBeVisible();
 }

@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../../auth/auth.service';
@@ -14,7 +13,6 @@ import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
 import { FakeDrive } from '../../sync/fake-drive';
 import { COPY } from '../../ui/copy';
 import { ToastService } from '../../ui/toast.service';
-import { CategoryBarComponent } from '../../books/library/category-bar.component';
 import { LibraryPage } from './library.page';
 
 function makeBook(overrides: Partial<Book> & Pick<Book, 'id' | 'title' | 'status'>): Book {
@@ -129,7 +127,7 @@ describe('LibraryPage', () => {
   const barChip = (key: string) => el.querySelector<HTMLButtonElement>(`iqra-category-bar [data-chip="${key}"]`)!;
   const titles = () => mainCards().map((c) => c.textContent ?? '');
 
-  it('shows a category bar with counts and the filter sheet no longer lists categories', async () => {
+  it('shows a category bar with counts and the filter sheet does not list categories', async () => {
     await seed([inFiqh, paused, { ...toRead, categoryIds: ['cat-1'] }, loose, history], twoCats);
     await create();
     await waitFor(() => barChip('cat-1') !== null && barChip('cat-1').textContent!.includes('2'));
@@ -163,39 +161,7 @@ describe('LibraryPage', () => {
     expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('does not repeat one visible selected category as a chip, but summarises several, and the chip clears them', async () => {
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => barChip('cat-2') !== null);
-    barChip('cat-2').click();
-    await waitFor(() => barChip('cat-2').getAttribute('aria-pressed') === 'true');
-    expect(el.querySelector('[aria-label^="Remove filter"]')).toBeNull();
-
-    barChip('uncategorized').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
-    await waitFor(() => barChip('uncategorized').getAttribute('aria-pressed') === 'true');
-    expect(JSON.parse(localStorage.getItem('iqra.library')!).categoryIds).toEqual(['cat-2', '__uncategorized__']);
-    const remove = el.querySelector<HTMLButtonElement>('[aria-label="Remove filter 2 categories"]')!;
-    expect(remove).not.toBeNull();
-    remove.click();
-    await waitFor(() => el.querySelector('[aria-label^="Remove filter"]') === null);
-    expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('iqra.library')!).categoryIds).toEqual([]);
-  });
-
-  it('shows a summary chip for one selected category when the bar reports it scrolled out of view', async () => {
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => barChip('cat-2') !== null);
-    barChip('cat-2').click();
-    await waitFor(() => barChip('cat-2').getAttribute('aria-pressed') === 'true');
-    const bar = fixture.debugElement.query(By.directive(CategoryBarComponent)).componentInstance as CategoryBarComponent;
-    bar.selectionHidden.emit(true);
-    await waitFor(() => el.querySelector('[aria-label="Remove filter History"]') !== null);
-    bar.selectionHidden.emit(false);
-    await waitFor(() => el.querySelector('[aria-label^="Remove filter"]') === null);
-  });
-
-  it('says so with a Retry when the category bar code fails to load, keeps the selection visible, and recovers', async () => {
+  it('says so with a Retry when the category bar code fails to load, and recovers', async () => {
     const real = (LibraryPage.prototype as unknown as { loadBarComponent: () => Promise<unknown> }).loadBarComponent;
     const spy = vi.spyOn(LibraryPage.prototype as unknown as { loadBarComponent: () => Promise<unknown> }, 'loadBarComponent');
     spy.mockRejectedValueOnce(new Error('ChunkLoadError'));
@@ -204,8 +170,6 @@ describe('LibraryPage', () => {
     await create();
     await waitFor(() => el.querySelector('[data-testid="bar-failed"]') !== null);
     expect(el.querySelector('[data-testid="bar-failed"]')!.textContent).toContain('Categories couldn\u2019t load');
-    // The filter is still on and says so, although the bar is missing.
-    expect(el.querySelector('[aria-label="Remove filter History"]')).not.toBeNull();
 
     spy.mockImplementation(real);
     el.querySelector<HTMLButtonElement>('[data-testid="bar-retry"]')!.click();
@@ -251,12 +215,48 @@ describe('LibraryPage', () => {
     expect(getComputedStyle(bar.querySelector('.strip')!).overflowX).toBe('auto');
   });
 
-  it('shows the first-run empty state and its button opens the file picker', async () => {
+  it('filters by subject from the Filter sheet, offering only subjects in use, with a badge and no chips row', async () => {
+    await seed([{ ...reading, subject: 'history' }, { ...loose, subject: 'religion' }, history], twoCats);
+    await create();
+    await waitFor(() => titles().length === 3);
+    el.querySelector<HTMLButtonElement>('.tools .pill')!.click();
+    fixture.detectChanges();
+    const subjectChips = () => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="filter-subjects"] .chip')];
+    await waitFor(() => subjectChips().length === 2);
+    expect(subjectChips().map((b) => b.textContent!.trim())).toEqual(['Religion', 'History']);
+    subjectChips()[1].click();
+    fixture.detectChanges();
+    button('Show books').click();
+    await waitFor(() => titles().length === 1);
+    expect(titles()[0]).toContain('Reading Book');
+    expect(el.querySelector('.tools .badge')?.textContent?.trim()).toBe('1');
+    expect(el.querySelector('[aria-label^="Remove filter"]')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('iqra.library')!).subjects).toEqual(['history']);
+  });
+
+  it('shows the first-run empty state and opens Add before selecting device files', async () => {
     await create();
     await waitFor(() => el.textContent!.includes(COPY.library.emptyTitle));
     const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
     const click = vi.spyOn(input, 'click');
     button(COPY.library.addFirst).click();
+    await waitFor(() => el.querySelector('[data-testid="add-device"]') !== null);
+    expect(click).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('[data-testid="add-device"]')!.click();
+    expect(click).toHaveBeenCalled();
+  });
+
+  it('links to the book sources from the empty state and from the Add sheet', async () => {
+    await create();
+    await waitFor(() => el.textContent!.includes(COPY.library.emptyTitle));
+    expect(el.querySelector('[data-testid="find-books"]')!.getAttribute('href')).toBe('/library/sources');
+    const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const click = vi.spyOn(input, 'click');
+    el.querySelector<HTMLButtonElement>('[data-tour-target="add-pdf"]')!.click();
+    await waitFor(() => el.querySelector('[data-testid="add-find-books"]') !== null);
+    expect(click).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="add-find-books"]')!.getAttribute('href')).toBe('/library/sources');
+    el.querySelector<HTMLButtonElement>('[data-testid="add-device"]')!.click();
     expect(click).toHaveBeenCalled();
   });
 
@@ -350,7 +350,7 @@ describe('LibraryPage', () => {
       stats().dispatchEvent(new Event('mouseleave'));
       vi.advanceTimersByTime(3000);
       fixture.detectChanges();
-      expect(stats().textContent).toContain('pages read in total');
+      expect(stats().textContent).toContain('pages read so far');
     } finally {
       vi.useRealTimers();
     }
@@ -368,6 +368,22 @@ describe('LibraryPage', () => {
     expect(cards.length).toBe(5);
     expect(cards[0].textContent).toContain('Book 6');
     expect(cards[0].textContent).toContain('50%');
+  });
+
+  it('the featured Continue reading book shows its percentage and the page it is open at', async () => {
+    await create();
+    await db.books.bulkPut([
+      makeBook({ id: 'f1', title: 'Featured', status: 'reading', lastPageReached: 50, lastOpenedAt: 200 }),
+      makeBook({ id: 'f2', title: 'Other', status: 'reading', lastPageReached: 20, lastOpenedAt: 100 }),
+    ]);
+    await db.positions.bulkPut([
+      { id: 'f1:a', bookId: 'f1', page: 42, offset: 0, zoom: 1, view: 'page', updatedAt: 2, deviceId: 'a' },
+      { id: 'f1:b', bookId: 'f1', page: 30, offset: 0, zoom: 1, view: 'page', updatedAt: 1, deviceId: 'b' },
+    ]);
+    await waitFor(() => el.querySelector('[data-testid="recent"] [data-testid="recent-progress"]')?.textContent?.includes('p. 42') === true);
+    const progress = [...el.querySelectorAll('[data-testid="recent"] [data-testid="recent-progress"]')].map((p) => p.textContent?.trim());
+    expect(progress[0]).toBe('50% · p. 42');
+    expect(progress[1]).toBe('20%');
   });
 
   it('shows a card with page progress and its category in the category colour', async () => {
@@ -417,27 +433,6 @@ describe('LibraryPage', () => {
     // The release click never arrived; a later keyboard click (detail 0) must not be swallowed.
     card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     expect(openBook).toHaveBeenCalledTimes(1);
-  });
-
-  it('moves an Up next row with Alt+ArrowDown and saves the order', async () => {
-    const first = makeBook({ id: 'a', title: 'First Up', status: 'to-read' });
-    const second = makeBook({ id: 'b', title: 'Second Up', status: 'to-read' });
-    await seed([first, second]);
-    await db.upNext.put({ id: 'up-next', deviceId: 'device-a', updatedAt: 1000, bookIds: ['a', 'b'] });
-    await create();
-    tab('To read').click();
-    fixture.detectChanges();
-    await waitFor(() => el.querySelectorAll('.row').length === 2);
-
-    const row = el.querySelector<HTMLElement>('.row[data-id="a"]')!;
-    row.focus();
-    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
-
-    await vi.waitFor(async () => {
-      expect((await db.upNext.get('up-next'))?.bookIds).toEqual(['b', 'a']);
-    });
-    await waitFor(() => el.querySelector<HTMLElement>('.row')?.dataset['id'] === 'b');
-    expect(document.activeElement).toBe(el.querySelector('.row[data-id="a"]'));
   });
 
   it('remembers the selected tab across visits', async () => {

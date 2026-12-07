@@ -2,6 +2,77 @@
 
 ## Unreleased
 
+- Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out and the same drag curls the sheet.
+
+- Reminders now have two switches, Reading and Review, with no invitation text. Review reminders can go to Google Calendar too, as well as phone notifications on Android. The time shows with its arrow right beside it. The last book in Continue reading shows its percentage and the page it is open at. Review types are ordered All, Notes, Highlights, Words, Sentences. Search fields show their hint on the right in Arabic.
+
+- Filter your Library by subject from the Filter button: it lists only the subjects your books have, in two rows that scroll together, and shows how many filters are on. Categories stay on their own bar. Filter and Sort sit together at the start of the line, and Sort keeps Recently added, Progress, Rating and Title. Up next and its book setting are gone. Continue reading shows the last book read a little larger, with a Resume label, and the others a little smaller.
+
+- Browse Notes by book in page order, the book with the newest note first. Cards put the passage first and the details on one small line. Swipe a card to add it to Review or delete it, or use its ⋯ menu. A ? next to the title explains the gestures, and notes already in Review carry a small mark.
+
+- Review your cards in one list by due date, under Overdue, Due now and Later. Swipe a card to delete it, with Undo. Each card's ⋯ menu edits, opens the book, shows the original note in Notes or deletes it. Add a question to a highlight or note to be asked it first. Words and sentences are now asked both ways, in turn. A ? next to the title explains how practice works.
+
+- Grouping Notes by book now shows each book's cover above one list of its cards. Menu icons sit centred, the ? sits right next to the title, and its tips cover only what needs explaining, such as when each grade brings a card back. On Android, From device now shows only files on the phone.
+
+- See area highlights faster in Review, and now in Notes too: each cropped area is made once and kept. Notes show each highlight in its color and name a bookmark by its chapter. Filters reads in Arabic. Type chips in Notes and Review all stay in place, showing 0 when empty.
+
+- Find every Settings section in the same layout: grouped cards with an icon on each row, switches and arrows in one place, and Sign out set apart. Reading preferences drops its repeated intro line, and About now holds the introduction tour.
+- Understand why a book couldn’t be added. The message now names the file, explains the reason in plain words and what to try, wraps instead of being cut off, and stays until you close it.
+
+- Choose reading preferences from clear rows that open described choices, with a live page-color preview. A separate section applies them to books already in your library.
+
+- Turn on reading reminders with one button. Pick days as circles and the time in one card; on Android, choose phone notifications, Google Calendar or both. Switches look the same across Settings.
+
+- See math formulas in EPUB textbooks. Iqra now shows equations written in MathML instead of leaving them out.
+
+- Read Quranic verses in EPUBs in a Uthmani Quran font. Verses quoted between ﴿ ﴾ and text with Quranic marks show their pause and recitation signs clearly.
+
+## 1.11.5 (2026-12-07)
+
+- Find a simpler empty Library, Notes, and Review, with a Google Drive option in Add book and a single filtered list of book sources.
+- Find the session summary switch inside Reading preferences. Choose reading reminder days in a sheet and see shorter Android notifications.
+- Set separate Review reminders on Android. Choose the days and time, and get a reminder when cards are ready.
+
+- Open more EPUBs: books with read-aloud audio now open as text, and older EPUBs saved in UTF-16 or in Windows-1256, ISO-8859-6 or Windows-1252 encodings now open too. PDFs that use Asian character maps or leave standard Latin fonts unembedded show their text correctly.
+
+- Read clearer, calmer wording across the app in English and Arabic. Reminders now come in Arabic too, sync and calendar errors say what to do next and that your changes are safe, and Arabic counts read naturally.
+
+- Find books from Library’s Add sheet or empty library. Where to find books lists legal Arabic and English sources, filtered by price and book language.
+
+## 1.11.4 (2026-12-06)
+
+- See active reading time and pages or EPUB sections when you leave a book. The timer pauses in the background, and new badges share the summary. Turn the summary off from the sheet or Settings and keep badge celebrations.
+
+- Scroll categories in one row in Book details, with Add category always visible. Rate a book with a slider. Use the gear for Reading settings and drag empty space in mobile Contents to close it. Reading preferences groups page colors and defaults more compactly.
+
+- Fold a page from the grabbed corner or side in PDF and EPUB. Reading settings keeps page direction visible while scrolling and leaves display and zoom controls in the toolbar. Set page color and the initial PDF view in Reading preferences.
+
+- Set default page turning for PDF and EPUB and default progress tracking for PDFs under Reading preferences. Apply the supported choices to existing books after confirmation.
+
+- Choose Realistic turn in Reading settings for interactive page turning in PDF and EPUB. The turn follows the book direction, and EPUB text is laid out in pages when the option is selected.
+
+- Swipe down on open mobile sheets or press Android Back to close the top sheet. The Library uses Add book, badge titles follow the app language, Profile links have arrows, and mobile reading comparisons wrap.
+
+- Find preferences through grouped, searchable Settings on web and Android. Open the Privacy policy and Terms of use from their labels, preview app themes, and choose reading reminder days by their full names.
+
+- Earn badges in nine tracks of six levels each, plus six special badges, from Profile › Badges. Badges count your earlier reading. A new badge is celebrated once when you close the reader and stays marked New on the Badges page until you see it. Tap a badge for how to earn it and your progress. The ! button explains how Iqra thinks about badges.
+
+- Give a book an optional subject, such as History or Science, from Book details. When you close a book you just finished, Iqra offers a one-tap subject choice that you can skip.
+- On desktop web, read the Profile overview before Goals and open Stats directly from the overview. Reduce gaps in Library, Notes, Review, Settings and Stats.
+
+- Fit smaller books and a shorter Continue reading shelf on desktop web. Open Stats, Settings and Privacy from the sidebar, browse Notes alongside a selected annotation, and see due Review cards first.
+
+- On wide browser windows, navigate from the sidebar, reach Profile from the header, and browse the Library with a dedicated Continue reading shelf. Book Details and Library filters open in roomier dialogs.
+
+- New tab bar: Library, Notes, Review, Community and Profile. Profile shows today’s reading, your streaks and your next goal, with all stats one tap away; Settings now opens from the gear on Profile, and Downloads lives under Settings › Storage. Community (Circles and Leaderboard) and Badges are coming soon.
+- Set a goal for books finished each week, month or year. The goal editor’s categories now scroll sideways, and you can pull the editor down to close it.
+- Show how many books you read and finished in each week, month or year in Reading activity, with a pie of where your reading went by category or by book. Tap a day in the week chart to see the books read that day. All time is now a fourth period in Reading activity instead of a separate card, and the month heat map reads like a compact calendar.
+
+## 1.11.3 (2026-11-30)
+
+- Turn pages in PDF Reading Mode even when a scanned cover or blank page has no selectable text. Previous and Next use the same width.
+- Highlight live controls with five short reader tips on first open. Replay the guide from Reading settings.
+
 ## 1.11.2 (2026-11-30)
 
 - Choose between Modern, Calm and Dark themes, or System. Calm pairs warm paper with olive actions and ochre accents and is the new default. Existing Light selections become Modern, and System uses the last chosen light theme by day.

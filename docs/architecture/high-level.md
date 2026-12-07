@@ -2,6 +2,8 @@
 
 The Angular app runs as a PWA on Cloudflare and in the Capacitor Android shell. Both use the same feature code. PDF and EPUB rendering run on the device. IndexedDB stores reading state and metadata. Drive sync is optional and uses the reader's own account. Local reading and editing can continue offline.
 
+The app shell selects the wide web presentation at 1024 CSS pixels for browser windows. Arabic and English use the same navigation and mirror with document direction. Library state and actions are shared across layouts. Desktop styles adapt the Library and the shared sheets, and desktop category filters commit through the same Library query state.
+
 | Boundary | Owner and responsibility |
 | --- | --- |
 | UI repository | Reader, platform adapters, build and release workflows, and future admin UI if needed |

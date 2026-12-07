@@ -28,7 +28,7 @@ test('the library category bar adds, renames, reorders, deletes with Undo and fi
 
   // Put the book in History through its details sheet, then filter by it.
   await card.click({ button: 'right' });
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(bar(page).locator('[data-cat] .ct').nth(1)).toHaveText('1');
 
@@ -112,10 +112,33 @@ test('a selected category far along the bar is scrolled into view after a reload
     return chip.left >= strip.left - 1 && chip.right <= strip.right + 1;
   });
   expect(inside).toBe(true);
-  // Visible, so no summary chip is needed.
-  await expect(page.locator('[aria-label^="Remove filter"]')).toHaveCount(0);
-  // Two selected: one summary chip that clears both.
+  // Selections show only in the bar: there is no row of filter chips under it.
   await bar(page).locator('[data-chip]', { hasText: 'category name 2' }).click({ modifiers: ['Control'] });
-  await page.getByRole('button', { name: 'Remove filter 2 categories' }).click();
-  await expect(bar(page).locator('[data-chip="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page).locator('[data-chip][aria-pressed="true"]')).toHaveCount(2);
+  await expect(page.locator('[aria-label^="Remove filter"]')).toHaveCount(0);
 });
+
+for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
+  test(`Filter offers the subjects in use, two rows that scroll together, and counts them, at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/library');
+    await page.locator('input[type="file"]').setInputFiles([SAMPLE]);
+    const card = page.locator('[data-grid="main"] li').filter({ hasText: 'Sample Book' });
+    await expect(card).toBeVisible();
+    await page.getByRole('button', { name: 'Book details: Sample Book' }).click();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Filter', exact: true });
+    const subjects = dialog.getByTestId('filter-subjects');
+    await expect(subjects.getByRole('button')).toHaveText(['History']);
+    await expect(subjects).toHaveCSS('grid-template-rows', /\S+ \S+/);
+    await subjects.getByRole('button', { name: 'History' }).click();
+    await dialog.getByRole('button', { name: 'Show books' }).click();
+    await expect(card).toBeVisible();
+    await expect(page.locator('.tools .badge')).toHaveText('1');
+    await expect(page.locator('[aria-label^="Remove filter"]')).toHaveCount(0);
+    await expect(bar(page)).toBeVisible();
+  });
+}

@@ -13,29 +13,28 @@ import {
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
-import type { Book, ID } from '../../core/models';
+import type { Book, BookSubject, ID } from '../../core/models';
+import { DomSanitizer } from '@angular/platform-browser';
+import { icon } from '../../ui/icons';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
 import { ToastService } from '../../ui/toast.service';
 import { CatalogService } from '../catalog.service';
 import { FilesService } from '../files.service';
+import { SUBJECTS, isSubject } from '../subject/subjects';
 import { BookDetailsService } from './book-details.service';
 
-const MIB = 1024 * 1024;
 const STATUSES: readonly Book['status'][] = ['to-read', 'reading', 'paused', 'finished'];
-const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-/** Edits held until Save. `upNext` stays null until the switch is touched, so it follows the live list. */
+/** Edits held until Save. */
 interface Draft {
   title: string;
   author: string;
   status: Book['status'];
   categoryIds: ID[];
+  subject: BookSubject | undefined;
   rating: number | undefined;
   review: string;
-  upNext: boolean | null;
-  progressMode: Book['progressMode'];
-  pageMode: Book['pageMode'];
 }
 
 function draftOf(b: Book): Draft {
@@ -44,11 +43,9 @@ function draftOf(b: Book): Draft {
     author: b.author,
     status: b.status,
     categoryIds: [...b.categoryIds],
+    subject: isSubject(b.subject) ? b.subject : undefined,
     rating: b.rating,
     review: b.review ?? '',
-    upNext: null,
-    progressMode: b.progressMode,
-    pageMode: b.pageMode,
   };
 }
 
@@ -59,7 +56,7 @@ function draftOf(b: Book): Draft {
   template: `
     @let b = book();
     @let d = draft();
-    <f-sheet [open]="!!b && !!d" [title]="confirmReset() ? reread.title : copy.title" [tall]="!confirmReset()" (closed)="cancel()">
+    <f-sheet [roomyDesktop]="true" [open]="!!b && !!d" [title]="confirmReset() ? reread.title : copy.title" [tall]="!confirmReset()" (closed)="cancel()">
       @if (confirmReset()) {
         <p>{{ reread.body }}</p>
       } @else if (b && d) {
@@ -91,37 +88,54 @@ function draftOf(b: Book): Draft {
             </div>
 
             <span class="lbl" id="bd-cats-lbl">{{ copy.categories }}</span>
-            <div class="chips" role="group" aria-labelledby="bd-cats-lbl">
-              @for (c of categories(); track c.id) {
-                <button type="button" class="chip" [attr.aria-pressed]="d.categoryIds.includes(c.id)" (click)="toggleCategory(c.id)">
-                  {{ c.name }}
+            <div class="category-row">
+              <button type="button" class="chip add add-category" [attr.aria-label]="copy.newCategory" [attr.title]="copy.newCategory"
+                [attr.aria-expanded]="addingCategory()" (click)="addingCategory() ? cancelCategory() : startAddCategory()" [innerHTML]="plusIcon"></button>
+              <div class="category-strip" role="group" aria-labelledby="bd-cats-lbl">
+                @for (c of categories(); track c.id) {
+                  <button type="button" class="chip" dir="auto" [attr.aria-pressed]="d.categoryIds.includes(c.id)" (click)="toggleCategory(c.id)">
+                    {{ c.name }}
+                  </button>
+                }
+              </div>
+            </div>
+            @if (addingCategory()) {
+              <form class="category-entry" (submit)="submitCategory($event)" (keydown.escape)="cancelCategory($event)">
+                <input #newCategory class="chip-input" dir="auto" enterkeyhint="done"
+                  [attr.aria-label]="copy.newCategory" [value]="categoryName()"
+                  (input)="categoryName.set(newCategory.value)" [readOnly]="categorySaving()" />
+                <button type="submit" class="chip add" [disabled]="!categoryName().trim() || categorySaving()">{{ categoryCopy.add }}</button>
+                <button type="button" class="chip" [disabled]="categorySaving()" (click)="cancelCategory()">{{ common.cancel }}</button>
+              </form>
+            }
+
+            <span class="lbl" id="bd-subject-lbl">{{ translate('Subject', 'المجال') }}</span>
+            <p class="hint">{{ translate('Optional. Used for subject badges.', 'اختياري، ويُستخدم في أوسمة المجالات.') }}</p>
+            <div class="chips" role="group" aria-labelledby="bd-subject-lbl">
+              @for (s of subjects; track s.id) {
+                <button type="button" class="chip" [attr.aria-pressed]="d.subject === s.id" (click)="toggleSubject(s.id)">
+                  {{ translate(s.en, s.ar) }}
                 </button>
-              }
-              @if (addingCategory()) {
-                <form class="category-entry" (submit)="submitCategory($event)" (keydown.escape)="cancelCategory($event)">
-                  <input #newCategory class="chip-input" dir="auto" enterkeyhint="done"
-                    [attr.aria-label]="copy.newCategory" [value]="categoryName()"
-                    (input)="categoryName.set(newCategory.value)" [readOnly]="categorySaving()" />
-                  <button type="submit" class="chip add" [disabled]="!categoryName().trim() || categorySaving()">{{ categoryCopy.add }}</button>
-                  <button type="button" class="chip" [disabled]="categorySaving()" (click)="cancelCategory()">{{ common.cancel }}</button>
-                </form>
-              } @else {
-                <button type="button" class="chip add" (click)="startAddCategory()">+ {{ copy.newCategory }}</button>
               }
             </div>
 
           </section>
           <section class="detail-card" aria-labelledby="bd-impressions">
             <h4 id="bd-impressions">{{ translate('Rating and review', 'التقييم والانطباع') }}</h4>
-            <span class="lbl" id="bd-rating-lbl">{{ copy.rating }}</span>
-            <div class="rating" role="group" aria-labelledby="bd-rating-lbl">
-              @for (n of ratings; track n) {
-                <button type="button" class="rate" [attr.aria-pressed]="d.rating === n" (click)="toggleRating(n)">
-                  {{ n }}
-                </button>
-              }
-              <span class="rate-value">{{ d.rating ? copy.ratingOf(d.rating) : copy.ratingNone }}</span>
+            <div class="rating-heading">
+              <label class="lbl" for="bd-rating">{{ copy.rating }}</label>
+              <output class="rate-value" for="bd-rating">{{ d.rating ? copy.ratingOf(d.rating) : copy.ratingNone }}</output>
             </div>
+            <div class="rating">
+              <span aria-hidden="true">1</span>
+              <input type="range" id="bd-rating" min="1" max="10" step="1" #score [value]="d.rating ?? 1"
+                [attr.aria-valuetext]="d.rating ? copy.ratingOf(d.rating) : copy.ratingNone"
+                (input)="set('rating', +score.value)" (click)="set('rating', +score.value)" />
+              <span aria-hidden="true">10</span>
+            </div>
+            @if (d.rating) {
+              <button type="button" class="clear-rating" (click)="set('rating', undefined)">{{ clearRating }}</button>
+            }
 
             <label class="lbl" for="bd-review">{{ copy.review }}</label>
             <textarea
@@ -134,69 +148,6 @@ function draftOf(b: Book): Draft {
               (input)="setText('review', $event)"
             ></textarea>
 
-          </section>
-          <section class="detail-card" aria-labelledby="bd-reading">
-            <h4 id="bd-reading">{{ translate('Reading settings', 'إعدادات القراءة') }}</h4>
-            <div class="switch-row">
-              <span id="bd-upnext-lbl">{{ copy.upNext }}</span>
-              <button
-                type="button"
-                class="switch"
-                role="switch"
-                aria-labelledby="bd-upnext-lbl"
-                [attr.aria-checked]="upNextOn()"
-                (click)="set('upNext', !upNextOn())"
-              ></button>
-            </div>
-
-            @if (b.format !== 'epub') {
-            <span class="lbl" id="bd-progress-lbl">{{ copy.progressMode }}</span>
-            <div class="seg" role="group" aria-labelledby="bd-progress-lbl">
-              <button type="button" [attr.aria-pressed]="d.progressMode === 'last-page'" (click)="set('progressMode', 'last-page')">
-                {{ copy.lastPage }}
-              </button>
-              <button type="button" [attr.aria-pressed]="d.progressMode === 'marked'" (click)="set('progressMode', 'marked')">
-                {{ copy.marked }}
-              </button>
-            </div>
-
-            <span class="lbl" id="bd-page-lbl">{{ copy.pageMode }}</span>
-            <div class="seg" role="group" aria-labelledby="bd-page-lbl">
-              <button type="button" [attr.aria-pressed]="d.pageMode === 'swipe'" (click)="set('pageMode', 'swipe')">
-                {{ copy.swipe }}
-              </button>
-              <button type="button" [attr.aria-pressed]="d.pageMode === 'scroll'" (click)="set('pageMode', 'scroll')">
-                {{ copy.scroll }}
-              </button>
-            </div>
-
-            }
-          </section>
-          <section class="detail-card" aria-labelledby="bd-file-lbl">
-            <h4 id="bd-file-lbl">{{ copy.file }}</h4>
-            <div class="fileinfo">
-              <div class="grow">
-                <div>{{ b.format === 'epub' ? epubFileInfo(b) : copy.fileInfo(sizeMb(b), b.pageCount) }}</div>
-                <div class="sub">{{ fileStatus(b) }}</div>
-                @if (files.downloadProgress().has(b.id)) {
-                  <progress max="1" [attr.aria-label]="translate('Download progress', 'تقدّم التنزيل')" [attr.value]="files.downloadProgress().get(b.id) ?? null"></progress>
-                }
-              </div>
-              @if (files.downloaded().has(b.id) && b.driveFileId === '') {
-                <div class="sub">{{ removeCopy.stillUploading }}</div>
-              } @else if (files.downloaded().has(b.id)) {
-                <button type="button" class="btn-ghost" (click)="files.removeLocal(b)">{{ copy.removeDownload }}</button>
-              } @else {
-                <button
-                  type="button"
-                  class="btn-primary"
-                  [disabled]="files.downloadProgress().has(b.id)"
-                  (click)="files.download(b, { open: false })"
-                >
-                  {{ copy.download }}
-                </button>
-              }
-            </div>
           </section>
         } @else {
           <ng-container #statsHost />
@@ -220,7 +171,6 @@ function draftOf(b: Book): Draft {
   styles: `
     .detail-card { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
     .detail-card h4 { margin: 0 0 8px; color: var(--fg); font-size: 14px; }
-    progress { width: 100%; accent-color: var(--accent); }
     .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
     .seg button {
       flex: 1;
@@ -261,6 +211,11 @@ function draftOf(b: Book): Draft {
     }
     textarea.field { resize: vertical; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .category-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .category-strip { display: flex; flex: 1; min-width: 0; gap: 6px; overflow-x: auto;
+      overscroll-behavior-inline: contain; scrollbar-width: thin; padding: 2px 2px 4px; }
+    .category-strip .chip { flex: none; }
+    .add-category { display: grid; place-items: center; flex: none; width: 40px; padding: 0; }
     .chip {
       min-height: 40px;
       border: 1px solid var(--line);
@@ -276,8 +231,9 @@ function draftOf(b: Book): Draft {
       color: var(--surface);
       border-color: var(--fg);
     }
+    .hint { margin: -2px 0 8px; font-size: 12.5px; color: var(--muted); }
     .chip.add { color: var(--accent); border-style: dashed; }
-    .category-entry { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+    .category-entry { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
     .category-entry button:disabled { opacity: .55; }
     .chip-input {
       min-height: 40px;
@@ -290,63 +246,11 @@ function draftOf(b: Book): Draft {
       background: var(--surface);
       color: var(--fg);
     }
-    .rating { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .rate {
-      width: 40px;
-      height: 40px;
-      flex: none;
-      border: 1px solid var(--line);
-      border-radius: 50%;
-      background: var(--surface);
-      color: var(--fg);
-      font-weight: 600;
-      font-size: 13.5px;
-    }
-    .rate[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-    .rate-value { margin-inline-start: 4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .switch-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 18px;
-      font-size: 14.5px;
-    }
-    .switch {
-      width: 44px;
-      height: 26px;
-      border-radius: 999px;
-      background: var(--line);
-      border: 0;
-      position: relative;
-      flex: none;
-      padding: 0;
-    }
-    .switch::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: var(--surface);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
-    }
-    .switch[aria-checked="true"] { background: var(--accent); }
-    .switch[aria-checked="true"]::after { transform: translateX(18px); }
-    .fileinfo {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: var(--surface-2);
-      font-size: 13px;
-      margin-top: 14px;
-    }
-    .fileinfo .grow { flex: 1; min-width: 0; }
-    .fileinfo .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .rating-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .rating { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .rating input { flex: 1; min-width: 0; min-height: 40px; margin: 0; accent-color: var(--accent); }
+    .rate-value { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .clear-rating { min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
     .btn-primary, .btn-ghost {
       min-height: 40px;
       border: 0;
@@ -373,12 +277,13 @@ export class BookDetailsSheetComponent {
   private readonly injector = inject(Injector);
 
   protected readonly copy = COPY.details;
+  protected readonly clearRating = translate('Clear rating', 'مسح التقييم');
+  protected readonly plusIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('plus', 18));
   protected readonly reread = COPY.reread;
-  protected readonly removeCopy = COPY.remove;
   protected readonly common = COPY.common;
   protected readonly copyStatus = COPY.status;
   protected readonly statuses = STATUSES;
-  protected readonly ratings = RATINGS;
+  protected readonly subjects = SUBJECTS;
   protected readonly categories = this.catalog.categories;
 
   protected readonly book = this.details.openBook;
@@ -390,12 +295,6 @@ export class BookDetailsSheetComponent {
   protected readonly categoryCopy = COPY.categoryBar;
   private readonly newCategoryInput = viewChild<ElementRef<HTMLInputElement>>('newCategory');
 
-  protected readonly upNextOn = computed(() => {
-    const b = this.book();
-    const d = this.draft();
-    if (!b || !d) return false;
-    return d.upNext ?? this.catalog.upNext().includes(b.id);
-  });
   protected readonly canSave = computed(() => (this.draft()?.title.trim() ?? '') !== '');
 
   private readonly statsHost = viewChild('statsHost', { read: ViewContainerRef });
@@ -507,24 +406,9 @@ export class BookDetailsSheetComponent {
     }
   }
 
-  /** Tapping the chosen rating again clears it. */
-  protected toggleRating(n: number): void {
-    this.set('rating', this.draft()?.rating === n ? undefined : n);
-  }
-
-  protected fileStatus(b: Book): string {
-    const progress = this.files.downloadProgress().get(b.id);
-    if (this.files.downloadProgress().has(b.id)) return progress === undefined ? COPY.open.downloadingUnknown : COPY.open.downloading(Math.round(progress * 100));
-    return this.files.downloaded().has(b.id) ? this.copy.onDevice : this.copy.notDownloaded;
-  }
-
-  protected sizeMb(b: Book): string {
-    return (b.sizeBytes / MIB).toFixed(1);
-  }
-
-  protected epubFileInfo(b: Book): string {
-    const mb = this.sizeMb(b);
-    return translate(`EPUB · ${mb} MB`, `EPUB · ${mb} ميغابايت`);
+  /** One subject per book. Tapping the chosen subject again clears it. */
+  protected toggleSubject(id: BookSubject): void {
+    this.set('subject', this.draft()?.subject === id ? undefined : id);
   }
 
   protected cancel(): void {
@@ -552,14 +436,12 @@ export class BookDetailsSheetComponent {
     if (!d || this.book()?.id !== b.id) return;
     this.saving.set(true);
     try {
-      const upNext = this.upNextOn();
       const saved = await this.details.save(b.id, {
         title: d.title.trim(),
         author: d.author.trim(),
         status: d.status,
         categoryIds: d.categoryIds,
-        progressMode: d.progressMode,
-        pageMode: d.pageMode,
+        subject: d.subject,
         rating: d.rating,
         review: d.review.trim() ? d.review : undefined,
       }, resetConfirmed);
@@ -569,7 +451,6 @@ export class BookDetailsSheetComponent {
         return;
       }
       if (!saved) return;
-      await this.catalog.toggleUpNext(b.id, upNext);
       this.details.close();
       this.toast.show(this.copy.saved);
     } catch (error) {

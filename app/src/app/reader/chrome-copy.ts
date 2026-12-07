@@ -40,8 +40,8 @@ export const CHROME_COPY = {
   addSummary: translate('Add summary', 'إضافة ملخّص'),
   writeSummary: translate('Write a summary', 'اكتب ملخّصًا'),
   changedElsewhere: translate('Changed on another device', 'عُدّل على جهاز آخر'),
-  undid: (label: string) => translate(`Undid ${label}`, `تم التراجع عن ${label}`),
-  redid: (label: string) => translate(`Redid ${label}`, `تمت إعادة ${label}`),
+  undid: (label: string) => translate(`Undid ${label}`, `تراجعت عن ${label}`),
+  redid: (label: string) => translate(`Redid ${label}`, `أعدت ${label}`),
   /** What each reversible action is called in `Undid <label>`. */
   actions: {
     highlight: translate('highlight', 'التظليل'),
@@ -70,6 +70,6 @@ export const CHROME_COPY = {
   addRangeSummary: translate('Add page-range summary', 'إضافة ملخّص لنطاق صفحات'),
   goToPageEllipsis: translate('Go to page\u2026', 'الانتقال إلى صفحة…'),
   copyPageText: translate('Copy page text', 'نسخ نص الصفحة'),
-  pageTextCopied: translate('Page text copied', 'تم نسخ نص الصفحة'),
+  pageTextCopied: translate('Page text copied', 'نُسخ نص الصفحة'),
   noPageText: translate('This page has no text to copy.', 'لا يوجد نص لنسخه في هذه الصفحة.'),
 } as const;

@@ -52,7 +52,7 @@ test('paging through 50 pages keeps live canvases, pixels and text layers bounde
   // Scrolling mode: only the pages near the viewport are alive after a long scroll.
   await page.mouse.move(640, 790);
   await page.getByRole('button', { name: 'Reading settings' }).click();
-  await page.getByRole('radio', { name: 'Scrolling' }).click();
+  await page.getByRole('radio', { name: 'Scroll vertically' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   const viewport = page.locator('iqra-scroller .viewport');
   await expect(viewport).toBeVisible();
@@ -96,7 +96,7 @@ test('dense Arabic pages: only the current page has a text layer, in swipe and i
   // Scrolling mode: pages at or near the screen have text, the rest of the render window has none.
   await page.mouse.move(640, 790);
   await page.getByRole('button', { name: 'Reading settings' }).click();
-  await page.getByRole('radio', { name: 'Scrolling' }).click();
+  await page.getByRole('radio', { name: 'Scroll vertically' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   const viewport = page.locator('iqra-scroller .viewport');
   await expect(viewport).toBeVisible();

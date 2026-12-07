@@ -1,0 +1,31 @@
+:host-context([data-wide-web]) .page {
+  max-width: var(--desktop-page-width);
+  padding: 22px var(--desktop-page-gutter) 36px;
+}
+
+:host-context([data-wide-web]) .top-slot { min-height: 88px; }
+
+:host-context([data-wide-web]) .grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 12vw, 165px), 1fr));
+  gap: 18px 16px;
+}
+
+:host-context([data-wide-web]) .page > .card {
+  padding-block-start: 6px;
+  background: none;
+  border: 0;
+  padding-inline: 0;
+}
+
+:host-context([data-wide-web]) .lib-head { margin-bottom: 10px; }
+:host-context([data-wide-web]) .lib-head h2 { font-size: 22px; }
+:host-context([data-wide-web]) .library-controls {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 8px; padding-block: 8px; border-block: 1px solid var(--line);
+}
+:host-context([data-wide-web]) .library-controls .seg { background: none; width: fit-content; padding: 0; margin: 0; order: -1; }
+:host-context([data-wide-web]) .library-controls .seg-tab { min-height: 34px; padding: 6px 8px; }
+:host-context([data-wide-web]) .library-controls .seg-tab[aria-selected=true] { background: var(--accent-soft); box-shadow: none; }
+:host-context([data-wide-web]) .library-controls .search { margin: 0; margin-inline-start: auto; width: min(210px, 100%); }
+:host-context([data-wide-web]) .library-controls .search input { padding-block: 8px; }
+:host-context([data-wide-web]) .library-controls .tools { margin: 0; }

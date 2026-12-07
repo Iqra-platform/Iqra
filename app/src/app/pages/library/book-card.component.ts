@@ -123,6 +123,8 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     .details:hover::before, .details:focus-visible::before { background: var(--surface-2); }
     .metadata { display: block; }
     .book:focus-visible { border-radius: 8px; }
+    :host-context([data-wide-web]) .cover,
+    :host-context([data-wide-web]) .cover-actions { width: min(100%, 88px); }
     .cover { position: relative; display: block; }
     .cloud, .ring {
       position: absolute;

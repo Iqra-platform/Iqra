@@ -73,13 +73,14 @@ const ROTATE_MS = 3000;
       <section class="recent card" data-testid="recent" aria-labelledby="recent-h">
         <h2 id="recent-h" class="sec-h">{{ copy.continue }}</h2>
         <ul class="recent-row scroll-rail">
-          @for (v of recent(); track v.book.id) {
-            <li><iqra-recent-card [view]="v" /></li>
+          @for (v of recent(); track v.book.id; let first = $first) {
+            <li [class.featured]="first"><iqra-recent-card [view]="v" [featured]="first" /></li>
           }
         </ul>
       </section>
     }
   `,
+  styleUrl: './library-top.desktop.css',
   styles: `
     :host { display: block; }
     h1 { margin: 2px 0 0; font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -114,7 +115,10 @@ const ROTATE_MS = 3000;
       scroll-snap-type: x proximity;
       scroll-padding-inline: 16px;
     }
-    .recent-row li { flex: none; width: 92px; scroll-snap-align: start; }
+    /* The last book read is a little larger; the others a little smaller, so the row keeps its height. */
+    .recent-row { align-items: flex-start; }
+    .recent-row li { flex: none; width: 76px; scroll-snap-align: start; }
+    .recent-row li.featured { width: 104px; }
   `,
 })
 export class LibraryTopComponent {

@@ -18,9 +18,9 @@ export const ONBOARDING_COPY = {
       body: translate('Practice what you saved.', 'تدرّب على ما حفظته.'),
     },
     {
-      id: 'stats',
-      title: translate('Stats', 'الإحصاءات'),
-      body: translate('Track your reading and set goals.', 'تابع قراءتك وحدّد أهدافك.'),
+      id: 'profile',
+      title: translate('Profile', 'الملف الشخصي'),
+      body: translate('Your stats, goals and settings.', 'إحصاءاتك وأهدافك وإعداداتك.'),
     },
   ],
   skip: translate('Skip tour', 'تخطّي الجولة'),

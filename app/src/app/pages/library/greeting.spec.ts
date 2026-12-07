@@ -52,7 +52,7 @@ describe('statLines', () => {
   const sessions = [session(at(2026, 11, 18, 9), 30 * 60_000, [1, 2, 3]), session(at(2026, 11, 16, 9), 60 * 60_000, [4, 5])];
 
   it('with no goal and no finished book: today time, today pages, all-time pages, all-time time', () => {
-    expect(statLines({ ...base, sessions })).toEqual(['30 min read today', '3 pages today', '5 pages read in total', '1 h 30 min read in total']);
+    expect(statLines({ ...base, sessions })).toEqual(['30 min read today', '3 pages today', '5 pages read so far', '1 h 30 min read so far']);
   });
   it('says what is left of the nearest unreached goal, day before week before month', () => {
     const goals = [goal({ id: 'm', period: 'month', target: 100 }), goal({ id: 'w', period: 'week', target: 20 }), goal({ id: 'd', period: 'day', target: 10 })];
@@ -64,7 +64,12 @@ describe('statLines', () => {
     const done = goal({ id: 'd', period: 'day', target: 3 });
     const week = goal({ id: 'w', period: 'week', measure: 'time', target: 120 });
     expect(statLines({ ...base, sessions, goals: [done, week] })[2]).toBe('30 min to go this week');
-    expect(statLines({ ...base, sessions, goals: [done] })[2]).toBe('Goal reached');
+    expect(statLines({ ...base, sessions, goals: [done] })[2]).toBe('Goal reached!');
+  });
+  it('words what is left of a books goal, including a yearly one', () => {
+    const books = [{ id: 'b', categoryIds: [], status: 'finished', finishedAt: at(2026, 3, 2) }] as never;
+    expect(statLines({ ...base, books, sessions, goals: [goal({ measure: 'books', period: 'year', target: 3 })] })[2]).toBe('2 books to finish this year');
+    expect(statLines({ ...base, books, sessions, goals: [goal({ measure: 'books', period: 'month', target: 1 })] })[2]).toBe('1 book to finish this month');
   });
   it('treats a goal without a period as weekly and skips goals of a deleted category', () => {
     expect(statLines({ ...base, sessions, goals: [goal({ target: 12 })] })[2]).toBe('7 pages to go this week');

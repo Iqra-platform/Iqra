@@ -67,12 +67,14 @@ test.describe('back navigation', () => {
     expect(path(page)).toBe('/library');
   });
 
-  test("Manage downloads' back arrow returns to the Profile page", async () => {
+  test("Manage downloads' back arrow returns to Settings", async () => {
     await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('open-settings').click();
+    await page.locator('[data-settings-link=storage]').click();
     await page.getByTestId('manage-downloads').click();
     await expect(page.getByTestId('dl-title')).toHaveText([TITLE]);
-    await page.getByRole('link', { name: 'Back to profile' }).click();
-    await expect(page.getByTestId('profile-name')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   });
 
   test('after a reload the reader has no history behind it: the arrow goes to the Library and replaces the entry', async () => {
@@ -136,5 +138,54 @@ test.describe('session lapse', () => {
     await expect(bar).toHaveCount(0);
     await expect(page.locator('iqra-sync-status')).toContainText('Synced');
     await context.close();
+  });
+});
+
+test('wide web navigation mirrors in RTL and resizing preserves the Library filter', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/library');
+  const root = page.locator('app-root');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const profile = page.getByRole('button', { name: 'Profile', exact: true });
+  await expect(root).toHaveAttribute('data-wide-web', '');
+  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Profile', 'Stats', 'Settings', 'Privacy']);
+  await nav.getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByRole('switch', { name: 'Share usage analytics' })).toBeVisible();
+  await profile.click();
+  await expect(page).toHaveURL(/\/profile$/);
+  const summary = page.getByTestId('profile-summary');
+  const overview = summary.getByRole('heading', { name: 'Overview' });
+  const goals = summary.getByRole('heading', { name: 'Goals' });
+  await expect(goals).toBeVisible();
+  expect((await goals.boundingBox())!.y).toBeGreaterThan((await overview.boundingBox())!.y);
+  await summary.getByRole('link', { name: 'Stats', exact: true }).click();
+  await expect(page).toHaveURL(/\/profile\/stats$/);
+  await nav.getByRole('link', { name: 'Library' }).click();
+  const all = page.getByRole('tab', { name: /^All/ });
+  await all.click();
+
+  await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+  const desktopNav = await nav.boundingBox();
+  const content = await page.locator('.view').boundingBox();
+  expect(desktopNav!.x).toBeGreaterThan(content!.x);
+
+  await page.setViewportSize({ width: 1023, height: 800 });
+  await expect(profile).toHaveCount(0);
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await expect(nav).toBeVisible();
+});
+
+test.describe('wide Arabic Profile', () => {
+  test.use({ locale: 'ar-EG', viewport: { width: 1440, height: 900 } });
+
+  test('shows Overview before Goals and opens Stats from the overview', async ({ page }) => {
+    await page.goto('/profile');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const summary = page.getByTestId('profile-summary');
+    await expect(summary.getByRole('heading')).toHaveText(['نظرة عامة', 'الأهداف']);
+    await summary.getByRole('link', { name: 'الإحصاءات', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile\/stats$/);
+    await expect(page.getByTestId('period-card')).toBeVisible();
+    await expect(page.getByTestId('goals-card')).toBeVisible();
   });
 });

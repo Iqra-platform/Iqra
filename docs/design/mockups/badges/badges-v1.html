@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iqra — Badges mockup v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Aref+Ruqaa:wght@700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F4EC; --surface: #FDFBF6; --surface-2: #EBE7DB; --line: #E2DDCF;
+    --fg: #30352B; --muted: #686B5E; --accent: #596B48; --accent-fg: #fff; --accent-soft: #E4E8DA;
+    --brand: #B38A52; --brand-text: #8A6532;
+    --ar: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    --display-ar: "Aref Ruqaa", "Amiri", serif;
+    --en: "Instrument Sans", system-ui, sans-serif;
+    --radius-card: 18px; --radius-sheet: 22px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #DCD7C9; color: var(--fg); font-family: var(--ar); font-size: 14px; -webkit-font-smoothing: antialiased; }
+  .doc { max-width: 1760px; margin: 0 auto; padding: 32px 28px 80px; }
+  .doc > h1 { font-size: 26px; margin: 0 0 4px; }
+  .doc > p.lead { color: var(--muted); margin: 0 0 24px; max-width: 900px; line-height: 1.7; }
+  h2.sec { font-size: 19px; margin: 40px 0 6px; }
+  p.sec-note { color: var(--muted); margin: 0 0 18px; line-height: 1.7; max-width: 900px; }
+  .en { font-family: var(--en); direction: ltr; unicode-bidi: isolate; }
+
+  /* Tier legend */
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; background: var(--surface); border-radius: var(--radius-card); padding: 20px 22px; border: 1px solid var(--line); }
+  .legend .tier { display: grid; justify-items: center; gap: 6px; width: 112px; text-align: center; }
+  .legend .tier b { font-size: 14px; }
+  .legend .tier small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+
+  /* Phones */
+  .phones { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .phone-wrap { display: grid; gap: 10px; justify-items: center; }
+  .phone-wrap > .cap { font-weight: 600; color: var(--fg); }
+  .phone-wrap > .cap small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; text-align: center; max-width: 380px; }
+  .phone { width: 390px; background: var(--bg); border: 10px solid #1B1D18; border-radius: 44px; overflow: hidden; position: relative; box-shadow: 0 30px 60px rgba(48,53,43,.25); }
+  .phone.fixed { height: 844px; }
+  .statusbar { height: 34px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-family: var(--en); font-size: 13px; font-weight: 600; direction: ltr; }
+  .appbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+  .appbar h3 { margin: 0; font-size: 20px; flex: 1; }
+  .iconbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--fg); }
+  .content { padding: 0 14px 24px; display: grid; gap: 12px; }
+
+  .summary { background: var(--surface-2); border-radius: var(--radius-card); padding: 16px; display: grid; gap: 12px; }
+  .summary .top { display: flex; align-items: baseline; gap: 8px; }
+  .summary .num { font-size: 30px; font-weight: 700; color: var(--accent); }
+  .summary .of { color: var(--muted); }
+  .tiercount { display: flex; gap: 6px; }
+  .tiercount .tc { display: flex; align-items: center; gap: 3px; background: var(--surface); border-radius: 99px; padding: 3px 8px 3px 4px; font-size: 12px; font-weight: 600; }
+  .philo { display: flex; align-items: center; gap: 8px; color: var(--brand-text); font-weight: 600; font-size: 13px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .philo .q { font-family: var(--display-ar); font-size: 17px; font-weight: 700; flex: 1; }
+
+  .group-h { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 8px 4px -4px; letter-spacing: .2px; }
+  .track { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 13px 14px 14px; display: grid; gap: 11px; }
+  .track .head { display: flex; align-items: flex-start; gap: 10px; }
+  .track .titles { flex: 1; min-width: 0; }
+  .track .goal { font-size: 15.5px; font-weight: 700; }
+  .track .cur { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .track .cur b { color: var(--fg); font-weight: 600; }
+  .track .lvl { font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+  .track.done .lvl { color: #6B4A12; background: #F3E3BD; }
+  .row6 { display: flex; justify-content: space-between; }
+  .next { display: grid; gap: 5px; }
+  .next .t { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .next .t b { color: var(--fg); font-weight: 600; }
+  .bar { height: 5px; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 9px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-weight: 500; }
+  .chip.on { background: var(--accent); color: var(--accent-fg); }
+
+  /* Badge wrapper states */
+  .b { position: relative; display: inline-grid; place-items: center; flex: none; }
+  .b svg { display: block; overflow: visible; }
+  .b.locked svg { filter: grayscale(1) opacity(.28); }
+  .b.nextup svg { filter: grayscale(.85) opacity(.55); }
+  .b.nextup::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px dashed var(--accent); }
+  .b.earned svg { filter: drop-shadow(0 3px 4px rgba(48,53,43,.22)); }
+  .b.current::before { content: ""; position: absolute; bottom: -8px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+  /* Sheet frame */
+  .dim { position: absolute; inset: 0; background: rgba(27,29,24,.45); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 10px 20px 26px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+  .grab { width: 40px; height: 5px; border-radius: 9px; background: var(--line); }
+  .sheet h4 { margin: 0; font-size: 22px; }
+  .sheet .sub { color: var(--muted); font-size: 13px; margin-top: -8px; }
+  .pill { font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 99px; background: #F3E3BD; color: #6B4A12; }
+  .sheet .desc { font-size: 14.5px; line-height: 1.7; max-width: 300px; }
+  .sheet .date { font-size: 12px; color: var(--muted); }
+  .ladder { width: 100%; background: var(--bg); border-radius: 14px; padding: 12px; display: grid; gap: 10px; }
+  .ladder .names { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+  .ladder .names span { width: 46px; text-align: center; line-height: 1.3; }
+  .ladder .names span.me { color: var(--fg); font-weight: 700; }
+  .btns { display: flex; gap: 10px; width: 100%; }
+  .btn { flex: 1; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-weight: 600; color: var(--fg); }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .faded > * { opacity: 1; }
+
+  /* Unlock frame */
+  .session { padding: 8px 18px; display: grid; gap: 14px; }
+  .session .done { text-align: center; color: var(--muted); font-size: 13px; }
+  .session .stats { display: flex; gap: 10px; }
+  .session .stat { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: center; }
+  .session .stat b { display: block; font-size: 20px; }
+  .session .stat span { font-size: 12px; color: var(--muted); }
+  .unlock { background: linear-gradient(180deg, #FFF8E8, var(--surface)); border: 1px solid #EADBB8; border-radius: 24px; padding: 24px 18px 20px; display: grid; justify-items: center; text-align: center; gap: 10px; position: relative; overflow: hidden; }
+  .unlock .rays { position: absolute; top: -40px; width: 340px; height: 340px; background: repeating-conic-gradient(from 0deg, rgba(179,138,82,.10) 0 8deg, transparent 8deg 20deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 30%, transparent 68%); mask: radial-gradient(circle, #000 30%, transparent 68%); }
+  .unlock .kicker { font-size: 12.5px; font-weight: 700; color: var(--brand-text); position: relative; }
+  .unlock h4 { margin: 0; font-size: 24px; position: relative; }
+  .unlock .track-n { font-size: 13px; color: var(--muted); position: relative; margin-top: -6px; }
+  .unlock .desc { font-size: 14px; line-height: 1.7; position: relative; }
+  .unlock .b { position: relative; }
+
+  /* Intro frame */
+  .intro { padding: 18px 22px; display: grid; gap: 16px; text-align: center; justify-items: center; }
+  .intro .tiers { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+  .intro h4 { margin: 0; font-family: var(--display-ar); font-size: 30px; color: var(--accent); line-height: 1.5; }
+  .intro .label { font-size: 12.5px; font-weight: 700; color: var(--brand-text); }
+  .intro .msg { font-size: 15px; line-height: 1.95; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .intro .msg p { margin: 0 0 10px; }
+  .intro .msg p:last-child { margin: 0; font-weight: 600; }
+  .intro .gift { width: 100%; display: flex; align-items: center; gap: 12px; background: var(--accent-soft); border-radius: 16px; padding: 12px 14px; text-align: start; font-size: 13.5px; line-height: 1.6; }
+  .intro .gift b { color: var(--accent); }
+
+  /* Catalog */
+  .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 16px; }
+  .cat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 16px 18px; }
+  .cat .h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .cat .h b { font-size: 17px; }
+  .cat .h .en { color: var(--muted); font-size: 13px; }
+  .cat .m { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+  .cat .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .cat .cell { display: grid; justify-items: center; gap: 6px; text-align: center; }
+  .cat .cell .ar { font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+  .cat .cell .en { font-size: 11px; color: var(--muted); line-height: 1.3; }
+  .cat .cell .lv { font-size: 10.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>أوسمة اقرأ — نموذج مبدئي للواجهة</h1>
+  <p class="lead">نموذج للمراجعة فقط، والأرقام فيه توضيحية. الألوان من ثيم Calm الحالي. كل مسار بيبدأ بمستوى صغير وينتهي باسم المسار نفسه، وده الهدف اللي القارئ عايز يوصله.</p>
+
+  <h2 class="sec">١. درجات الأوسمة</h2>
+  <p class="sec-note">كل مستوى بيعلى في الخامة والشكل مع بعض: الشكل بيتعقّد واللون بيغلى. كده المستوى بيبان حتى من غير ألوان، وده مهم لعمى الألوان. الأوسمة الخاصة ليها خامة منفصلة، الزيتوني بإطار ذهبي على شكل سداسي، عشان ماتتفهمش على إنها مستويات.</p>
+  <div class="legend" id="legend"></div>
+
+  <h2 class="sec">٢. الشاشات</h2>
+  <p class="sec-note">من اليمين: صفحة الأوسمة كاملة، ثم تفاصيل الوسام عند الضغط عليه، ثم ظهور وسام جديد في نهاية جلسة القراءة (وما بيظهرش أبدًا وسط القراءة)، ثم أول مرة يفتح فيها القارئ الأوسمة.</p>
+  <div class="phones">
+    <div class="phone-wrap">
+      <div class="cap">صفحة الأوسمة<small>المسارات مقسمة على 3 مجموعات، والمتخصص جنب واسع الأفق. الأوسمة اللي لسه ماتكسبتش باهتة، واللي عليها الدور عليها إطار منقط.</small></div>
+      <div class="phone" id="p1"></div>
+    </div>
+    <div class="phone-wrap">
+      <div class="cap">تفاصيل الوسام<small>بتفتح لما تضغط على أي وسام، سواء مكتسب أو لا.</small></div>
+      <div class="phone fixed" id="p2"></div>
+    </div>
+    <div class="phone-wrap">
+      <div class="cap">وسام جديد<small>بيظهر بعد ما القارئ يقفل الكتاب، في ملخص الجلسة.</small></div>
+      <div class="phone fixed" id="p3"></div>
+    </div>
+    <div class="phone-wrap">
+      <div class="cap">أول مرة<small>رسالة «فلسفتنا» مع الأوسمة اللي القارئ كسبها من قراءته السابقة، في ملخص واحد.</small></div>
+      <div class="phone fixed" id="p4"></div>
+    </div>
+  </div>
+
+  <h2 class="sec">٣. كل الأوسمة (60)</h2>
+  <p class="sec-note">بالترتيب المقترح للمسارات. الاسم الإنجليزي قريب من معنى الاسم العربي.</p>
+  <div class="catalog" id="catalog"></div>
+</div>
+
+<script>
+const TIERS = {
+  1: { a: '#EDB98C', b: '#9A5C31', rim: '#6B3C1B', g: '#FFF7EE', ar: 'برونزي', en: 'Bronze', note: 'دائرة بسيطة' },
+  2: { a: '#FBFCFD', b: '#A3AAB4', rim: '#6C737D', g: '#FFFFFF', ar: 'فضي', en: 'Silver', note: 'دائرة بحلقة داخلية' },
+  3: { a: '#FFE8A0', b: '#C79226', rim: '#86600F', g: '#FFFBEA', ar: 'ذهبي', en: 'Gold', note: 'حافة مزخرفة' },
+  4: { a: '#93DFB8', b: '#1D7A54', rim: '#0E4C33', g: '#F2FFF8', ar: 'زمردي', en: 'Emerald', note: 'مثمّن' },
+  5: { a: '#F7A0B0', b: '#A0203C', rim: '#661024', g: '#FFF2F4', ar: 'ياقوتي', en: 'Ruby', note: 'نجمة ثمانية' },
+  6: { a: '#5274C8', b: '#15225A', rim: '#E3BE63', g: '#F6D88A', ar: 'مُذهّب', en: 'Illuminated', note: 'نجمة مذهّبة بزخرفة، زي تذهيب المخطوطات' },
+  s: { a: '#9DB282', b: '#3D4C30', rim: '#C29A5E', g: '#F8EACB', ar: 'خاص', en: 'Special', note: 'سداسي زيتوني' },
+};
+
+const GLYPHS = {
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/>',
+  target: '<circle cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="10.5" r="2.4"/><path d="M15.3 15.3L20.5 20.5"/>',
+  books: '<path d="M4.5 4.5h3.2v15H4.5zM9.7 4.5h3.2v15H9.7zM15 5.6l3-.8 3.2 14.4-3 .8z"/>',
+  quill: '<path d="M19.5 4.5c-6.5.8-11.3 5.7-13 12.2L5 19.5l2.8-1.4c6.4-1.8 11.1-6.6 11.7-13.6z"/><path d="M9.5 14.5l5-5"/>',
+  review: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.2v4.6h-4.6"/><path d="M9 11.5h6M9 14.5h4"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.4"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="M8.5 14.5l2 2 4-4"/>',
+  hourglass: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4.6 7.9 5.6 7.9 8.5S8 15.9 8 20.5M16 3.5c0 4.6-7.9 5.6-7.9 8.5S16 15.9 16 20.5"/>',
+  mountain: '<path d="M2.8 19.5l6.4-11 3.7 6.1 2.6-3.8 5.7 8.7z"/><path d="M7.6 11.2l1.6 1.4 1.4-1.2"/>',
+  flag: '<path d="M6.5 20.5v-16"/><path d="M6.5 4.5h11l-2.4 4 2.4 4h-11"/>',
+  sunrise: '<path d="M3.5 18.5h17"/><path d="M7 18.5a5 5 0 0 1 10 0"/><path d="M12 5.5v3M5.2 9.7l2 2M18.8 9.7l-2 2"/>',
+  moon: '<path d="M18.5 14.6A7.4 7.4 0 1 1 9.4 5.5a5.9 5.9 0 0 0 9.1 9.1z"/><path d="M16.5 4.5v2M15.5 5.5h2"/>',
+  sprout: '<path d="M12 20.5v-8.5"/><path d="M12 12C12 8.2 9.3 6 5.2 6c0 3.9 2.7 6 6.8 6z"/><path d="M12 14.2c0-3.8 2.7-6 6.8-6 0 3.9-2.7 6-6.8 6z"/>',
+  summit: '<path d="M2.8 20l7.2-12.3L17.2 20z"/><path d="M10 7.7V3.2l4.6 1.7L10 6.6"/><path d="M14.6 14.2l2.6-3.4 4 9.2"/>',
+  openbook: '<path d="M3 5.6c3.2-1.2 6-1 9 1v13.2c-3-2-5.8-2.2-9-1z"/><path d="M21 5.6c-3.2-1.2-6-1-9 1v13.2c3-2 5.8-2.2 9-1z"/>',
+  scales: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.8 6h5.6zM19 7l-2.8 6h5.6z"/>',
+};
+
+let uid = 0;
+const pt = (r, a) => [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+const poly = (n, r, rot) => Array.from({ length: n }, (_, i) => pt(r, rot + (i * 2 * Math.PI) / n).map(v => v.toFixed(2)).join(',')).join(' ');
+const star = (n, ro, ri, rot) => Array.from({ length: n * 2 }, (_, i) => pt(i % 2 ? ri : ro, rot + (i * Math.PI) / n).map(v => v.toFixed(2)).join(',')).join(' ');
+function scallop(n, r, br) {
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = pt(r, -Math.PI / 2 + (i * 2 * Math.PI) / n);
+    d += i === 0 ? `M${x.toFixed(2)} ${y.toFixed(2)}` : ` A${br} ${br} 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`;
+  }
+  return d + 'Z';
+}
+
+function badge(tier, glyph, size = 46) {
+  const t = TIERS[tier];
+  const id = 'g' + (uid++);
+  const fill = `url(#${id})`;
+  const S = `fill="${fill}" stroke="${t.rim}" stroke-width="3" stroke-linejoin="round"`;
+  let shape = '', extra = '';
+  if (tier === 1) shape = `<circle cx="50" cy="50" r="44" ${S}/>`;
+  if (tier === 2) { shape = `<circle cx="50" cy="50" r="44" ${S}/>`; extra = `<circle cx="50" cy="50" r="37" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.6"/><circle cx="50" cy="50" r="35" fill="none" stroke="${t.rim}" stroke-opacity=".35" stroke-width="1"/>`; }
+  if (tier === 3) { shape = `<path d="${scallop(16, 40, 8.2)}" ${S}/>`; extra = `<circle cx="50" cy="50" r="34" fill="none" stroke="${t.rim}" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="2 3"/>`; }
+  if (tier === 4) { shape = `<polygon points="${poly(8, 46, Math.PI / 8)}" ${S}/>`; extra = `<polygon points="${poly(8, 38, Math.PI / 8)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/>`; }
+  if (tier === 5) { shape = `<polygon points="${star(8, 48, 37, -Math.PI / 2)}" ${S}/>`; extra = `<circle cx="50" cy="50" r="31" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.4"/>`; }
+  if (tier === 6) {
+    const dots = Array.from({ length: 16 }, (_, i) => { const [x, y] = pt(49.5, -Math.PI / 2 + (i * Math.PI) / 8 + Math.PI / 16); return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.9" fill="${t.rim}"/>`; }).join('');
+    shape = `<polygon points="${star(8, 47, 36.5, -Math.PI / 2)}" ${S}/>` + dots;
+    extra = `<polygon points="${star(8, 40, 31, -Math.PI / 2)}" fill="none" stroke="${t.rim}" stroke-width="1.3"/><circle cx="50" cy="50" r="27" fill="none" stroke="${t.rim}" stroke-width="1.6"/>`;
+  }
+  if (tier === 's') { shape = `<polygon points="${poly(6, 46, -Math.PI / 2)}" ${S}/>`; extra = `<polygon points="${poly(6, 38.5, -Math.PI / 2)}" fill="none" stroke="${t.rim}" stroke-width="1.3" stroke-dasharray="1 2.6"/>`; }
+  const disc = tier === 6
+    ? `<circle cx="50" cy="50" r="25.5" fill="#101A47" fill-opacity=".55"/>`
+    : `<circle cx="50" cy="50" r="25" fill="${t.b}" fill-opacity=".32" stroke="rgba(255,255,255,.35)" stroke-width="1"/>`;
+  const g = GLYPHS[glyph];
+  const glyphs = `<g transform="translate(50.7 51.2) scale(1.42) translate(-12 -12)" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${g}</g>
+    <g transform="translate(50 50) scale(1.42) translate(-12 -12)" fill="none" stroke="${t.g}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${g}</g>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+    <defs><linearGradient id="${id}" x1="20" y1="6" x2="80" y2="94" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${t.a}"/><stop offset="1" stop-color="${t.b}"/></linearGradient></defs>
+    ${shape}${extra}${disc}
+    <ellipse cx="42" cy="24" rx="20" ry="7" fill="#fff" opacity=".22" transform="rotate(-18 42 24)"/>
+    ${glyphs}</svg>`;
+}
+const B = (tier, glyph, state, size) => `<span class="b ${state || ''}">${badge(tier, glyph, size)}</span>`;
+
+const TRACKS = [
+  { group: 'ماذا تقرأ', id: 'horizons', glyph: 'compass', ar: 'واسع الأفق', en: 'Broad-Minded', metric: 'كتب مكتملة في مجالات مختلفة', unit: 'مجالات',
+    levels: [['المستكشف', 'Explorer'], ['محب الاستطلاع', 'Curious Mind'], ['متعدد الاهتمامات', 'Well-Rounded'], ['عابر الآفاق', 'Horizon Crosser'], ['الموسوعي', 'Polymath'], ['واسع الأفق', 'Broad-Minded']],
+    have: 3, prog: [6, 8] },
+  { group: 'ماذا تقرأ', id: 'specialist', glyph: 'target', ar: 'المتخصص', en: 'Specialist', metric: 'كتب مكتملة داخل مجال واحد، ويُحسب لكل مجال لوحده', unit: 'كتب في التاريخ',
+    levels: [['مستكشف المجال', 'Field Explorer'], ['مهتم بالمجال', 'Field Enthusiast'], ['دارس المجال', 'Field Student'], ['متعمق في المجال', 'Deep Diver'], ['رفيق المجال', 'Field Companion'], ['المتخصص', 'Specialist']],
+    have: 4, prog: [11, 15], chips: [['التاريخ', 4], ['الفلسفة', 2], ['علم النفس', 1]] },
+  { group: 'ماذا تقرأ', id: 'library', glyph: 'books', ar: 'صرح المعرفة', en: 'Monument of Knowledge', metric: 'كتب مكتملة', unit: 'كتابًا',
+    levels: [['بداية الرحلة', 'Journey Begins'], ['الرف الأول', 'First Shelf'], ['رف عامر', 'Full Shelf'], ['مكتبة عامرة', 'Rich Library'], ['دار المعرفة', 'House of Knowledge'], ['صرح المعرفة', 'Monument of Knowledge']],
+    have: 3, prog: [14, 25] },
+  { group: 'كيف تدرس', id: 'researcher', glyph: 'quill', ar: 'الباحث', en: 'Researcher', metric: 'نقاط التظليل (1) والملاحظات (3) والملخصات (10)', unit: 'نقطة',
+    levels: [['المدوّن', 'Note Taker'], ['جامع الأفكار', 'Idea Collector'], ['راصد المعرفة', 'Insight Spotter'], ['المستخلص', 'Distiller'], ['منتقي الجواهر', 'Gem Finder'], ['الباحث', 'Researcher']],
+    have: 5, prog: [1640, 2500] },
+  { group: 'كيف تدرس', id: 'review', glyph: 'review', ar: 'حارس المعرفة', en: 'Guardian of Knowledge', metric: 'أيام فيها مراجعة فعلية', unit: 'يوم مراجعة',
+    levels: [['المستذكر', 'Recaller'], ['المراجع', 'Reviewer'], ['مستعيد المعرفة', 'Refresher'], ['مثبّت المعرفة', 'Knowledge Anchor'], ['متعاهد المعرفة', 'Knowledge Tender'], ['حارس المعرفة', 'Guardian of Knowledge']],
+    have: 2, prog: [9, 15] },
+  { group: 'كيف تواظب', id: 'days', glyph: 'calendar', ar: 'رفيق العمر', en: 'Lifelong Companion', metric: 'أيام قراءة تراكمية، ومش لازم تكون متتالية', unit: 'يوم قراءة',
+    levels: [['بداية الطريق', 'First Steps'], ['عادة ناشئة', 'Budding Habit'], ['عادة راسخة', 'Rooted Habit'], ['أنيس الكتاب', 'Book Companion'], ['دائم الوصال', 'Ever Devoted'], ['رفيق العمر', 'Lifelong Companion']],
+    have: 4, prog: [212, 365] },
+  { group: 'كيف تواظب', id: 'hours', glyph: 'hourglass', ar: 'رحلة الألف ساعة', en: 'Thousand-Hour Journey', metric: 'إجمالي وقت القراءة الفعلي', unit: 'ساعة',
+    levels: [['ساعة معرفة', 'Hour of Knowledge'], ['زاد العقل', 'Food for Thought'], ['وقت مثمر', 'Time Well Spent'], ['مئة ساعة معرفة', 'Hundred Hours'], ['مستثمر الوقت', 'Time Investor'], ['رحلة الألف ساعة', 'Thousand-Hour Journey']],
+    have: 3, prog: [64, 100] },
+  { group: 'كيف تواظب', id: 'perseverance', glyph: 'mountain', ar: 'المثابر', en: 'Persevering', metric: 'كتب مكتملة أطول من 500 صفحة', unit: 'كتب طويلة',
+    levels: [['صاعد القمة', 'Climber'], ['طويل النفس', 'Long Hauler'], ['متسلق القمم', 'Peak Climber'], ['صاحب الجلد', 'Tenacious'], ['رفيق المجلدات', 'Companion of Tomes'], ['المثابر', 'Persevering']],
+    have: 1, prog: [2, 3] },
+  { group: 'كيف تواظب', id: 'goals', glyph: 'flag', ar: 'راسخ العزيمة', en: 'Unwavering', metric: 'أهداف محققة', unit: 'أهداف',
+    levels: [['صاحب هدف', 'Goal Setter'], ['صاحب إرادة', 'Strong-Willed'], ['صاحب عزيمة', 'Determined'], ['صاحب همة', 'Ambitious'], ['ثابت الخطى', 'Steady Stride'], ['راسخ العزيمة', 'Unwavering']],
+    have: 2, prog: [3, 5] },
+];
+const SPECIAL = [
+  ['بداية جديدة', 'Fresh Start', 'sprout', 'العودة للقراءة بعد انقطاع، والاستمرار بعدها', true],
+  ['قارئ الفجر', 'Dawn Reader', 'sunrise', 'القراءة بين 4 و6 الصبح في عدد محدد من الأيام', true],
+  ['أنيس الليل', 'Night Reader', 'moon', 'القراءة بين 9 و12 بالليل في عدد محدد من الأيام', false],
+  ['قمة الألف', 'Thousand-Page Summit', 'summit', 'إكمال كتاب لا يقل عن ألف صفحة', false],
+  ['القارئ الفعّال', 'Active Reader', 'openbook', 'الجمع بين القراءة والتدوين والتلخيص والمراجعة', true],
+  ['القارئ المتوازن', 'Balanced Reader', 'scales', 'تقدم ملحوظ في عدة مسارات مختلفة', false],
+];
+
+const statusbar = '<div class="statusbar"><span>9:41</span><span>●●● ▮</span></div>';
+const back = '<span class="iconbtn" aria-label="رجوع">→</span>';
+
+function row6(t, size = 46) {
+  return '<div class="row6">' + t.levels.map((_, i) => {
+    const lv = i + 1;
+    const st = lv <= t.have ? 'earned' + (lv === t.have ? ' current' : '') : lv === t.have + 1 ? 'nextup' : 'locked';
+    return B(lv, t.glyph, st, size);
+  }).join('') + '</div>';
+}
+
+function trackCard(t) {
+  const cur = t.levels[t.have - 1];
+  const nxt = t.levels[t.have];
+  const pct = Math.round((t.prog[0] / t.prog[1]) * 100);
+  const chips = t.chips ? `<div class="chips">${t.chips.map((c, i) => `<span class="chip ${i === 0 ? 'on' : ''}">${c[0]} · ${c[1]}/6</span>`).join('')}</div>` : '';
+  const nextHtml = nxt ? `<div class="next"><div class="t"><span>التالي: <b>${nxt[0]}</b></span><span>${t.prog[0].toLocaleString('ar-EG')} من ${t.prog[1].toLocaleString('ar-EG')} ${t.unit}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>` : '';
+  const curName = t.chips ? `${cur[0]} · التاريخ` : cur[0];
+  return `<div class="track"><div class="head"><div class="titles"><div class="goal">${t.ar}</div><div class="cur">مستواك: <b>${curName}</b></div></div><span class="lvl">${t.have} من 6</span></div>${chips}${row6(t)}${nextHtml}</div>`;
+}
+
+// Phone 1: badges page
+(function () {
+  let html = statusbar + `<div class="appbar">${back}<h3>الأوسمة</h3><span class="iconbtn" aria-label="مشاركة">⇪</span></div><div class="content">`;
+  const counts = [9, 7, 5, 3, 1, 0];
+  html += `<div class="summary"><div class="top"><span class="num">٢٨</span><span class="of">وسامًا من ٦٠</span></div>
+    <div class="tiercount">${counts.map((c, i) => `<span class="tc">${badge(i + 1, 'compass', 18)}${c}</span>`).join('')}</div>
+    <div class="philo"><span class="q">المعرفة غاية، والأرقام وسيلة</span><span>فلسفتنا ‹</span></div></div>`;
+  let lastGroup = '';
+  for (const t of TRACKS) {
+    if (t.group !== lastGroup) { html += `<div class="group-h">${t.group}</div>`; lastGroup = t.group; }
+    html += trackCard(t);
+  }
+  const earnedS = SPECIAL.filter(s => s[4]).length;
+  html += `<div class="group-h">أوسمة خاصة</div><div class="track"><div class="head"><div class="titles"><div class="goal">لحظات مميزة</div><div class="cur">إنجازات مستقلة، من غير ترتيب</div></div><span class="lvl">${earnedS} من 6</span></div>
+    <div class="row6">${SPECIAL.map(s => B('s', s[2], s[4] ? 'earned' : 'locked')).join('')}</div></div>`;
+  html += '</div>';
+  document.getElementById('p1').innerHTML = html;
+})();
+
+// Phone 2: detail sheet
+(function () {
+  const t = TRACKS[2];
+  let bg = statusbar + `<div class="appbar">${back}<h3>الأوسمة</h3></div><div class="content">${trackCard(TRACKS[0])}${trackCard(TRACKS[1])}${trackCard(TRACKS[2])}</div>`;
+  const lvl = 3;
+  const names = t.levels.map((l, i) => `<span class="${i + 1 === lvl ? 'me' : ''}">${l[0]}</span>`).join('');
+  const sheet = `<div class="dim"></div><div class="sheet"><div class="grab"></div>
+    ${B(lvl, t.glyph, 'earned', 132)}
+    <h4>${t.levels[lvl - 1][0]}</h4>
+    <div class="sub">مسار <b>${t.ar}</b> · <span class="en">${t.levels[lvl - 1][1]}</span></div>
+    <span class="pill">المستوى ٣ من ٦ · ذهبي</span>
+    <div class="desc">أكملت <b>١٠ كتب</b>. رفّك صار عامرًا بما قرأت.</div>
+    <div class="date">حصلت عليه في ١٢ نوفمبر ٢٠٢٦</div>
+    <div class="ladder">${row6(t, 44)}<div class="names">${names}</div>
+      <div class="next"><div class="t"><span>التالي: <b>مكتبة عامرة</b></span><span>١٤ من ٢٥ كتابًا</span></div><div class="bar"><i style="width:56%"></i></div></div></div>
+    <div class="btns"><button class="btn">مشاركة</button><button class="btn primary">تم</button></div></div>`;
+  document.getElementById('p2').innerHTML = bg + sheet;
+})();
+
+// Phone 3: unlock after session
+(function () {
+  const t = TRACKS[0];
+  const html = statusbar + `<div class="appbar"><span class="iconbtn">✕</span><h3>ملخص الجلسة</h3></div>
+  <div class="session">
+    <div class="done">«مقدمة ابن خلدون» · وصلت لصفحة ٢١٤</div>
+    <div class="stats"><div class="stat"><b>٤٢</b><span>دقيقة</span></div><div class="stat"><b>١٨</b><span>صفحة</span></div><div class="stat"><b>٣</b><span>ملاحظات</span></div></div>
+    <div class="unlock"><div class="rays"></div>
+      <div class="kicker">وسام جديد</div>
+      ${B(4, t.glyph, 'earned', 150)}
+      <h4>عابر الآفاق</h4>
+      <div class="track-n">المستوى ٤ من ٦ في مسار <b>واسع الأفق</b></div>
+      <div class="desc">أكملت كتبًا في <b>٨ مجالات مختلفة</b>.<br>معرفتك لا تقف عند حدود مجال واحد.</div>
+      <div class="btns" style="margin-top:6px"><button class="btn">عرض أوسمتي</button><button class="btn primary">متابعة</button></div>
+    </div>
+    <div class="done" style="font-family:var(--display-ar);font-size:16px;color:var(--brand-text)">المعرفة غاية، والأرقام وسيلة</div>
+  </div>`;
+  document.getElementById('p3').innerHTML = html;
+})();
+
+// Phone 4: first-time intro
+(function () {
+  const html = statusbar + `<div class="appbar"><span class="iconbtn">✕</span><h3></h3></div>
+  <div class="intro">
+    <div class="tiers">${[1, 2, 3, 4, 5, 6].map(i => badge(i, ['compass', 'books', 'quill', 'calendar', 'hourglass', 'flag'][i - 1], 44)).join('')}</div>
+    <div class="label">فلسفتنا في الإنجازات</div>
+    <h4>المعرفة غاية، والأرقام وسيلة</h4>
+    <div class="msg">
+      <p>في اقرأ، الأوسمة والإحصائيات ليست مقياسًا لعلمك أو ثقافتك، بل مؤشرات تساعدك على متابعة تقدمك، وبناء عاداتك، والاستمرار في رحلتك المعرفية.</p>
+      <p>فالقيمة الحقيقية للقراءة فيما تفهمه وتتعلمه وتطبقه، وفي أثرها على أفكارك وسلوكك وحياتك. وما يعرفك به الناس حقًا هو أثر معرفتك، لا أرقامك وأوسمتك.</p>
+      <p>اجعل إنجازاتك دافعًا للاستمرار، لا غايةً في حد ذاتها.</p>
+    </div>
+    <div class="gift">${badge(3, 'books', 40)}<div>قراءتك السابقة محسوبة: حصلت على <b>١٢ وسامًا</b> بالفعل.</div></div>
+    <div class="btns"><button class="btn primary">عرض أوسمتي</button></div>
+  </div>`;
+  document.getElementById('p4').innerHTML = html;
+})();
+
+// Legend
+document.getElementById('legend').innerHTML = [1, 2, 3, 4, 5, 6, 's'].map(k => {
+  const t = TIERS[k];
+  return `<div class="tier">${badge(k, k === 's' ? 'sunrise' : 'books', 72)}<b>${k === 's' ? '' : k + ' · '}${t.ar}</b><small><span class="en">${t.en}</span><br>${t.note}</small></div>`;
+}).join('');
+
+// Catalog
+document.getElementById('catalog').innerHTML = TRACKS.map((t, n) => `<div class="cat"><div class="h"><b>${n + 1}. ${t.ar}</b><span class="en">${t.en}</span></div><div class="m">${t.metric}</div>
+  <div class="grid">${t.levels.map((l, i) => `<div class="cell">${badge(i + 1, t.glyph, 56)}<div class="lv">${i + 1} · ${TIERS[i + 1].ar}</div><div class="ar">${l[0]}</div><div class="en">${l[1]}</div></div>`).join('')}</div></div>`).join('') +
+  `<div class="cat"><div class="h"><b>10. أوسمة خاصة</b><span class="en">Special Achievements</span></div><div class="m">ستة أوسمة مستقلة، من غير ترتيب</div>
+  <div class="grid">${SPECIAL.map(s => `<div class="cell">${badge('s', s[2], 56)}<div class="ar">${s[0]}</div><div class="en">${s[1]}</div><div class="lv">${s[3]}</div></div>`).join('')}</div></div>`;
+</script>
+</body>
+</html>

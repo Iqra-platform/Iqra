@@ -69,15 +69,22 @@ async function table<T>(page: Page, name: string): Promise<T[]> {
   ) as Promise<T[]>;
 }
 
-/** Opens the book's details with a right click and sets how its progress is tracked (and optionally its status). */
-async function configureBook(page: Page, opts: { mode?: 'Pages I mark as read'; status?: 'Reading' }): Promise<void> {
+async function markBookAsReading(page: Page): Promise<void> {
   await bookCard(page).click({ button: 'right' });
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  if (opts.status) await dialog.getByRole('button', { name: opts.status, exact: true }).click();
-  if (opts.mode) await dialog.getByRole('button', { name: opts.mode, exact: true }).click();
+  await dialog.getByRole('button', { name: 'Reading', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
+}
+
+async function trackMarkedPages(page: Page): Promise<void> {
+  await showToolbar(page);
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  const marked = settings.getByRole('radio', { name: 'Pages I mark as read' });
+  await marked.click();
+  await expect(marked).toBeChecked();
+  await settings.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
 interface SessionRec { bookId: string; activeMs: number; pagesRead: number[]; deleted?: boolean }
@@ -107,10 +114,11 @@ test.describe('progress and stats', () => {
   });
 
   test('marked mode: Mark read toggles and the library progress changes', async () => {
-    await configureBook(page, { mode: 'Pages I mark as read', status: 'Reading' });
+    await markBookAsReading(page);
     await page.getByRole('tab', { name: /Reading/ }).click();
     await expect(bookCard(page)).toContainText('0%');
     await openBook(page);
+    await trackMarkedPages(page);
     const mark = page.locator('button[data-tool="mark"]');
     await expect(mark).toHaveAttribute('aria-pressed', 'false');
     await showToolbar(page);
@@ -135,24 +143,31 @@ test.describe('progress and stats', () => {
     const [book] = await table<{ finishedAt?: number }>(page, 'books');
     expect(book.finishedAt).toBeGreaterThan(0);
     await backToLibrary(page);
+    // Closing a finished book offers its subject once; skip it.
+    const subject = page.getByRole('dialog', { name: 'What is this book about?' });
+    await subject.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(subject).toBeHidden();
+    const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
+    await expect(celebration).toContainText('Journey Begins');
+    await celebration.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('tab', { name: /Finished/ }).click();
     await expect(bookCard(page)).toBeVisible();
   });
 
   test('contents: chapter rings mark the range and "N of M chapters done" follows', async () => {
-    await configureBook(page, { mode: 'Pages I mark as read' });
     await openBook(page);
+    await trackMarkedPages(page);
     await showToolbar(page);
     await page.getByRole('button', { name: 'Contents & notes', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByText('0 of 3 chapters done')).toBeVisible();
     await expect(page.locator('.row')).toHaveCount(3);
-    const rings = page.getByRole('button', { name: /^Mark chapter read \(0 % read\)$/ });
+    const rings = page.getByRole('button', { name: /^Mark chapter as read \(0% read\)$/ });
     await expect(rings).toHaveCount(3);
     await rings.first().click();
     await expect(page.getByText('1 of 3 chapters done')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Unmark chapter (100 % read)' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: /^Mark chapter read/ })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Unmark chapter as read (100% read)' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Mark chapter as read/ })).toHaveCount(2);
   });
 
   test('book stats tab shows totals after a session', async () => {
@@ -171,7 +186,8 @@ test.describe('progress and stats', () => {
   });
 
   test('stats tab: add a weekly pages goal, it shows progress after reading', async () => {
-    await page.getByRole('link', { name: 'Stats' }).click();
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('all-stats').click();
     await expect(page.getByText('Set a goal to see your progress here.')).toBeVisible();
     await page.getByRole('button', { name: 'Add goal', exact: true }).click();
     const dialog = page.getByRole('dialog');
@@ -185,7 +201,8 @@ test.describe('progress and stats', () => {
     await page.waitForTimeout(READ_MS);
     await backToLibrary(page);
     await expect.poll(async () => (await table<SessionRec>(page, 'sessions')).length).toBe(1);
-    await page.getByRole('link', { name: 'Stats' }).click();
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('all-stats').click();
     await expect(page.locator('.goal .gl')).toContainText('1 of 10');
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('1');
   });
@@ -240,7 +257,8 @@ test.describe('stats heat map', () => {
     const [rec] = await table<Record<string, unknown>>(page, 'books');
     await putRaw(page, 'books', [{ ...rec, categoryIds: ['cat-e2e'], status: 'reading' }]);
     await page.reload();
-    await page.getByRole('link', { name: 'Stats' }).click();
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('all-stats').click();
     await expect(page.locator('[data-ready]')).toBeVisible();
   });
 
@@ -268,9 +286,37 @@ test.describe('stats heat map', () => {
     // Filter by the category through the legend, then by a category that has no reading.
     await page.locator('.legend').getByRole('button', { name: 'Uncategorized' }).click();
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('0');
-    await expect(page.getByText('Nothing read this year yet.')).toBeVisible();
+    await expect(page.getByText('No reading recorded this year yet.')).toBeVisible();
     await page.locator('.legend').getByRole('button', { name: 'Fiqh' }).click();
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
+  });
+
+  test('a week bar opens its day, and the totals show books with a distribution that switches to books', async () => {
+    const [y, m, d] = today.split('-').map(Number);
+    const index = (new Date(y, m - 1, d).getDay() - 6 + 7) % 7; // weeks start on Saturday by default
+    const bar = page.locator(`.week-chart [data-bar="${index}"]`);
+    await bar.click();
+    await expect(page.getByTestId('day-detail')).toContainText('Outline Book');
+    await expect(page.getByTestId('day-detail')).toContainText('3 pages · 10 min');
+    await expect(bar).toHaveAttribute('aria-pressed', 'true');
+    await bar.click();
+    await expect(page.getByTestId('day-detail')).toHaveCount(0);
+
+    await expect(page.locator('.tile[data-total="books"] .v')).toHaveText('1');
+    const toggle = page.getByTestId('split-toggle');
+    // One category read: opens by book.
+    await expect(toggle).toHaveAttribute('data-split', 'book');
+    await expect(page.locator('iqra-donut li')).toHaveText([/Outline Book\s*100%/]);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('data-split', 'category');
+    await expect(page.locator('iqra-donut li')).toHaveText([/Fiqh\s*100%/]);
+
+    await page.getByRole('button', { name: 'All time', exact: true }).click();
+    await expect(page.getByTestId('period-label')).toContainText('Since');
+    await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('3');
+    await expect(page.locator('iqra-heatmap')).toHaveCount(0);
+    await expect(page.getByTestId('chart-card')).toHaveCount(0);
+    await expect(page.locator('iqra-donut li')).toHaveCount(1);
   });
 
   test('previous and next step through periods and Today comes back', async () => {
@@ -342,7 +388,8 @@ test.describe('stats heat map', () => {
     await page.keyboard.press('Home');
     // Home goes to the first day of the month, which is not the first block in reading order of the DOM rows.
     await expect(page.locator(`iqra-heatmap button[data-day="${today.slice(0, 8)}01"]`)).toBeFocused();
-    await page.keyboard.press('ArrowDown');
+    // The month is a calendar: Right moves one day.
+    await page.keyboard.press('ArrowRight');
     await expect(page.locator(`iqra-heatmap button[data-day="${today.slice(0, 8)}02"]`)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('day-detail')).toBeVisible();
@@ -350,11 +397,42 @@ test.describe('stats heat map', () => {
 });
 
 test.describe('goals by period', () => {
+  test('a yearly books-finished goal is created from a phone, and the editor can be pulled down to close', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 360, height: 760 } });
+    try {
+      const page = await openDevice(context);
+      await page.getByRole('link', { name: 'Profile' }).click();
+      await page.getByTestId('all-stats').click();
+      await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Books finished', exact: true }).click();
+      await expect(dialog.getByRole('button', { name: 'Daily', exact: true })).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Yearly', exact: true }).click();
+      await dialog.getByLabel('Books per year').fill('12');
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.locator('.goal .gl')).toContainText('Books · 0 of 12');
+      await expect(page.locator('.goal .gs')).toContainText('Yearly');
+
+      await page.locator('.goal-open').click();
+      const top = dialog.locator('.sheet-top');
+      const box = (await top.boundingBox())!;
+      await page.mouse.move(box.x + 30, box.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 30, box.y + 220, { steps: 8 });
+      await page.mouse.up();
+      await expect(page.locator('#goal-target')).not.toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally {
+      await context.close();
+    }
+  });
+
   test('a monthly goal is chosen in the editor and shown with its period; there is no default goal', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
     try {
       const page = await openDevice(context);
-      await page.getByRole('link', { name: 'Stats' }).click();
+      await page.getByRole('link', { name: 'Profile' }).click();
+      await page.getByTestId('all-stats').click();
       await expect(page.locator('.goal')).toHaveCount(0);
       await expect(page.getByTestId('overview').getByText('No daily goal set').first()).toBeVisible();
       await page.getByRole('button', { name: 'Add goal', exact: true }).click();
@@ -365,8 +443,8 @@ test.describe('goals by period', () => {
       await expect(page.locator('.goal')).toHaveCount(1);
       await expect(page.locator('.goal .gs')).toContainText('Monthly');
       await expect(page.getByTestId('overview').getByText('No daily goal set').first()).toBeVisible();
-      // The period and chart share one card, and nothing scrolls the page sideways.
-      await expect(page.locator('.card')).toHaveCount(4);
+      // Goals, Overview and Reading activity (All time is a period there, not a card); nothing scrolls sideways.
+      await expect(page.locator('.card')).toHaveCount(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally {
       await context.close();

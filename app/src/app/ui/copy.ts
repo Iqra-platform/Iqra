@@ -1,5 +1,8 @@
 import { translate } from '../core/app-language';
 
+/** Keeps a file name in its own direction inside a sentence, so a Latin name stays whole in Arabic text. */
+const isolate = (name: string) => `\u2068${name}\u2069`;
+
 export const COPY = {
   welcome: {
     title: translate('Your library, in your own Google Drive', 'مكتبتك في Google Drive الخاص بك'),
@@ -82,6 +85,26 @@ export const COPY = {
     reconnectBanner: translate('Reconnect to keep syncing', 'أعد الاتصال لمتابعة المزامنة'),
     reconnect: translate('Reconnect', 'إعادة الاتصال'),
     error: translate('Sync failed · Tap to retry', 'فشلت المزامنة · اضغط لإعادة المحاولة'),
+    failed: translate(
+      'Couldn’t sync. Your changes are saved on this device. Try again.',
+      'تعذّرت المزامنة. تغييراتك محفوظة على هذا الجهاز. حاول مرة أخرى.',
+    ),
+    busy: translate(
+      'Google Drive isn’t responding right now. Your changes are saved on this device. Try again in a moment.',
+      'لا يستجيب Google Drive الآن. تغييراتك محفوظة على هذا الجهاز. حاول بعد قليل.',
+    ),
+    slow: translate(
+      'Google Drive is taking too long to respond. Your changes are saved on this device.',
+      'يتأخر Google Drive في الاستجابة. تغييراتك محفوظة على هذا الجهاز.',
+    ),
+    timedOut: translate(
+      'Sync is taking too long. Your changes are saved on this device. Try again.',
+      'تستغرق المزامنة وقتًا طويلًا. تغييراتك محفوظة على هذا الجهاز. حاول مرة أخرى.',
+    ),
+    network: translate(
+      'Couldn’t reach Google Drive. Check your connection. Your changes are saved on this device.',
+      'تعذّر الاتصال بـ Google Drive. تحقّق من اتصالك. تغييراتك محفوظة على هذا الجهاز.',
+    ),
     unreadable: (name: string) =>
       translate(
         `${name} can't be read. It may have been made by a newer version of Iqra.`,
@@ -89,7 +112,7 @@ export const COPY = {
       ),
     driveFull: translate(
       'Your Google Drive is full. Free up space to keep syncing.',
-      'امتلأت مساحة Google Drive. أفرغ بعض المساحة لمتابعة المزامنة.',
+      'امتلأت مساحة Google Drive. وفّر بعض المساحة لمتابعة المزامنة.',
     ),
     wrongAccount: (other: string, stored: string) =>
       translate(
@@ -99,7 +122,7 @@ export const COPY = {
   },
   library: {
     title: translate('Library', 'المكتبة'),
-    add: translate('Import book', 'استيراد كتاب'),
+    add: translate('Add book', 'إضافة كتاب'),
     tabs: {
       reading: translate('Reading', 'قيد القراءة'),
       'to-read': translate('To read', 'للقراءة لاحقًا'),
@@ -107,22 +130,17 @@ export const COPY = {
       all: translate('All', 'الكل'),
     },
     paused: translate('Paused', 'متوقف مؤقتًا'),
-    upNext: translate('Up next', 'التالي للقراءة'),
     continue: translate('Continue reading', 'متابعة القراءة'),
     resume: translate('Resume', 'متابعة'),
     section: translate('Library', 'المكتبة'),
     filter: translate('Filter', 'تصفية'),
     sort: translate('Sort', 'فرز'),
-    emptyTitle: translate('Your library is empty', 'مكتبتك فارغة'),
+    emptyTitle: translate('Your shelf is waiting', 'رفّك ينتظر كتابه الأول'),
     emptyBody: translate(
-      'Import a PDF or EPUB to read it on your devices.',
-      'استورد ملف PDF أو EPUB لقراءته على أجهزتك.',
+      'Pick a PDF or EPUB to get started.',
+      'اختر كتابًا بصيغة PDF أو EPUB لتبدأ القراءة.',
     ),
-    addFirst: translate('Import your first book', 'استورد كتابك الأول'),
-    emptyDropHint: translate(
-      'You can also drop PDF and EPUB files anywhere on this page.',
-      'يمكنك أيضًا إسقاط ملفات PDF وEPUB في أي مكان في هذه الصفحة.',
-    ),
+    addFirst: translate('Add your first book', 'أضف كتابك الأول'),
     emptyFiltered: translate('No books match these filters.', 'لا توجد كتب تطابق عوامل التصفية.'),
     clearFilters: translate('Clear filters', 'مسح عوامل التصفية'),
     uploadingElsewhere: translate('Uploading from another device', 'جارٍ الرفع من جهاز آخر'),
@@ -141,10 +159,8 @@ export const COPY = {
     ),
   },
   sort: {
-    'recent-read': translate('Recently read', 'آخر قراءة'),
     'recent-added': translate('Recently added', 'آخر إضافة'),
     progress: translate('Progress', 'التقدّم'),
-    priority: translate('Priority', 'الأولوية'),
     rating: translate('Rating', 'التقييم'),
     title: translate('Title', 'العنوان'),
   },
@@ -152,6 +168,7 @@ export const COPY = {
     title: translate('Filter', 'تصفية'),
     tags: translate('Tags', 'الوسوم'),
     minRating: translate('Minimum rating', 'أدنى تقييم'),
+    subjects: translate('Subjects', 'المجالات'),
     downloadedOnly: translate('Downloaded only', 'الكتب المنزّلة فقط'),
     apply: translate('Show books', 'عرض الكتب'),
     reset: translate('Reset', 'إعادة ضبط'),
@@ -175,7 +192,7 @@ export const COPY = {
       'يوجد تصنيف بهذا الاسم بالفعل.',
     ),
     empty: translate('Enter a name.', 'أدخل اسمًا.'),
-    deleted: (name: string) => translate(`Deleted ${name}`, `تم حذف ${name}`),
+    deleted: (name: string) => translate(`Deleted ${name}`, `حُذف ${name}`),
     selectedCount: (n: number) => translate(`${n} categories`, `التصنيفات: ${n}`),
     loadFailed: translate('Categories couldn\u2019t load', 'تعذّر تحميل التصنيفات'),
     retry: translate('Retry', 'إعادة المحاولة'),
@@ -190,17 +207,19 @@ export const COPY = {
       translate(`${n} is already in your library`, `${n} موجود بالفعل في مكتبتك`),
     unreadable: (n: string) =>
       translate(
-        `${n} couldn't be added: it isn't a readable PDF.`,
-        `تعذّرت إضافة ${n}. ملف PDF غير قابل للقراءة.`,
+        `Couldn’t add “${isolate(n)}”. The file is damaged or isn’t a real PDF. Try downloading it again.`,
+        `تعذّرت إضافة «${isolate(n)}». الملف تالف أو ليس PDF حقيقيًا. جرّب تنزيله مرة أخرى.`,
       ),
+    rejected: (n: string, reason: string) =>
+      translate(`Couldn’t add “${isolate(n)}”. ${reason}`, `تعذّرت إضافة «${isolate(n)}». ${reason}`),
     importFailedMany: (names: string[]) =>
       translate(
-        `${names.length} files couldn't be added: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
-        `${names.length} من الملفات تعذّرت إضافتها: ${names.slice(0, 3).join('، ')}${names.length > 3 ? ` و${names.length - 3} أخرى` : ''}.`,
+        `${names.length} files couldn't be added: ${names.slice(0, 3).map(isolate).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
+        `${names.length} من الملفات تعذّرت إضافتها: ${names.slice(0, 3).map(isolate).join('، ')}${names.length > 3 ? ` و${names.length - 3} أخرى` : ''}.`,
       ),
     added: (c: number) =>
       c === 1
-        ? translate('Book added', 'تمت إضافة الكتاب')
+        ? translate('Book added', 'أُضيف الكتاب')
         : translate(`${c} books added`, `عدد الكتب المضافة: ${c}`),
     uploading: (p: number) =>
       translate(`Uploading to Drive · ${p}%`, `جارٍ الرفع إلى Google Drive · ${p}٪`),
@@ -220,7 +239,7 @@ export const COPY = {
       'اتصل بالإنترنت للقراءة من Google Drive أو لتنزيل الكتاب.',
     ),
     downloading: (p: number) => translate(`Downloading · ${p}%`, `جارٍ التنزيل · ${p}٪`),
-    downloadingUnknown: translate('Downloading...', 'جارٍ التنزيل…'),
+    downloadingUnknown: translate('Downloading…', 'جارٍ التنزيل…'),
     downloaded: (title: string) =>
       translate(`${title} is ready to read offline.`, `يمكنك قراءة ${title} دون اتصال.`),
     failed: translate(
@@ -240,12 +259,12 @@ export const COPY = {
       'Removes the book and its notes from your devices and deletes its file from Google Drive.',
       'يزيل الكتاب وملاحظاته من أجهزتك ويحذف ملفه من Google Drive.',
     ),
-    removedDevice: translate('Removed from this device', 'تمت الإزالة من هذا الجهاز'),
+    removedDevice: translate('Removed from this device', 'أُزيل من هذا الجهاز'),
     stillUploading: translate(
       'Still uploading to Drive. Remove it after the upload finishes.',
       'لا يزال الملف يُرفع إلى Google Drive. انتظر حتى ينتهي الرفع ثم أزله.',
     ),
-    deleted: (t: string) => translate(`Deleted ${t}`, `تم حذف ${t}`),
+    deleted: (t: string) => translate(`Deleted ${t}`, `حُذف ${t}`),
   },
   details: {
     title: translate('Book details', 'تفاصيل الكتاب'),
@@ -259,13 +278,12 @@ export const COPY = {
     rating: translate('Rating', 'التقييم'),
     review: translate('Review', 'المراجعة'),
     reviewPlaceholder: translate('What did you think?', 'ما رأيك في الكتاب؟'),
-    upNext: translate('In Up next', 'ضمن التالي للقراءة'),
     progressMode: translate('Track progress by', 'تتبّع التقدّم حسب'),
     lastPage: translate('Last page reached', 'آخر صفحة وصلت إليها'),
     marked: translate('Pages I mark as read', 'الصفحات التي أحددها كمقروءة'),
     pageMode: translate('Turn pages by', 'تقليب الصفحات عبر'),
-    swipe: translate('Swiping', 'السحب'),
-    scroll: translate('Scrolling', 'التمرير'),
+    swipe: translate('Swipe horizontally', 'سحب أفقي'),
+    scroll: translate('Scroll vertically', 'تمرير رأسي'),
     file: translate('File', 'الملف'),
     onDevice: translate('On this device', 'على هذا الجهاز'),
     notDownloaded: translate('Not downloaded', 'غير منزّل'),
@@ -273,7 +291,7 @@ export const COPY = {
     removeDownload: translate('Remove download', 'إزالة التنزيل'),
     remove: translate('Remove book', 'إزالة الكتاب'),
     save: translate('Save', 'حفظ'),
-    saved: translate('Book details saved', 'تم حفظ تفاصيل الكتاب'),
+    saved: translate('Book details saved', 'حُفظت تفاصيل الكتاب'),
     ratingNone: '—',
     ratingOf: (n: number) => `${n}/10`,
     fileInfo: (mb: string, pages: number) =>
@@ -289,7 +307,7 @@ export const COPY = {
     title: translate('Reset reading progress?', 'هل تريد إعادة ضبط تقدّم القراءة؟'),
     body: translate(
       'This clears your read pages and saved position. Your notes, highlights, bookmarks and reading history are kept.',
-      'يؤدي هذا إلى مسح الصفحات المقروءة وموضع القراءة المحفوظ. تبقى الملاحظات والتظليلات والإشارات المرجعية وسجل القراءة.',
+      'سيُمسح تحديد الصفحات المقروءة وموضع القراءة المحفوظ. تبقى ملاحظاتك وتظليلاتك وإشاراتك المرجعية وسجل قراءتك كما هي.',
     ),
     confirm: translate('Reset progress', 'إعادة ضبط التقدّم'),
     saveFailed: translate(
@@ -354,8 +372,9 @@ export const COPY = {
     noResults: translate('No results.', 'لا توجد نتائج.'),
     view: translate('View', 'طريقة العرض'),
     pageMode: translate('Turn pages by', 'تقليب الصفحات عبر'),
-    swipe: translate('Swiping', 'السحب'),
-    scroll: translate('Scrolling', 'التمرير'),
+    swipe: translate('Swipe horizontally', 'سحب أفقي'),
+    scroll: translate('Scroll vertically', 'تمرير رأسي'),
+    realisticTurn: translate('Realistic turn', 'تقليب واقعي'),
     zoom: translate('Zoom', 'التكبير'),
     textSize: translate('Text size', 'حجم النص'),
     pageColor: translate('Page color', 'لون الصفحة'),
@@ -370,6 +389,9 @@ export const COPY = {
     notes: translate('Notes', 'الملاحظات'),
     review: translate('Review', 'المراجعة'),
     stats: translate('Stats', 'الإحصاءات'),
+    community: translate('Community', 'المجتمع'),
+    /** Short tab label: the full Arabic title does not fit five tabs at 320 px. */
+    profileTab: translate('Profile', 'الملف'),
     profile: translate('Profile', 'الملف الشخصي'),
   },
   placeholder: { notesTitle: translate('Notes', 'الملاحظات') },
@@ -397,13 +419,13 @@ export const COPY = {
       blue: translate('Blue', 'أزرق'),
       pink: translate('Pink', 'وردي'),
     },
-    highlightSaved: translate('Highlight saved', 'تم حفظ التظليل'),
-    addToReview: translate('Add to Review', 'إضافة للمراجعة'),
+    highlightSaved: translate('Highlight saved', 'حُفظ التظليل'),
+    addToReview: translate('Add to Review', 'إضافة إلى المراجعة'),
     inReview: translate('In Review', 'في المراجعة'),
-    addedToReview: translate('Added to Review', 'تمت الإضافة للمراجعة'),
+    addedToReview: translate('Added to Review', 'أُضيف إلى المراجعة'),
     reviewFailed: translate(
       'Couldn’t add that to Review. Try again.',
-      'تعذّرت الإضافة للمراجعة. حاول مرة أخرى.',
+      'تعذّرت الإضافة إلى المراجعة. حاول مرة أخرى.',
     ),
     area: translate('Highlight an area', 'تظليل منطقة'),
     sideNote: translate('Side note', 'ملاحظة جانبية'),
@@ -417,7 +439,7 @@ export const COPY = {
     bookmark: translate('Bookmark', 'إشارة مرجعية'),
     addBookmark: translate('Bookmark this page', 'إضافة إشارة مرجعية لهذه الصفحة'),
     removeBookmark: translate('Remove bookmark', 'إزالة الإشارة المرجعية'),
-    bookmarkAdded: translate('Bookmarked', 'تمت إضافة الإشارة المرجعية'),
+    bookmarkAdded: translate('Bookmarked', 'أُضيفت الإشارة المرجعية'),
     noBookmarks: translate(
       'No bookmarks yet. Tap the bookmark button while reading.',
       'لا توجد إشارات مرجعية بعد. اضغط زر الإشارة المرجعية أثناء القراءة.',
@@ -425,8 +447,8 @@ export const COPY = {
     onThisPage: translate('On this page', 'في هذه الصفحة'),
     restOfBook: translate('Rest of the book', 'بقية الكتاب'),
     noNotes: translate(
-      'No notes yet. Select text to highlight it.',
-      'لا توجد ملاحظات بعد. حدّد نصًا لتظليله.',
+      'Ideas worth keeping will live here. Select text to highlight it or add a note.',
+      'هنا تبقى الأفكار التي تستحق. حدّد نصًا لتظليله أو أضف ملاحظة.',
     ),
     filters: {
       all: translate('All', 'الكل'),
@@ -442,10 +464,12 @@ export const COPY = {
     showLess: translate('Show less', 'عرض أقل'),
     colorLabel: translate('Color', 'اللون'),
     scopeBook: translate('Whole book', 'الكتاب بالكامل'),
+    hubEmptyTitle: translate('Ideas worth keeping', 'أفكارك تستحق أن تبقى'),
     hubEmpty: translate(
-      'Highlights, notes and summaries from all your books will show up here.',
-      'ستظهر هنا التظليلات والملاحظات والملخّصات من جميع كتبك.',
+      'Write down your thoughts and what you learn as you read, so you can come back to them anytime.',
+      'أثناء القراءة، دوّن أفكارك وما تعلّمته لتتمكّن من العودة إليها ومراجعتها في أي وقت.',
     ),
+    hubEmptyHint: translate('Your notes will appear here as soon as you add them.', 'ستظهر هنا ملاحظاتك بمجرد إضافتها.'),
     hubNoResults: translate(
       'Nothing matches. Try fewer words or clear the filters.',
       'لا توجد نتائج مطابقة. جرّب كلمات أقل أو امسح عوامل التصفية.',

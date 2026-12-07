@@ -24,4 +24,13 @@ export const NOTES_COPY = {
   showMore: translate('Show more', 'عرض المزيد'),
   showLess: translate('Show less', 'عرض أقل'),
   justNow: translate('Just now', 'الآن'),
+  more: translate('More actions', 'إجراءات أخرى'),
+  copyText: translate('Copy text', 'نسخ النص'),
+  editNote: translate('Edit note and tags', 'تعديل الملاحظة والوسوم'),
+  count: (n: number) => translate(n === 1 ? '1 note' : `${n} notes`, n === 1 ? 'ملاحظة واحدة' : n === 2 ? 'ملاحظتان' : n <= 10 ? `${n} ملاحظات` : `${n} ملاحظة`),
+  help: translate('Tips', 'طرق سريعة'),
+  helpTitle: translate('Quick ways with cards', 'طرق سريعة مع البطاقات'),
+  helpSwipe: (side: 'left' | 'right', action: string) =>
+    translate(`Swipe ${side}: ${action}`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'}: ${action}`),
+  gotIt: translate('Got it', 'فهمت'),
 } as const;

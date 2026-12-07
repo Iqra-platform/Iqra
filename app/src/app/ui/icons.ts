@@ -39,6 +39,7 @@ const ICON = {
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   cloud: '<path d="M7.5 18.5a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 18.4 10.6 3.9 3.9 0 0 1 17.5 18.5z"/>',
   wifiOff: '<path d="M3 3l18 18M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 3.2-2M19 12.9a10 10 0 0 0-6-2.8M2 8.8A15 15 0 0 1 7 5.7M22 8.8A15 15 0 0 0 12 5"/><path d="M12 20h.01"/>',
+  community: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14a5 5 0 0 1 5 5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   chevD: '<path d="M6 9l6 6 6-6"/>',
@@ -58,7 +59,20 @@ const ICON = {
   noteFill: '<path d="M5 4h10l4 4v12H5z" fill="currentColor"/><path d="M9 12h6M9 16h4" stroke="var(--surface, #fff)"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  // A link that leaves the app, and the reader's own device.
+  external: '<path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/>',
+  device: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
   notePlus: '<path d="M5 4h10l4 4v12H5z"/><path d="M12 10v6M9 13h6"/>',
+  signOut: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5s1.1-6.1 3.4-8.5z"/>',
+  restore: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v5h4"/>',
+  // Reminders: a notification and a calendar.
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
+  sort: '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4m-3.5 3.5L17 4l3.5 3.5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>',
+  viewStream: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>',
+  viewBooks: '<rect x="4" y="4" width="5" height="7" rx="1"/><path d="M12 6h8M12 9h6"/><rect x="4" y="13" width="5" height="7" rx="1"/><path d="M12 15h8M12 18h6"/>',
 } as const;
 
 export type IconName = keyof typeof ICON;

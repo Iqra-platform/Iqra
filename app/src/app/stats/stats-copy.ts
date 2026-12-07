@@ -1,13 +1,14 @@
 import { translate } from '../core/app-language';
+import { AR, arCount } from '../core/plural';
 
 /** Strings for the Stats tab and goals. Lives with the stats screens so the eager copy.ts stays small. */
 export const STATS_COPY = {
   notYet: translate('Not yet', 'ليس بعد'),
   loading: translate('Loading your reading…', 'جارٍ تحميل بيانات القراءة…'),
-  loadFailed: translate('Your reading history could not be loaded.', 'تعذّر تحميل سجل القراءة.'),
+  loadFailed: translate('Couldn’t load your reading history.', 'تعذّر تحميل سجل القراءة.'),
   loadFailedHint: translate(
     'This can happen after an update or when storage on this device is busy. Try again, or reload the app.',
-    'قد يحدث ذلك بعد تحديث أو عند انشغال مساحة التخزين. حاول مجددًا أو أعد تحميل التطبيق.',
+    'قد يحدث ذلك بعد تحديث أو عند انشغال مساحة التخزين. حاول مرة أخرى أو أعد تحميل التطبيق.',
   ),
   loadBlockedHint: translate(
     'Another Iqra tab or window may be holding the data. Close it, then try again.',
@@ -16,7 +17,7 @@ export const STATS_COPY = {
   retry: translate('Try again', 'حاول مرة أخرى'),
   reloadApp: translate('Reload app', 'إعادة تحميل التطبيق'),
   noGoals: translate('Set a goal to see your progress here.', 'حدّد هدفًا لرؤية تقدّمك هنا.'),
-  noReading: translate('Nothing read this week yet.', 'لم تقرأ شيئًا هذا الأسبوع بعد.'),
+  noReading: translate('No reading recorded this week yet.', 'لا توجد قراءة مسجّلة هذا الأسبوع بعد.'),
   categoryGone: translate('All books (category removed)', 'جميع الكتب (حُذف التصنيف)'),
   allBooks: translate('All books', 'جميع الكتب'),
   thisWeek: (range: string) => translate(`This week · ${range}`, `هذا الأسبوع · ${range}`),
@@ -49,6 +50,7 @@ export const STATS_COPY = {
     week: translate('Week', 'أسبوع'),
     month: translate('Month', 'شهر'),
     year: translate('Year', 'عام'),
+    all: translate('All time', 'كل الوقت'),
   },
   prev: {
     week: translate('Previous week', 'الأسبوع السابق'),
@@ -64,10 +66,10 @@ export const STATS_COPY = {
   thisMonth: (name: string) => translate(`This month · ${name}`, `هذا الشهر · ${name}`),
   thisYear: (name: string) => translate(`This year · ${name}`, `هذا العام · ${name}`),
   noReadingYet: {
-    month: translate('Nothing read this month yet.', 'لم تقرأ شيئًا هذا الشهر بعد.'),
-    year: translate('Nothing read this year yet.', 'لم تقرأ شيئًا هذا العام بعد.'),
+    month: translate('No reading recorded this month yet.', 'لا توجد قراءة مسجّلة هذا الشهر بعد.'),
+    year: translate('No reading recorded this year yet.', 'لا توجد قراءة مسجّلة هذا العام بعد.'),
   },
-  noReadingPast: translate('Nothing read in this period.', 'لم تقرأ شيئًا خلال هذه الفترة.'),
+  noReadingPast: translate('No reading recorded in this period.', 'لا توجد قراءة مسجّلة في هذه الفترة.'),
   heatTitle: {
     month: translate('Reading this month', 'القراءة هذا الشهر'),
     year: translate('Reading this year', 'القراءة هذا العام'),
@@ -95,15 +97,26 @@ export const STATS_COPY = {
     prevDay: translate('Previous day', 'اليوم السابق'),
     nextDay: translate('Next day', 'اليوم التالي'),
     bookRow: (pages: number, time: string) =>
-      `${pages === 1 ? translate('1 page', 'صفحة واحدة') : translate(`${pages} pages`, `${pages} صفحة`)} · ${time}`,
-    noBooksThatDay: translate('No reading that day.', 'لم تقرأ شيئًا في ذلك اليوم.'),
+      `${pages === 1 ? translate('1 page', 'صفحة واحدة') : translate(`${pages} pages`, arCount(pages, AR.page))} · ${time}`,
+    noBooksThatDay: translate('No reading recorded that day.', 'لا توجد قراءة مسجّلة في ذلك اليوم.'),
   },
   goalsTitle: translate('Goals', 'الأهداف'),
   readingLabel: translate('Reading', 'قيد القراءة'),
   pagesLabel: translate('Pages', 'الصفحات'),
+  booksLabel: translate('Books', 'الكتب'),
   progressOf: (label: string, value: string, target: string) =>
     translate(`${label} · ${value} of ${target}`, `${label} · ${value} من ${target}`),
   dayByDay: translate('Day by day', 'يومًا بيوم'),
+  books: translate('Books', 'الكتب'),
+  booksFinished: (n: number) => translate(`${n} finished`, `أنهيت ${arCount(n, AR.book)}`),
+  split: {
+    category: translate('By category', 'حسب التصنيف'),
+    book: translate('By book', 'حسب الكتاب'),
+    showCategory: translate('Show by category', 'العرض حسب التصنيف'),
+    showBook: translate('Show by book', 'العرض حسب الكتاب'),
+    other: (n: number) => translate(`Other (${n})`, `أخرى (${n})`),
+    measure: translate('Measure', 'القياس'),
+  },
   overview: {
     title: translate('Overview', 'نظرة عامة'),
     todayTime: translate('Today · time', 'اليوم · الوقت'),
@@ -120,11 +133,8 @@ export const STATS_COPY = {
     ),
   },
   allTime: {
-    title: translate('All time', 'كل الفترات'),
-    time: translate('Reading time', 'وقت القراءة'),
-    books: translate('Books finished / started', 'الكتب المكتملة / التي بدأت قراءتها'),
-    booksValue: (finished: number, started: number) => `${finished} / ${started}`,
-    pages: translate('Pages read', 'الصفحات المقروءة'),
+    title: translate('All time', 'كل الوقت'),
+    since: (when: string) => translate(`Since ${when}`, `منذ ${when}`),
   },
   goals: {
     add: translate('Add goal', 'إضافة هدف'),
@@ -134,24 +144,28 @@ export const STATS_COPY = {
     periodDay: translate('Daily', 'يوميًا'),
     periodWeek: translate('Weekly', 'أسبوعيًا'),
     periodMonth: translate('Monthly', 'شهريًا'),
+    periodYear: translate('Yearly', 'سنويًا'),
     perDay: translate('per day', 'في اليوم'),
     perWeek: translate('per week', 'في الأسبوع'),
     perMonth: translate('per month', 'في الشهر'),
+    perYear: translate('per year', 'في السنة'),
     scopeLine: (scope: string, period: string) => `${scope} · ${period}`,
     books: translate('Books', 'الكتب'),
     measure: translate('Measure', 'القياس'),
     time: translate('Time spent', 'الوقت المستغرق'),
     pages: translate('Pages read', 'الصفحات المقروءة'),
+    booksMeasure: translate('Books finished', 'الكتب المكتملة'),
+    targetBooks: (per: string) => translate(`Books ${per}`, `كتب ${per}`),
     targetTime: (per: string) => translate(`Minutes ${per}`, `دقائق ${per}`),
     targetPages: (per: string) => translate(`Pages ${per}`, `صفحات ${per}`),
     invalid: translate('Enter a whole number greater than 0.', 'أدخل عددًا صحيحًا أكبر من صفر.'),
     hint: (d: string, per: string) => `${d} ${per}`,
     save: translate('Save', 'حفظ'),
     delete: translate('Delete', 'حذف'),
-    deleted: translate('Goal deleted', 'تم حذف الهدف'),
+    deleted: translate('Goal deleted', 'حُذف الهدف'),
     saveFailed: translate('Couldn’t save that. Try again.', 'تعذّر الحفظ. حاول مرة أخرى.'),
   },
-  noData: translate('No reading yet.', 'لم تبدأ القراءة بعد.'),
+  noData: translate('No reading recorded yet.', 'لا توجد قراءة مسجّلة بعد.'),
   book: {
     timeline: translate('Timeline', 'الجدول الزمني'),
     added: translate('Added', 'تمت الإضافة'),

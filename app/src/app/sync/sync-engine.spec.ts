@@ -1,3 +1,4 @@
+import { COPY } from '../ui/copy';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -518,7 +519,7 @@ describe('SyncEngine', () => {
     await stalled;
 
     expect(a.engine.status()).toBe('error');
-    expect(a.engine.lastError()).toBe('Sync timed out');
+    expect(a.engine.lastError()).toBe(COPY.sync.timedOut);
 
     await a.engine.syncNow();
     expect(a.engine.status()).toBe('synced');
@@ -532,7 +533,7 @@ describe('SyncEngine', () => {
     await vi.advanceTimersByTimeAsync(2 * 60_000);
     await stalled;
 
-    expect(a.engine.lastError()).toBe('Sync timed out');
+    expect(a.engine.lastError()).toBe(COPY.sync.timedOut);
     await a.engine.syncNow();
     expect(a.engine.status()).toBe('synced');
   });

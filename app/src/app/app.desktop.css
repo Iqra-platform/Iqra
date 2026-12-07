@@ -1,0 +1,105 @@
+:host([data-wide-web]) .shell {
+  display: grid;
+  grid-template-columns: clamp(168px, 16vw, 220px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+:host([data-wide-web]) .desktop-header {
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+:host([data-wide-web]) .view {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+
+:host([data-wide-web]) .tabbar {
+  grid-column: 1;
+  grid-row: 2;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 12px;
+  border-top: 0;
+  border-inline-end: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+:host([data-wide-web]) .tab {
+  flex: none;
+  flex-direction: row;
+  gap: 12px;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+
+:host([data-wide-web]) .tab.active,
+:host([data-wide-web]) .tab.within {
+  background: var(--accent-soft);
+}
+
+:host([data-wide-web]) .tab:hover {
+  background: var(--surface-2);
+}
+
+:host([data-wide-web]) .badge {
+  position: static;
+  margin-inline-start: auto;
+}
+
+.desktop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.desktop-brand,
+.desktop-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.desktop-brand { color: var(--accent); font-size: 20px; }
+.desktop-brand img { border-radius: 8px; }
+.desktop-profile {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.desktop-profile img { border-radius: 50%; object-fit: cover; }
+.profile-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+:host([data-wide-web]) {
+  --desktop-page-width: 1380px;
+  --desktop-page-gutter: clamp(20px, 3vw, 44px);
+}
+
+:host([data-wide-web]) .nav-group {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding: 13px 12px 2px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+:host([data-wide-web]) .nav-group:first-child { border: 0; padding-block-start: 0; margin: 0; }

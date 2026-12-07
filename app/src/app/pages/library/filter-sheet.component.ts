@@ -1,12 +1,18 @@
 import { Component, effect, input, output, signal, untracked } from '@angular/core';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
+import type { BookSubject } from '../../core/models';
 import type { FilterValue } from './library-state';
+
+interface SubjectOption {
+  id: BookSubject;
+  name: string;
+}
 
 const RATING_STEPS: readonly (number | null)[] = [null, 5, 6, 7, 8, 9];
 
 function copyOf(value: FilterValue): FilterValue {
-  return { tags: [...value.tags], minRating: value.minRating, downloadedOnly: value.downloadedOnly };
+  return { subjects: [...value.subjects], tags: [...value.tags], minRating: value.minRating, downloadedOnly: value.downloadedOnly };
 }
 
 function toggled<T>(list: readonly T[], item: T): T[] {
@@ -21,7 +27,17 @@ function toggled<T>(list: readonly T[], item: T): T[] {
   selector: 'iqra-filter-sheet',
   imports: [SheetComponent],
   template: `
-    <f-sheet [open]="open()" [title]="filterCopy.title" (closed)="closed.emit()">
+    <f-sheet [roomyDesktop]="true" [open]="open()" [title]="filterCopy.title" (closed)="closed.emit()">
+      @if (subjects().length > 0) {
+        <h4 class="label">{{ filterCopy.subjects }}</h4>
+        <!-- Two rows that scroll sideways together, so a long subject list stays short. -->
+        <div class="chips rows2 scroll-rail" role="group" [attr.aria-label]="filterCopy.subjects" data-testid="filter-subjects">
+          @for (subject of subjects(); track subject.id) {
+            <button type="button" class="chip" [attr.aria-pressed]="draft().subjects.includes(subject.id)"
+              (click)="toggleSubject(subject.id)">{{ subject.name }}</button>
+          }
+        </div>
+      }
       @if (tags().length > 0) {
         <h4 class="label">{{ filterCopy.tags }}</h4>
         <div class="chips">
@@ -77,6 +93,15 @@ function toggled<T>(list: readonly T[], item: T): T[] {
       text-transform: uppercase;
     }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chips.rows2 {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: repeat(2, auto);
+      grid-auto-columns: max-content;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .rows2 .chip { white-space: nowrap; }
     .chip {
       max-width: 100%;
       min-height: 40px;
@@ -149,21 +174,29 @@ export class FilterSheetComponent {
   readonly open = input(false);
   readonly value = input.required<FilterValue>();
   readonly tags = input<string[]>([]);
+  /** The subjects to offer: only those some book has. */
+  readonly subjects = input<SubjectOption[]>([]);
   readonly apply = output<FilterValue>();
   readonly closed = output<void>();
 
   protected readonly copy = COPY.library;
   protected readonly filterCopy = COPY.filter;
   protected readonly ratingSteps = RATING_STEPS;
-  protected readonly draft = signal<FilterValue>({ tags: [], minRating: null, downloadedOnly: false });
+  protected readonly draft = signal<FilterValue>({ subjects: [], tags: [], minRating: null, downloadedOnly: false });
 
   constructor() {
     // Each opening starts from the applied filters, so an abandoned draft leaves no trace.
     // Tracks only the open state. A change to `value` while open must not discard the draft.
     effect(() => {
       if (!this.open()) return;
-      untracked(() => this.draft.set(copyOf(this.value())));
+      untracked(() => {
+        this.draft.set(copyOf(this.value()));
+      });
     });
+  }
+
+  protected toggleSubject(id: BookSubject): void {
+    this.draft.update((d) => ({ ...d, subjects: toggled(d.subjects, id) }));
   }
 
   protected toggleTag(tag: string): void {
@@ -179,7 +212,7 @@ export class FilterSheetComponent {
   }
 
   protected reset(): void {
-    this.draft.set({ tags: [], minRating: null, downloadedOnly: false });
+    this.draft.set({ subjects: [], tags: [], minRating: null, downloadedOnly: false });
   }
 
   protected commit(): void {

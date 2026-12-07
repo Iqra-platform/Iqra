@@ -77,7 +77,7 @@ test.describe('review', () => {
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav.getByTestId('due-badge')).toHaveText('1');
     const tabs = await nav.getByRole('link').allTextContents();
-    expect(tabs.map((t) => t.replace(/\d+$/, '').trim())).toEqual(['Profile', 'Library', 'Notes', 'Review', 'Stats']);
+    expect(tabs.map((t) => t.replace(/\d+$/, '').trim())).toEqual(['Library', 'Notes', 'Review', 'Community', 'Profile', 'Stats', 'Settings', 'Privacy']);
     await nav.getByRole('link', { name: /Review/ }).click();
 
     await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
@@ -94,9 +94,11 @@ test.describe('review', () => {
     // Graded Good: nothing is due now, so the badge is gone.
     await expect(nav.getByTestId('due-badge')).toHaveCount(0);
     const card = page.getByTestId('review-item');
-    await expect(card).toContainText('Due tomorrow');
+    // Sorted by due date, the card sits under the "Later" header instead of "Due now".
+    await expect(page.getByTestId('review-group')).toHaveText(/Later/);
     await page.setViewportSize({ width: 360, height: 780 });
-    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    await card.getByTestId('review-more').click();
+    await page.getByTestId('review-menu').getByRole('button', { name: /^Edit/ }).click();
     const edit = page.getByRole('dialog', { name: 'Edit', exact: true });
     await expect(edit.locator('textarea')).toHaveCount(2);
     await edit.getByRole('textbox', { name: 'Translation', exact: true }).fill('Edited translation');
@@ -186,12 +188,12 @@ test.describe('review', () => {
     const chips = page.getByTestId('kind-chips');
     await expect(chips).toHaveCSS('scrollbar-width', 'none');
     await expect(chips).toHaveCSS('overflow-x', 'auto');
-    await chips.getByRole('button', { name: 'Notes' }).click();
-    await expect(page.getByTestId('review-item')).toHaveCount(0);
-    await chips.getByRole('button', { name: 'Highlights' }).click();
+    // A kind with nothing saved still has its chip, showing 0.
+    await expect(chips.getByRole('button', { name: /^Notes/ })).toContainText('0');
+    await chips.getByRole('button', { name: /^Highlights/ }).click();
     await expect(page.getByTestId('review-item')).toHaveCount(1);
     await chips.getByRole('button', { name: /^All / }).click();
-    await expect(chips.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(chips.getByRole('button', { name: /^Highlights/ })).toHaveAttribute('aria-pressed', 'false');
 
     await page.getByTestId('start-practice').click();
     await expect(page.getByTestId('whole-text')).toBeVisible();
@@ -230,6 +232,9 @@ test.describe('review', () => {
     await expect(page).toHaveURL(/review$/);
     await page.getByTestId('start-practice').click();
     await expect(page.getByTestId('card').getByRole('img', { name: 'Saved portion of the PDF page' })).toBeVisible();
+    // Notes shows the same area as a picture, from the crop Review already made.
+    await page.goto('/notes');
+    await expect(page.getByRole('img', { name: 'Saved portion of the PDF page' }).first()).toBeVisible();
   });
 
   test('a desktop drag in the gap between lines stays on actual text', async () => {

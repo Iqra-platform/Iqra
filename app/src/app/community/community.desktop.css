@@ -1,0 +1,7 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+
+:host-context([data-wide-web]) .seg { width: fit-content; max-width: 100%; }
+:host-context([data-wide-web]) .preview-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 22px; }
+:host-context([data-wide-web]) .head { grid-column: 1; }
+:host-context([data-wide-web]) .examples { grid-column: 1; }
+:host-context([data-wide-web]) .soon-box { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding-block: 8px; align-self: start; }

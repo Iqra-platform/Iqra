@@ -1,6 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ViewportLayout } from '../core/viewport-layout';
 import { translate } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TagCatalog } from '../annotations/tag-catalog.service';
 import { TagInputComponent } from '../annotations/tag-input.component';
@@ -19,17 +22,33 @@ import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
 import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
+import { IconComponent } from '../ui/icon.component';
+import { SwipeActionsDirective } from '../ui/swipe-actions.directive';
+import { groupByDue, markReviewTipSeen, questionOf, reviewTipSeen } from './review-view';
 import { canSpeak, speak } from './translation';
 
 
 /** The language notebook: saved words, phrases and sentences, and flashcard practice. */
 @Component({
   selector: 'iqra-review-page',
-  imports: [PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent],
+  imports: [NgTemplateOutlet, PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent,
+    IconComponent, SwipeActionsDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
-      <h1>{{ c.title }}</h1>
+      <header class="review-head">
+        <div class="title-row">
+          <h1>{{ c.title }}</h1>
+          @if (all().length && !practice()) {
+            <button type="button" class="help" data-testid="review-help" [attr.aria-label]="v.help" (click)="helpOpen.set(true)">
+              <f-icon name="help" [size]="22" />
+            </button>
+          }
+        </div>
+        @if (wide() && !practice() && all().length) {
+          <ng-container [ngTemplateOutlet]="practiceAction" />
+        }
+      </header>
       @if (items() === undefined) {
         <p class="empty" role="status"></p>
       } @else if (practice(); as cards) {
@@ -40,87 +59,111 @@ import { canSpeak, speak } from './translation';
           <p>{{ e.body }}</p>
         </div>
       } @else {
-        <div class="practice-row">
-          <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
-            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (filtered() ? p.practiceFiltered : p.practiceAll) }}
-          </button>
-          @if (due().length === 0 && rows().length > 0 && !filtered()) {
-            <p class="none">{{ e.practiceNone }}</p>
-          }
+        @if (!wide()) { <ng-container [ngTemplateOutlet]="practiceAction" /> }
+        <div class="review-tools">
+          <div class="tool-row">
+            <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
+              [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
+          </div>
+          <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
+            <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
+            @for (k of kinds; track k) {
+              <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }} <span class="count">{{ counts()[k] }}</span></button>
+            }
+          </div>
         </div>
-        <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
-          <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
-          @for (k of kinds; track k) {
-            <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }} <span class="count">{{ counts()[k] }}</span></button>
-          }
-        </div>
-        <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
-          [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
         }
         <ul class="list">
-          @for (r of rows(); track r.id) {
-            <li class="card" [class.annotation]="whole(r)" iqraExpandableCard data-testid="review-item">
-              @if (whole(r)) {
-                <div class="meta">
-                  <span class="ico" aria-hidden="true" [innerHTML]="r.area ? itemIcons.area : itemIcons[r.kind === 'note' ? 'note' : 'highlight']"></span>
-                  <span class="book" dir="auto">{{ titleOf(r.bookId) }}</span>
-                  <span class="due" [class.now]="dueIn(r) === 0">{{ l.dueIn(dueIn(r)) }}</span>
-                </div>
-              }
-              <div class="main">
-                @if (r.area) {
-                  <iqra-review-area [item]="r" />
-                } @else {
-                  <iqra-expandable-text class="text" [class.ar]="r.sourceLang === 'ar'" [lang]="r.sourceLang" [text]="displayText(r.text)" />
-                }
-                @if (!whole(r)) {
-                  <iqra-expandable-text class="tr" [class.ar]="r.sourceLang === 'en'" [lang]="r.sourceLang === 'en' ? 'ar' : 'en'" [text]="r.translation" />
-                }
-              </div>
-              @if (r.context) {
-                <details class="context">
-                  <summary>{{ l.context }}</summary>
-                  <p class="ctx" dir="auto">{{ r.context }}</p>
-                </details>
-              }
-              @if (r.note) {
-                <div class="note"><span>{{ translate('Note', 'ملاحظة') }}</span><iqra-expandable-text class="ctx" [text]="r.note" /></div>
-              }
-              @if (tagCatalog.tagsFor(r).length) {
-                <div class="tags" role="group" [attr.aria-label]="translate('Tags', 'الوسوم')">
-                  @for (tag of tagCatalog.tagsFor(r); track tag) {
-                    <span class="tag" dir="auto">{{ tag }}</span>
-                  }
-                </div>
-              }
-              @if (!whole(r)) {
-              <div class="meta">
-                <span class="book" dir="auto">{{ titleOf(r.bookId) }}</span>
-                <span class="num">{{ l.page(r.page) }}</span>
-                <span class="due" [class.now]="dueIn(r) === 0">{{ l.dueIn(dueIn(r)) }}</span>
-              </div>
-              }
-              <div class="actions">
-                @if (speech && r.text) {
-                  <button type="button" class="act" [attr.aria-label]="translate('Listen: ', 'استمع: ') + r.text" (click)="say(r)" [innerHTML]="speakerIcon"></button>
-                }
-                <button type="button" class="act" (click)="edit(r)">{{ l.edit }}</button>
-                @if (bookOf(r.bookId); as b) {
-                  <button type="button" class="act" (click)="open(b, r)">{{ l.openInBook }}</button>
-                }
-                <button type="button" class="act del" (click)="remove(r)">{{ l.delete }}</button>
-                @if (whole(r)) { <span class="num page-num">{{ l.page(r.page) }}</span> }
-              </div>
-            </li>
+          @for (g of dueGroups(); track g.bucket) {
+            <li class="review-group" data-testid="review-group" [attr.data-bucket]="g.bucket">{{ v.dueGroups[g.bucket](g.items.length) }}</li>
+            @for (r of g.items; track r.id) {
+              <ng-container [ngTemplateOutlet]="cardTpl" [ngTemplateOutletContext]="{ $implicit: r }" />
+            }
           }
         </ul>
       }
-      <f-sheet [open]="editing() !== null" [title]="l.edit" [swipeToClose]="true" (closed)="editing.set(null)">
+      <ng-template #cardTpl let-r>
+        <li class="swipe" data-testid="review-item" [iqraSwipeActions]="!wide()" (swiped)="$event === 'start' && remove(r)">
+          <span class="under to-delete" aria-hidden="true"><f-icon name="trash" [size]="20" />{{ l.delete }}</span>
+          <div class="card" [class.annotation]="whole(r)" iqraExpandableCard>
+          @if (whole(r)) {
+            @if (questionOf(r); as q) {
+              <p class="question" dir="auto" data-testid="item-question"><span class="q-label">{{ p.questionLabel }}</span><bdi>{{ q }}</bdi></p>
+            }
+            @if (r.area) {
+              <iqra-review-area [item]="r" />
+            } @else {
+              <iqra-expandable-text class="text quote" [attr.dir]="r.sourceLang === 'ar' ? 'rtl' : 'ltr'" [class.ar]="r.sourceLang === 'ar'" [lang]="r.sourceLang" [text]="displayText(r.text)" />
+            }
+          } @else {
+            <div class="main">
+              <iqra-expandable-text class="text word" [class.ar]="r.sourceLang === 'ar'" [lang]="r.sourceLang" [text]="displayText(r.text)" />
+              <iqra-expandable-text class="tr" [class.ar]="r.sourceLang === 'en'" [lang]="r.sourceLang === 'en' ? 'ar' : 'en'" [text]="r.translation" />
+            </div>
+            @if (r.context) {
+              <details class="context">
+                <summary>{{ l.context }}</summary>
+                <p class="ctx" dir="auto">{{ r.context }}</p>
+              </details>
+            }
+          }
+          @if (r.note) {
+            <iqra-expandable-text class="note-box" [text]="r.note" />
+          }
+          <div class="foot">
+            <span class="meta">
+              @if (whole(r)) {
+                <span class="ico" aria-hidden="true" [innerHTML]="r.area ? itemIcons.area : itemIcons[r.kind === 'note' ? 'note' : 'highlight']"></span>
+              }
+              <span class="book">{{ titleOf(r.bookId) }}</span><span class="sep" aria-hidden="true">·</span>
+              <span class="num">{{ l.page(r.page) }}</span>
+              @for (tag of tagCatalog.tagsFor(r); track tag) {
+                <span class="tag" dir="auto">{{ tag }}</span>
+              }
+            </span>
+            @if (speech && r.text && !whole(r)) {
+              <button type="button" class="icon-btn" [attr.aria-label]="translate('Listen: ', 'استمع: ') + r.text" (click)="say(r)"><f-icon name="speaker" [size]="20" /></button>
+            }
+            <button type="button" class="icon-btn" data-testid="review-more" [attr.aria-label]="v.more" (click)="menuItem.set(r)"><f-icon name="more" [size]="22" /></button>
+          </div>
+          </div>
+        </li>
+      </ng-template>
+      <f-sheet [open]="!!menuItem()" [title]="v.more" (closed)="menuItem.set(null)">
+        @if (menuItem(); as r) {
+          <p class="menu-preview" dir="auto">{{ questionOf(r) || displayText(r.text) || r.note }}</p>
+          <div class="set-list" data-testid="review-menu">
+            <button type="button" class="set-row" (click)="menuItem.set(null); edit(r)"><f-icon class="set-icon" name="edit" /><span class="set-text"><span class="set-title">{{ whole(r) ? v.editWithQuestion : l.edit }}</span></span></button>
+            @if (bookOf(r.bookId); as b) {
+              <button type="button" class="set-row" (click)="menuItem.set(null); open(b, r)"><f-icon class="set-icon" name="external" /><span class="set-text"><span class="set-title">{{ l.openInBook }}</span></span></button>
+            }
+            @if (r.annotationId) {
+              <button type="button" class="set-row" (click)="menuItem.set(null); openNote(r)"><f-icon class="set-icon" name="note" /><span class="set-text"><span class="set-title">{{ v.openNote }}</span></span></button>
+            }
+          </div>
+          <div class="set-list menu-danger">
+            <button type="button" class="set-row danger" (click)="menuItem.set(null); remove(r)"><f-icon class="set-icon" name="trash" /><span class="set-text"><span class="set-title">{{ l.delete }}</span></span></button>
+          </div>
+        }
+      </f-sheet>
+      <f-sheet [open]="helpOpen()" [title]="v.helpTitle" (closed)="closeHelp()">
+        <ul class="help-list" data-testid="review-help-sheet">
+          <li><f-icon name="history" [size]="20" />{{ v.helpGrades }}</li>
+          <li><f-icon name="trash" [size]="20" />{{ v.helpSwipe(deleteSide()) }}</li>
+          <li><f-icon name="translate" [size]="20" />{{ v.helpBothWays }}</li>
+          <li><f-icon name="edit" [size]="20" />{{ v.helpQuestion }}</li>
+        </ul>
+        <button type="button" class="set-btn got-it" sheet-foot (click)="closeHelp()">{{ v.gotIt }}</button>
+      </f-sheet>
+      <f-sheet [desktopSwipeToClose]="true" [open]="editing() !== null" [title]="l.edit" (closed)="editing.set(null)">
         @if (editing(); as r) {
           @if (!whole(r)) {
             <label class="field">{{ translate('Translation', 'الترجمة') }}<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>
+          } @else {
+            <label class="field">{{ v.questionField }}<textarea #q dir="auto" rows="2" data-testid="question-input" [placeholder]="v.questionPlaceholder" [value]="r.question ?? ''" (input)="draftQuestion = q.value"></textarea></label>
+            <p class="field-hint">{{ v.questionHint }}</p>
           }
           <label class="field">{{ l.noteLabel }}<textarea #n dir="auto" rows="4" [value]="r.note ?? ''" (input)="draftNote = n.value"></textarea></label>
           <iqra-tag-input [(tags)]="draftTags" [suggestions]="tagCatalog.tags()" />
@@ -130,11 +173,26 @@ import { canSpeak, speak } from './translation';
           </div>
         }
       </f-sheet>
+      <ng-template #practiceAction>
+        <div class="practice-row">
+          <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
+            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (filtered() ? p.practiceFiltered : p.practiceAll) }}
+          </button>
+          @if (due().length === 0 && rows().length > 0 && !filtered()) {
+            <p class="none">{{ e.practiceNone }}</p>
+          }
+        </div>
+      </ng-template>
     </section>
   `,
+  styleUrl: './review.desktop.css',
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    .title-row { display: flex; align-items: center; gap: 2px; margin: 0 0 12px; }
+    h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    .icon-btn { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+    .help { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; margin-top: 4px; }
+    .icon-btn:last-child { margin-inline-end: -8px; }
     .empty { margin: 32px 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
     .empty h2 { margin: 0 0 6px; color: var(--fg); font: 600 20px var(--book); }
     .empty p { margin: 0; }
@@ -143,8 +201,10 @@ import { canSpeak, speak } from './translation';
     .none { margin: 0; color: var(--muted); font-size: 13px; }
     .go { min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font: 600 15px var(--ui); cursor: pointer; padding: 0 16px; }
     .go:disabled { opacity: .55; cursor: default; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chips { margin-bottom: 8px; }
+    .review-tools { display: flex; flex-direction: column; }
+    .tool-row { order: 2; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .tool-row iqra-book-picker { margin: 0; min-width: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     @media (max-width: 600px), (pointer: coarse) {
       .chips { flex-wrap: nowrap; overflow-x: auto; padding: 3px; }
       .chip { flex: none; white-space: nowrap; }
@@ -152,40 +212,50 @@ import { canSpeak, speak } from './translation';
     .chip { min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
     .count { opacity: .78; font-variant-numeric: tabular-nums; margin-inline-start: 3px; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
+    .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); resize: vertical; }
     .field { display: grid; gap: 4px; margin-bottom: 10px; color: var(--muted); font: 13px var(--ui); }
-    .field textarea { padding: 8px 12px; resize: vertical; }
+    .field-hint { margin: -6px 2px 12px; color: var(--muted); font-size: 12px; }
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-    .card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-    .annotation { gap: 8px; }
-    .annotation .meta, .annotation .page-num { font-size: 13px; }
-    .annotation .book { color: var(--fg); font-weight: 600; }
-    .annotation .ico { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; }
-    .annotation .text { font: 15px/1.5 var(--ui); border-inline-start: 2px solid var(--line); padding-inline-start: 9px; }
-    .annotation .note .ctx { color: var(--fg); font: 15px/1.5 var(--ui); }
-    .annotation .note > span { display: block; margin-bottom: 4px; }
-    .page-num { margin-inline-start: auto; color: var(--muted); }
+    .review-group { margin-top: 6px; padding: 0 4px; color: var(--muted); font: 600 13px var(--ui); }
+    .card { display: grid; gap: 6px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .swipe { position: relative; border-radius: 16px; overflow: hidden; }
+    .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }
+    .swipe:not([data-swipe]) > .card { transition: transform var(--motion-fast, .18s) ease-out; }
+    .under { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-end; gap: 8px; padding-inline: 20px; background: var(--danger, #a8483a); color: #fff; font: 600 14px var(--ui); }
+    .swipe[data-swipe='start'] > .to-delete { display: flex; }
+    .swipe[data-swipe-armed='false'] > .under { opacity: .72; }
+    @media (prefers-reduced-motion: reduce) { .swipe > .card { transition: none !important; } }
     .main { display: grid; gap: 2px; }
-    .text { margin: 0; font: 600 17px/1.45 var(--book); overflow-wrap: anywhere; }
+    .text { margin: 0; overflow-wrap: anywhere; }
+    .text.word { font: 600 19px/1.45 var(--book); }
+    .text.quote { font: 16px/1.55 var(--book); border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
     .text.ar, .tr.ar { font-family: var(--ar); }
     .tr { margin: 0; font: 16px/1.5 var(--book); color: var(--accent); overflow-wrap: anywhere; }
-    .context summary { width: fit-content; padding: 8px 4px; color: var(--accent); font: 600 13px/1.4 var(--ui); cursor: pointer; }
-    .context summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .question { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font: 600 15px/1.5 var(--ui); }
+    .q-label { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--ui); }
+    .context summary { width: fit-content; padding: 6px 4px; color: var(--accent); font: 600 13px/1.4 var(--ui); cursor: pointer; }
     .context .ctx { padding: 0 4px 4px; }
     .ctx { margin: 0; color: var(--muted); font: 13px/1.5 var(--ui); overflow-wrap: anywhere; }
-    .note > span { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
-    .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
-    .book { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .note-box { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font: 14px/1.5 var(--ui); }
+    .foot { display: flex; align-items: center; gap: 4px; min-height: 40px; }
+    .meta { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+    .ico { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; }
+    .ico ::ng-deep svg { width: 16px; height: 16px; }
+    .book { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sep { opacity: .5; }
     .num { font-variant-numeric: tabular-nums; }
     .due.now { color: var(--accent); font-weight: 600; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-    .act { min-height: 40px; min-width: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; display: inline-grid; place-items: center; }
-    .act.del { color: var(--muted); }
+    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; }
+    .menu-preview { margin: 0 4px 12px; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .menu-danger { margin-top: 10px; }
+    .help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
+    .help-list li { display: flex; gap: 12px; align-items: flex-start; }
+    .help-list f-icon { color: var(--accent); margin-top: 2px; }
+    .got-it { width: 100%; min-height: 44px; }
+    .act { min-height: 40px; min-width: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
     .sheet-actions { margin-top: 14px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
     .sheet-actions .go { min-height: 44px; }
-    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
 })
 export class ReviewPage {
@@ -193,12 +263,13 @@ export class ReviewPage {
   protected readonly c = REVIEW_COPY;
   protected readonly l = REVIEW_COPY.list;
   protected readonly e = REVIEW_COPY.empty;
+  protected readonly v = REVIEW_COPY.view;
+  protected readonly questionOf = questionOf;
   protected readonly p = REVIEW_COPY.practice;
   protected readonly kinds = REVIEW_CHIPS;
   protected readonly displayText = normalizeSelection;
   protected readonly speech = canSpeak();
   private readonly sanitizer = inject(DomSanitizer);
-  protected readonly speakerIcon = this.sanitizer.bypassSecurityTrustHtml(icon('speaker', 20));
   protected readonly itemIcons = {
     area: this.sanitizer.bypassSecurityTrustHtml(icon('areaSelect', 18)),
     note: this.sanitizer.bypassSecurityTrustHtml(icon('note', 18)),
@@ -228,6 +299,7 @@ export class ReviewPage {
   protected readonly savingEdit = signal(false);
   protected draftNote = '';
   protected draftTranslation = '';
+  protected draftQuestion = '';
   private originalTags: readonly string[] = [];
   protected readonly filtered = computed(() => !!(this.bookIds().length || this.chips().length || this.tags().length));
   protected readonly filterTags = computed(() => {
@@ -235,6 +307,12 @@ export class ReviewPage {
     return this.tagCatalog.tags().filter((tag) => used.has(tag));
   });
 
+  protected readonly wide = inject(ViewportLayout).wideWeb;
+  protected readonly helpOpen = signal(false);
+  protected readonly menuItem = signal<ReviewItem | null>(null);
+  protected readonly dueGroups = computed(() => groupByDue(this.rows(), this.clock.now()));
+  /** Deleting moves the card toward the start of the line: right in Arabic, left in English. */
+  protected readonly deleteSide = (): 'left' | 'right' => (getComputedStyle(document.documentElement).direction === 'rtl' ? 'right' : 'left');
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
   /** Books that have saved items, for the filter. */
   protected readonly books = computed(() => {
@@ -255,8 +333,24 @@ export class ReviewPage {
     return this.matches().filter((item) => chips.length === 0 || chips.includes(chipOf(item)));
   });
 
+  private readonly router = inject(Router);
+
   constructor() {
     featureUsed('review', 'open');
+    // The tips open by themselves once, the first time there are cards.
+    effect(() => {
+      if (this.all().length > 0 && !this.practice() && !untracked(() => this.helpOpen()) && !reviewTipSeen()) this.helpOpen.set(true);
+    });
+  }
+
+  protected closeHelp(): void {
+    markReviewTipSeen();
+    this.helpOpen.set(false);
+  }
+
+  /** Shows the highlight or note this card came from in Notes. */
+  protected openNote(r: ReviewItem): void {
+    if (r.annotationId) void this.router.navigate(['/notes'], { queryParams: { book: r.bookId, note: r.annotationId } });
   }
 
   protected titleOf(id: string): string {
@@ -300,6 +394,7 @@ export class ReviewPage {
     featureUsed('edit');
     this.draftNote = r.note ?? '';
     this.draftTranslation = r.translation;
+    this.draftQuestion = r.question ?? '';
     this.originalTags = this.tagCatalog.tagsFor(r);
     this.draftTags.set([...this.originalTags]);
     this.editing.set(r);
@@ -311,6 +406,7 @@ export class ReviewPage {
     const tags = this.draftTags();
     const note = this.draftNote.trim();
     const translation = this.draftTranslation.trim();
+    const question = this.draftQuestion.trim();
     this.savingEdit.set(true);
     operationStarted('edit');
     try {
@@ -320,6 +416,7 @@ export class ReviewPage {
       const patch = {
         ...(note !== (item.note ?? '') ? { note } : {}),
         ...(!this.whole(item) && translation && translation !== item.translation ? { translation } : {}),
+        ...(this.whole(item) && question !== (item.question ?? '') ? { question } : {}),
       };
       if (Object.keys(patch).length) await this.reviews.update(item.id, patch);
       if (this.editing() === item) this.editing.set(null);

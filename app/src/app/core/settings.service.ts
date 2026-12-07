@@ -1,7 +1,8 @@
 import { Injectable, Signal, computed, inject } from '@angular/core';
 import { DB } from './db';
-import { DEFAULT_PAGE_MODE, DEFAULT_PROGRESS_MODE } from './defaults';
-import type { Settings, SyncMeta } from './models';
+import { DEFAULT_PAGE_MODE, DEFAULT_PROGRESS_MODE, DEFAULT_SHOW_READING_SUMMARY } from './defaults';
+import type { Book, Settings, SyncMeta } from './models';
+import { readingDefaults } from './reading-preferences';
 import { Repo } from './repo';
 
 const SETTINGS_ID = 'settings';
@@ -41,9 +42,29 @@ export class SettingsService {
 
   readonly settings: Signal<Settings> = computed(() => this.stored() ?? this.fallback);
 
+  readonly readingSummaryEnabled = computed(() =>
+    this.settings().showReadingSessionSummary ?? DEFAULT_SHOW_READING_SUMMARY
+  );
+
   /** Saves the given fields over the current settings. */
   async update(patch: Partial<Omit<Settings, keyof SyncMeta>>): Promise<void> {
-    const current = (await this.db.settings.get(SETTINGS_ID)) ?? this.fallback;
-    await this.repo.put<Settings>('settings', { ...current, ...patch, id: SETTINGS_ID });
+    await this.repo.upsert<Settings>('settings', this.fallback, patch);
+  }
+
+  /** Apply the saved preferences without writing positions, marks, or annotations. */
+  async applyReadingDefaults(): Promise<number> {
+    const settings = await this.db.settings.get(SETTINGS_ID) ?? this.fallback;
+    const pdf = readingDefaults('pdf', settings);
+    const epub = readingDefaults('epub', settings);
+    return this.repo.updateAll<Book>('books', (book) => {
+      const target = book.format === 'epub' ? epub : pdf;
+      const turnChanged = book.pageMode !== target.pageMode || !!book.pageCurl !== !!target.pageCurl;
+      const progressChanged = book.format !== 'epub' && book.progressMode !== target.progressMode;
+      if (!turnChanged && !progressChanged) return null;
+      return {
+        ...(turnChanged && { pageMode: target.pageMode, pageCurl: !!target.pageCurl }),
+        ...(progressChanged && { progressMode: target.progressMode }),
+      };
+    });
   }
 }

@@ -1,0 +1,27 @@
+:host-context([data-wide-web]) .page {
+  max-width: var(--desktop-page-width);
+  padding: 22px var(--desktop-page-gutter) 36px;
+}
+
+:host-context([data-wide-web]) .stats-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  margin-top: 12px;
+  gap: 12px 18px;
+  align-items: start;
+}
+
+:host-context([data-wide-web]) .stats-summary {
+  display: grid;
+  gap: 12px;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+:host-context([data-wide-web]) .stats-sections > .card {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+:host-context([data-wide-web]) .stats-sections .card { margin: 0; min-width: 0; }

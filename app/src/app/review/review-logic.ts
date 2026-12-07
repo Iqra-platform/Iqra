@@ -87,7 +87,7 @@ export interface Card {
 
 /** What the Review list can be narrowed to. Phrases count as sentences. */
 export type ReviewChip = 'word' | 'sentence' | 'note' | 'highlight';
-export const REVIEW_CHIPS: readonly ReviewChip[] = ['word', 'sentence', 'note', 'highlight'];
+export const REVIEW_CHIPS: readonly ReviewChip[] = ['note', 'highlight', 'word', 'sentence'];
 
 /** The chip an item belongs to. */
 export function chipOf(item: Pick<ReviewItem, 'kind'>): ReviewChip {

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -39,6 +40,7 @@ import { environment, FAKE_DRIVE } from '../../../environments/environment';
 import { AuthApi, AuthCancelledError } from '../../auth/auth.service';
 import { drivePickerKey, importFromGoogleDrive } from '../../books/import/google-drive-import';
 import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
+import { ViewportLayout } from '../../core/viewport-layout';
 import { SheetComponent } from '../../ui/sheet.component';
 import { introDue } from '../../onboarding/intro-due';
 import { openIntro } from '../../onboarding/open-intro';
@@ -48,12 +50,11 @@ import { Repo } from '../../core/repo';
 import { BookCompletionService } from '../../progress/book-completion.service';
 import { COPY } from '../../ui/copy';
 import { icon, type IconName } from '../../ui/icons';
-import type { CategoryBarComponent } from '../../books/library/category-bar.component';
+import { SUBJECTS } from '../../books/subject/subjects';
 import { BookCardComponent, type BookView } from './book-card.component';
 import { FilterSheetComponent } from './filter-sheet.component';
-import { DEFAULT_DIR, loadLibraryState, saveLibraryState, sortHasDirection, type FilterValue } from './library-state';
+import { DEFAULT_DIR, loadLibraryState, saveLibraryState, type FilterValue } from './library-state';
 import { SortMenuComponent } from './sort-menu.component';
-import { UpNextComponent } from './up-next.component';
 
 const TABS: readonly LibraryTab[] = ['all', 'reading', 'to-read', 'finished'];
 const RECENT_LIMIT = 5;
@@ -63,36 +64,19 @@ const categoryHue = (order: number): number => (((Math.trunc(order) % 8) + 8) % 
 
 type BarComponentType = typeof import('../../books/library/category-bar.component').CategoryBarComponent;
 
-/** An active filter shown as a chip above the grid. */
-interface FilterChip {
-  key: string;
-  label: string;
-  remove: () => void;
-}
-
-/**
- * Puts a new visible order back into the full Up next list. Books not in `nextVisible` (filtered
- * out or on another tab) keep their slots.
- */
-function mergeOrder(full: readonly ID[], nextVisible: readonly ID[]): ID[] {
-  const visible = new Set(nextVisible);
-  const queue = [...nextVisible];
-  return full.map((id) => (visible.has(id) ? (queue.shift() ?? id) : id));
-}
-
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
 }
 
-/** The library: status tabs, filters, sort, the continue card, Up next and the grid. */
+/** The library: status tabs, filters, sort, the continue card and the grid. */
 @Component({
   selector: 'f-library-page',
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     BookCardComponent,
     FilterSheetComponent,
     SortMenuComponent,
-    UpNextComponent,
     SheetComponent,
   ],
   template: `
@@ -104,6 +88,7 @@ function hasFiles(e: DragEvent): boolean {
       <div class="lib-head">
         <h2 class="sec-h">{{ copy.section }}</h2>
         <div class="actions">
+          @if (!wideWeb()) {
           <button
             type="button"
             class="icon-btn"
@@ -112,19 +97,22 @@ function hasFiles(e: DragEvent): boolean {
             (click)="toggleSearch()"
             [innerHTML]="searchIcon"
           ></button>
+          }
           <button type="button" class="add" data-tour-target="add-pdf" (click)="pickFiles()" [disabled]="picking()">
-            <span [innerHTML]="uploadIcon"></span>{{ copy.add }}
+            <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.add }}
           </button>
           <input #fileInput type="file" [accept]="acceptedFiles" multiple hidden (change)="onPicked($event)" />
         </div>
       </div>
 
-      @if (searchOpen()) {
+      <div class="library-controls">
+      @if (wideWeb() || searchOpen()) {
         <label class="search">
           <span [innerHTML]="searchIcon"></span>
           <input
             #searchInput
             type="search"
+            [attr.aria-label]="copy.search"
             autocomplete="off"
             [attr.placeholder]="copy.searchPlaceholder"
             [value]="state().query"
@@ -147,19 +135,23 @@ function hasFiles(e: DragEvent): boolean {
         }
       </div>
 
-      <div class="cat-row">
-        @if (showCategoryBar()) {
-          <!-- The bar's code loads on demand (see mountBar), so it stays out of the initial bundle. -->
-          <div class="bar-slot">
-            <ng-container #barHost />
-            @if (barFailed()) {
-              <p class="bar-failed" role="status" data-testid="bar-failed">
-                <span>{{ barCopy.loadFailed }}</span> ·
-                <button type="button" class="retry" data-testid="bar-retry" (click)="retryBar()">{{ barCopy.retry }}</button>
-              </p>
-            }
-          </div>
-        }
+        @if (wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
+
+      </div>
+      @if (showCategoryBar()) {
+        <!-- The bar's code loads on demand (see mountBar), so it stays out of the initial bundle. -->
+        <div class="bar-slot">
+          <ng-container #barHost />
+          @if (barFailed()) {
+            <p class="bar-failed" role="status" data-testid="bar-failed">
+              <span>{{ barCopy.loadFailed }}</span> ·
+              <button type="button" class="retry" data-testid="bar-retry" (click)="retryBar()">{{ barCopy.retry }}</button>
+            </p>
+          }
+        </div>
+      }
+      @if (!wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
+      <ng-template #libraryTools>
         <div class="tools">
           <button type="button" class="pill" aria-haspopup="dialog" (click)="filterOpen.set(true)">
             <span [innerHTML]="filterIcon"></span>{{ copy.filter }}
@@ -169,33 +161,10 @@ function hasFiles(e: DragEvent): boolean {
           </button>
           <button type="button" class="pill" aria-haspopup="dialog" (click)="sortOpen.set(true)">
             <span>{{ sortLabel() }}</span>
-            @if (sortHasDirection(state().sort)) {
-              <span aria-hidden="true">{{ state().dir === 'desc' ? '↓' : '↑' }}</span>
-            }
+            <span aria-hidden="true">{{ state().dir === 'desc' ? '↓' : '↑' }}</span>
           </button>
         </div>
-      </div>
-
-      @if (chips().length > 0) {
-        <div class="chips">
-          @for (chip of chips(); track chip.key) {
-            <span class="fchip">
-              <span dir="auto">{{ chip.label }}</span>
-              <button
-                type="button"
-                class="x"
-                [attr.aria-label]="removeLabel(chip.label)"
-                (click)="chip.remove()"
-                [innerHTML]="closeIcon"
-              ></button>
-            </span>
-          }
-        </div>
-      }
-
-      @if (state().tab === 'to-read' && upNextViews().length > 0) {
-        <iqra-up-next [rows]="upNextViews()" (reorder)="saveOrder($event)" />
-      }
+      </ng-template>
 
       @if (mainViews().length > 0) {
         <ul class="grid" data-grid="main">
@@ -227,10 +196,9 @@ function hasFiles(e: DragEvent): boolean {
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
           <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
-            <span [innerHTML]="uploadIcon"></span>{{ copy.addFirst }}
+            <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.addFirst }}
           </button>
-          <p class="hint">{{ copy.emptyDropHint }}</p>
-          <a class="link" routerLink="/import-reading">{{ readingImportLabel }}</a>
+          <a class="link" routerLink="/library/sources" data-testid="find-books">{{ findBooksLink }}</a>
         </div>
       } @else if (noMatches()) {
         <div class="empty">
@@ -243,14 +211,30 @@ function hasFiles(e: DragEvent): boolean {
       </section>
     </section>
 
-    @if (driveKey()) {
-      <f-sheet [title]="copy.add" [open]="importMenu()" (closed)="importMenu.set(false)">
-        <div class="import-sources">
-          <button type="button" class="add" (click)="pickLocalFiles()">{{ localFilesLabel }}</button>
-          <button type="button" class="add" (click)="pickDriveFile()">Google Drive</button>
-        </div>
-      </f-sheet>
-    }
+    <f-sheet [title]="copy.add" [open]="importMenu()" (closed)="importMenu.set(false)">
+      <div class="import-sources" data-testid="add-sheet">
+        <button type="button" class="opt" data-testid="add-device" (click)="pickDeviceFiles()">
+          <span class="opt-ic" aria-hidden="true" [innerHTML]="deviceIcon"></span>
+          <span class="opt-text"><b>{{ localFilesLabel }}</b><span>PDF · EPUB</span></span>
+        </button>
+        @if (native || driveKey()) {
+          <button type="button" class="opt" data-testid="add-drive" (click)="pickDriveFile()">
+            <span class="opt-ic" aria-hidden="true" [innerHTML]="cloudIcon"></span>
+            <span class="opt-text"><b>{{ driveLabel }}</b><span>{{ native ? nativeDriveHint : driveHint }}</span></span>
+          </button>
+        } @else {
+          <a class="opt" data-testid="add-drive" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer" (click)="importMenu.set(false)">
+            <span class="opt-ic" aria-hidden="true" [innerHTML]="cloudIcon"></span>
+            <span class="opt-text"><b>{{ driveLabel }}</b><span>{{ webDriveHint }}</span></span>
+          </a>
+        }
+        <a class="opt find" routerLink="/library/sources" data-testid="add-find-books" (click)="importMenu.set(false)">
+          <span class="opt-ic" aria-hidden="true" [innerHTML]="searchIcon"></span>
+          <span class="opt-text"><b>{{ findBooksTitle }}</b><span>{{ findBooksHint }}</span></span>
+          <span class="opt-chev" aria-hidden="true" [innerHTML]="chevIcon"></span>
+        </a>
+      </div>
+    </f-sheet>
 
     @if (dropActive()) {
       <div class="drop" aria-hidden="true">{{ copy.dropHint }}</div>
@@ -260,6 +244,7 @@ function hasFiles(e: DragEvent): boolean {
       [open]="filterOpen()"
       [value]="filterValue()"
       [tags]="allTags()"
+      [subjects]="filterSubjects()"
       (apply)="applyFilters($event)"
       (closed)="filterOpen.set(false)"
     />
@@ -271,6 +256,7 @@ function hasFiles(e: DragEvent): boolean {
       (closed)="sortOpen.set(false)"
     />
   `,
+  styleUrl: './library.desktop.css',
   styles: `
     :host { position: relative; display: block; min-height: 100%; }
     .page {
@@ -294,7 +280,23 @@ function hasFiles(e: DragEvent): boolean {
       color: var(--fg);
     }
     .icon-btn:hover, .icon-btn[aria-pressed='true'] { background: var(--surface-2); }
-    .import-sources { display: flex; gap: 8px; flex-wrap: wrap; }
+    .import-sources { display: grid; }
+    .opt {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 4px;
+      border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg);
+      font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+    }
+    .opt:first-child { border-top: 0; }
+    .opt:hover { background: var(--surface-2); }
+    .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .opt.find { margin-top: 8px; border-top: 8px solid var(--surface-2); padding-top: 14px; }
+    .opt-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+    .opt.find .opt-ic { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: color-mix(in srgb, var(--warn) 75%, var(--fg)); }
+    .opt-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+    .opt-text b { font-size: 15px; font-weight: 600; }
+    .opt-text span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+    .opt-chev { flex: none; color: var(--muted); line-height: 0; }
+    :host-context([dir='rtl']) .opt-chev { transform: scaleX(-1); }
     .add {
       display: inline-flex;
       align-items: center;
@@ -309,6 +311,15 @@ function hasFiles(e: DragEvent): boolean {
       font-size: 13px;
       font-weight: 600;
       white-space: nowrap;
+    }
+
+    .add-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      inline-size: 20px;
+      block-size: 20px;
+      line-height: 0;
     }
 
     .search {
@@ -373,53 +384,13 @@ function hasFiles(e: DragEvent): boolean {
     .bar-failed { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
     .retry { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
     .retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .cat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; }
-    .cat-row .bar-slot { flex: 1 1 260px; min-width: 0; }
-    .cat-row .tools { margin-top: 3px; }
-    .chips {
-      display: flex;
-      gap: 6px;
-      min-width: 0;
-      margin-bottom: 14px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .chips::-webkit-scrollbar { display: none; }
-    .fchip {
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: 2px;
-      max-width: 220px;
-      padding: 0 0 0 12px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 13px;
-    }
-    .fchip > span {
-      overflow: hidden;
-      min-width: 0;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .x {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: inherit;
-    }
-    .x:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+    .library-controls { display: contents; }
+    /* Filter and Sort sit together at the start of the line, under the category bar. */
     .tools {
       display: flex;
       flex: none;
       gap: 6px;
-      margin-inline-start: auto;
+      margin-bottom: 10px;
     }
     .pill {
       display: inline-flex;
@@ -478,7 +449,6 @@ function hasFiles(e: DragEvent): boolean {
     .first h2 { margin: 0 0 8px; color: var(--fg); font-family: var(--book); font-size: 22px; font-weight: 600; }
     .first p { max-width: 36ch; }
     .big { min-height: 48px; padding: 10px 20px; margin: 4px 0 14px; font-size: 15px; }
-    .first .hint { margin: 0; font-size: 13px; }
     .link {
       min-height: 40px;
       padding: 8px;
@@ -504,7 +474,6 @@ function hasFiles(e: DragEvent): boolean {
   `,
 })
 export class LibraryPage {
-  protected readonly readingImportLabel = COPY.import.readingData;
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
   private readonly completion = inject(BookCompletionService);
@@ -520,18 +489,27 @@ export class LibraryPage {
   protected readonly copy = COPY.library;
   protected readonly acceptedFiles = BOOK_FILE_ACCEPT;
   protected readonly localFilesLabel = translate('Device files', 'ملفات الجهاز');
+  protected readonly native = isNativeApp();
+  protected readonly driveLabel = translate('From Google Drive', 'من Google Drive');
+  protected readonly driveHint = translate('Choose a book from Drive', 'اختر كتابًا من Drive');
+  protected readonly nativeDriveHint = translate('Choose Drive in the file picker', 'اختر Drive من منتقي الملفات');
+  protected readonly webDriveHint = translate('Open Drive to download a book', 'افتح Drive لتنزيل كتاب');
+  protected readonly findBooksTitle = translate('Need books?', 'تبحث عن كتب؟');
+  protected readonly findBooksHint = translate('Trusted places for free and paid books', 'أماكن موثوقة لكتب مجانية ومدفوعة');
+  protected readonly findBooksLink = translate('No books yet? See where to find some', 'ليس لديك كتب؟ اعرف أين تجدها');
   protected readonly picking = signal(false);
   protected readonly importMenu = signal(false);
   protected readonly driveKey = signal('');
   protected readonly barCopy = COPY.categoryBar;
   protected readonly tabs = TABS;
-  protected readonly sortHasDirection = sortHasDirection;
   private focusSearch = false;
 
   protected readonly searchIcon = this.svg('search', 22);
-  protected readonly uploadIcon = this.svg('upload', 17);
+  protected readonly addIcon = this.svg('plus', 20);
+  protected readonly deviceIcon = this.svg('device', 20);
+  protected readonly cloudIcon = this.svg('cloud', 20);
+  protected readonly chevIcon = this.svg('chevR', 18);
   protected readonly filterIcon = this.svg('filter', 16);
-  protected readonly closeIcon = this.svg('x', 14);
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
@@ -539,8 +517,6 @@ export class LibraryPage {
   private readonly topHost = viewChild('topHost', { read: ViewContainerRef });
   /** The bar's code could not be loaded. */
   protected readonly barFailed = signal(false);
-  /** A selected category chip is scrolled out of the bar's visible part. */
-  protected readonly barHidden = signal(false);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -572,7 +548,6 @@ export class LibraryPage {
   private readonly ctx = computed<LibraryCtx>(() => ({
     liveCategories: new Set(this.categories().map((c) => c.id)),
     downloaded: this.files.downloaded(),
-    upNext: this.catalog.upNext(),
     markedCounts: this.markedCounts(),
   }));
 
@@ -604,9 +579,9 @@ export class LibraryPage {
   protected readonly hasActiveFilters = computed(() => this.activeCount() > 0 || this.effective().query.trim() !== '');
   protected readonly filterValue = computed<FilterValue>(() => {
     const s = this.effective();
-    return { tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
+    return { subjects: s.subjects, tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
   });
-  /** What the Filter sheet edits. Categories live on the bar, so they are not counted on the Filter button. */
+  /** Counts the filters set in the sheet. Categories are chosen on the bar, so they are not counted. */
   protected readonly sheetFilterCount = computed(() => activeFilterCount({ ...this.effective(), categoryIds: [] }));
   protected readonly sortLabel = computed(() => COPY.sort[this.state().sort]);
   protected readonly noBooks = computed(() => this.loaded() && this.books().length === 0);
@@ -614,53 +589,23 @@ export class LibraryPage {
     () =>
       this.loaded() &&
       this.books().length > 0 &&
-      this.mainViews().length + this.pausedViews().length + this.upNextViews().length === 0,
+      this.mainViews().length + this.pausedViews().length === 0,
   );
-
-  protected readonly chips = computed<FilterChip[]>(() => {
-    const s = this.effective();
-    const chips: FilterChip[] = [];
-    // Selected categories show as pressed chips in the bar, so they are not listed one by one here. One summary chip
-    // appears only when the bar cannot show them all: several selected, one scrolled out of view, or the bar not loaded.
-    const picked = s.categoryIds.length;
-    if (picked > 0 && (picked > 1 || this.barHidden() || this.barFailed())) {
-      const names = new Map(this.categories().map((c) => [c.id, c.name]));
-      chips.push({
-        key: 'categories',
-        label: picked > 1 ? COPY.categoryBar.selectedCount(picked) : s.categoryIds[0] === UNCATEGORIZED ? COPY.categoryBar.uncategorized : (names.get(s.categoryIds[0]) ?? ''),
-        remove: () => this.setState({ categoryIds: [] }),
-      });
-    }
-    for (const tag of s.tags) {
-      chips.push({
-        key: `tag-${tag}`,
-        label: `#${tag}`,
-        remove: () => this.setState({ tags: this.state().tags.filter((x) => x !== tag) }),
-      });
-    }
-    if (s.minRating !== null) {
-      chips.push({ key: 'rating', label: `★ ≥ ${s.minRating}`, remove: () => this.setState({ minRating: null }) });
-    }
-    if (s.downloadedOnly) {
-      chips.push({
-        key: 'downloaded',
-        label: COPY.filter.downloadedOnly,
-        remove: () => this.setState({ downloadedOnly: false }),
-      });
-    }
-    return chips;
-  });
 
   protected readonly searching = signal(false);
   protected readonly searchOpen = computed(() => this.searching() || this.state().query !== '');
+  protected readonly wideWeb = inject(ViewportLayout).wideWeb;
+  /** The subjects some book has, in the fixed list order, plus any still selected. */
+  protected readonly filterSubjects = computed(() => {
+    const used = new Set<string>([...this.books().map((b) => b.subject ?? ''), ...this.state().subjects]);
+    return SUBJECTS.filter((s) => used.has(s.id)).map((s) => ({ id: s.id, name: translate(s.en, s.ar) }));
+  });
   protected readonly filterOpen = signal(false);
   protected readonly sortOpen = signal(false);
   protected readonly dropActive = signal(false);
   private readonly vcr = inject(ViewContainerRef);
   private readonly destroyRef = inject(DestroyRef);
   private dragDepth = 0;
-
-  protected readonly upNextViews = computed<BookView[]>(() => this.result().upNext.map((b) => this.viewOf(b)));
 
   /** Opens the intro for someone new. A failed read just leaves it closed; Profile can still open it. */
   private async checkIntro(): Promise<void> {
@@ -709,7 +654,6 @@ export class LibraryPage {
     });
   }
 
-  /** Loads the category bar's code on first need and keeps its inputs in step with the page. */
   /** The lazy import, on its own so a failed load can be retried (and tested). */
   protected loadBarComponent(): Promise<BarComponentType> {
     return import('../../books/library/category-bar.component').then((m) => m.CategoryBarComponent);
@@ -740,6 +684,7 @@ export class LibraryPage {
     ref.onDestroy(() => inputs.destroy());
   }
 
+  /** Loads the category bar's code on first need and keeps its inputs in step with the page. */
   private async mountBar(host: ViewContainerRef): Promise<void> {
     let CategoryBarComponent: BarComponentType;
     try {
@@ -753,8 +698,7 @@ export class LibraryPage {
     // The page or the slot may have gone, or another load may have filled it, while the code was loading.
     if (this.gone || host.length > 0 || this.barHost() !== host) return;
     const ref = host.createComponent(CategoryBarComponent);
-    const sub = ref.instance.selectedChange.subscribe((ids) => this.setCategories(ids));
-    const hiddenSub = ref.instance.selectionHidden.subscribe((hidden) => this.barHidden.set(hidden));
+    const sub = ref.instance.selectedChange.subscribe((ids) => this.setState({ categoryIds: ids }));
     const inputs = effect(
       () => {
         ref.setInput('categories', this.categories());
@@ -765,8 +709,6 @@ export class LibraryPage {
     );
     ref.onDestroy(() => {
       sub.unsubscribe();
-      hiddenSub.unsubscribe();
-      this.barHidden.set(false);
       inputs.destroy();
     });
   }
@@ -803,11 +745,15 @@ export class LibraryPage {
     if (books.length > 0) void this.importer.importFiles(books);
   }
 
+  /** Add opens a short sheet: device files, Google Drive when available, and where to find books. */
   protected pickFiles(): void {
+    this.importMenu.set(true);
+  }
+
+  protected pickDeviceFiles(): void {
     if (isNativeApp()) {
-      void this.pickAndroidFiles();
-    } else if (this.driveKey()) {
-      this.importMenu.set(true);
+      this.importMenu.set(false);
+      void this.pickAndroidFiles(true);
     } else {
       this.pickLocalFiles();
     }
@@ -819,6 +765,12 @@ export class LibraryPage {
   }
 
   protected async pickDriveFile(): Promise<void> {
+    if (this.native) {
+      // Android has no Drive-only picker yet: the system picker, which includes Drive.
+      this.importMenu.set(false);
+      void this.pickAndroidFiles(false);
+      return;
+    }
     if (this.picking()) return;
     this.importMenu.set(false);
     this.picking.set(true);
@@ -835,12 +787,12 @@ export class LibraryPage {
     }
   }
 
-  private async pickAndroidFiles(): Promise<void> {
+  private async pickAndroidFiles(localOnly: boolean): Promise<void> {
     if (this.picking()) return;
     this.picking.set(true);
     try {
       const { androidBookFiles, readAndroidBook } = await import('../../books/import/android-book-files');
-      const { files } = await androidBookFiles.pick();
+      const { files } = await androidBookFiles.pick({ localOnly });
       const readable: File[] = [];
       const failed: string[] = [];
       for (const file of files) {
@@ -899,14 +851,6 @@ export class LibraryPage {
     (el.parentElement?.children[next] as HTMLElement | undefined)?.focus();
   }
 
-  protected removeLabel(name: string): string {
-    return COPY.library.removeFilter(name);
-  }
-
-  protected setCategories(categoryIds: ID[]): void {
-    this.setState({ categoryIds });
-  }
-
   protected applyFilters(value: FilterValue): void {
     this.setState({ ...value });
     this.filterOpen.set(false);
@@ -914,14 +858,14 @@ export class LibraryPage {
 
   protected clearFilters(): void {
     this.searching.set(false);
-    this.setState({ categoryIds: [], tags: [], minRating: null, downloadedOnly: false, query: '' });
+    this.setState({ categoryIds: [], subjects: [], tags: [], minRating: null, downloadedOnly: false, query: '' });
   }
 
   /** Picking the current key flips the direction. Picking another key starts it in its default direction. */
   protected chooseSort(key: SortKey): void {
     const s = this.state();
     if (key === s.sort) {
-      if (sortHasDirection(key)) this.setState({ dir: s.dir === 'desc' ? 'asc' : 'desc' });
+      this.setState({ dir: s.dir === 'desc' ? 'asc' : 'desc' });
     } else {
       this.setState({ sort: key, dir: DEFAULT_DIR[key] });
     }
@@ -941,11 +885,6 @@ export class LibraryPage {
       uploading: this.uploads.progress().get(book.id) ?? null,
       category: this.categoryOf(book),
     };
-  }
-
-  /** Saves a reordered visible list. Hidden Up next entries keep their places. */
-  protected saveOrder(visible: ID[]): void {
-    void this.catalog.setUpNext(mergeOrder(this.catalog.upNext(), visible));
   }
 
   private setState(patch: Partial<LibraryState>): void {

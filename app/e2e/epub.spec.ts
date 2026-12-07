@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EPUB_MIME, epubFixture } from './fixtures/epub.fixture';
 
-const readerFrame = (page: Page) => page.frameLocator('iqra-epub-reader iframe');
+const readerFrame = (page: Page) => page.frameLocator('iqra-epub-reader iframe[data-reader-frame]');
 const tools = (page: Page) => page.getByRole('toolbar', { name: 'Reader tools' });
 
 async function tool(page: Page, label: string): Promise<void> {
@@ -50,9 +50,83 @@ test('imports an Arabic EPUB, embeds local images, and isolates publication cont
   await expect(frame.locator('main').locator('script, form, img[alt="Remote image"]')).toHaveCount(0);
   await expect(frame.locator('body[data-untrusted-script]')).toHaveCount(0);
   expect(requests).toEqual([]);
+  const verse = frame.locator('span.quran');
+  await expect(verse).toHaveText('﴿إِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرٗا﴾');
+  expect(await verse.evaluate(async (element) => (await element.ownerDocument.fonts.load("20px 'Iqra Quran'", element.textContent ?? '')).length)).toBe(1);
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByText('Section 2 of 2')).toBeVisible();
 });
+
+for (const arabic of [false, true]) {
+  test('paginates and restores a ' + (arabic ? 'right-to-left' : 'left-to-right') + ' EPUB', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.emulateMedia({ reducedMotion: arabic ? 'reduce' : 'no-preference' });
+    await installBook(page, arabic);
+    await tool(page, 'Reading settings');
+    const sheet = page.getByRole('dialog', { name: 'Reading settings' });
+    const curl = sheet.getByRole('radio', { name: 'Realistic turn' });
+    await curl.click();
+    await expect(curl).toHaveAttribute('aria-checked', 'true');
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+
+    const frame = readerFrame(page);
+    const chapter = frame.locator('main');
+    const scrollX = () => chapter.evaluate((element) => element.ownerDocument.defaultView!.scrollX);
+    const forward = arabic ? 'ArrowLeft' : 'ArrowRight';
+    const back = arabic ? 'ArrowRight' : 'ArrowLeft';
+    await expect(frame.locator('html')).toHaveClass('epub-paged');
+    const secondSection = page.getByText('Section 2 of 2');
+    for (let turn = 0; turn < 5 && !(await secondSection.isVisible()); turn++) {
+      const before = await scrollX();
+      await page.keyboard.press(forward);
+      await expect.poll(async () => (await secondSection.isVisible()) || (await scrollX()) !== before).toBe(true);
+    }
+    await expect(secondSection).toBeVisible();
+    await expect(frame.getByRole('heading', { name: 'Second chapter' })).toBeInViewport();
+
+    if (arabic) {
+      await page.keyboard.press(forward);
+    } else {
+      const viewport = (await page.locator('iqra-epub-reader iframe[data-reader-frame]').boundingBox())!;
+      const x = viewport.x + viewport.width - 12;
+      const y = viewport.y + 110;
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      const drag = async (distances: number[], inspect = false) => {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (const distance of distances) {
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - distance, y }] });
+        }
+        if (inspect) {
+          const reader = page.locator('iqra-epub-reader main');
+          await expect(reader.locator('.fold-back')).toBeVisible();
+          await expect(reader.locator('.under-page')).toHaveClass(/revealed/);
+          await expect(reader.locator('iframe[data-reader-frame]')).toHaveCSS('transform', 'none');
+          expect(await scrollX()).toBe(0);
+        }
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await drag([12, 22]);
+      expect(await scrollX()).toBe(0);
+      await drag([12, 42, 120, 165], true);
+      await expect.poll(scrollX).toBe(390);
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await touch.detach();
+    }
+    const nextX = arabic ? -390 : 390;
+    await expect.poll(scrollX).toBe(nextX);
+    await expect(page.getByText('Section 2 of 2')).toBeVisible();
+
+    await page.reload();
+    await expect.poll(scrollX).toBe(nextX);
+    await page.setViewportSize({ width: 380, height: 760 });
+    await expect.poll(scrollX).toBe(arabic ? -380 : 380);
+    await page.keyboard.press(back);
+    await expect.poll(scrollX).toBe(0);
+    await expect(page.getByText('Section 2 of 2')).toBeVisible();
+  });
+}
 
 test('uses the PDF reading-mode page controls and contents drawer', async ({ page }) => {
   await installBook(page);
@@ -122,17 +196,20 @@ test('opens links and search results, saves EPUB notes and restores the location
 
   await tool(page, 'Reading settings');
   const settings = page.getByRole('dialog', { name: 'Reading settings' });
-  const increase = settings.getByRole('group', { name: 'Text size' }).getByRole('button', { name: 'A+', exact: true });
   await expect(settings.getByRole('radio', { name: 'Paper' })).toBeChecked();
-  for (let i = 0; i < 8; i++) await increase.click();
-  await expect(increase).toBeDisabled();
-  await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
   await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
+  for (let i = 0; i < 8; i++) await tool(page, 'Zoom in');
+  await expect(tools(page).getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+  await expect(frame.locator('main')).toHaveCSS('font-size', '34px');
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await page.setViewportSize({ width: 620, height: 850 });
   await expect(frame.getByText('unique passage')).toBeInViewport();
   await expect.poll(async () => (await marker.locator('svg').boundingBox())!.y < (await frame.locator('#passage em').boundingBox())!.y).toBe(true);
   await page.getByRole('link', { name: 'Back to library' }).click();
+  const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
+  await expect(celebration).toContainText('Note Taker');
+  await celebration.getByRole('button', { name: 'Done', exact: true }).click();
   await context.setOffline(true);
   await page.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
   await expect(page.getByText('Section 2 of 2')).toBeVisible();

@@ -8,35 +8,61 @@
       @if (update.kind === 'web') {
         <button type="button" class="update-action" (click)="update.install()">{{ translate('Update now', 'التحديث الآن') }}</button>
       } @else {
-        <a class="update-action" [href]="androidRelease">{{ translate('Get update', 'الحصول على التحديث') }}</a>
+        <a class="update-action" [href]="androidRelease">{{ translate('Download update', 'تنزيل التحديث') }}</a>
       }
     </aside>
   }
 }
 
-<div class="view">
-  <router-outlet />
-</div>
-
-@if (showTabs()) {
-  <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
-    @for (tab of tabs; track tab.path) {
-      <a class="tab" [routerLink]="tab.path"
-        [attr.data-tour-target]="tab.path.slice(1)"
-        [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
-        (pointerdown)="preloadTab(tab.path)"
-        (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page">
-        <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
-        <span>{{ tab.label }}</span>
-        @if (tab.path === '/review' && due() > 0) {
-          <span class="badge" data-testid="due-badge" [attr.aria-label]="dueLabel(due())">{{ due() > 99 ? '99+' : due() }}</span>
-        }
+<div class="shell">
+  @if (wideWeb()) {
+    <header class="desktop-header">
+      <a class="desktop-brand" routerLink="/library">
+        <img src="icons/icon-192.png" width="32" height="32" alt="" />
+        <span>Iqra</span>
       </a>
-    }
-  </nav>
-}
+      <button type="button" class="desktop-profile" routerLink="/profile" [attr.aria-label]="profileLabel">
+        @if (profile()?.picture; as picture) {
+          <img [src]="picture" referrerpolicy="no-referrer" width="32" height="32" alt="" />
+        } @else {
+          <span class="profile-icon" [innerHTML]="iconMarkup('user')"></span>
+        }
+        <span dir="auto">{{ profile()?.name || profileLabel }}</span>
+      </button>
+    </header>
+  }
+
+  <div class="view">
+    <router-outlet />
+  </div>
+
+  @if (showTabs()) {
+    <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
+      @for (tab of visibleTabs(); track tab.path) {
+        @if (tab.group; as group) { <span class="nav-group">{{ group }}</span> }
+        <a class="tab" [routerLink]="tab.path"
+          [attr.data-tour-target]="tab.path.slice(1)"
+          [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
+          (pointerdown)="preloadTab(tab.path)"
+          (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="wideWeb() && (tab.path === '/profile' || (tab.path === '/settings' && inPrivacy())) ? exactProfile : inclusiveRoute"
+          [class.within]="!wideWeb() && tab.path === '/profile' && inSettings()">
+          <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
+          <span>{{ tab.label }}</span>
+          @if (tab.path === '/review' && due() > 0) {
+            <span class="badge" data-testid="due-badge" [attr.aria-label]="dueLabel(due())">{{ due() > 99 ? '99+' : due() }}</span>
+          }
+        </a>
+      }
+    </nav>
+  }
+</div>
 
 <iqra-open-book-sheet />
 <iqra-remove-book-sheet />
 <iqra-book-details-sheet />
+<iqra-subject-prompt-sheet />
+@defer (on idle) {
+  <iqra-badge-celebration />
+}
 <f-toast />

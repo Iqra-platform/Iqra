@@ -19,9 +19,10 @@ export function describeCalendarError(e: unknown): CalendarProblem {
     if (e.reason && API_DISABLED.has(e.reason)) return { message: c.apiDisabled, ...base };
     if (e instanceof CalendarAuthError && e.status === 401) return { message: c.signInAgain, ...base };
     if (e instanceof CalendarAuthError) return { message: c.scopeNotGranted, ...base };
-    return { message: c.apiError([e.status, e.reason].filter(Boolean).join(' ')), ...base };
+    return { message: c.apiError, ...base };
   }
   const name = (e as { name?: string } | null)?.name;
   if (e instanceof TypeError || name === 'TimeoutError' || name === 'AbortError') return { message: c.unreachable };
-  return { message: c.apiError((e as { message?: string } | null)?.message ?? '') };
+  console.warn('Calendar call failed', e);
+  return { message: c.apiError };
 }

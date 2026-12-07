@@ -55,26 +55,29 @@ describe('ReadingSettingsSheetComponent', () => {
 
   const radio = (name: string) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('[role=radio]')).find((b) => b.textContent!.trim() === name)!;
-  const step = (name: string) => el.querySelector<HTMLButtonElement>(`button[data-step="${name}"]`)!;
 
   it('uses the reading-settings copy and shows the current choices', () => {
     expect(el.querySelector('h3')!.textContent).toBe(COPY.reader.settings);
-    expect(radio(COPY.reader.pageView).getAttribute('aria-checked')).toBe('true');
     expect(radio(COPY.reader.swipe).getAttribute('aria-checked')).toBe('true');
     expect(radio(COPY.reader.paper).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('the View control switches the reader state', () => {
-    radio(COPY.reader.readingMode).click();
-    fixture.detectChanges();
-    expect(host.state.view()).toBe('reflow');
-    expect(radio(COPY.reader.readingMode).getAttribute('aria-checked')).toBe('true');
+  it('leaves view and zoom controls to the reader toolbar', () => {
+    expect(el.querySelector('#rs-view')).toBeNull();
+    expect(el.querySelector('#rs-zoom')).toBeNull();
   });
 
   it('Turn pages by writes Book.pageMode and reports the saved book', async () => {
     radio(COPY.reader.scroll).click();
     await vi.waitFor(async () => expect((await db.books.get('b1'))!.pageMode).toBe('scroll'));
     expect(host.changed[0].pageMode).toBe('scroll');
+  });
+
+  it('persistently opts a PDF into realistic page turning without adding a new page mode', async () => {
+    host.state.setView('reflow');
+    radio('Realistic turn').click();
+    await vi.waitFor(async () => expect(await db.books.get('b1')).toMatchObject({ pageMode: 'swipe', pageCurl: true }));
+    expect(host.state.view()).toBe('page');
   });
 
   it('Page direction starts on Auto and a choice is saved on the book', async () => {
@@ -85,13 +88,16 @@ describe('ReadingSettingsSheetComponent', () => {
     expect(host.changed.at(-1)!.pageMode).toBe('swipe');
   });
 
-  it('Page direction is labelled so and only shown when pages are turned by swiping', async () => {
+  it('Page direction stays visible and is disabled when pages scroll', async () => {
     expect(el.querySelector('#rs-dir')!.textContent).toBe('Page direction');
     const scrolling = TestBed.createComponent(HostComponent);
     scrolling.componentInstance.book = { ...BOOK, pageMode: 'scroll' };
     scrolling.detectChanges();
-    expect((scrolling.nativeElement as HTMLElement).querySelector('#rs-dir')).toBeNull();
-    expect((scrolling.nativeElement as HTMLElement).querySelector('#rs-mode')).not.toBeNull();
+    const root = scrolling.nativeElement as HTMLElement;
+    expect(root.querySelector('#rs-dir')?.textContent).toBe('Page direction');
+    expect(root.querySelector('.direction')?.classList.contains('dimmed')).toBe(true);
+    expect(root.querySelectorAll('.direction button:disabled')).toHaveLength(3);
+    expect(el.querySelectorAll('.direction button:disabled')).toHaveLength(0);
   });
 
   it('Progress mode is a per-book choice here: it shows the book\u2019s mode and reports a change', () => {
@@ -111,25 +117,4 @@ describe('ReadingSettingsSheetComponent', () => {
     expect(radio(COPY.reader.night).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('the stepper changes zoom and its label follows the view', () => {
-    expect(el.textContent).toContain(COPY.reader.zoom);
-    expect(el.querySelector('.pct')!.textContent!.trim()).toBe('100%');
-    step('in').click();
-    fixture.detectChanges();
-    expect(host.state.zoom()).toBe(1.25);
-    expect(el.querySelector('.pct')!.textContent!.trim()).toBe('125%');
-    radio(COPY.reader.readingMode).click();
-    fixture.detectChanges();
-    expect(el.textContent).toContain(COPY.reader.textSize);
-    step('in').click();
-    fixture.detectChanges();
-    expect(host.state.zoom()).toBe(1.1);
-  });
-
-  it('A+ is disabled at the maximum zoom', () => {
-    host.state.setZoom(4);
-    fixture.detectChanges();
-    expect(step('in').disabled).toBe(true);
-    expect(step('out').disabled).toBe(false);
-  });
 });

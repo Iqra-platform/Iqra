@@ -11,6 +11,7 @@ import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { COPY } from '../ui/copy';
 import { DRIVE_ADAPTER, DriveAuthError, DriveFileInfo } from './drive-adapter';
+import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
 
@@ -157,7 +158,7 @@ export class SyncEngine implements OnDestroy {
       timer = setTimeout(() => {
         this.runId += 1;
         fail('timeout');
-        this.setError('Sync timed out');
+        this.setError(COPY.sync.timedOut);
         resolve();
       }, RUN_TIMEOUT_MS);
     });
@@ -253,7 +254,8 @@ export class SyncEngine implements OnDestroy {
       this.statusSignal.set('paused');
       return;
     }
-    this.setError(error instanceof Error ? error.message : String(error));
+    console.warn('Sync failed', error);
+    this.setError(syncErrorMessage(error));
   }
 
   private setError(message: string): void {
@@ -288,7 +290,8 @@ export class SyncEngine implements OnDestroy {
         await this.pullOne(primary, result);
       } catch (error) {
         if (error instanceof DriveAuthError) throw error;
-        result.errors.push(error instanceof Error ? error.message : String(error));
+        console.warn('Sync pull failed', error);
+        result.errors.push(syncErrorMessage(error));
       }
     }
     return result;
@@ -455,7 +458,8 @@ export class SyncEngine implements OnDestroy {
       } catch (error) {
         // One shard's failure must not stop the others. Its dirty flag is already restored.
         if (error instanceof DriveAuthError) throw error;
-        errors.push(error instanceof Error ? error.message : String(error));
+        console.warn('Sync push failed', error);
+        errors.push(syncErrorMessage(error));
       }
     }
     return errors;

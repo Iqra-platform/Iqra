@@ -66,7 +66,7 @@ test('library syncs between devices', async ({ browser }) => {
     const deviceA = await openDevice(contextA);
     await deviceA.locator('input[type="file"]').setInputFiles([SAMPLE, BROKEN]);
     // The toast is the role=status element inside the toast component (.toast); the sync status is also role=status.
-    await expect(deviceA.locator('.toast')).toContainText("broken.pdf couldn't be added");
+    await expect(deviceA.locator('.toast')).toContainText('The file is damaged or isn’t a real PDF');
     await deviceA.getByRole('tab', { name: /To read/ }).click();
     await expect(bookCard(deviceA, 'Sample Book')).toBeVisible();
 
@@ -110,7 +110,8 @@ test('the cover menu opens organized details and Back dismisses a download witho
     expect(cover.y + cover.height - bounds.y - bounds.height).toBeLessThan(10);
     await menu.click();
     await expect(a.getByRole('heading', { name: 'Book information' })).toBeVisible();
-    await expect(a.getByRole('heading', { name: 'Reading settings' })).toBeVisible();
+    await expect(a.getByRole('heading', { name: 'Reading settings' })).toHaveCount(0);
+    await expect(a.getByRole('heading', { name: 'File', exact: true })).toHaveCount(0);
     await expect(a.getByRole('textbox', { name: 'Tags' })).toHaveCount(0);
     await a.getByRole('button', { name: 'Stats', exact: true }).click();
     await expect(a.locator('iqra-book-stats .stat-card').first()).toBeVisible();
@@ -187,6 +188,9 @@ test('the Library home and Profile never scroll sideways, at 320, 390 and 1280 p
       await page.getByRole('link', { name: 'Profile' }).click();
       await expect(page.getByTestId('profile-name')).toBeVisible();
       expect(await fits(), `profile at ${width}px`).toBe(true);
+      await page.getByTestId('open-settings').click();
+      await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      expect(await fits(), `settings at ${width}px`).toBe(true);
     } finally {
       await context.close();
     }
@@ -203,14 +207,14 @@ test('adds and assigns a category inside Book Details on a phone viewport', asyn
     const detailsButton = card.getByRole('button', { name: 'Book details: Sample Book' });
     await detailsButton.tap();
     const details = page.getByRole('dialog', { name: 'Book details' });
-    await details.getByRole('button', { name: '+ New category', exact: true }).tap();
+    await details.getByRole('button', { name: 'New category', exact: true }).tap();
     await details.getByRole('textbox', { name: 'New category' }).fill('Science');
     await details.getByRole('button', { name: 'Add category', exact: true }).tap();
-    await expect(details.getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
     await details.getByRole('button', { name: 'Save', exact: true }).tap();
     await expect(details).toBeHidden();
     await detailsButton.tap();
-    await expect(details.getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await context.close();
   }
@@ -243,6 +247,8 @@ test('first-run intro: skippable, shown once, reachable again from Profile', asy
     await expect(next).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByTestId('open-settings').click();
+    await page.locator('[data-settings-link=about]').click();
     await page.getByTestId('show-intro').click();
     await expect(page).toHaveURL(/\/library$/);
     await expect(next).toBeVisible();
@@ -295,9 +301,9 @@ test('Filter and Sort are borderless and the greeting stat line rotates', async 
   }
 });
 
-test('About opens Privacy and Terms inside Iqra, and usage analytics can be turned off', async ({ page }) => {
-  await page.goto('/profile');
-  await expect(page.getByRole('heading', { name: 'About Iqra' })).toBeVisible();
+test('Privacy and About open their legal labels in dialogs, and usage analytics can be turned off', async ({ page }) => {
+  await page.goto('/settings/privacy');
+  await expect(page.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Report a problem' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Source code', exact: true })).toHaveCount(0);
   const consent = page.getByRole('switch', { name: /Share usage analytics/ });
@@ -311,11 +317,12 @@ test('About opens Privacy and Terms inside Iqra, and usage analytics can be turn
   await expect(privacy.getByRole('heading', { name: 'Optional usage analytics' })).toBeVisible();
   await expect(privacy).not.toContainText(/in short|github|mit license/i);
   await expect(privacy.getByRole('switch')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/\/settings\/privacy$/);
   await page.keyboard.press('Escape');
   await expect(privacy).toBeHidden();
   await expect(privacyButton).toBeFocused();
 
+  await page.locator('[data-settings-link=about]').click();
   await page.getByRole('button', { name: 'Terms of use', exact: true }).click();
   const terms = page.getByRole('dialog', { name: 'Terms of use' });
   await expect(terms.getByRole('heading', { name: '1. Agreement' })).toBeVisible();
@@ -329,5 +336,5 @@ test('About opens Privacy and Terms inside Iqra, and usage analytics can be turn
   await expect(terms).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
   await expect(terms).toBeHidden();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/\/settings\?section=about$/);
 });

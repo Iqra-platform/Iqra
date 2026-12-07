@@ -20,7 +20,7 @@ import { formatBytes } from './storage-math';
   template: `
     <section class="page">
       <header class="hdr">
-        <a class="back" iqraBack="/profile" [attr.aria-label]="c.back" [innerHTML]="backIcon"></a>
+        <a class="back" iqraBack="/settings?section=storage" [attr.aria-label]="c.back" [innerHTML]="backIcon"></a>
         <h1>{{ c.title }}</h1>
       </header>
 
@@ -64,6 +64,7 @@ import { formatBytes } from './storage-math';
     h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
     .back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-control); color: var(--fg); }
     .back:hover { background: var(--surface-2); }
+    :host-context([dir='rtl']) .back { transform: scaleX(-1); }
     .back:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .empty { margin: 24px 0; font-size: 15px; color: var(--muted); }
     .note { margin: 4px 0 0; font-size: 13px; color: var(--muted); }

@@ -1,3 +1,4 @@
+import { SettingsService } from '../core/settings.service';
 import { TestBed } from '@angular/core/testing';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
@@ -155,6 +156,14 @@ describe('PositionService', () => {
       });
       r = await service.restore(book);
       expect(r.place.offset).toBe(0);
+    });
+
+    it('uses the chosen default view before the book has a recorded position', async () => {
+      const book = await addBook();
+      await TestBed.inject(SettingsService).update({ defaultView: 'reflow' });
+      expect(await service.restore(book)).toMatchObject({ view: 'reflow' });
+      await otherDevicePosition({ page: 7, view: 'page', updatedAt: 1000 });
+      expect(await service.restore(book)).toMatchObject({ place: { page: 7 }, view: 'page' });
     });
 
     it('resumes the saved page in Page view after reading in reflow', async () => {

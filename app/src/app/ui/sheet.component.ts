@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { COPY } from './copy';
+import { SheetStack } from './sheet-stack.service';
 import { icon } from './icons';
 
 const DIALOG_MIN_WIDTH = 720;
@@ -24,7 +25,7 @@ const FOCUSABLE =
 @Component({
   selector: 'f-sheet',
   template: `
-    <div class="scrim" [class.open]="open()" (click)="closed.emit()"></div>
+    <div class="scrim" [class.open]="open()" [style.z-index]="layer()" (click)="closed.emit()"></div>
     <div
       #panel
       class="panel"
@@ -36,15 +37,22 @@ const FOCUSABLE =
       [class.open]="open()"
       [class.tall]="tall()"
       [class.dialog]="wide()"
+      [class.roomy]="roomyDesktop()"
       [class.dragging]="dragging()"
       [style.--sheet-drag]="dragY() + 'px'"
+      [style.z-index]="layer() + 1"
+      (pointerdown)="startPointer($event)" (pointermove)="movePointer($event)"
+      (pointerup)="endPointer($event)" (pointercancel)="cancelPointer($event)" (lostpointercapture)="cancelPointer($event)"
+      (touchstart)="startTouch($event)" (touchmove)="moveTouch($event)"
+      (touchend)="finishDrag()" (touchcancel)="cancelDrag()"
     >
-      <div class="sheet-top" [class.swipe]="swipeToClose()"
-        (pointerdown)="startDrag($event)" (pointermove)="moveDrag($event)"
-        (pointerup)="endDrag($event)" (pointercancel)="cancelDrag($event)" (lostpointercapture)="cancelDrag($event)">
+      <div class="sheet-top" [class.desktop-swipe]="desktopSwipeToClose()">
         <div class="grab" aria-hidden="true"></div>
         <header class="head">
-          <h3 [id]="titleId">{{ title() }}</h3>
+          <div class="heading">
+            <h3 [id]="titleId">{{ title() }}</h3>
+            <ng-content select="[sheet-title-action]" />
+          </div>
           <button type="button" class="close" [attr.aria-label]="closeLabel" (click)="closed.emit()">
             <span [innerHTML]="closeIcon"></span>
           </button>
@@ -104,13 +112,21 @@ const FOCUSABLE =
       opacity: 0;
       transition-property: transform, opacity, visibility;
     }
+    :host-context([data-wide-web]) .panel.dialog.roomy {
+      width: min(640px, calc(100vw - 48px));
+      max-height: 85dvh;
+    }
+    :host-context([data-wide-web]) .panel.dialog.roomy.tall {
+      width: min(760px, calc(100vw - 48px));
+    }
     .panel.dialog.open { transform: translate(-50%, -50%); opacity: 1; }
     .panel.open.dragging { transform: translateY(var(--sheet-drag)); }
     .panel.dialog.open.dragging { transform: translate(-50%, calc(-50% + var(--sheet-drag))); }
     .panel.dialog .grab { display: none; }
     .panel.dragging { transition-duration: 0s; }
     .sheet-top { display: flow-root; flex: none; }
-    .sheet-top.swipe { touch-action: none; user-select: none; cursor: grab; }
+    .panel:not(.dialog) .sheet-top, .sheet-top.desktop-swipe { cursor: grab; }
+    .panel.dialog .sheet-top.desktop-swipe { touch-action: none; }
 
     .grab {
       width: 38px;
@@ -127,6 +143,7 @@ const FOCUSABLE =
       gap: 6px;
       padding: 6px 10px 10px var(--gutter);
     }
+    .heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .head h3 { margin: 0; font-size: 17px; font-weight: 600; }
     .close {
       display: grid;
@@ -143,6 +160,7 @@ const FOCUSABLE =
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      overscroll-behavior-y: contain;
       padding: 0 var(--gutter) 16px;
     }
     .foot {
@@ -159,7 +177,8 @@ export class SheetComponent {
   readonly open = input(false);
   readonly title = input('');
   readonly tall = input(false);
-  readonly swipeToClose = input(false);
+  readonly roomyDesktop = input(false);
+  readonly desktopSwipeToClose = input(false);
   readonly closed = output<void>();
 
   protected readonly titleId = `sheet-title-${nextId++}`;
@@ -168,7 +187,10 @@ export class SheetComponent {
   protected readonly wide = signal(window.innerWidth >= DIALOG_MIN_WIDTH);
   protected readonly dragY = signal(0);
   protected readonly dragging = signal(false);
-  private drag: { id: number; x: number; y: number } | undefined;
+  private drag: { x: number; y: number; pointerId?: number } | undefined;
+  private readonly stack = inject(SheetStack);
+  private readonly dismiss = () => this.closed.emit();
+  protected readonly layer = () => 30 + 2 * Math.max(0, this.stack.indexOf(this.dismiss));
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly injector = inject(Injector);
@@ -177,8 +199,9 @@ export class SheetComponent {
     // Icon markup is a static constant from icons.ts, so bypassing the sanitizer is safe.
     this.closeIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('x', 20));
 
-    effect(() => {
+    effect((onCleanup) => {
       if (this.open()) {
+        onCleanup(this.stack.add(this.dismiss));
         afterNextRender(() => this.focusFirstInBody(), { injector: this.injector });
       } else {
         this.resetDrag();
@@ -186,31 +209,84 @@ export class SheetComponent {
     });
   }
 
-  protected startDrag(e: PointerEvent): void {
-    if (!this.open() || !this.swipeToClose() || !e.isPrimary || e.button !== 0 ||
-        (e.target as Element).closest('button')) return;
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    this.dragging.set(true);
+  protected startPointer(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0) return;
+    if (this.canStart(event.target)) {
+      this.drag = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    }
   }
 
-  protected moveDrag(e: PointerEvent): void {
-    if (this.drag?.id !== e.pointerId) return;
-    const dy = e.clientY - this.drag.y;
-    const dx = e.clientX - this.drag.x;
-    this.dragY.set(dy > Math.abs(dx) ? dy : 0);
+  protected movePointer(event: PointerEvent): void {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    if (this.moveDrag(event.clientX, event.clientY)) {
+      (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    }
   }
 
-  protected endDrag(e: PointerEvent): void {
-    if (this.drag?.id !== e.pointerId) return;
-    this.moveDrag(e);
+  protected endPointer(event: PointerEvent): void {
+    if (this.drag?.pointerId === event.pointerId) this.finishDrag();
+  }
+
+  protected cancelPointer(event: PointerEvent): void {
+    if (this.drag?.pointerId === event.pointerId) this.resetDrag();
+  }
+
+  protected startTouch(event: TouchEvent): void {
+    if (event.touches.length !== 1) {
+      this.resetDrag();
+      return;
+    }
+    if (!this.canStart(event.target)) return;
+    const touch = event.touches[0];
+    this.drag = { x: touch.clientX, y: touch.clientY };
+  }
+
+  protected moveTouch(event: TouchEvent): void {
+    if (!this.drag || this.drag.pointerId !== undefined) return;
+    if (!event.cancelable || event.touches.length !== 1) {
+      this.resetDrag();
+      return;
+    }
+    const touch = event.touches[0];
+    if (this.moveDrag(touch.clientX, touch.clientY)) event.preventDefault();
+  }
+
+  private canStart(target: EventTarget | null): boolean {
+    if (!this.open() || !this.stack.isTop(this.dismiss) || !(target instanceof Element)) return false;
+    if (this.wide() && !(this.desktopSwipeToClose() && target.closest('.sheet-top'))) return false;
+    if (target.closest('button, a, input, textarea, select, label, summary, [contenteditable], [tabindex], [role="button"]')) return false;
+    const panel = this.panel().nativeElement;
+    for (let element: Element | null = target; element && element !== panel; element = element.parentElement) {
+      if (element.scrollTop > 0) return false;
+    }
+    return true;
+  }
+
+  private moveDrag(x: number, y: number): boolean {
+    if (!this.drag) return false;
+    const down = y - this.drag.y;
+    const across = Math.abs(x - this.drag.x);
+    if (!this.dragging()) {
+      if (Math.max(Math.abs(down), across) < 8) return false;
+      if (down <= across) {
+        this.resetDrag();
+        return false;
+      }
+      this.dragging.set(true);
+    }
+    this.dragY.set(Math.max(0, down));
+    return true;
+  }
+
+  protected finishDrag(): void {
     const dismiss = this.dragY() >= DISMISS_DISTANCE;
     this.resetDrag();
-    if (dismiss) this.closed.emit();
+    if (dismiss) this.dismiss();
   }
 
-  protected cancelDrag(e: PointerEvent): void {
-    if (this.drag?.id === e.pointerId) this.resetDrag();
+  protected cancelDrag(): void {
+    this.resetDrag();
   }
 
   private resetDrag(): void {
@@ -221,7 +297,7 @@ export class SheetComponent {
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    if (this.open()) this.closed.emit();
+    if (this.stack.isTop(this.dismiss)) this.dismiss();
   }
 
   @HostListener('window:resize')

@@ -4,6 +4,8 @@
   height: 100dvh;
 }
 
+.shell { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
 .view {
   flex: 1;
   min-height: 0;
@@ -39,7 +41,8 @@
 
 .tab > span { pointer-events: none; }
 
-.tab.active {
+.tab.active,
+.tab.within {
   color: var(--accent);
 }
 

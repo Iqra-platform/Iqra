@@ -2,6 +2,10 @@ import type { AuthApi } from './auth/auth.service';
 import type { FakeCalendar } from './reminders/fake-calendar';
 import type { FakeDrive } from './sync/fake-drive';
 import type { SyncEngine } from './sync/sync-engine';
+import { setDevicePref } from './core/device-prefs';
+import { READER_GUIDE_PREF } from './reader/reader-guide-storage';
+import { NOTES_TIP_PREF } from './notes/notes-view';
+import { REVIEW_TIP_PREF } from './review/review-view';
 
 /** Handles that the e2e tests drive from outside the app. Only wired when FAKE_DRIVE is true. */
 export interface E2eHandles {
@@ -14,5 +18,11 @@ export interface E2eHandles {
 }
 
 export function exposeE2eHandles(handles: Partial<E2eHandles>): void {
+  // Most browser scenarios start with onboarding already completed.
+  if (handles.__iqraAuth) {
+    setDevicePref(READER_GUIDE_PREF, true);
+    setDevicePref(NOTES_TIP_PREF, true);
+    setDevicePref(REVIEW_TIP_PREF, true);
+  }
   Object.assign(window, handles);
 }

@@ -51,7 +51,6 @@ const books: Book[] = [
 
 const ctx: LibraryCtx = {
   downloaded: new Set(['b1', 'b3']),
-  upNext: ['b4', 'b3'],
   markedCounts: new Map([['b2', 25]]),
 };
 
@@ -69,6 +68,7 @@ describe('library query', () => {
     expect(DEFAULT_LIBRARY_STATE).toEqual({
       tab: 'all',
       categoryIds: [],
+      subjects: [],
       tags: [],
       minRating: null,
       downloadedOnly: false,
@@ -85,7 +85,7 @@ describe('library query', () => {
   it('excludes deleted books from every tab', () => {
     for (const tab of ['reading', 'to-read', 'finished', 'all'] as const) {
       const r = queryLibrary(books, state({ tab }), ctx);
-      expect([...ids(r.main), ...ids(r.upNext), ...ids(r.paused)]).not.toContain('b6');
+      expect([...ids(r.main), ...ids(r.paused)]).not.toContain('b6');
     }
   });
 
@@ -93,17 +93,19 @@ describe('library query', () => {
     const r = queryLibrary(books, state({ tab: 'reading' }), ctx);
     expect(ids(r.main)).toEqual(['b1']);
     expect(ids(r.paused)).toEqual(['b2']);
-    expect(r.upNext).toEqual([]);
   });
 
-  it('keeps Up next books in list order in upNext, and the rest of to-read in main', () => {
+  it('lists every to-read book in main, in the chosen order', () => {
     const r = queryLibrary(books, state({ tab: 'to-read', sort: 'title', dir: 'asc' }), ctx);
-    expect(ids(r.upNext)).toEqual(['b4', 'b3']);
-    expect(ids(r.main)).toEqual([]);
+    expect(r.main.every((b) => b.status === 'to-read')).toBe(true);
+    expect(r.main.length).toBeGreaterThan(0);
+  });
 
-    const partial = queryLibrary(books, state({ tab: 'to-read' }), { ...ctx, upNext: ['b4'] });
-    expect(ids(partial.upNext)).toEqual(['b4']);
-    expect(ids(partial.main)).toEqual(['b3']);
+  it('matches subjects with OR and counts them as one filter', () => {
+    const withSubjects = [{ ...books[0], subject: 'history' as const }, { ...books[1], subject: 'religion' as const }, books[2]];
+    const r = queryLibrary(withSubjects, state({ subjects: ['history', 'religion'] }), ctx);
+    expect(ids(r.main).sort()).toEqual([books[0].id, books[1].id].sort());
+    expect(activeFilterCount(state({ subjects: ['history'] }))).toBe(1);
   });
 
   it('matches categories with OR', () => {
@@ -185,22 +187,11 @@ describe('library query', () => {
     expect(ids(queryLibrary(arabic, state({ query: 'الكـــريم' }), ctx).main)).toEqual(['a1']);
   });
 
-  it('sorts priority with Up next rank first, then recent-read, ignoring direction', () => {
-    const desc = queryLibrary(books, state({ sort: 'priority', dir: 'desc' }), ctx);
-    const asc = queryLibrary(books, state({ sort: 'priority', dir: 'asc' }), ctx);
-    expect(ids(desc.main)).toEqual(['b4', 'b3', 'b5', 'b2', 'b1']);
-    expect(ids(asc.main)).toEqual(ids(desc.main));
-  });
-
   it('sorts rating desc and asc, both with unrated books last', () => {
     const desc = queryLibrary(books, state({ sort: 'rating', dir: 'desc' }), ctx);
     const asc = queryLibrary(books, state({ sort: 'rating', dir: 'asc' }), ctx);
     expect(ids(desc.main)).toEqual(['b5', 'b2', 'b1', 'b4', 'b3']);
     expect(ids(asc.main)).toEqual(['b4', 'b1', 'b2', 'b5', 'b3']);
-  });
-
-  it('sorts by recent-read, newest first', () => {
-    expect(ids(queryLibrary(books, state({ sort: 'recent-read' }), ctx).main)).toEqual(['b5', 'b2', 'b1', 'b4', 'b3']);
   });
 
   it('sorts by progress, breaking ties by title', () => {

@@ -1,3 +1,4 @@
+import type { CornerFold } from './page-curl';
 import { translate } from '../core/app-language';
 import {
   ChangeDetectionStrategy,
@@ -50,6 +51,7 @@ const FILTERS: Record<PageTheme, string> = {
       [page]="page()"
       (areaDrawn)="areaDrawn.emit($event)"
       [class.shimmer]="!painted()"
+      [style.clip-path]="fold()?.front ?? null"
       [style.width.px]="cssWidth()"
       [style.height.px]="cssHeight()"
     >
@@ -81,9 +83,17 @@ const FILTERS: Record<PageTheme, string> = {
         </div>
       }
     </div>
+    @if (fold(); as paper) {
+      <div class="fold-shadow" aria-hidden="true">
+        <div class="fold-back" [style.clip-path]="paper.back" [style.background-image]="paper.shading"></div>
+      </div>
+    }
   `,
   styles: `
-    :host { display: block; }
+    :host { display: block; position: relative; }
+    .fold-shadow, .fold-back { position: absolute; inset: 0; pointer-events: none; }
+    .fold-shadow { filter: drop-shadow(2px 4px 6px #0005); clip-path: inset(0); }
+    .fold-back { background-color: var(--paper); }
     .box { position: relative; background: var(--surface-2); overflow: hidden; }
     canvas { display: block; width: 100%; height: 100%; }
     /* pdf.js fills this with absolutely positioned, transparent spans; the browser's own selection works on them. */
@@ -151,6 +161,7 @@ const FILTERS: Record<PageTheme, string> = {
 })
 export class PageViewComponent implements OnDestroy {
   protected readonly translate = translate;
+  readonly fold = input<CornerFold | null>(null);
   readonly renderer = input.required<PageRenderer>();
   readonly page = input.required<number>();
   readonly fitWidthPx = input.required<number>();

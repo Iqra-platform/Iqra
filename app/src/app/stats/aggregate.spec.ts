@@ -109,6 +109,19 @@ describe('perBook', () => {
 describe('goalProgress', () => {
   const week = { from: local(2026, 11, 14), to: local(2026, 11, 21) };
 
+  it('counts books still marked finished with a finish date in the range, within the goal category', () => {
+    const books = [
+      book({ id: 'a', status: 'finished', finishedAt: local(2026, 11, 15), categoryIds: ['tech'] }),
+      book({ id: 'b', status: 'finished', finishedAt: local(2026, 11, 20, 23) }),
+      book({ id: 'c', status: 'finished', finishedAt: local(2026, 11, 21) }), // next week
+      book({ id: 'd', status: 'reading', finishedAt: local(2026, 11, 16) }), // reopened
+      book({ id: 'e', status: 'finished', finishedAt: local(2026, 11, 16), deleted: true }),
+      book({ id: 'f', status: 'finished' }), // no finish date
+    ];
+    expect(goalProgress(goal({ measure: 'books', target: 4 }), [], books, week)).toMatchObject({ value: 2, fraction: 0.5 });
+    expect(goalProgress(goal({ measure: 'books', target: 1, categoryId: 'tech' }), [], books, week)).toMatchObject({ value: 1, fraction: 1 });
+  });
+
   it('measures pages as a fraction of the target', () => {
     const sessions = [session({ id: 'p', bookId: 'a', startedAt: local(2026, 11, 15), activeMs: MIN, pagesRead: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] })];
     const result = goalProgress(goal({ measure: 'pages', target: 20 }), sessions, [book({ id: 'a' })], week);

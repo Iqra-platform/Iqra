@@ -9,6 +9,25 @@ export interface SyncMeta {
   deleted?: boolean; // deletion marker; never hard-delete synced records
 }
 
+/** A book's primary subject, from the fixed list in books/subject/subjects.ts. */
+export type BookSubject =
+  | 'religion'
+  | 'philosophy'
+  | 'history'
+  | 'biography'
+  | 'literature'
+  | 'poetry'
+  | 'science'
+  | 'technology'
+  | 'business'
+  | 'self-development'
+  | 'psychology'
+  | 'society'
+  | 'language'
+  | 'health'
+  | 'arts'
+  | 'other';
+
 export interface Book extends SyncMeta {
   /** Existing books without a format are PDFs. EPUB pageCount counts spine items. */
   format?: 'pdf' | 'epub';
@@ -32,10 +51,13 @@ export interface Book extends SyncMeta {
   finishedAt?: number; // set when status becomes 'finished'
   categoryIds: ID[]; // a book can be in several categories
   tags: string[]; // free labels, lowercase-kebab
+  /** Optional primary subject, separate from the reader's own categories. Used by subject badges. */
+  subject?: BookSubject;
   rating?: number; // integer 1-10
   review?: string;
   progressMode: 'last-page' | 'marked'; // per book [decided]
   pageMode: 'swipe' | 'scroll'; // per book
+  pageCurl?: boolean; // optional for older books and backups
   lastPageReached: number; // furthest page opened (for last-page mode)
 }
 
@@ -156,10 +178,13 @@ export interface UpNext extends SyncMeta {
 
 export interface Goal extends SyncMeta {
   categoryId: ID | null; // null = all books
-  measure: 'time' | 'pages';
-  target: number; // minutes or pages, per `period`
-  /** How often the target repeats. Goals saved before periods existed have none and are weekly. */
-  period?: 'day' | 'week' | 'month';
+  /** Minutes read, unique pages read, or books finished. */
+  measure: 'time' | 'pages' | 'books';
+  target: number; // minutes, pages or books, per `period`
+  /** How often the target repeats. Goals saved before periods existed have none and are weekly. Books goals use week, month or year. */
+  period?: 'day' | 'week' | 'month' | 'year';
+  /** When the goal was set. Older goals have none; badges then count from updatedAt. */
+  createdAt?: number;
 }
 
 /** Reading reminders (spec 9.12). Every field is optional; the reminder code applies the defaults. */
@@ -179,7 +204,11 @@ export interface Settings extends SyncMeta {
   id: 'settings';
   defaultProgressMode: Book['progressMode'];
   defaultPageMode: Book['pageMode'];
+  defaultPageCurl?: boolean;
+  defaultEpubPageCurl?: boolean;
   defaultView: 'page' | 'reflow';
+  /** Missing retains the default, which shows an exit summary. */
+  showReadingSessionSummary?: boolean;
   readerTheme: 'paper' | 'sepia' | 'night';
   /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
   appTheme?: 'light' | 'calm' | 'dark' | 'system';
@@ -190,6 +219,12 @@ export interface Settings extends SyncMeta {
   cardDirection: 'en-ar' | 'ar-en' | 'mixed'; // phase 2
   /** The first-run intro was shown (or skipped). Syncs, so it is not repeated on another device. */
   introSeen?: boolean;
+  /** The badges introduction was shown. Badges earned before it are summarized there instead of celebrated. */
+  badgesIntroSeen?: boolean;
+  /** Badge ids already celebrated at the end of a reading session. Undefined until the first check sets a baseline. */
+  badgesCelebrated?: string[];
+  /** Badge ids the reader has seen on the badges page; the others show a New marker. */
+  badgesViewed?: string[];
 }
 
 export interface ReadingSession extends SyncMeta {
@@ -223,12 +258,16 @@ export interface ReviewItem extends SyncMeta {
   page: number;
   context: string; // the sentence it was selected in; '' when unknown
   note?: string;
+  /** An optional question shown first in practice for a highlight or note; the saved text is the answer. */
+  question?: string;
   tags?: string[];
   /** Optional page crop for a saved area highlight. Coordinates are relative to the page. */
   area?: Rect;
   /** The annotation this item was made from. */
   annotationId?: ID;
   srs: ReviewSrs;
+  /** Local 'YYYY-MM-DD' days on which the item was graded, each once. Feeds the review badges. */
+  reviewDays?: string[];
   createdAt: number;
 }
 

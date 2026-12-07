@@ -3,9 +3,9 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { CLOCK } from '../../core/clock';
 import { DB } from '../../core/db';
 import { newId } from '../../core/ids';
-import type { Book, ID, Settings } from '../../core/models';
+import type { Book, ID } from '../../core/models';
 import { Repo } from '../../core/repo';
-import { DEFAULT_PAGE_MODE, DEFAULT_PROGRESS_MODE } from '../../core/defaults';
+import { readingDefaults } from '../../core/reading-preferences';
 import { COPY } from '../../ui/copy';
 import { ToastService } from '../../ui/toast.service';
 import { UploadQueue } from '../upload-queue';
@@ -58,27 +58,26 @@ export class ImportService {
   }
 
   private async importBatch(files: File[], openExisting: boolean): Promise<ImportResult & { existing: ID[] }> {
-    const settings = await this.db.settings.get('settings');
     const added: ID[] = [];
     const existing: ID[] = [];
     const skipped: string[] = [];
-    const failures: { name: string; message: string }[] = [];
+    const failures: { name: string; message: string; duplicate?: boolean }[] = [];
 
     for (const file of files) {
       operationStarted('import');
       try {
-        const book = await this.importOne(file, settings, openExisting);
+        const book = await this.importOne(file, openExisting);
         if (book.added) added.push(book.id);
         else if (openExisting) existing.push(book.id);
         else {
-          failures.push({ name: file.name, message: COPY.import.duplicate(file.name) });
+          failures.push({ name: file.name, message: COPY.import.duplicate(file.name), duplicate: true });
           skipped.push(file.name);
         }
       } catch (err) {
         const unsupported = err instanceof EpubError || err instanceof UnreadablePdfError;
         operationFailed('import', unsupported ? 'unsupported' : networkReason(err));
         if (!unsupported) console.error('Import failed', err);
-        failures.push({ name: file.name, message: err instanceof EpubError ? `${file.name} · ${epubErrorMessage(err)}` : COPY.import.unreadable(file.name) });
+        failures.push({ name: file.name, message: err instanceof EpubError ? COPY.import.rejected(file.name, epubErrorMessage(err)) : COPY.import.unreadable(file.name) });
         skipped.push(file.name);
       }
     }
@@ -86,7 +85,10 @@ export class ImportService {
     if (failures.length > 0) {
       const failure =
         failures.length === 1 ? failures[0].message : COPY.import.importFailedMany(failures.map((f) => f.name));
-      this.toast.show(added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure);
+      const message = added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure;
+      // A book already in the library is news, not a problem; anything else needs reading.
+      if (failures.every((f) => f.duplicate)) this.toast.show(message);
+      else this.toast.show(message, { tone: 'error' });
     } else if (added.length > 0) {
       this.toast.show(COPY.import.added(added.length));
     }
@@ -94,7 +96,7 @@ export class ImportService {
     return { added, skipped, existing };
   }
 
-  private async importOne(file: File, settings: Settings | undefined, openExisting: boolean): Promise<{ id: ID; added: boolean }> {
+  private async importOne(file: File, openExisting: boolean): Promise<{ id: ID; added: boolean }> {
     const format = bookFileFormat(file);
     if (!format) throw new UnreadablePdfError();
     if (format === 'epub' && file.size > MAX_EPUB_BYTES) throw new EpubError('large');
@@ -115,12 +117,13 @@ export class ImportService {
 
     const bookId = format === 'epub' ? EPUB_ID_PREFIX + newId() : newId();
     const now = this.clock.now();
-    return this.db.transaction('rw', [this.db.books, this.db.bookFiles, this.db.covers, this.db.pendingUploads], async () => {
+    return this.db.transaction('rw', [this.db.books, this.db.bookFiles, this.db.covers, this.db.pendingUploads, this.db.settings], async () => {
       const existing = await findExisting();
       if (existing) {
         if (openExisting) await this.keepLocalCopy(existing.id, blob, now);
         return { id: existing.id, added: false };
       }
+      const settings = await this.db.settings.get('settings');
       await this.repo.put<Book>('books', {
         id: bookId,
         format,
@@ -138,8 +141,7 @@ export class ImportService {
         status: 'to-read',
         categoryIds: [],
         tags: [],
-        progressMode: format === 'epub' ? 'last-page' : settings?.defaultProgressMode ?? DEFAULT_PROGRESS_MODE,
-        pageMode: format === 'epub' ? 'scroll' : settings?.defaultPageMode ?? DEFAULT_PAGE_MODE,
+        ...readingDefaults(format, settings),
         lastPageReached: 0,
       });
       await this.db.bookFiles.put({ bookId, blob, sizeBytes: file.size, savedAt: now });

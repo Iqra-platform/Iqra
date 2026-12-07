@@ -1,11 +1,14 @@
+import { SheetStack } from './ui/sheet-stack.service';
 import { Component, DOCUMENT, HostListener, afterNextRender, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { BookDetailsService } from './books/details/book-details.service';
+import { AuthApi } from './auth/auth.service';
+import { ViewportLayout } from './core/viewport-layout';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
-import { FilesService } from './books/files.service';
+import { SubjectPromptSheet } from './books/subject/subject-prompt.sheet';
+import { BadgeCelebrationComponent } from './badges/badge-celebration';
 import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
@@ -19,12 +22,14 @@ import { icon, IconName } from './ui/icons';
 import { ReconnectBannerComponent } from './sync/reconnect-banner.component';
 import { ToastComponent } from './ui/toast.component';
 import { NavHistory } from './ui/nav-history.service';
+import { backFallback } from './ui/back-fallback';
 import { TooltipService } from './ui/tooltip.service';
 
 interface Tab {
   path: string;
   label: string;
   icon: IconName;
+  group?: string;
 }
 
 // Welcome and the reader are full-screen: no tab bar there.
@@ -40,18 +45,23 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     OpenBookSheetComponent,
     RemoveBookSheetComponent,
     BookDetailsSheetComponent,
+    SubjectPromptSheet,
+    BadgeCelebrationComponent,
   ],
   selector: 'app-root',
-  styleUrl: './app.css',
+  styleUrls: ['./app.css', './app.desktop.css'],
+  host: { '[attr.data-wide-web]': 'wideWeb() ? "" : null' },
   templateUrl: './app.html',
 })
 export class App {
   protected readonly translate = translate;
   private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router);
+  protected readonly profile = inject(AuthApi).profile;
+  protected readonly profileLabel = COPY.nav.profile;
+  private readonly desktopFits = inject(ViewportLayout).wideWeb;
   private readonly history = inject(NavHistory);
-  private readonly files = inject(FilesService);
-  private readonly details = inject(BookDetailsService);
+  private readonly sheets = inject(SheetStack);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly tabIcons = new Map<IconName, SafeHtml>();
   /** Items due now, shown as a badge on the Review tab. */
@@ -84,12 +94,24 @@ export class App {
     else if (path === '/review') void loadReviewPage().catch(() => undefined);
   }
   protected readonly tabs: readonly Tab[] = [
-    { path: '/profile', label: COPY.nav.profile, icon: 'user' },
     { path: '/library', label: COPY.nav.library, icon: 'library' },
     { path: '/notes', label: COPY.nav.notes, icon: 'notes' },
     { path: '/review', label: COPY.nav.review, icon: 'cards' },
-    { path: '/stats', label: COPY.nav.stats, icon: 'stats' },
+    { path: '/community', label: COPY.nav.community, icon: 'community' },
+    { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
+
+  protected readonly desktopTabs: readonly Tab[] = [
+    { ...this.tabs[0], group: translate('Reading', 'القراءة') },
+    this.tabs[1], this.tabs[2], this.tabs[3],
+    { ...this.tabs[4], group: translate('Account', 'الحساب') },
+    { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats' },
+    { path: '/settings', label: translate('Settings', 'الإعدادات'), icon: 'gear' },
+    { path: '/settings/privacy', label: COPY.welcome.privacy, icon: 'lock' },
+  ];
+  protected readonly visibleTabs = computed(() => this.wideWeb() ? this.desktopTabs : this.tabs);
+  protected readonly exactProfile = { exact: true };
+  protected readonly inclusiveRoute = { exact: false };
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -100,6 +122,12 @@ export class App {
   );
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
+  protected readonly wideWeb = computed(() => this.showTabs() && this.desktopFits());
+
+  protected readonly inPrivacy = computed(() => /^\/settings\/privacy(?:[/?#]|$)/.test(this.url()));
+
+  /** Settings opens from Profile, so the Profile tab stays lit there. */
+  protected readonly inSettings = computed(() => /^\/(?:settings|privacy)(?:[/?#]|$)/.test(this.url()));
 
   @HostListener('window:iqra-back', ['$event'])
   protected onNativeBack(event: Event): void {
@@ -109,25 +137,19 @@ export class App {
       dialog.close();
       return;
     }
-    if (this.files.openSheetBook()) {
+    if (this.sheets.closeTop()) {
       event.preventDefault();
-      this.files.closeOpenSheet();
-      return;
-    }
-    if (this.details.openBook()) {
-      event.preventDefault();
-      this.details.close();
       return;
     }
     const route = this.router.url;
-    const fallback = route.startsWith('/profile/downloads') ? '/profile' : '/library';
-    if (!this.history.canGoBack() && /^\/(library|welcome)(?:[/?#]|$)/.test(route)) return;
+    const fallback = backFallback(route);
+    if (!this.history.canGoBack() && /^\/(library|welcome)(?:[?#]|$)/.test(route)) return;
     event.preventDefault();
     this.history.back(fallback);
   }
 
   protected dueLabel(n: number): string {
-    return translate(`${n} due today`, `البطاقات المستحقة اليوم: ${n}`);
+    return translate(`${n} due today`, `${n} للمراجعة اليوم`);
   }
 
   /** Icon markup comes from the static ICON table in icons.ts, so it is safe to trust. */

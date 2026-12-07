@@ -1,4 +1,5 @@
 import { Injectable, Signal, inject } from '@angular/core';
+import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import { newId } from '../core/ids';
 import type { Goal, ID } from '../core/models';
@@ -26,6 +27,7 @@ function clampTarget(n: number): number {
 export class GoalService {
   private readonly repo = inject(Repo);
   private readonly db = inject(DB);
+  private readonly clock = inject(CLOCK);
   private readonly all = this.repo.live(() => this.db.goals.filter((g) => !g.deleted).toArray());
 
   /** Live goals that are not deleted; undefined until the first read. */
@@ -34,7 +36,7 @@ export class GoalService {
   }
 
   create(g: NewGoal): Promise<Goal> {
-    return this.repo.put<Goal>('goals', { id: newId(), categoryId: g.categoryId, measure: g.measure, target: clampTarget(g.target), period: g.period ?? 'week' });
+    return this.repo.put<Goal>('goals', { id: newId(), categoryId: g.categoryId, measure: g.measure, target: clampTarget(g.target), period: g.period ?? 'week', createdAt: this.clock.now() });
   }
 
   update(id: ID, patch: Partial<NewGoal>): Promise<Goal | undefined> {

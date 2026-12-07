@@ -24,6 +24,7 @@ import { DB } from '../core/db';
 import type { Annotation, Book } from '../core/models';
 import { Repo } from '../core/repo';
 import { BookCompletionService } from '../progress/book-completion.service';
+import { SubjectPromptService } from '../books/subject/subject-prompt.service';
 import { SettingsService } from '../core/settings.service';
 import { ReadMarkService } from '../progress/read-mark.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -171,6 +172,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                   [placeOffset]="s.offset()"
                   [zoom]="s.zoom()"
                   [rtl]="rtl()"
+                  [curl]="!!b.pageCurl"
                   [theme]="theme()"
                   [annotations]="annotations()"
                   [flashId]="s.flash()"
@@ -194,7 +196,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
             [progressMode]="b.progressMode"
             [pageMarked]="pageMarked()"
             [fullscreen]="fullscreen()"
-            [hold]="s.tool() === 'area' || menuAt() !== null"
+            [hold]="s.tool() === 'area' || menuAt() !== null || !!settingsSheet()?.guideActive()"
             [canZoomIn]="zoomIn(s.zoom(), s.view()) !== s.zoom()"
             [canZoomOut]="zoomOut(s.zoom(), s.view()) !== s.zoom()"
             [canUndo]="actions.undoStack.canUndo()"
@@ -258,6 +260,9 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
               [open]="settingsOpen()"
               [book]="b"
               [state]="s"
+              [contentsOpen]="panel() !== null"
+              (guideSettingsChange)="settingsOpen.set($event)"
+              (guideCloseContents)="panel.set(null)"
               (closed)="settingsOpen.set(false)"
               (bookChange)="book.set($event)"
               (progressModeChange)="setProgressMode($event)"
@@ -315,12 +320,14 @@ export class ReaderPage implements OnDestroy {
   private readonly annotationService = inject(AnnotationService);
   private readonly repo = inject(Repo);
   private readonly completion = inject(BookCompletionService);
+  private readonly subjectPrompt = inject(SubjectPromptService);
   private readonly scheduler = inject(SyncScheduler);
   protected readonly selection = inject(SelectionService);
   protected readonly actions = inject(ReaderActions);
   private readonly scroller = viewChild(ScrollerComponent);
   private readonly pager = viewChild(PagerComponent);
   protected readonly toolbar = viewChild(ReaderToolbarComponent);
+  protected readonly settingsSheet = viewChild(ReadingSettingsSheetComponent);
 
   protected readonly status = signal<Status>('loading');
   protected readonly statusKind = computed(() => {
@@ -616,7 +623,7 @@ export class ReaderPage implements OnDestroy {
       case 'mark': void this.markPage(); break;
       case 'area': this.actions.toggleArea(); break;
       case 'mode': this.toggleView(); break;
-      case 'settings': this.settingsOpen.set(true); break;
+      case 'settings': this.settingsOpen.set(true); this.settingsSheet()?.advanceGuideFromSettings(); break;
       case 'undo': void this.actions.undo(); break;
       case 'redo': void this.actions.redo(); break;
       case 'fullscreen': this.toggleFullscreen(); break;
@@ -768,6 +775,7 @@ export class ReaderPage implements OnDestroy {
       if (!saved || this.destroyed || this.book()?.id !== saved.id || this.book()?.status === 'finished') return;
       this.book.set(saved);
       this.toast.show(PROGRESS_COPY.finishedAutomatically);
+      this.subjectPrompt.ask(saved);
     } catch (err) {
       console.warn('Could not mark the book finished', err);
       this.toast.show(COPY.annotations.saveFailed);

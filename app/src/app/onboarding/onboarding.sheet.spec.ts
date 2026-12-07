@@ -22,7 +22,7 @@ class Host {
 
 describe('onboarding copy', () => {
   it('gives each control a short cue', () => {
-    expect(ONBOARDING_COPY.steps.map((step) => step.id)).toEqual(['add-pdf', 'notes', 'review', 'stats']);
+    expect(ONBOARDING_COPY.steps.map((step) => step.id)).toEqual(['add-pdf', 'notes', 'review', 'profile']);
     for (const step of ONBOARDING_COPY.steps) expect(step.body.length).toBeLessThan(50);
   });
 });

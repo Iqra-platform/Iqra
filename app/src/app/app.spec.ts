@@ -1,3 +1,4 @@
+import { SheetStack } from './ui/sheet-stack.service';
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
@@ -55,29 +56,30 @@ describe('App shell', () => {
     await db.delete();
   });
 
-  it('starts on the Library even though Profile is first in the nav', async () => {
+  it('starts on the Library, the first tab', async () => {
     await go('/');
     expect(router.url).toBe('/library');
     await go('/no-such-page');
     expect(router.url).toBe('/library');
   });
 
-  it('shows Profile, Library, Notes, Review and Stats tabs with icons on the library route', async () => {
+  it('shows Library, Notes, Review, Community and Profile tabs with icons on the library route', async () => {
     await go('/library');
     const tabs = Array.from(el.querySelectorAll<HTMLElement>('nav.tabbar a.tab'));
-    expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Profile', 'Library', 'Notes', 'Review', 'Stats']);
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Library', 'Notes', 'Review', 'Community', 'Profile']);
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/library', '/notes', '/review', '/community', '/profile']);
     expect(tabs.every((t) => t.querySelector('svg'))).toBe(true);
   });
 
   it('switches route when a tab is pressed', async () => {
     await go('/library');
-    el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[4].click();
+    el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[3].click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(router.url).toBe('/stats');
+    expect(router.url).toBe('/community');
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('iqra-stats-page h1')?.textContent).toBe('Stats');
+      expect(el.querySelector('iqra-community-page h1')?.textContent).toBe('Community');
     });
   });
 
@@ -89,12 +91,26 @@ describe('App shell', () => {
       fixture.detectChanges();
       expect(el.querySelector('[data-testid="due-badge"]')?.textContent?.trim()).toBe('1');
     });
-    const tab = el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[3];
+    const tab = el.querySelectorAll<HTMLElement>('nav.tabbar a.tab')[2];
     expect(tab.textContent).toContain('Review');
     expect(el.querySelector('[data-testid="due-badge"]')?.getAttribute('aria-label')).toBe('1 due today');
     tab.click();
     await fixture.whenStable();
     expect(router.url).toBe('/review');
+  });
+
+  it('closes the top sheet on Android Back before navigating', async () => {
+    await go('/library');
+    await go('/profile');
+    const goBack = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+    const close = vi.fn();
+    const remove = TestBed.inject(SheetStack).add(close);
+    const back = new Event('iqra-back', { cancelable: true });
+    window.dispatchEvent(back);
+    expect(close).toHaveBeenCalledOnce();
+    expect(back.defaultPrevented).toBe(true);
+    expect(goBack).not.toHaveBeenCalled();
+    remove();
   });
 
   it('handles Android Back by going to the previous in-app route', async () => {
@@ -105,6 +121,24 @@ describe('App shell', () => {
     window.dispatchEvent(back);
     expect(back.defaultPrevented).toBe(true);
     expect(goBack).toHaveBeenCalledOnce();
+  });
+
+  it('redirects /stats to /profile/stats, where Android Back with no history goes up to Profile', async () => {
+    await go('/stats');
+    expect(router.url).toBe('/profile/stats');
+    const back = new Event('iqra-back', { cancelable: true });
+    window.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    await fixture.whenStable();
+    expect(router.url).toBe('/profile');
+  });
+
+  it('keeps the Profile tab lit on Settings and its pages', async () => {
+    await go('/settings/downloads');
+    const tabs = Array.from(el.querySelectorAll<HTMLElement>('nav.tabbar a.tab'));
+    expect(tabs.map((t) => t.classList.contains('within'))).toEqual([false, false, false, false, true]);
+    await go('/library');
+    expect(el.querySelector('nav.tabbar a.tab.within')).toBeNull();
   });
 
   it('hides the tab bar on /read/abc', async () => {

@@ -1,3 +1,4 @@
+import { CoverCache } from '../books/cover-cache';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,12 @@ describe('NotesPage', () => {
     await waitFor(() => el.querySelector('.card, .empty') !== null);
   }
   const cards = () => [...el.querySelectorAll<HTMLElement>('.card')];
+  /** Opens a card's ⋯ menu and returns its row named `label`, or undefined. */
+  const menuItem = async (card: HTMLElement, label: string) => {
+    card.querySelector<HTMLButtonElement>('[data-testid="note-more"]')!.click();
+    await waitFor(() => !!el.querySelector('[data-testid="note-menu"]'));
+    return [...el.querySelectorAll<HTMLButtonElement>('f-sheet .set-row')].find((b) => b.textContent?.trim() === label);
+  };
   const rows = cards;
 
   beforeEach(async () => {
@@ -50,6 +57,7 @@ describe('NotesPage', () => {
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({
       providers: [
+        { provide: CoverCache, useValue: { get: () => () => undefined } },
         provideRouter([{ path: 'notes', component: NotesPage }]),
         { provide: DB, useValue: db },
         { provide: CLOCK, useValue: { now: () => 5000 } },
@@ -71,7 +79,7 @@ describe('NotesPage', () => {
     expect(el.querySelector('.empty')!.textContent).toContain(COPY.annotations.hubEmpty);
   });
 
-  it('renders newest-first cards with book title, relative time and a full-date tooltip', async () => {
+  it('renders cards with relative time and a full-date tooltip, the newest book first, with no view or sort button', async () => {
     await db.annotations.bulkPut([
       makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, color: 'green', text: anchor('natural selection'), createdAt: 5000 - 3 * 86_400_000 }),
       makeAnn({ id: 'n1', bookId: 'b2', type: 'note', page: 2, body: 'think about this', text: anchor('quote'), createdAt: 5000 - 120_000 }),
@@ -79,7 +87,8 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => cards().length === 2);
     expect(cards()[0].textContent).toContain('think about this');
-    expect(cards()[0].querySelector('.book')!.textContent).toBe('Origin');
+    expect(el.querySelector('.group-head strong')!.textContent).toBe('Origin');
+    expect(el.querySelector('[data-testid="notes-sort"]')).toBeNull();
     expect(cards()[0].querySelector('time')!.textContent).toBe('2 minutes ago');
     expect(cards()[1].querySelector('time')!.textContent).toBe('3 days ago');
     expect(cards()[1].querySelector('time')!.getAttribute('title')).toBeTruthy();
@@ -168,7 +177,7 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => rows().length === 4);
     const labels = () => [...el.querySelectorAll('[data-testid="type-chips"] .chip')].map((c) => c.textContent!.trim());
-    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0', 'Bookmarks 1']);
+    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0', 'Bookmarks 1']); // every type shows, even at 0
     expect(labels()).not.toContain('Areas');
     expect(el.querySelector('[data-testid="type-chips"]')!.classList.contains('one-line')).toBe(true);
     expect(el.querySelector('[data-testid="type-chips"] .chip')!.getAttribute('aria-pressed')).toBe('true');
@@ -252,7 +261,7 @@ describe('NotesPage', () => {
     const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await create();
     await waitFor(() => rows().length === 1);
-    cards()[0].querySelector<HTMLButtonElement>('.open')!.click();
+    (await menuItem(cards()[0], 'Open in book'))!.click();
     await vi.waitFor(() => expect(nav).toHaveBeenCalledWith(['/read', 'b1'], { queryParams: { page: 3, a: 'h1' } }));
   });
 
@@ -260,11 +269,11 @@ describe('NotesPage', () => {
     await db.annotations.put(makeAnn({ id: 'n1', bookId: 'b1', type: 'note', page: 2, body: 'A note', text: anchor('quote') }));
     await create();
     await waitFor(() => rows().length === 1);
-    cards()[0].querySelector<HTMLButtonElement>('.edit')!.click();
+    (await menuItem(cards()[0], 'Edit note and tags'))!.click();
     await waitFor(() => !!el.querySelector('textarea.body'));
     expect(el.querySelector('iqra-text-editor-sheet .del')).toBeNull();
     el.querySelector<HTMLButtonElement>('iqra-text-editor-sheet .close')!.click();
-    cards()[0].querySelector<HTMLButtonElement>('.del')!.click();
+    (await menuItem(cards()[0], 'Delete'))!.click();
     await waitFor(() => rows().length === 0);
     TestBed.inject(ToastService).undo();
     await waitFor(() => rows().length === 1);
@@ -275,9 +284,93 @@ describe('NotesPage', () => {
     const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await create();
     await waitFor(() => rows().length === 1);
-    expect(cards()[0].querySelector('.open')).toBeNull();
-    cards()[0].querySelector<HTMLButtonElement>('.edit')!.click();
+    expect(await menuItem(cards()[0], 'Open in book')).toBeUndefined();
+    (await menuItem(cards()[0], 'Edit note and tags'))!.click();
     await waitFor(() => el.querySelector<HTMLTextAreaElement>('textarea.body')?.value === 'The gist');
     expect(nav).not.toHaveBeenCalled();
+  });
+  it('opens By book, newest book first: one section per book in page order, collapsible', async () => {
+    await db.annotations.bulkPut([
+      makeAnn({ id: 'a', bookId: 'b1', type: 'highlight', page: 9, createdAt: 30, text: anchor('late page') }),
+      makeAnn({ id: 'b', bookId: 'b1', type: 'highlight', page: 2, createdAt: 10, text: anchor('early page') }),
+      makeAnn({ id: 'c', bookId: 'b2', type: 'highlight', page: 4, createdAt: 20, text: anchor('other book') }),
+    ]);
+    await create();
+    await waitFor(() => el.querySelectorAll('.group').length === 2);
+    const groups = [...el.querySelectorAll<HTMLElement>('.group')];
+    expect(groups.map((g) => g.querySelector('.group-head strong')!.textContent)).toEqual(['Darwin Letters', 'Origin']);
+    expect([...groups[0].querySelectorAll('.card')].map((c) => c.textContent!.includes('early page'))).toEqual([true, false]);
+    expect(groups[0].querySelector('.card .book')).toBeNull();
+    groups[0].querySelector<HTMLButtonElement>('.group-head')!.click();
+    await waitFor(() => el.querySelectorAll('.card').length === 1);
+  });
+
+  it('adds a highlight to Review from the menu and then marks it as in Review', async () => {
+    await db.annotations.put(makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('to remember') }));
+    await create();
+    await waitFor(() => cards().length === 1);
+    expect(cards()[0].querySelector('[data-testid="in-review"]')).toBeNull();
+    (await menuItem(cards()[0], 'Add to Review'))!.click();
+    await waitFor(() => !!cards()[0].querySelector('[data-testid="in-review"]'));
+    expect((await db.review.toArray()).map((r) => r.annotationId)).toEqual(['h1']);
+    expect((await menuItem(cards()[0], 'In Review'))!.disabled).toBe(true);
+  });
+
+  it('shows the tips once by itself and again from the help button', async () => {
+    await db.annotations.put(makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('tip') }));
+    await create();
+    const sheetOpen = () => !!el.querySelector('[data-testid="notes-help-sheet"]')?.closest('.panel.open');
+    await waitFor(sheetOpen);
+    el.querySelector<HTMLButtonElement>('.got-it')!.click();
+    await waitFor(() => !sheetOpen());
+    fixture.destroy();
+    await create();
+    await waitFor(() => cards().length === 1);
+    expect(sheetOpen()).toBe(false);
+    el.querySelector<HTMLButtonElement>('[data-testid="notes-help"]')!.click();
+    await waitFor(sheetOpen);
+  });
+
+  it('swiping a card toward the end adds it to Review, and toward the start deletes it', async () => {
+    await db.annotations.put(makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('swipe me') }));
+    await create();
+    await waitFor(() => cards().length === 1);
+    const swipe = (dx: number) => {
+      const li = el.querySelector<HTMLElement>('li.swipe')!;
+      Object.defineProperty(li, 'clientWidth', { configurable: true, value: 300 });
+      const ev = (type: string, x: number) => new PointerEvent(type, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x, clientY: 100, bubbles: true });
+      li.dispatchEvent(ev('pointerdown', 150));
+      li.dispatchEvent(ev('pointermove', 150 + dx / 2));
+      li.dispatchEvent(ev('pointermove', 150 + dx));
+      li.dispatchEvent(ev('pointerup', 150 + dx));
+    };
+    swipe(140);
+    await waitFor(() => !!cards()[0].querySelector('[data-testid="in-review"]'));
+    swipe(-140);
+    await waitFor(() => cards().length === 0);
+  });
+});
+
+describe('chapterTitle', () => {
+  const outline = [
+    { key: '1', title: 'Part One', page: 1, children: [
+      { key: '1.1', title: 'Habits', page: 5, children: [] },
+      { key: '1.2', title: 'Systems', page: 40, children: [] },
+    ] },
+    { key: '2', title: 'Part Two', page: 90, children: [] },
+  ];
+
+  it('names the deepest chapter that starts on or before the page', async () => {
+    const { chapterTitle } = await import('./notes.page');
+    expect(chapterTitle(outline, 60)).toBe('Systems');
+    expect(chapterTitle(outline, 5)).toBe('Habits');
+    expect(chapterTitle(outline, 2)).toBe('Part One');
+    expect(chapterTitle(outline, 120)).toBe('Part Two');
+  });
+
+  it('is empty without an outline or a page', async () => {
+    const { chapterTitle } = await import('./notes.page');
+    expect(chapterTitle([], 10)).toBe('');
+    expect(chapterTitle(outline, undefined)).toBe('');
   });
 });

@@ -1,4 +1,5 @@
 import { translate } from '../core/app-language';
+import { AR, arCount } from '../core/plural';
 
 export const REVIEW_COPY = {
   title: translate('Review', 'المراجعة'),
@@ -20,8 +21,8 @@ export const REVIEW_COPY = {
     ),
     retry: translate('Try again', 'حاول مرة أخرى'),
     save: translate('Save to Review', 'حفظ للمراجعة'),
-    saved: translate('Saved to Review', 'تم الحفظ للمراجعة'),
-    savedAgain: translate('Updated in Review', 'تم التحديث في المراجعة'),
+    saved: translate('Saved to Review', 'حُفظ في المراجعة'),
+    savedAgain: translate('Updated in Review', 'حُدّث في المراجعة'),
     saveFailed: translate('Couldn’t save that. Try again.', 'تعذّر الحفظ. حاول مرة أخرى.'),
     speak: translate('Listen', 'استماع'),
     speakSource: translate('Listen to the selected text', 'استمع إلى النص المحدد'),
@@ -58,27 +59,53 @@ export const REVIEW_COPY = {
           ? translate('Due tomorrow', 'مستحق غدًا')
           : translate(`Due in ${days} days`, `تستحق المراجعة بعد ${days} يوم`),
     noMatches: translate(
-      'Nothing matches. Try fewer words or clear the filters.',
-      'لا توجد نتائج مطابقة. جرّب كلمات أقل أو امسح عوامل التصفية.',
+      'No matches. Try fewer words or clear the filters.',
+      'لا توجد نتائج مطابقة. جرّب كلمات أقل أو ألغِ الفلاتر.',
     ),
   },
+  view: {
+    dueGroups: {
+      overdue: (n: number) => translate(`Overdue · ${n}`, `متأخرة · ${n}`),
+      now: (n: number) => translate(`Due now · ${n}`, `مستحقة الآن · ${n}`),
+      later: (n: number) => translate(`Later · ${n}`, `لاحقًا · ${n}`),
+    },
+    helpSwipe: (side: 'left' | 'right') =>
+      translate(`Swipe a card ${side} to delete it. You can undo.`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'} لحذفها، ويمكنك التراجع.`),
+    more: translate('More actions', 'إجراءات أخرى'),
+    openNote: translate('Show in Notes', 'عرض في الملاحظات'),
+    editWithQuestion: translate('Edit question, note and tags', 'تعديل السؤال والملاحظة والوسوم'),
+    questionField: translate('Question (optional)', 'سؤال (اختياري)'),
+    questionPlaceholder: translate('What should this remind you of?', 'بمَ يجب أن يذكّرك هذا؟'),
+    questionHint: translate('Practice asks this first and shows the text when you flip the card.', 'يظهر السؤال أولًا في المراجعة، ويظهر النص عند قلب البطاقة.'),
+    help: translate('Tips', 'طرق سريعة'),
+    helpTitle: translate('How Review works', 'كيف تعمل المراجعة'),
+    helpGrades: translate(
+      'Again brings a card back in 10 minutes. The first time, Hard and Good bring it back tomorrow and Easy in 4 days; each right answer spaces it out further.',
+      '«مرة أخرى» تعيد البطاقة بعد 10 دقائق. في المرة الأولى يعيدها «صعب» و«جيد» غدًا و«سهل» بعد 4 أيام، وكل إجابة صحيحة تُبعد موعدها أكثر.',
+    ),
+    helpBothWays: translate('Words and sentences are asked both ways, in turn.', 'تُسأل الكلمات والجمل بالاتجاهين بالتناوب.'),
+    helpQuestion: translate('Add a question to a highlight or note from ⋯ to be asked it first.', 'أضف سؤالًا إلى تظليل أو ملاحظة من ⋯ ليظهر أولًا.'),
+    gotIt: translate('Got it', 'فهمت'),
+  },
   empty: {
-    title: translate('Your notebook is empty', 'دفتر المراجعة فارغ'),
+    title: translate('Come back to what you learned', 'عُد إلى ما تعلّمته'),
     body: translate(
-      'Select a word or a sentence while you read, tap Translate, then Save to Review. You can also add a highlight or a note to Review. It will show up here, ready to practise.',
-      'حدّد كلمة أو جملة أثناء القراءة، ثم اختر «ترجمة» و«حفظ للمراجعة». يمكنك أيضًا إضافة تظليل أو ملاحظة للتدرّب عليها هنا.',
+      'Save a word, highlight, or note to Review while you read. You’ll find it here whenever you want to revisit it.',
+      'أضف كلمة أو تظليلًا أو ملاحظة إلى المراجعة أثناء القراءة. ستجدها هنا متى أردت الرجوع إليها.',
     ),
     practiceNone: translate(
-      'Nothing is due right now. Come back later, or practise everything anyway.',
-      'لا توجد بطاقات مستحقة الآن. عُد لاحقًا أو تدرّب على جميع البطاقات.',
+      'You’re all caught up. Come back later, or practice all cards anyway.',
+      'أنهيت كل ما حان موعده. عُد لاحقًا، أو راجع جميع البطاقات الآن.',
     ),
   },
   practice: {
-    start: translate('Practice', 'تدرّب'),
-    dueBadge: (n: number) => translate(`${n} due today`, `البطاقات المستحقة اليوم: ${n}`),
-    practiceAll: translate('Practise all', 'تدرّب على الكل'),
-    practiceFiltered: translate('Practise filtered cards', 'تدرّب على البطاقات المطابقة'),
+    start: translate('Practice', 'ابدأ المراجعة'),
+    dueBadge: (n: number) => translate(`${n} due today`, `${n} للمراجعة اليوم`),
+    practiceAll: translate('Practice all', 'مراجعة جميع البطاقات'),
+    practiceFiltered: translate('Practice filtered cards', 'مراجعة البطاقات المطابقة'),
     flip: translate('Show answer', 'إظهار الإجابة'),
+    questionLabel: translate('Question', 'سؤال'),
+    recallOriginal: translate('Recall the original', 'تذكّر النص الأصلي'),
     fromBook: translate('From', 'من'),
     flipHint: translate('Space to flip', 'اضغط مفتاح المسافة لإظهار الإجابة'),
     grades: {
@@ -89,14 +116,14 @@ export const REVIEW_COPY = {
     },
     progress: (done: number, total: number) =>
       translate(`${done} of ${total}`, `${done} من ${total}`),
-    doneTitle: translate('All done for now', 'انتهت المراجعة لهذه الجولة'),
+    doneTitle: translate('All done for now', 'انتهت جولة المراجعة'),
     doneBody: (n: number) =>
       n === 1
         ? translate('You reviewed 1 card.', 'راجعت بطاقة واحدة.')
-        : translate(`You reviewed ${n} cards.`, `البطاقات التي راجعتها: ${n}.`),
+        : translate(`You reviewed ${n} cards.`, `راجعت ${arCount(n, AR.card)}.`),
     back: translate('Back to the list', 'العودة إلى القائمة'),
-    again: translate('Practise again', 'تدرّب مرة أخرى'),
-    exit: translate('End practice', 'إنهاء التدريب'),
+    again: translate('Practice again', 'راجع مرة أخرى'),
+    exit: translate('End practice', 'إنهاء المراجعة'),
     speak: (l: 'en' | 'ar') =>
       l === 'en'
         ? translate('Listen in English', 'استمع بالإنجليزية')

@@ -1,0 +1,9 @@
+:host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
+:host-context([data-wide-web]) .review-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+:host-context([data-wide-web]) .review-tools { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+:host-context([data-wide-web]) .review-tools .tool-row, :host-context([data-wide-web]) .review-tools .chips { margin: 0; }
+:host-context([data-wide-web]) .practice-row { max-width: 370px; justify-items: end; }
+:host-context([data-wide-web]) .list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+:host-context([data-wide-web]) .review-group { grid-column: 1 / -1; }
+
+:host-context([data-wide-web]) .review-tools .tool-row { flex: 1 1 auto; }

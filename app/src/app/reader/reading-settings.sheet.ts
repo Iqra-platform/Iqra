@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { DB } from '../core/db';
 import { translate } from '../core/app-language';
 import type { Book } from '../core/models';
+import { pageTurnFields, pageTurnForBook, type PageTurnPreference } from '../core/reading-preferences';
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
 import { COPY } from '../ui/copy';
 import { CHROME_COPY } from './chrome-copy';
 import { SheetComponent } from '../ui/sheet.component';
 import type { ReaderState } from './reader.state';
-import { zoomIn, zoomOut } from './zoom';
+import { ReaderGuideComponent } from './reader-guide.component';
 
 type Theme = 'paper' | 'sepia' | 'night';
 interface Choice<T> {
@@ -18,40 +19,42 @@ interface Choice<T> {
 
 @Component({
   selector: 'iqra-reading-settings-sheet',
-  imports: [SheetComponent],
+  imports: [SheetComponent, ReaderGuideComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (guideReady()) {
+      <iqra-reader-guide [epub]="!!epub()"
+        [settingsOpen]="open()" [contentsOpen]="contentsOpen()"
+        (settingsChange)="guideSettingsChange.emit($event)" (closeContents)="guideCloseContents.emit()" />
+    }
     <f-sheet [open]="open()" [title]="copy.settings" (closed)="closed.emit()">
-      @if (state(); as pdf) {
-        <section class="group">
-          <h4 id="rs-view">{{ copy.view }}</h4>
-          <div class="seg" role="radiogroup" aria-labelledby="rs-view">
-            @for (c of views; track c.value) {
-              <button type="button" role="radio" [attr.aria-checked]="pdf.view() === c.value" [class.on]="pdf.view() === c.value" (click)="pdf.setView(c.value)">{{ c.label }}</button>
-            }
-          </div>
-        </section>
-
+      <ng-container sheet-title-action>
+        @if (guideReady()) {
+          <button class="guide" type="button" [attr.aria-label]="guideLabel" (click)="guide()?.open()">
+            <span aria-hidden="true">{{ questionMark }}</span>
+          </button>
+        }
+      </ng-container>
+      @if (state() || epub()) {
         <section class="group">
           <h4 id="rs-mode">{{ copy.pageMode }}</h4>
           <div class="seg" role="radiogroup" aria-labelledby="rs-mode">
-            @for (c of modes; track c.value) {
-              <button type="button" role="radio" [attr.aria-checked]="book().pageMode === c.value" [class.on]="book().pageMode === c.value" (click)="setPageMode(c.value)">{{ c.label }}</button>
+            @for (c of modes(); track c.value) {
+              <button type="button" role="radio" [attr.aria-checked]="pageTurnMode() === c.value" [class.on]="pageTurnMode() === c.value" (click)="setPageMode(c.value)">{{ c.label }}</button>
             }
           </div>
         </section>
 
-        @if (book().pageMode === 'swipe') {
-          <section class="group">
-            <h4 id="rs-dir">{{ chrome.textDirection }}</h4>
-            <div class="seg" role="radiogroup" aria-labelledby="rs-dir">
-              @for (c of directions; track c.value) {
-                <button type="button" role="radio" [attr.aria-checked]="textDirection() === c.value" [class.on]="textDirection() === c.value" (click)="setDirection(c.value)">{{ c.label }}</button>
-              }
-            </div>
-            <p class="hint">{{ chrome.textDirectionHint }}</p>
-          </section>
-        }
+        <section class="group direction" [class.dimmed]="pageTurnMode() === 'scroll'">
+          <h4 id="rs-dir">{{ chrome.textDirection }}</h4>
+          <div class="seg" role="radiogroup" aria-labelledby="rs-dir">
+            @for (c of directions; track c.value) {
+              <button type="button" role="radio" [disabled]="pageTurnMode() === 'scroll'"
+                [attr.aria-checked]="textDirection() === c.value" [class.on]="textDirection() === c.value" (click)="setDirection(c.value)">{{ c.label }}</button>
+            }
+          </div>
+          <p class="hint">{{ chrome.textDirectionHint }}</p>
+        </section>
       }
 
       <section class="group">
@@ -74,14 +77,6 @@ interface Choice<T> {
         </section>
       }
 
-      <section class="group">
-        <h4 id="rs-zoom">{{ state()?.view() === 'page' ? copy.zoom : copy.textSize }}</h4>
-        <div class="stepper" role="group" aria-labelledby="rs-zoom">
-          <button type="button" data-step="out" [disabled]="!canOut()" (click)="step(false)">A−</button>
-          <span class="pct">{{ percent() }}%</span>
-          <button type="button" data-step="in" [disabled]="!canIn()" (click)="step(true)">A+</button>
-        </div>
-      </section>
       @if (epub(); as reading) {
         <section class="group">
           <h4 id="rs-spacing">{{ lineSpacing }}</h4>
@@ -98,20 +93,25 @@ interface Choice<T> {
     .seg { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-control); background: var(--surface-2); }
     .seg button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 14px var(--ui); cursor: pointer; }
     .seg button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
-    .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .stepper button { min-width: 56px; min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 16px var(--ui); cursor: pointer; }
-    .stepper button:disabled { opacity: 0.4; cursor: default; }
-    .pct { flex: 1; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .direction.dimmed { opacity: .65; }
+    .direction button:disabled { cursor: default; }
     .spacing { width: 100%; accent-color: var(--accent); }
+    .guide { display: grid; place-items: center start; flex: none; width: 40px; height: 44px; padding: 0 2px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
+    .guide span { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; }
+    .guide:hover { background: var(--surface-2); }
+    .guide:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
 })
 export class ReadingSettingsSheetComponent {
   readonly open = input(false);
+  readonly guideReady = input(true);
+  readonly contentsOpen = input(false);
+  readonly guideSettingsChange = output<boolean>();
+  readonly guideCloseContents = output<void>();
   readonly book = input.required<Book>();
   readonly state = input<ReaderState>();
-  readonly epub = input<{ percent: number; canIn: boolean; canOut: boolean; lineSpacing: number }>();
-  readonly textStep = output<boolean>();
+  readonly epub = input<{ lineSpacing: number }>();
   readonly spacingChange = output<string>();
   readonly closed = output<void>();
   /** Emits the saved book after the page mode changes. */
@@ -120,6 +120,14 @@ export class ReadingSettingsSheetComponent {
   readonly progressModeChange = output<Book['progressMode']>();
 
   protected readonly copy = COPY.reader;
+  protected readonly guideLabel = translate('Replay reader tips', 'أعد عرض نصائح القراءة');
+  protected readonly questionMark = translate('?', '؟');
+  protected readonly guide = viewChild(ReaderGuideComponent);
+  readonly guideActive = computed(() => this.guide()?.active() ?? false);
+
+  advanceGuideFromSettings(): void {
+    this.guide()?.settingsActivated();
+  }
   protected readonly lineSpacing = translate('Line spacing', 'تباعد الأسطر');
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;
@@ -127,14 +135,12 @@ export class ReadingSettingsSheetComponent {
     { value: 'last-page', label: COPY.details.lastPage },
     { value: 'marked', label: COPY.details.marked },
   ];
-  protected readonly views: Choice<'page' | 'reflow'>[] = [
-    { value: 'page', label: COPY.reader.pageView },
-    { value: 'reflow', label: COPY.reader.readingMode },
-  ];
-  protected readonly modes: Choice<'swipe' | 'scroll'>[] = [
-    { value: 'swipe', label: COPY.reader.swipe },
+  protected readonly modes = computed<Choice<PageTurnPreference>[]>(() => [
+    ...(this.state() ? [{ value: 'swipe' as const, label: COPY.reader.swipe }] : []),
     { value: 'scroll', label: COPY.reader.scroll },
-  ];
+    { value: 'curl', label: COPY.reader.realisticTurn },
+  ]);
+  protected readonly pageTurnMode = computed(() => pageTurnForBook(this.book()));
   protected readonly directions: Choice<NonNullable<Book['textDirection']>>[] = [
     { value: 'auto', label: CHROME_COPY.dirAuto },
     { value: 'rtl', label: CHROME_COPY.dirRtl },
@@ -152,24 +158,6 @@ export class ReadingSettingsSheetComponent {
 
   protected readonly theme = computed(() => this.settings.settings().readerTheme);
   protected readonly textDirection = computed(() => this.book().textDirection ?? 'auto');
-  protected readonly percent = computed(() => this.epub()?.percent ?? Math.round((this.state()?.zoom() ?? 1) * 100));
-  protected readonly next = computed(() => {
-    const pdf = this.state();
-    return pdf ? zoomIn(pdf.zoom(), pdf.view()) : 1;
-  });
-  protected readonly out = computed(() => {
-    const pdf = this.state();
-    return pdf ? zoomOut(pdf.zoom(), pdf.view()) : 1;
-  });
-  protected readonly canIn = computed(() => this.epub()?.canIn ?? (this.next() !== this.state()?.zoom()));
-  protected readonly canOut = computed(() => this.epub()?.canOut ?? (this.out() !== this.state()?.zoom()));
-
-  protected step(increase: boolean): void {
-    const pdf = this.state();
-    if (pdf) pdf.setZoom(increase ? this.next() : this.out());
-    else this.textStep.emit(increase);
-  }
-
   protected pickProgress(mode: Book['progressMode']): void {
     if (mode !== this.book().progressMode) this.progressModeChange.emit(mode);
   }
@@ -182,8 +170,11 @@ export class ReadingSettingsSheetComponent {
     return this.saveBook({ textDirection }, 'text direction');
   }
 
-  protected setPageMode(pageMode: Book['pageMode']): Promise<void> {
-    return this.saveBook({ pageMode }, 'page mode');
+  protected async setPageMode(mode: PageTurnPreference): Promise<void> {
+    if (mode !== this.pageTurnMode()) {
+      await this.saveBook(pageTurnFields(mode), 'page mode');
+    }
+    if (mode === 'curl' && this.state()?.view() === 'reflow') this.state()?.setView('page');
   }
 
   private async saveBook(patch: Partial<Book>, what: string): Promise<void> {

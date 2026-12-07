@@ -34,7 +34,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
       }
     </div>
 
-    <f-sheet [open]="pickerOpen()" [title]="combined() ? 'Filters' : multiple() ? 'Choose books' : f.chooseBook" [tall]="true" (closed)="pickerOpen.set(false)">
+    <f-sheet [open]="pickerOpen()" [title]="combined() ? filtersLabel : multiple() ? 'Choose books' : f.chooseBook" [tall]="true" (closed)="pickerOpen.set(false)">
       <!-- Rendered only while open, so a long library is not drawn for nothing. -->
       @if (pickerOpen()) {
         @if (combined()) {
@@ -44,7 +44,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
           </div>
         }
         @if (combined() && section() === 'tags') {
-          <input class="search" type="search" autocomplete="off" dir="auto" [attr.aria-label]="translate('Search tags', 'البحث في الوسوم')" [placeholder]="translate('Search tags', 'البحث في الوسوم')" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
+          <input class="search" type="search" autocomplete="off" [attr.dir]="tagQuery() ? 'auto' : null" [attr.aria-label]="translate('Search tags', 'البحث في الوسوم')" [placeholder]="translate('Search tags', 'البحث في الوسوم')" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
           <ul class="options">
             @for (tag of matchingTags(); track tag) {
               <li><button type="button" class="opt" dir="auto" [attr.aria-pressed]="pendingTags().includes(tag)" (click)="toggleTag(tag)">{{ tag }}</button></li>
@@ -58,7 +58,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
           class="search"
           type="search"
           autocomplete="off"
-          dir="auto"
+          [attr.dir]="query() ? 'auto' : null"
           data-testid="book-search"
           [attr.aria-label]="f.searchBooks"
           [placeholder]="f.searchBooks"
@@ -167,6 +167,7 @@ export class BookPickerComponent {
   protected readonly pickerOpen = signal(false);
   protected readonly query = signal('');
   protected readonly categoryIds = signal<ID[]>([]);
+  protected readonly filtersLabel = translate('Filters', 'التصفية');
   protected readonly uncategorized = UNCATEGORIZED;
   protected readonly hue = categoryHue;
   private readonly categorySet = computed(() => new Set(this.categories()?.map((c) => c.id)));
@@ -176,7 +177,7 @@ export class BookPickerComponent {
     return this.books().some((b) => !b.categoryIds.some((id) => live.has(id)));
   });
   protected readonly label = computed(() => {
-    if (this.combined()) return 'Filters' + this.count(this.bookIds().length + this.tagIds().length);
+    if (this.combined()) return this.filtersLabel + this.count(this.bookIds().length + this.tagIds().length);
     if (this.multiple()) return this.f.allBooks;
     const ids = this.bookIds();
     return this.books().find((b) => b.id === ids[0])?.title ?? this.f.allBooks;

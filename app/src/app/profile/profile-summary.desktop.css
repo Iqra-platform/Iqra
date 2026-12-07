@@ -1,0 +1,17 @@
+:host-context([data-wide-web]) .card { margin-top: 12px; }
+:host-context([data-wide-web]) .head { margin-bottom: 8px; }
+:host-context([data-wide-web]) .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+}
+:host-context([data-wide-web]) .goals {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+:host-context([data-wide-web]) .goal {
+  margin-top: 6px;
+  padding-top: 0;
+  border: 0;
+}
+:host-context([data-wide-web]) .set-goal { margin-top: 3px; }
+:host-context([data-wide-web]) .goal-line { flex-wrap: wrap; }

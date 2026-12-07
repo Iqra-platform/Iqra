@@ -103,7 +103,8 @@ export function perBook(sessions: ReadingSession[]): Map<ID, { ms: number; pages
 
 /**
  * Progress toward a goal in `range`. categoryId null counts every live book; otherwise only books in that category.
- * Time goals are minutes, page goals are unique (page, day) pairs. Fraction is capped at 1; a target <= 0 gives 0.
+ * Time goals are minutes, page goals are unique (page, day) pairs, and books goals count books still marked finished
+ * whose finish date falls in the range. Fraction is capped at 1; a target <= 0 gives 0.
  */
 export function goalProgress(goal: Goal, sessions: ReadingSession[], books: Book[], range: Range): GoalProgress {
   const eligible = new Set(
@@ -111,9 +112,14 @@ export function goalProgress(goal: Goal, sessions: ReadingSession[], books: Book
       .filter((b) => !b.deleted && (goal.categoryId === null || b.categoryIds.includes(goal.categoryId)))
       .map((b) => b.id),
   );
-  const inScope = countable(sessions, range).filter((s) => eligible.has(s.bookId));
-
   let value: number;
+  if (goal.measure === 'books') {
+    value = books.filter(
+      (b) => eligible.has(b.id) && b.status === 'finished' && Number.isFinite(b.finishedAt) && b.finishedAt! >= range.from && b.finishedAt! < range.to,
+    ).length;
+    return { goal, value, fraction: goal.target > 0 ? Math.min(1, value / goal.target) : 0 };
+  }
+  const inScope = countable(sessions, range).filter((s) => eligible.has(s.bookId));
   if (goal.measure === 'time') {
     value = inScope.reduce((sum, s) => sum + s.activeMs, 0) / 60_000;
   } else {

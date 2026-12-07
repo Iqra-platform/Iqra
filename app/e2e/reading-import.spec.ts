@@ -31,8 +31,9 @@ test('keeps an unlinked Kindle highlight, finds it in Notes and links it to an E
   await page.getByRole('button', { name: 'Save link' }).click();
   await expect(result(page)).toHaveText('1 linked · 0 kept unlinked · 0 skipped');
   await page.getByRole('link', { name: 'Open Notes' }).click();
-  await page.getByRole('button', { name: 'Open in book' }).click();
-  await expect(page.frameLocator('iqra-epub-reader iframe').getByText('unique passage')).toBeInViewport();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByTestId('note-menu').getByRole('button', { name: 'Open in book' }).click();
+  await expect(page.frameLocator('iqra-epub-reader iframe[data-reader-frame]').getByText('unique passage')).toBeInViewport();
 
   await page.goto('/import-reading');
   await exportPicker(page).setInputFiles(kindleFile);
@@ -71,9 +72,10 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   await page.getByRole('button', { name: 'Save import' }).click();
   await expect(result(page)).toHaveText('2 linked · 0 kept unlinked · 0 skipped');
   await page.getByRole('link', { name: 'Open Notes' }).click();
-  await expect(page.getByText('Original sticky note', { exact: true })).toBeVisible();
-  await expect(page.getByText('Portable passage', { exact: true })).toBeVisible();
-  const card = page.locator('li.card').filter({ hasText: 'Portable passage' });
+  const noteList = page.locator('.note-list');
+  await expect(noteList.getByText('Original sticky note', { exact: true })).toBeVisible();
+  await noteList.getByRole('button', { name: /Portable passage/ }).click();
+  const card = page.locator('iqra-notes-page .detail');
   await expect(card.locator('.quote')).toHaveText('Portable passage');
   await expect(card).toContainText('Comment on highlighted text');
   await expect(card).toContainText('An attached reply');
@@ -89,8 +91,8 @@ test('imports saved PDF highlights and sticky notes into the original PDF', asyn
   await expect(sheet.getByRole('textbox', { name: 'Note', exact: true })).toHaveValue('Comment on highlighted text\n\nAn attached reply');
 });
 
-test('opens the Play Books importer from Profile and respects each book’s keep or skip choice', async ({ page }) => {
-  await page.goto('/profile');
+test('opens the Play Books importer from Settings and respects each book’s keep or skip choice', async ({ page }) => {
+  await page.goto('/settings?section=data');
   await page.getByRole('link', { name: 'Import from another reader' }).click();
   await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('play-books');
   const takeoutBook = (title: string, quote: string) => ({

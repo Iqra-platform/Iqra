@@ -160,7 +160,7 @@ export class ReadingImportPage {
     } catch (error) {
       this.error.set(error instanceof ReadingImportError && error.reason === 'size'
         ? translate('This export is too large. Try a smaller export.', 'ملف التصدير كبير جدًا. جرّب ملفًا أصغر.')
-        : translate('This file could not be read for the selected source.', 'تعذّرت قراءة الملف للمصدر المحدد.'));
+        : translate('Couldn’t read this file for the selected source.', 'تعذّرت قراءة الملف للمصدر المحدد.'));
     } finally {
       this.busy.set(undefined);
     }
@@ -191,7 +191,7 @@ export class ReadingImportPage {
       if (!book) throw new Error('Book import failed');
       await this.verify(group, book);
     } catch {
-      this.error.set(translate('Iqra could not add this book. You can keep the items without linking them.', 'تعذّرت إضافة الكتاب إلى اقرأ. يمكنك الاحتفاظ بالعناصر دون ربطها.'));
+      this.error.set(translate('Iqra couldn’t add this book. You can keep the items without linking them.', 'تعذّرت إضافة الكتاب إلى اقرأ. يمكنك الاحتفاظ بالعناصر دون ربطها.'));
     } finally {
       this.busy.set(undefined);
     }
@@ -206,7 +206,7 @@ export class ReadingImportPage {
       this.report.set(await this.importer.save(groups, this.invalid(), !!this.savedId(), this.abort.signal));
       this.reportedGroups.set(groups);
     } catch {
-      this.error.set(translate('The import could not be saved. Try again.', 'تعذّر حفظ الاستيراد. حاول مجددًا.'));
+      this.error.set(translate('Couldn’t save the import. Try again.', 'تعذّر حفظ الاستيراد. حاول مرة أخرى.'));
     } finally {
       this.busy.set(undefined);
     }
@@ -224,7 +224,7 @@ export class ReadingImportPage {
       const verified = await this.importer.verify(group.items, book, this.abort.signal);
       this.update({ ...group, bookId: book.id, verified });
     } catch {
-      this.error.set(translate('This book could not be checked. Try downloading it in Iqra, or keep the items unlinked.', 'تعذّر التحقق من الكتاب. جرّب تنزيله في اقرأ أو احتفظ بالعناصر دون ربطها.'));
+      this.error.set(translate('Couldn’t check this book. Try downloading it in Iqra, or keep the items unlinked.', 'تعذّر التحقق من الكتاب. جرّب تنزيله في اقرأ أو احتفظ بالعناصر دون ربطها.'));
     } finally {
       this.busy.set(undefined);
     }
