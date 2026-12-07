@@ -88,7 +88,7 @@ describe('ReviewPage', () => {
     });
     expect(el().querySelector('input[type="search"]')).toBeNull();
     const chip = (name: string) => Array.from(el().querySelectorAll<HTMLButtonElement>('.chips .chip')).find((b) => b.firstChild?.textContent?.trim() === name)!;
-    expect(Array.from(el().querySelectorAll('.chips .chip')).map((b) => b.textContent?.trim())).toEqual(['All 3', 'Words 2', 'Sentences 1', 'Notes 0', 'Highlights 0']);
+    expect(Array.from(el().querySelectorAll('.chips .chip')).map((b) => b.textContent?.trim())).toEqual(['All 3', 'Words 2', 'Sentences 1']); // kinds with nothing saved are hidden
     chip('Sentences').click();
     await settle();
     expect(rows()).toHaveLength(1);

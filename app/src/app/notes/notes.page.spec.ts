@@ -168,7 +168,7 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => rows().length === 4);
     const labels = () => [...el.querySelectorAll('[data-testid="type-chips"] .chip')].map((c) => c.textContent!.trim());
-    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0', 'Bookmarks 1']);
+    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Bookmarks 1']); // types with nothing saved are hidden
     expect(labels()).not.toContain('Areas');
     expect(el.querySelector('[data-testid="type-chips"]')!.classList.contains('one-line')).toBe(true);
     expect(el.querySelector('[data-testid="type-chips"] .chip')!.getAttribute('aria-pressed')).toBe('true');
@@ -279,5 +279,29 @@ describe('NotesPage', () => {
     cards()[0].querySelector<HTMLButtonElement>('.edit')!.click();
     await waitFor(() => el.querySelector<HTMLTextAreaElement>('textarea.body')?.value === 'The gist');
     expect(nav).not.toHaveBeenCalled();
+  });
+});
+
+describe('chapterTitle', () => {
+  const outline = [
+    { key: '1', title: 'Part One', page: 1, children: [
+      { key: '1.1', title: 'Habits', page: 5, children: [] },
+      { key: '1.2', title: 'Systems', page: 40, children: [] },
+    ] },
+    { key: '2', title: 'Part Two', page: 90, children: [] },
+  ];
+
+  it('names the deepest chapter that starts on or before the page', async () => {
+    const { chapterTitle } = await import('./notes.page');
+    expect(chapterTitle(outline, 60)).toBe('Systems');
+    expect(chapterTitle(outline, 5)).toBe('Habits');
+    expect(chapterTitle(outline, 2)).toBe('Part One');
+    expect(chapterTitle(outline, 120)).toBe('Part Two');
+  });
+
+  it('is empty without an outline or a page', async () => {
+    const { chapterTitle } = await import('./notes.page');
+    expect(chapterTitle([], 10)).toBe('');
+    expect(chapterTitle(outline, undefined)).toBe('');
   });
 });

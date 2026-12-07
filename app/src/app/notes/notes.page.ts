@@ -17,7 +17,8 @@ import { TextEditorSheet } from '../annotations/text-editor.sheet';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
-import type { Annotation, Book, ReadingImport } from '../core/models';
+import { ReviewAreaComponent } from '../review/review-area.component';
+import type { Annotation, Book, OutlineNode, ReadingImport, Rect } from '../core/models';
 import { importedStatus, readingImportSources } from '../data/reading-imports/reading-import-copy';
 import { normalizeWithMap } from '../reader/text';
 import { Repo } from '../core/repo';
@@ -46,12 +47,29 @@ interface Row {
   added: string;
   addedFull: string;
   addedIso: string;
+  /** The page area to show for an area highlight in a PDF. */
+  area?: { bookId: string; page: number; area: Rect };
+}
+
+/** The title of the deepest outline entry that starts on or before `page`, or '' without an outline. */
+export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: number | undefined): string {
+  if (!outline?.length || !page) return '';
+  let found = '';
+  const walk = (nodes: readonly OutlineNode[]) => {
+    for (const node of nodes) {
+      if (node.page > page) break;
+      found = node.title;
+      walk(node.children);
+    }
+  };
+  walk(outline);
+  return found.trim();
 }
 
 /** Every highlight, note, summary and bookmark from all books, newest first, searchable and filterable. */
 @Component({
   selector: 'iqra-notes-page',
-  imports: [TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet],
+  imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -71,7 +89,9 @@ interface Row {
         <div class="chips one-line" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">
           <button type="button" class="chip" [class.on]="types().length === 0" [attr.aria-pressed]="types().length === 0" (click)="types.set([])">{{ nc.filters.all }} <span class="count">{{ counts().all }}</span></button>
           @for (f of filters; track f) {
+            @if (counts()[f] > 0 || types().includes(f)) {
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }} <span class="count">{{ counts()[f] }}</span></button>
+            }
           }
         </div>
         <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
@@ -86,8 +106,11 @@ interface Row {
                 <span class="book" dir="auto">{{ r.book.title }}</span>
                 <time class="when" [attr.datetime]="r.addedIso" [title]="r.addedFull">{{ r.added }}</time>
               </div>
+              @if (r.area; as area) {
+                <iqra-review-area class="area" [item]="area" />
+              }
               @if (r.quote) {
-                <iqra-expandable-text class="text quote" [text]="r.quote" />
+                <iqra-expandable-text class="text quote" [attr.data-color]="r.a.color" [text]="r.quote" />
               }
               @if (r.text) {
                 @if (r.quote || (r.a.embeddedPdf && r.a.type === 'highlight' && r.a.body)) {
@@ -123,7 +146,7 @@ interface Row {
                     <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
                     <strong dir="auto">{{ r.book.title }}</strong>
                     <span class="when" dir="auto">{{ r.where || r.added }}</span>
-                    @if (r.quote || r.text) { <span class="excerpt" dir="auto">{{ r.quote || r.text }}</span> }
+                    @if (r.quote || r.text || r.area) { <span class="excerpt" dir="auto">{{ r.quote || r.text || copy.area }}</span> }
                   </button>
                 </li>
               }
@@ -208,7 +231,12 @@ interface Row {
     .book { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 600; }
     .when { flex: none; }
     .text { margin: 0; font: 15px/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
-    .quote { border-inline-start: 2px solid var(--line); padding-inline-start: 9px; }
+    .area { margin-block: 2px; }
+    .quote { border-inline-start: 3px solid var(--line); padding-inline-start: 9px; }
+    .quote[data-color='yellow'] { border-color: var(--sw-yellow); }
+    .quote[data-color='green'] { border-color: var(--sw-green); }
+    .quote[data-color='blue'] { border-color: var(--sw-blue); }
+    .quote[data-color='pink'] { border-color: var(--sw-pink); }
     .note-label { font-size: 12px; font-weight: 600; color: var(--muted); }
     .tags { display: flex; flex-wrap: wrap; gap: 4px; }
     .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
@@ -382,8 +410,8 @@ export class NotesPage {
     const body = (a.body ?? '').trim();
     const text =
       a.type === 'highlight' || a.type === 'note' ? body || (a.embeddedPdf && !quote ? translate('PDF highlight', 'تمييز في ملف PDF') : '')
-      : a.type === 'area' ? body || this.copy.area
-      : a.type === 'bookmark' ? this.copy.bookmark
+      : a.type === 'area' ? body
+      : a.type === 'bookmark' ? chapterTitle(book.outline, a.page) || this.copy.bookmark
       : body || (a.scope ? scopeLabel(a.scope) : this.copy.summary);
     return {
       a,
@@ -391,6 +419,7 @@ export class NotesPage {
       icon: this.sanitizer.bypassSecurityTrustHtml(icon(ROW_ICONS[a.type], 18)),
       quote,
       text,
+      area: a.type === 'area' && a.rect && a.page && book.format !== 'epub' ? { bookId: book.id, page: a.page, area: a.rect } : undefined,
       where: book.format === 'epub' && a.page ? translate(`Section ${a.page}`, `القسم ${a.page}`)
         : a.type === 'summary' ? (a.scope ? scopeLabel(a.scope) : '') : this.copy.pageShort(a.page ?? 0),
       added: relativeTime(a.createdAt, now, NOTES_COPY.justNow, appLanguage),

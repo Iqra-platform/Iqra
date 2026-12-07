@@ -1,13 +1,69 @@
 import { translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
 import { FilesService } from '../books/files.service';
-import { DB } from '../core/db';
+import { DB, type IqraDb } from '../core/db';
 import type { ReviewItem } from '../core/models';
-import { DRIVE_ADAPTER } from '../sync/drive-adapter';
+import { DRIVE_ADAPTER, type DriveAdapter } from '../sync/drive-adapter';
+import type { PdfSession } from '../reader/pdf-session';
 import { openReviewPdf } from './review-pdf';
 
 // Keep the number of concurrently open PDF workers for Review previews bounded.
 let previewQueue = Promise.resolve();
+
+type Selection = Pick<ReviewItem, 'bookId' | 'page' | 'area'>;
+
+/** Crops already made this visit, so scrolling back or reopening Review shows them at once. */
+const crops = new Map<string, Blob>();
+/** Crops kept across visits; a cropped image is small and never changes for the same book, page and area. */
+const CROP_CACHE = 'iqra-area-crops-v1';
+/** One PDF stays open briefly so several areas from the same book don't each reopen it. */
+let openPdf: { key: string; session: Promise<PdfSession>; timer?: ReturnType<typeof setTimeout> } | null = null;
+const KEEP_OPEN_MS = 8000;
+
+export function cropKey({ bookId, page, area }: Selection): string {
+  return `${bookId}/${page}/${area?.x},${area?.y},${area?.w},${area?.h}`;
+}
+
+async function cachedCrop(key: string): Promise<Blob | null> {
+  const hit = crops.get(key);
+  if (hit) return hit;
+  try {
+    if (typeof caches === 'undefined') return null;
+    const response = await (await caches.open(CROP_CACHE)).match(`/__area-crop/${encodeURIComponent(key)}`);
+    const blob = response ? await response.blob() : null;
+    if (blob) crops.set(key, blob);
+    return blob;
+  } catch {
+    return null;
+  }
+}
+
+function storeCrop(key: string, blob: Blob): void {
+  crops.set(key, blob);
+  if (typeof caches === 'undefined') return;
+  void caches.open(CROP_CACHE)
+    .then((cache) => cache.put(`/__area-crop/${encodeURIComponent(key)}`, new Response(blob, { headers: { 'content-type': blob.type } })))
+    .catch(() => undefined);
+}
+
+function closeOpenPdf(): void {
+  const current = openPdf;
+  openPdf = null;
+  if (current) void current.session.then((s) => s.destroy(), () => undefined);
+}
+
+function sessionFor(db: IqraDb, drive: DriveAdapter, bookId: string, localOnly: boolean): Promise<PdfSession> {
+  const key = `${bookId}:${localOnly}`;
+  if (openPdf?.key !== key) {
+    closeOpenPdf();
+    const session = openReviewPdf(db, drive, bookId, localOnly);
+    openPdf = { key, session };
+    session.catch(() => { if (openPdf?.session === session) openPdf = null; });
+  }
+  clearTimeout(openPdf.timer);
+  openPdf.timer = setTimeout(closeOpenPdf, KEEP_OPEN_MS);
+  return openPdf.session;
+}
 
 @Component({
   selector: 'iqra-review-area',
@@ -50,7 +106,7 @@ let previewQueue = Promise.resolve();
 })
 export class ReviewAreaComponent {
   protected readonly translate = translate;
-  readonly item = input.required<ReviewItem>();
+  readonly item = input.required<Selection>();
   readonly auto = input(false);
 
   private readonly db = inject(DB);
@@ -97,7 +153,15 @@ export class ReviewAreaComponent {
         controller.abort();
         if (url) URL.revokeObjectURL(url);
       });
-      if (!show) return;
+      if (!show) {
+        // A crop made earlier shows without opening the PDF, even when the book isn't on this device.
+        void cachedCrop(cropKey(item)).then((blob) => {
+          if (!blob || controller.signal.aborted) return;
+          url = URL.createObjectURL(blob);
+          this.image.set(url);
+        });
+        return;
+      }
 
       const render = previewQueue.then(() => this.preview(item, controller.signal, localOnly));
       previewQueue = render.then(() => undefined, () => undefined);
@@ -115,11 +179,14 @@ export class ReviewAreaComponent {
     this.request.update((n) => n + 1);
   }
 
-  private async preview(item: Pick<ReviewItem, 'bookId' | 'page' | 'area'>, signal: AbortSignal, localOnly: boolean): Promise<Blob> {
+  private async preview(item: Selection, signal: AbortSignal, localOnly: boolean): Promise<Blob> {
     signal.throwIfAborted();
     const area = item.area;
     if (!area) throw new Error('Missing page area.');
-    const session = await openReviewPdf(this.db, this.drive, item.bookId, localOnly);
+    const key = cropKey(item);
+    const cached = await cachedCrop(key);
+    if (cached) return cached;
+    const session = await sessionFor(this.db, this.drive, item.bookId, localOnly);
     const page = document.createElement('canvas');
     const crop = document.createElement('canvas');
     try {
@@ -134,11 +201,12 @@ export class ReviewAreaComponent {
       const ctx = crop.getContext('2d');
       if (!ctx) throw new Error('Canvas unavailable.');
       ctx.drawImage(page, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-      return await new Promise<Blob>((resolve, reject) => {
-        crop.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Empty crop.')), 'image/png');
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        crop.toBlob((b) => b ? resolve(b) : reject(new Error('Empty crop.')), 'image/webp', 0.9);
       });
+      storeCrop(key, blob);
+      return blob;
     } finally {
-      session.destroy();
       page.width = 0;
       crop.width = 0;
     }
