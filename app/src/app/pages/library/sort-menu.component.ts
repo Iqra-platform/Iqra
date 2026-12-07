@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { SheetComponent } from '../../ui/sheet.component';
 import { COPY } from '../../ui/copy';
 import type { SortKey, LibraryState } from '../../books/library/library-query';
-import { SORTS, sortHasDirection } from './library-state';
+import { SORTS } from './library-state';
 
 /** The Sort sheet: one row per sort key. The current key shows its direction. */
 @Component({
@@ -20,7 +20,7 @@ import { SORTS, sortHasDirection } from './library-state';
               (click)="choose.emit(key)"
             >
               <span>{{ labels[key] }}</span>
-              @if (key === sort() && hasDirection(key)) {
+              @if (key === sort()) {
                 <span class="arrow" aria-hidden="true">{{ dir() === 'desc' ? '↓' : '↑' }}</span>
               }
             </button>
@@ -60,5 +60,4 @@ export class SortMenuComponent {
   protected readonly copy = COPY.library;
   protected readonly labels = COPY.sort;
   protected readonly keys = SORTS;
-  protected readonly hasDirection = sortHasDirection;
 }

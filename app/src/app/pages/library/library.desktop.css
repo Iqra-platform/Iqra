@@ -29,4 +29,3 @@
 :host-context([data-wide-web]) .library-controls .search { margin: 0; margin-inline-start: auto; width: min(210px, 100%); }
 :host-context([data-wide-web]) .library-controls .search input { padding-block: 8px; }
 :host-context([data-wide-web]) .library-controls .tools { margin: 0; }
-:host-context([data-wide-web]) .cat-row { margin-top: 7px; }

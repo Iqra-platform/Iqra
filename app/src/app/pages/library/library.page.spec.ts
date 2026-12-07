@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../../auth/auth.service';
@@ -13,8 +12,6 @@ import type { Book, Category } from '../../core/models';
 import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
 import { FakeDrive } from '../../sync/fake-drive';
 import { COPY } from '../../ui/copy';
-import { ToastService } from '../../ui/toast.service';
-import { CategoryBarComponent } from '../../books/library/category-bar.component';
 import { LibraryPage } from './library.page';
 
 function makeBook(overrides: Partial<Book> & Pick<Book, 'id' | 'title' | 'status'>): Book {
@@ -126,129 +123,28 @@ describe('LibraryPage', () => {
   const loose = makeBook({ id: 'l', title: 'Loose Book', status: 'reading', lastPageReached: 5 });
   const history = makeBook({ id: 'h', title: 'History Book', status: 'reading', lastPageReached: 5, categoryIds: ['cat-2'] });
   const inFiqh = { ...reading, categoryIds: ['cat-1'] };
-  const barChip = (key: string) => el.querySelector<HTMLButtonElement>(`iqra-category-bar [data-chip="${key}"]`)!;
   const titles = () => mainCards().map((c) => c.textContent ?? '');
 
-  it('shows a category bar with counts and the filter sheet no longer lists categories', async () => {
-    await seed([inFiqh, paused, { ...toRead, categoryIds: ['cat-1'] }, loose, history], twoCats);
+  it('filters by category from the Filter sheet, offering only categories in use, with a badge and no chips row', async () => {
+    const unused: Category = { id: 'cat-3', name: 'Unused', order: 2, updatedAt: 1000, deviceId: 'device-a' };
+    await seed([inFiqh, loose, history], [...twoCats, unused]);
     await create();
-    await waitFor(() => barChip('cat-1') !== null && barChip('cat-1').textContent!.includes('2'));
-    expect(barChip('all').textContent).toContain('5');
-    expect(barChip('uncategorized').textContent).toContain('2');
-    expect(barChip('cat-2').textContent).toContain('1');
-    expect(el.querySelector('iqra-filter-sheet')!.textContent).not.toContain('Categories');
-    expect(el.querySelector('iqra-filter-sheet [aria-pressed]')?.textContent).not.toContain('Fiqh');
-  });
-
-  it('filters by one category, many categories, Uncategorized and All from the bar', async () => {
-    await seed([inFiqh, loose, history], twoCats);
-    await create();
-    await waitFor(() => titles().length === 3 && barChip('cat-2') !== null);
-
-    barChip('cat-1').click();
-    await waitFor(() => titles().length === 1);
-    expect(titles()[0]).toContain('Reading Book');
-
-    barChip('cat-2').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
-    await waitFor(() => titles().length === 2);
-    expect(barChip('cat-1').getAttribute('aria-pressed')).toBe('true');
-    expect(barChip('cat-2').getAttribute('aria-pressed')).toBe('true');
-
-    barChip('uncategorized').click();
-    await waitFor(() => titles().length === 1);
-    expect(titles()[0]).toContain('Loose Book');
-
-    barChip('all').click();
     await waitFor(() => titles().length === 3);
-    expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('does not repeat one visible selected category as a chip, but summarises several, and the chip clears them', async () => {
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => barChip('cat-2') !== null);
-    barChip('cat-2').click();
-    await waitFor(() => barChip('cat-2').getAttribute('aria-pressed') === 'true');
-    expect(el.querySelector('[aria-label^="Remove filter"]')).toBeNull();
-
-    barChip('uncategorized').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
-    await waitFor(() => barChip('uncategorized').getAttribute('aria-pressed') === 'true');
-    expect(JSON.parse(localStorage.getItem('iqra.library')!).categoryIds).toEqual(['cat-2', '__uncategorized__']);
-    const remove = el.querySelector<HTMLButtonElement>('[aria-label="Remove filter 2 categories"]')!;
-    expect(remove).not.toBeNull();
-    remove.click();
-    await waitFor(() => el.querySelector('[aria-label^="Remove filter"]') === null);
-    expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('iqra.library')!).categoryIds).toEqual([]);
-  });
-
-  it('shows a summary chip for one selected category when the bar reports it scrolled out of view', async () => {
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => barChip('cat-2') !== null);
-    barChip('cat-2').click();
-    await waitFor(() => barChip('cat-2').getAttribute('aria-pressed') === 'true');
-    const bar = fixture.debugElement.query(By.directive(CategoryBarComponent)).componentInstance as CategoryBarComponent;
-    bar.selectionHidden.emit(true);
-    await waitFor(() => el.querySelector('[aria-label="Remove filter History"]') !== null);
-    bar.selectionHidden.emit(false);
-    await waitFor(() => el.querySelector('[aria-label^="Remove filter"]') === null);
-  });
-
-  it('says so with a Retry when the category bar code fails to load, keeps the selection visible, and recovers', async () => {
-    const real = (LibraryPage.prototype as unknown as { loadBarComponent: () => Promise<unknown> }).loadBarComponent;
-    const spy = vi.spyOn(LibraryPage.prototype as unknown as { loadBarComponent: () => Promise<unknown> }, 'loadBarComponent');
-    spy.mockRejectedValueOnce(new Error('ChunkLoadError'));
-    localStorage.setItem('iqra.library', JSON.stringify({ categoryIds: ['cat-2'] }));
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => el.querySelector('[data-testid="bar-failed"]') !== null);
-    expect(el.querySelector('[data-testid="bar-failed"]')!.textContent).toContain('Categories couldn\u2019t load');
-    // The filter is still on and says so, although the bar is missing.
-    expect(el.querySelector('[aria-label="Remove filter History"]')).not.toBeNull();
-
-    spy.mockImplementation(real);
-    el.querySelector<HTMLButtonElement>('[data-testid="bar-retry"]')!.click();
-    await waitFor(() => barChip('cat-2') !== null);
-    expect(el.querySelector('[data-testid="bar-failed"]')).toBeNull();
-    spy.mockRestore();
-  });
-
-  it('does not count categories in the Filter button badge', async () => {
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => barChip('cat-2') !== null);
-    barChip('cat-2').click();
-    await waitFor(() => titles().length === 1);
-    expect(el.querySelector('.tools .badge')).toBeNull();
-  });
-
-  it('deletes a category from the bar, and a deleted one drops out of the filter until Undo', async () => {
-    await seed([reading, loose, history], twoCats);
-    await create();
-    await waitFor(() => barChip('cat-2') !== null);
-    barChip('cat-2').click();
-    await waitFor(() => titles().length === 1);
-
-    barChip('cat-2').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(el.querySelector('iqra-category-bar')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.tools .pill')!.click();
     fixture.detectChanges();
-    el.querySelector<HTMLButtonElement>('[data-testid="menu-delete"]')!.click();
-    // The filter must not stay hidden on a category that is gone.
-    await waitFor(() => barChip('cat-2') === null && titles().length === 3);
-    expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
-    expect((await db.books.get('h'))!.categoryIds).toEqual([]);
-    TestBed.inject(ToastService).undo();
-    await waitFor(() => barChip('cat-2') !== null);
-    expect((await db.books.get('h'))!.categoryIds).toEqual(['cat-2']);
-  });
-
-  it('keeps the bar inside the page width with many long category names', async () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `A rather long category name ${i}`, order: i, updatedAt: 1, deviceId: 'device-a' }));
-    await seed([reading], many);
-    await create();
-    await waitFor(() => barChip('m11') !== null);
-    const bar = el.querySelector<HTMLElement>('iqra-category-bar')!;
-    expect(getComputedStyle(bar.querySelector('.strip')!).overflowX).toBe('auto');
+    const sheetChips = () => [...el.querySelectorAll<HTMLButtonElement>('iqra-filter-sheet .chip')].map((b) => b.textContent!.trim());
+    await waitFor(() => sheetChips().includes('History'));
+    expect(sheetChips()).toEqual(expect.arrayContaining(['Fiqh', 'History', 'Uncategorized']));
+    expect(sheetChips()).not.toContain('Unused');
+    [...el.querySelectorAll<HTMLButtonElement>('iqra-filter-sheet .chip')].find((b) => b.textContent!.trim() === 'History')!.click();
+    fixture.detectChanges();
+    button('Show books').click();
+    await waitFor(() => titles().length === 1);
+    expect(titles()[0]).toContain('History Book');
+    expect(el.querySelector('.tools .badge')?.textContent?.trim()).toBe('1');
+    expect(el.querySelector('[aria-label^="Remove filter"]')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('iqra.library')!).categoryIds).toEqual(['cat-2']);
   });
 
   it('shows the first-run empty state and opens Add before selecting device files', async () => {
@@ -434,27 +330,6 @@ describe('LibraryPage', () => {
     // The release click never arrived; a later keyboard click (detail 0) must not be swallowed.
     card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     expect(openBook).toHaveBeenCalledTimes(1);
-  });
-
-  it('moves an Up next row with Alt+ArrowDown and saves the order', async () => {
-    const first = makeBook({ id: 'a', title: 'First Up', status: 'to-read' });
-    const second = makeBook({ id: 'b', title: 'Second Up', status: 'to-read' });
-    await seed([first, second]);
-    await db.upNext.put({ id: 'up-next', deviceId: 'device-a', updatedAt: 1000, bookIds: ['a', 'b'] });
-    await create();
-    tab('To read').click();
-    fixture.detectChanges();
-    await waitFor(() => el.querySelectorAll('.row').length === 2);
-
-    const row = el.querySelector<HTMLElement>('.row[data-id="a"]')!;
-    row.focus();
-    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
-
-    await vi.waitFor(async () => {
-      expect((await db.upNext.get('up-next'))?.bookIds).toEqual(['b', 'a']);
-    });
-    await waitFor(() => el.querySelector<HTMLElement>('.row')?.dataset['id'] === 'b');
-    expect(document.activeElement).toBe(el.querySelector('.row[data-id="a"]'));
   });
 
   it('remembers the selected tab across visits', async () => {

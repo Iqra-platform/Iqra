@@ -1,31 +1,11 @@
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 
-/** How Notes lists its cards: one newest-first stream, or a section per book. */
-export type NotesView = 'stream' | 'book';
+/** Orders for notes. The page shows notes by book with the newest book first; the others stay for the sort helpers. */
 export type NotesSort = 'newest' | 'oldest' | 'edited' | 'book';
-export const NOTES_VIEWS: readonly NotesView[] = ['stream', 'book'];
-export const NOTES_SORTS: readonly NotesSort[] = ['newest', 'oldest', 'edited', 'book'];
 
-/** Renamed when By book became the default, so earlier saved choices reset to it. */
-const VIEW_KEY = 'notes.layout';
-const SORT_KEY = 'notes.sort';
 export const NOTES_TIP_PREF = 'notes.tipSeen';
 const TIP_KEY = NOTES_TIP_PREF;
 
-export function savedNotesView(): NotesView {
-  const v = getDevicePref<string>(VIEW_KEY, 'book');
-  return NOTES_VIEWS.includes(v as NotesView) ? (v as NotesView) : 'book';
-}
-export function saveNotesView(v: NotesView): void {
-  setDevicePref(VIEW_KEY, v);
-}
-export function savedNotesSort(): NotesSort {
-  const v = getDevicePref<string>(SORT_KEY, 'newest');
-  return NOTES_SORTS.includes(v as NotesSort) ? (v as NotesSort) : 'newest';
-}
-export function saveNotesSort(s: NotesSort): void {
-  setDevicePref(SORT_KEY, s);
-}
 export function notesTipSeen(): boolean {
   return getDevicePref(TIP_KEY, false);
 }

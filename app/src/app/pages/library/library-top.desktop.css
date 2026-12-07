@@ -24,6 +24,7 @@
   margin-inline: -16px;
 }
 
-:host-context([data-wide-web]) .recent-row li {
+:host-context([data-wide-web]) .recent-row li,
+:host-context([data-wide-web]) .recent-row li.featured {
   width: calc((100% - 48px) / 5);
 }

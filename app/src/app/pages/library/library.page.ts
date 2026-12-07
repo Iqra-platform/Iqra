@@ -25,7 +25,6 @@ import { ToastService } from '../../ui/toast.service';
 import {
   activeFilterCount,
   bookProgress,
-  categoryCounts,
   recentBooks,
   queryLibrary,
   tabCounts,
@@ -50,12 +49,10 @@ import { Repo } from '../../core/repo';
 import { BookCompletionService } from '../../progress/book-completion.service';
 import { COPY } from '../../ui/copy';
 import { icon, type IconName } from '../../ui/icons';
-import type { CategoryBarComponent } from '../../books/library/category-bar.component';
 import { BookCardComponent, type BookView } from './book-card.component';
 import { FilterSheetComponent } from './filter-sheet.component';
-import { DEFAULT_DIR, loadLibraryState, saveLibraryState, sortHasDirection, type FilterValue } from './library-state';
+import { DEFAULT_DIR, loadLibraryState, saveLibraryState, type FilterValue } from './library-state';
 import { SortMenuComponent } from './sort-menu.component';
-import { UpNextComponent } from './up-next.component';
 
 const TABS: readonly LibraryTab[] = ['all', 'reading', 'to-read', 'finished'];
 const RECENT_LIMIT = 5;
@@ -63,30 +60,11 @@ const RECENT_LIMIT = 5;
 /** The palette slot (1 to 8) of a category, the same rule Stats uses (its `order` modulo eight), so colours match. */
 const categoryHue = (order: number): number => (((Math.trunc(order) % 8) + 8) % 8) + 1;
 
-type BarComponentType = typeof import('../../books/library/category-bar.component').CategoryBarComponent;
-
-/** An active filter shown as a chip above the grid. */
-interface FilterChip {
-  key: string;
-  label: string;
-  remove: () => void;
-}
-
-/**
- * Puts a new visible order back into the full Up next list. Books not in `nextVisible` (filtered
- * out or on another tab) keep their slots.
- */
-function mergeOrder(full: readonly ID[], nextVisible: readonly ID[]): ID[] {
-  const visible = new Set(nextVisible);
-  const queue = [...nextVisible];
-  return full.map((id) => (visible.has(id) ? (queue.shift() ?? id) : id));
-}
-
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
 }
 
-/** The library: status tabs, filters, sort, the continue card, Up next and the grid. */
+/** The library: status tabs, filters, sort, the continue card and the grid. */
 @Component({
   selector: 'f-library-page',
   imports: [
@@ -95,7 +73,6 @@ function hasFiles(e: DragEvent): boolean {
     BookCardComponent,
     FilterSheetComponent,
     SortMenuComponent,
-    UpNextComponent,
     SheetComponent,
   ],
   template: `
@@ -157,21 +134,7 @@ function hasFiles(e: DragEvent): boolean {
         @if (wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
 
       </div>
-      <div class="cat-row">
-        @if (showCategoryBar()) {
-          <!-- The bar's code loads on demand (see mountBar), so it stays out of the initial bundle. -->
-          <div class="bar-slot">
-            <ng-container #barHost />
-            @if (barFailed()) {
-              <p class="bar-failed" role="status" data-testid="bar-failed">
-                <span>{{ barCopy.loadFailed }}</span> ·
-                <button type="button" class="retry" data-testid="bar-retry" (click)="retryBar()">{{ barCopy.retry }}</button>
-              </p>
-            }
-          </div>
-        }
-        @if (!wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
-      </div>
+      @if (!wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
       <ng-template #libraryTools>
         <div class="tools">
           <button type="button" class="pill" aria-haspopup="dialog" (click)="filterOpen.set(true)">
@@ -182,33 +145,10 @@ function hasFiles(e: DragEvent): boolean {
           </button>
           <button type="button" class="pill" aria-haspopup="dialog" (click)="sortOpen.set(true)">
             <span>{{ sortLabel() }}</span>
-            @if (sortHasDirection(state().sort)) {
-              <span aria-hidden="true">{{ state().dir === 'desc' ? '↓' : '↑' }}</span>
-            }
+            <span aria-hidden="true">{{ state().dir === 'desc' ? '↓' : '↑' }}</span>
           </button>
         </div>
       </ng-template>
-
-      @if (chips().length > 0) {
-        <div class="chips">
-          @for (chip of chips(); track chip.key) {
-            <span class="fchip">
-              <span dir="auto">{{ chip.label }}</span>
-              <button
-                type="button"
-                class="x"
-                [attr.aria-label]="removeLabel(chip.label)"
-                (click)="chip.remove()"
-                [innerHTML]="closeIcon"
-              ></button>
-            </span>
-          }
-        </div>
-      }
-
-      @if (state().tab === 'to-read' && upNextViews().length > 0) {
-        <iqra-up-next [rows]="upNextViews()" (reorder)="saveOrder($event)" />
-      }
 
       @if (mainViews().length > 0) {
         <ul class="grid" data-grid="main">
@@ -288,7 +228,7 @@ function hasFiles(e: DragEvent): boolean {
       [open]="filterOpen()"
       [value]="filterValue()"
       [tags]="allTags()"
-      [categoryOptions]="wideWeb() ? filterCategoryOptions() : null"
+      [categoryOptions]="filterCategoryOptions()"
       [selectedCategories]="state().categoryIds"
       (apply)="applyFilters($event)"
       (closed)="filterOpen.set(false)"
@@ -423,60 +363,13 @@ function hasFiles(e: DragEvent): boolean {
       font-variant-numeric: tabular-nums;
     }
 
-    /* Holds the row's height while the bar's code loads. */
-    .bar-slot { min-height: 52px; }
-    .bar-slot:empty { min-height: 0; }
-    .bar-failed { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
-    .retry { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
-    .retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .cat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; }
-    .cat-row .bar-slot { flex: 1 1 260px; min-width: 0; }
     .library-controls { display: contents; }
-    .cat-row .tools { margin-top: 3px; }
-    .chips {
-      display: flex;
-      gap: 6px;
-      min-width: 0;
-      margin-bottom: 14px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .chips::-webkit-scrollbar { display: none; }
-    .fchip {
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: 2px;
-      max-width: 220px;
-      padding: 0 0 0 12px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 13px;
-    }
-    .fchip > span {
-      overflow: hidden;
-      min-width: 0;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .x {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: inherit;
-    }
-    .x:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+    /* Filter and Sort sit together at the start of the line, right under the tabs. */
     .tools {
       display: flex;
       flex: none;
       gap: 6px;
-      margin-inline-start: auto;
+      margin-bottom: 10px;
     }
     .pill {
       display: inline-flex;
@@ -586,9 +479,7 @@ export class LibraryPage {
   protected readonly picking = signal(false);
   protected readonly importMenu = signal(false);
   protected readonly driveKey = signal('');
-  protected readonly barCopy = COPY.categoryBar;
   protected readonly tabs = TABS;
-  protected readonly sortHasDirection = sortHasDirection;
   private focusSearch = false;
 
   protected readonly searchIcon = this.svg('search', 22);
@@ -597,16 +488,10 @@ export class LibraryPage {
   protected readonly cloudIcon = this.svg('cloud', 20);
   protected readonly chevIcon = this.svg('chevR', 18);
   protected readonly filterIcon = this.svg('filter', 16);
-  protected readonly closeIcon = this.svg('x', 14);
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
-  private readonly barHost = viewChild('barHost', { read: ViewContainerRef });
   private readonly topHost = viewChild('topHost', { read: ViewContainerRef });
-  /** The bar's code could not be loaded. */
-  protected readonly barFailed = signal(false);
-  /** A selected category chip is scrolled out of the bar's visible part. */
-  protected readonly barHidden = signal(false);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -638,7 +523,6 @@ export class LibraryPage {
   private readonly ctx = computed<LibraryCtx>(() => ({
     liveCategories: new Set(this.categories().map((c) => c.id)),
     downloaded: this.files.downloaded(),
-    upNext: this.catalog.upNext(),
     markedCounts: this.markedCounts(),
   }));
 
@@ -652,14 +536,6 @@ export class LibraryPage {
   });
 
   protected readonly counts = computed(() => tabCounts(this.books()));
-  protected readonly catCounts = computed(() =>
-    categoryCounts(
-      this.books(),
-      this.categories().map((c) => c.id),
-    ),
-  );
-  /** The bar is for managing categories too, so it stays once any exist; with nothing at all there is nothing to filter. */
-  protected readonly showCategoryBar = computed(() => this.books().length > 0 || this.categories().length > 0);
   private readonly result = computed(() => queryLibrary(this.books(), this.effective(), this.ctx()));
   protected readonly recentViews = computed(() => recentBooks(this.books(), RECENT_LIMIT).map((b) => this.viewOf(b)));
   protected readonly finishedCount = computed(() => this.books().filter((b) => b.status === 'finished').length);
@@ -673,57 +549,24 @@ export class LibraryPage {
     return { tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
   });
   /** Count the controls available in the sheet for this presentation. */
-  protected readonly sheetFilterCount = computed(() => this.wideWeb()
-    ? activeFilterCount(this.effective())
-    : activeFilterCount({ ...this.effective(), categoryIds: [] }));
+  protected readonly sheetFilterCount = computed(() => activeFilterCount(this.effective()));
   protected readonly sortLabel = computed(() => COPY.sort[this.state().sort]);
   protected readonly noBooks = computed(() => this.loaded() && this.books().length === 0);
   protected readonly noMatches = computed(
     () =>
       this.loaded() &&
       this.books().length > 0 &&
-      this.mainViews().length + this.pausedViews().length + this.upNextViews().length === 0,
+      this.mainViews().length + this.pausedViews().length === 0,
   );
-
-  protected readonly chips = computed<FilterChip[]>(() => {
-    const s = this.effective();
-    const chips: FilterChip[] = [];
-    // Selected categories show as pressed chips in the bar, so they are not listed one by one here. One summary chip
-    // appears only when the bar cannot show them all: several selected, one scrolled out of view, or the bar not loaded.
-    const picked = s.categoryIds.length;
-    if (picked > 0 && (picked > 1 || this.barHidden() || this.barFailed())) {
-      const names = new Map(this.categories().map((c) => [c.id, c.name]));
-      chips.push({
-        key: 'categories',
-        label: picked > 1 ? COPY.categoryBar.selectedCount(picked) : s.categoryIds[0] === UNCATEGORIZED ? COPY.categoryBar.uncategorized : (names.get(s.categoryIds[0]) ?? ''),
-        remove: () => this.setState({ categoryIds: [] }),
-      });
-    }
-    for (const tag of s.tags) {
-      chips.push({
-        key: `tag-${tag}`,
-        label: `#${tag}`,
-        remove: () => this.setState({ tags: this.state().tags.filter((x) => x !== tag) }),
-      });
-    }
-    if (s.minRating !== null) {
-      chips.push({ key: 'rating', label: `★ ≥ ${s.minRating}`, remove: () => this.setState({ minRating: null }) });
-    }
-    if (s.downloadedOnly) {
-      chips.push({
-        key: 'downloaded',
-        label: COPY.filter.downloadedOnly,
-        remove: () => this.setState({ downloadedOnly: false }),
-      });
-    }
-    return chips;
-  });
 
   protected readonly searching = signal(false);
   protected readonly searchOpen = computed(() => this.searching() || this.state().query !== '');
   protected readonly wideWeb = inject(ViewportLayout).wideWeb;
+  /** Only the categories some book is in, plus Uncategorized when a book has none. */
   protected readonly filterCategoryOptions = computed(() => [
-    ...this.categories().map(({ id, name }) => ({ id, name })),
+    ...this.categories()
+      .filter((c) => this.books().some((book) => book.categoryIds.includes(c.id)) || this.state().categoryIds.includes(c.id))
+      .map(({ id, name }) => ({ id, name })),
     ...(this.books().some((book) => !book.categoryIds.length) || this.state().categoryIds.includes(UNCATEGORIZED)
       ? [{ id: UNCATEGORIZED, name: COPY.categoryBar.uncategorized }]
       : []),
@@ -734,8 +577,6 @@ export class LibraryPage {
   private readonly vcr = inject(ViewContainerRef);
   private readonly destroyRef = inject(DestroyRef);
   private dragDepth = 0;
-
-  protected readonly upNextViews = computed<BookView[]>(() => this.result().upNext.map((b) => this.viewOf(b)));
 
   /** Opens the intro for someone new. A failed read just leaves it closed; Profile can still open it. */
   private async checkIntro(): Promise<void> {
@@ -771,10 +612,6 @@ export class LibraryPage {
       const host = this.topHost();
       if (host && host.length === 0) void this.mountTop(host);
     });
-    effect(() => {
-      const host = this.barHost();
-      if (host && host.length === 0) void this.mountBar(host);
-    });
     // Focuses the search field once it has rendered.
     afterEveryRender(() => {
       if (this.focusSearch) {
@@ -782,17 +619,6 @@ export class LibraryPage {
         this.searchInput()?.nativeElement.focus();
       }
     });
-  }
-
-  /** Loads the category bar's code on first need and keeps its inputs in step with the page. */
-  /** The lazy import, on its own so a failed load can be retried (and tested). */
-  protected loadBarComponent(): Promise<BarComponentType> {
-    return import('../../books/library/category-bar.component').then((m) => m.CategoryBarComponent);
-  }
-
-  protected retryBar(): void {
-    const host = this.barHost();
-    if (host && host.length === 0) void this.mountBar(host);
   }
 
   /** Loads the greeting and Continue reading row on first need and keeps its inputs in step with the page. */
@@ -813,37 +639,6 @@ export class LibraryPage {
       { injector: this.injector },
     );
     ref.onDestroy(() => inputs.destroy());
-  }
-
-  private async mountBar(host: ViewContainerRef): Promise<void> {
-    let CategoryBarComponent: BarComponentType;
-    try {
-      CategoryBarComponent = await this.loadBarComponent();
-    } catch {
-      // A stale deploy or no connection: say so and offer a retry instead of leaving an empty slot.
-      if (!this.gone) this.barFailed.set(true);
-      return;
-    }
-    this.barFailed.set(false);
-    // The page or the slot may have gone, or another load may have filled it, while the code was loading.
-    if (this.gone || host.length > 0 || this.barHost() !== host) return;
-    const ref = host.createComponent(CategoryBarComponent);
-    const sub = ref.instance.selectedChange.subscribe((ids) => this.setCategories(ids));
-    const hiddenSub = ref.instance.selectionHidden.subscribe((hidden) => this.barHidden.set(hidden));
-    const inputs = effect(
-      () => {
-        ref.setInput('categories', this.categories());
-        ref.setInput('counts', this.catCounts());
-        ref.setInput('selected', this.effective().categoryIds);
-      },
-      { injector: this.injector },
-    );
-    ref.onDestroy(() => {
-      sub.unsubscribe();
-      hiddenSub.unsubscribe();
-      this.barHidden.set(false);
-      inputs.destroy();
-    });
   }
 
   @HostListener('dragenter', ['$event'])
@@ -984,14 +779,6 @@ export class LibraryPage {
     (el.parentElement?.children[next] as HTMLElement | undefined)?.focus();
   }
 
-  protected removeLabel(name: string): string {
-    return COPY.library.removeFilter(name);
-  }
-
-  protected setCategories(categoryIds: ID[]): void {
-    this.setState({ categoryIds });
-  }
-
   protected applyFilters(value: FilterValue & { categoryIds?: ID[] }): void {
     this.setState({ ...value });
     this.filterOpen.set(false);
@@ -1006,7 +793,7 @@ export class LibraryPage {
   protected chooseSort(key: SortKey): void {
     const s = this.state();
     if (key === s.sort) {
-      if (sortHasDirection(key)) this.setState({ dir: s.dir === 'desc' ? 'asc' : 'desc' });
+      this.setState({ dir: s.dir === 'desc' ? 'asc' : 'desc' });
     } else {
       this.setState({ sort: key, dir: DEFAULT_DIR[key] });
     }
@@ -1026,11 +813,6 @@ export class LibraryPage {
       uploading: this.uploads.progress().get(book.id) ?? null,
       category: this.categoryOf(book),
     };
-  }
-
-  /** Saves a reordered visible list. Hidden Up next entries keep their places. */
-  protected saveOrder(visible: ID[]): void {
-    void this.catalog.setUpNext(mergeOrder(this.catalog.upNext(), visible));
   }
 
   private setState(patch: Partial<LibraryState>): void {

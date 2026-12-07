@@ -24,23 +24,6 @@ export const NOTES_COPY = {
   showMore: translate('Show more', 'عرض المزيد'),
   showLess: translate('Show less', 'عرض أقل'),
   justNow: translate('Just now', 'الآن'),
-  views: {
-    stream: translate('Newest first', 'الاقتباس أولًا'),
-    book: translate('By book', 'حسب الكتاب'),
-  },
-  sorts: {
-    newest: translate('Newest added', 'الأحدث إضافة'),
-    oldest: translate('Oldest added', 'الأقدم إضافة'),
-    edited: translate('Last edited', 'آخر تعديل'),
-    book: translate('Book, then page', 'الكتاب ثم الصفحة'),
-  },
-  sortShort: {
-    newest: translate('Newest', 'الأحدث'),
-    oldest: translate('Oldest', 'الأقدم'),
-    edited: translate('Edited', 'آخر تعديل'),
-    book: translate('Book', 'الكتاب'),
-  },
-  bookSortHint: translate('Notes inside a book stay in page order.', 'تبقى الملاحظات داخل كل كتاب بترتيب الصفحات.'),
   more: translate('More actions', 'إجراءات أخرى'),
   copyText: translate('Copy text', 'نسخ النص'),
   editNote: translate('Edit note and tags', 'تعديل الملاحظة والوسوم'),
