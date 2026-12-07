@@ -426,11 +426,13 @@ test.describe('reader', () => {
       await expectPage(tp, 1);
       // At the right edge, pulling on turns to the next page, which opens at its top left, still zoomed.
       await pan.evaluate((p) => (p.scrollLeft = p.scrollWidth));
+      await expect.poll(() => pan.evaluate((p) => getComputedStyle(p).touchAction)).toBe('pan-left pan-y');
       await swipe(300, 80);
       await expectPage(tp, 2);
       await expect(tp.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
       await expect.poll(() => pan.evaluate((p) => [p.scrollLeft, p.scrollTop])).toEqual([0, 0]);
       // At the left edge, pulling back returns to page 1, at its bottom right.
+      await expect.poll(() => pan.evaluate((p) => getComputedStyle(p).touchAction)).toBe('pan-right pan-y');
       await swipe(80, 300);
       await expectPage(tp, 1);
       await expect.poll(() => pan.evaluate((p) => p.scrollLeft + p.clientWidth >= p.scrollWidth - 1)).toBe(true);
@@ -459,6 +461,7 @@ test.describe('reader', () => {
       const pan = tp.locator('iqra-pager .pan');
       await expect.poll(() => pan.evaluate((p) => p.scrollWidth > p.clientWidth + 20)).toBe(true);
       await pan.evaluate((p) => (p.scrollLeft = p.scrollWidth));
+      await expect.poll(() => pan.evaluate((p) => getComputedStyle(p).touchAction)).toBe('pan-left pan-y');
       const cdp = await touch.newCDPSession(tp);
       const y = stage.y + stage.height / 2;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 340, y }] });
