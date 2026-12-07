@@ -80,6 +80,7 @@ describe('NotesPage', () => {
   });
 
   it('renders newest-first cards with book title, relative time and a full-date tooltip', async () => {
+    localStorage.setItem('iqra.device.notes.layout', '"stream"');
     await db.annotations.bulkPut([
       makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, color: 'green', text: anchor('natural selection'), createdAt: 5000 - 3 * 86_400_000 }),
       makeAnn({ id: 'n1', bookId: 'b2', type: 'note', page: 2, body: 'think about this', text: anchor('quote'), createdAt: 5000 - 120_000 }),
@@ -288,18 +289,13 @@ describe('NotesPage', () => {
     await waitFor(() => el.querySelector<HTMLTextAreaElement>('textarea.body')?.value === 'The gist');
     expect(nav).not.toHaveBeenCalled();
   });
-  it('switches to By book from the sort sheet: one section per book in page order, collapsible, remembered', async () => {
+  it('opens By book, newest book first: one section per book in page order, collapsible', async () => {
     await db.annotations.bulkPut([
       makeAnn({ id: 'a', bookId: 'b1', type: 'highlight', page: 9, createdAt: 30, text: anchor('late page') }),
       makeAnn({ id: 'b', bookId: 'b1', type: 'highlight', page: 2, createdAt: 10, text: anchor('early page') }),
       makeAnn({ id: 'c', bookId: 'b2', type: 'highlight', page: 4, createdAt: 20, text: anchor('other book') }),
     ]);
     await create();
-    await waitFor(() => cards().length === 3);
-    expect(cards()[0].textContent).toContain('late page');
-    el.querySelector<HTMLButtonElement>('[data-testid="notes-sort"]')!.click();
-    await waitFor(() => !!el.querySelector('[data-testid="view-book"]'));
-    el.querySelector<HTMLButtonElement>('[data-testid="view-book"]')!.click();
     await waitFor(() => el.querySelectorAll('.group').length === 2);
     const groups = [...el.querySelectorAll<HTMLElement>('.group')];
     expect(groups.map((g) => g.querySelector('.group-head strong')!.textContent)).toEqual(['Darwin Letters', 'Origin']);
@@ -307,7 +303,7 @@ describe('NotesPage', () => {
     expect(groups[0].querySelector('.card .book')).toBeNull();
     groups[0].querySelector<HTMLButtonElement>('.group-head')!.click();
     await waitFor(() => el.querySelectorAll('.card').length === 1);
-    expect(localStorage.getItem('iqra.device.notes.view')).toBe('"book"');
+    expect(localStorage.getItem('iqra.device.notes.layout')).toBe('"book"');
 
     el.querySelector<HTMLButtonElement>('[data-testid="notes-sort"]')!.click();
     await waitFor(() => !!el.querySelector('[data-testid="sort-book"]'));

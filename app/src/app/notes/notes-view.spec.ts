@@ -28,7 +28,7 @@ describe('notes view', () => {
   });
 
   it('remembers the view and sort on the device, ignoring unknown values', () => {
-    expect(savedNotesView()).toBe('stream');
+    expect(savedNotesView()).toBe('book');
     expect(savedNotesSort()).toBe('newest');
     saveNotesView('book');
     saveNotesSort('edited');

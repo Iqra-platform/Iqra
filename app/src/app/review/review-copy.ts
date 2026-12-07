@@ -64,30 +64,13 @@ export const REVIEW_COPY = {
     ),
   },
   view: {
-    views: { list: translate('List', 'قائمة'), book: translate('By book', 'حسب الكتاب') },
-    sorts: {
-      due: translate('Due date', 'موعد المراجعة'),
-      newest: translate('Newest added', 'الأحدث إضافة'),
-      hardest: translate('Hardest first', 'الأصعب أولًا'),
-      easiest: translate('Easiest first', 'الأسهل أولًا'),
-      book: translate('Book, then page', 'الكتاب ثم الصفحة'),
+    dueGroups: {
+      overdue: (n: number) => translate(`Overdue · ${n}`, `متأخرة · ${n}`),
+      now: (n: number) => translate(`Due now · ${n}`, `مستحقة الآن · ${n}`),
+      later: (n: number) => translate(`Later · ${n}`, `لاحقًا · ${n}`),
     },
-    sortHints: {
-      due: translate('Due cards first, under Due now and Later', 'المستحقة أولًا، تحت «مستحق الآن» و«لاحقًا»'),
-      newest: undefined,
-      hardest: translate('The cards you forget most', 'البطاقات التي تنساها أكثر'),
-      easiest: undefined,
-      book: undefined,
-    },
-    sortShort: {
-      due: translate('Due', 'الموعد'),
-      newest: translate('Newest', 'الأحدث'),
-      hardest: translate('Hardest', 'الأصعب'),
-      easiest: translate('Easiest', 'الأسهل'),
-      book: translate('Book', 'الكتاب'),
-    },
-    dueNow: (n: number) => translate(`Due now · ${n}`, `مستحق الآن · ${n}`),
-    count: (n: number) => translate(n === 1 ? '1 card' : `${n} cards`, arCount(n, AR.card)),
+    helpSwipe: (side: 'left' | 'right') =>
+      translate(`Swipe a card ${side} to delete it. You can undo.`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'} لحذفها، ويمكنك التراجع.`),
     more: translate('More actions', 'إجراءات أخرى'),
     openNote: translate('Show in Notes', 'عرض في الملاحظات'),
     editWithQuestion: translate('Edit question, note and tags', 'تعديل السؤال والملاحظة والوسوم'),

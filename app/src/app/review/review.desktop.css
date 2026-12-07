@@ -7,4 +7,3 @@
 :host-context([data-wide-web]) .review-group { grid-column: 1 / -1; }
 
 :host-context([data-wide-web]) .review-tools .tool-row { flex: 1 1 auto; }
-:host-context([data-wide-web]) .list.joined { grid-template-columns: 1fr; }

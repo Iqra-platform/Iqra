@@ -22,13 +22,9 @@ import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
 import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
-import { BookCoverComponent } from '../pages/library/book-cover.component';
 import { IconComponent } from '../ui/icon.component';
-import { ViewSortSheet, type SortOption, type ViewOption } from '../ui/view-sort.sheet';
-import {
-  REVIEW_SORTS, groupReviewByBook, markReviewTipSeen, questionOf, reviewTipSeen, saveReviewSort, saveReviewView, savedReviewSort,
-  savedReviewView, sortReview, type ReviewSort, type ReviewView,
-} from './review-view';
+import { SwipeActionsDirective } from '../ui/swipe-actions.directive';
+import { groupByDue, markReviewTipSeen, questionOf, reviewTipSeen } from './review-view';
 import { canSpeak, speak } from './translation';
 
 
@@ -36,7 +32,7 @@ import { canSpeak, speak } from './translation';
 @Component({
   selector: 'iqra-review-page',
   imports: [NgTemplateOutlet, PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent,
-    IconComponent, ViewSortSheet, BookCoverComponent],
+    IconComponent, SwipeActionsDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -68,9 +64,6 @@ import { canSpeak, speak } from './translation';
           <div class="tool-row">
             <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
               [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
-            <button type="button" class="sortbtn" data-testid="review-sort" [attr.aria-label]="sortLabel()" (click)="sortOpen.set(true)">
-              <f-icon [name]="view() === 'book' ? 'viewBooks' : 'sort'" [size]="18" /><span>{{ v.sortShort[sort()] }}</span>
-            </button>
           </div>
           <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
             <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
@@ -84,36 +77,19 @@ import { canSpeak, speak } from './translation';
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
         }
-        @if (view() === 'book') {
-          @for (g of bookGroups(); track g.bookId) {
-            <section class="group">
-              <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.bookId)" (click)="toggleGroup(g.bookId)">
-                @if (bookOf(g.bookId); as b) { <iqra-book-cover class="gcover" [book]="b" /> }
-                <span class="group-text"><strong><bdi>{{ g.title }}</bdi></strong><small>{{ v.count(g.items.length) }}</small></span>
-                <f-icon class="chev" name="chevD" [size]="20" />
-              </button>
-              @if (!collapsed().has(g.bookId)) {
-                <ul class="list joined">
-                  @for (r of g.items; track r.id) {
-                    <ng-container [ngTemplateOutlet]="cardTpl" [ngTemplateOutletContext]="{ $implicit: r }" />
-                  }
-                </ul>
-              }
-            </section>
-          }
-        } @else {
-          <ul class="list">
-            @for (r of sorted(); track r.id; let first = $first) {
-              @if (dueHeaders() && (first || r.id === firstLaterId())) {
-                <li class="review-group" data-testid="review-group">{{ dueIds().has(r.id) ? v.dueNow(due().length) : laterLabel }}</li>
-              }
+        <ul class="list">
+          @for (g of dueGroups(); track g.bucket) {
+            <li class="review-group" data-testid="review-group" [attr.data-bucket]="g.bucket">{{ v.dueGroups[g.bucket](g.items.length) }}</li>
+            @for (r of g.items; track r.id) {
               <ng-container [ngTemplateOutlet]="cardTpl" [ngTemplateOutletContext]="{ $implicit: r }" />
             }
-          </ul>
-        }
+          }
+        </ul>
       }
       <ng-template #cardTpl let-r>
-        <li class="card" [class.annotation]="whole(r)" iqraExpandableCard data-testid="review-item">
+        <li class="swipe" data-testid="review-item" [iqraSwipeActions]="!wide()" (swiped)="$event === 'start' && remove(r)">
+          <span class="under to-delete" aria-hidden="true"><f-icon name="trash" [size]="20" />{{ l.delete }}</span>
+          <div class="card" [class.annotation]="whole(r)" iqraExpandableCard>
           @if (whole(r)) {
             @if (questionOf(r); as q) {
               <p class="question" dir="auto" data-testid="item-question"><span class="q-label">{{ p.questionLabel }}</span><bdi>{{ q }}</bdi></p>
@@ -143,11 +119,8 @@ import { canSpeak, speak } from './translation';
               @if (whole(r)) {
                 <span class="ico" aria-hidden="true" [innerHTML]="r.area ? itemIcons.area : itemIcons[r.kind === 'note' ? 'note' : 'highlight']"></span>
               }
-              @if (view() !== 'book') { <span class="book">{{ titleOf(r.bookId) }}</span><span class="sep" aria-hidden="true">·</span> }
+              <span class="book">{{ titleOf(r.bookId) }}</span><span class="sep" aria-hidden="true">·</span>
               <span class="num">{{ l.page(r.page) }}</span>
-              @if (!dueHeaders()) {
-                <span class="sep" aria-hidden="true">·</span><span class="due" [class.now]="dueIn(r) === 0" data-testid="item-due">{{ l.dueIn(dueIn(r)) }}</span>
-              }
               @for (tag of tagCatalog.tagsFor(r); track tag) {
                 <span class="tag" dir="auto">{{ tag }}</span>
               }
@@ -157,9 +130,9 @@ import { canSpeak, speak } from './translation';
             }
             <button type="button" class="icon-btn" data-testid="review-more" [attr.aria-label]="v.more" (click)="menuItem.set(r)"><f-icon name="more" [size]="22" /></button>
           </div>
+          </div>
         </li>
       </ng-template>
-      <iqra-view-sort-sheet [open]="sortOpen()" [views]="viewOptions" [sorts]="sortOptions" [(view)]="view" [(sort)]="sort" (closed)="sortOpen.set(false)" />
       <f-sheet [open]="!!menuItem()" [title]="v.more" (closed)="menuItem.set(null)">
         @if (menuItem(); as r) {
           <p class="menu-preview" dir="auto">{{ questionOf(r) || displayText(r.text) || r.note }}</p>
@@ -180,6 +153,7 @@ import { canSpeak, speak } from './translation';
       <f-sheet [open]="helpOpen()" [title]="v.helpTitle" (closed)="closeHelp()">
         <ul class="help-list" data-testid="review-help-sheet">
           <li><f-icon name="history" [size]="20" />{{ v.helpGrades }}</li>
+          <li><f-icon name="trash" [size]="20" />{{ v.helpSwipe(deleteSide()) }}</li>
           <li><f-icon name="translate" [size]="20" />{{ v.helpBothWays }}</li>
           <li><f-icon name="edit" [size]="20" />{{ v.helpQuestion }}</li>
         </ul>
@@ -232,9 +206,6 @@ import { canSpeak, speak } from './translation';
     .review-tools { display: flex; flex-direction: column; }
     .tool-row { order: 2; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .tool-row iqra-book-picker { margin: 0; min-width: 0; }
-    .tool-row .sortbtn { margin-inline-start: auto; }
-    .sortbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 500 13px var(--ui); cursor: pointer; }
-    .sortbtn f-icon { color: var(--muted); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     @media (max-width: 600px), (pointer: coarse) {
       .chips { flex-wrap: nowrap; overflow-x: auto; padding: 3px; }
@@ -249,6 +220,13 @@ import { canSpeak, speak } from './translation';
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
     .review-group { margin-top: 6px; padding: 0 4px; color: var(--muted); font: 600 13px var(--ui); }
     .card { display: grid; gap: 6px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .swipe { position: relative; border-radius: 16px; overflow: hidden; }
+    .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }
+    .swipe:not([data-swipe]) > .card { transition: transform var(--motion-fast, .18s) ease-out; }
+    .under { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-end; gap: 8px; padding-inline: 20px; background: var(--danger, #a8483a); color: #fff; font: 600 14px var(--ui); }
+    .swipe[data-swipe='start'] > .to-delete { display: flex; }
+    .swipe[data-swipe-armed='false'] > .under { opacity: .72; }
+    @media (prefers-reduced-motion: reduce) { .swipe > .card { transition: none !important; } }
     .main { display: grid; gap: 2px; }
     .text { margin: 0; overflow-wrap: anywhere; }
     .text.word { font: 600 19px/1.45 var(--book); }
@@ -270,18 +248,6 @@ import { canSpeak, speak } from './translation';
     .num { font-variant-numeric: tabular-nums; }
     .due.now { color: var(--accent); font-weight: 600; }
     .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; }
-    .group { margin-top: 14px; }
-    .group-head .gcover { width: 30px; flex: none; --book-cover-ratio: 5 / 7; }
-    .list.joined { gap: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
-    .list.joined > li + li { border-top: 1px solid var(--line); }
-    .list.joined .card { border: 0; border-radius: 0; }
-    .group-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 2px; border: 0; background: none; color: var(--fg); text-align: start; font: inherit; cursor: pointer; }
-    .group-text { flex: 1; min-width: 0; display: grid; }
-    .group-text strong { font: 600 15px var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .group-text small { color: var(--muted); font-size: 12px; }
-    .group-head .chev { color: var(--muted); transition: transform .15s; }
-    .group-head[aria-expanded='false'] .chev { transform: rotate(90deg); }
-    :host-context([dir='rtl']) .group-head[aria-expanded='false'] .chev { transform: rotate(-90deg); }
     .menu-preview { margin: 0 4px 12px; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .menu-danger { margin-top: 10px; }
     .help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
@@ -292,7 +258,6 @@ import { canSpeak, speak } from './translation';
     .sheet-actions { margin-top: 14px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
     .sheet-actions .go { min-height: 44px; }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    @media (prefers-reduced-motion: reduce) { .group-head .chev { transition: none; } }
   `,
 })
 export class ReviewPage {
@@ -345,27 +310,11 @@ export class ReviewPage {
   });
 
   protected readonly wide = inject(ViewportLayout).wideWeb;
-  protected readonly laterLabel = translate('Later', 'لاحقًا');
-  protected readonly dueIds = computed(() => new Set(this.due().map((item) => item.id)));
-  protected readonly view = signal<ReviewView>(savedReviewView());
-  protected readonly sort = signal<ReviewSort>(savedReviewSort());
-  protected readonly sortOpen = signal(false);
   protected readonly helpOpen = signal(false);
   protected readonly menuItem = signal<ReviewItem | null>(null);
-  protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
-  protected readonly viewOptions: readonly ViewOption<ReviewView>[] = [
-    { id: 'list', label: REVIEW_COPY.view.views.list, icon: 'viewStream' },
-    { id: 'book', label: REVIEW_COPY.view.views.book, icon: 'viewBooks' },
-  ];
-  protected readonly sortOptions: readonly SortOption<ReviewSort>[] = REVIEW_SORTS.map((id) => ({
-    id, label: REVIEW_COPY.view.sorts[id], hint: REVIEW_COPY.view.sortHints[id],
-  }));
-  protected readonly sortLabel = computed(() => `${REVIEW_COPY.view.views[this.view()]} · ${REVIEW_COPY.view.sorts[this.sort()]}`);
-  /** "Due now" and "Later" headers stand in for each card's due label in the list sorted by due date. */
-  protected readonly dueHeaders = computed(() => this.view() === 'list' && this.sort() === 'due');
-  protected readonly sorted = computed(() => sortReview(this.rows(), this.sort(), (id) => this.titleOf(id)));
-  protected readonly bookGroups = computed(() => groupReviewByBook(this.sorted(), (id) => this.titleOf(id)));
-  protected readonly firstLaterId = computed(() => this.sorted().find((item) => !this.dueIds().has(item.id))?.id);
+  protected readonly dueGroups = computed(() => groupByDue(this.rows(), this.clock.now()));
+  /** Deleting moves the card toward the start of the line: right in Arabic, left in English. */
+  protected readonly deleteSide = (): 'left' | 'right' => (getComputedStyle(document.documentElement).direction === 'rtl' ? 'right' : 'left');
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
   /** Books that have saved items, for the filter. */
   protected readonly books = computed(() => {
@@ -390,8 +339,6 @@ export class ReviewPage {
 
   constructor() {
     featureUsed('review', 'open');
-    effect(() => saveReviewView(this.view()));
-    effect(() => saveReviewSort(this.sort()));
     // The tips open by themselves once, the first time there are cards.
     effect(() => {
       if (this.all().length > 0 && !this.practice() && !untracked(() => this.helpOpen()) && !reviewTipSeen()) this.helpOpen.set(true);
@@ -401,14 +348,6 @@ export class ReviewPage {
   protected closeHelp(): void {
     markReviewTipSeen();
     this.helpOpen.set(false);
-  }
-
-  protected toggleGroup(id: string): void {
-    this.collapsed.update((set) => {
-      const next = new Set(set);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
   }
 
   /** Shows the highlight or note this card came from in Notes. */
