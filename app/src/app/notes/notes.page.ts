@@ -4,7 +4,7 @@ import { annotationQuote } from '../annotations/annotation-quote';
 import { appLanguage, translate } from '../core/app-language';
 import { BookPickerComponent } from '../books/library/book-picker.component';
 import { normalizeArabicForms } from '../reader/arabic-text';
-import { ChangeDetectionStrategy, Component, Injector, computed, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
@@ -26,6 +26,15 @@ import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
 import { ToastService } from '../ui/toast.service';
 import { NOTES_COPY } from './notes-copy';
+import { IconComponent } from '../ui/icon.component';
+import { SheetComponent } from '../ui/sheet.component';
+import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
+import { ViewSortSheet, type SortOption, type ViewOption } from '../ui/view-sort.sheet';
+import { ReviewService } from '../review/review.service';
+import {
+  NOTES_SORTS, groupNotesByBook, markNotesTipSeen, notesTipSeen, saveNotesSort, saveNotesView, savedNotesSort, savedNotesView,
+  sortNotes, type NotesSort, type NotesView,
+} from './notes-view';
 import { relativeTime } from './relative-time';
 
 type Filter = Exclude<keyof typeof NOTES_COPY.filters, 'all'>;
@@ -69,11 +78,19 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
 /** Every highlight, note, summary and bookmark from all books, newest first, searchable and filterable. */
 @Component({
   selector: 'iqra-notes-page',
-  imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet],
+  imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet,
+    IconComponent, SheetComponent, SwipeActionsDirective, ViewSortSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
-      <h1>{{ title }}</h1>
+      <div class="title-row">
+        <h1>{{ title }}</h1>
+        @if (total() > 0) {
+          <button type="button" class="help" data-testid="notes-help" [attr.aria-label]="nc.help" (click)="helpOpen.set(true)">
+            <f-icon name="help" [size]="20" />
+          </button>
+        }
+      </div>
       @if (total() === 0) {
         <section class="empty notes-empty" aria-labelledby="notes-empty-title">
           <span class="notes-empty-icon" aria-hidden="true" [innerHTML]="emptyIcon"></span>
@@ -83,9 +100,14 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         </section>
       } @else {
         <div class="workbar">
-        <label class="search">
-          <input type="search" dir="auto" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
-        </label>
+        <div class="search-row">
+          <label class="search">
+            <input type="search" dir="auto" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
+          </label>
+          <button type="button" class="sortbtn" data-testid="notes-sort" [attr.aria-label]="sortLabel()" (click)="sortOpen.set(true)">
+            <f-icon [name]="view() === 'book' ? 'viewBooks' : 'sort'" [size]="18" /><span>{{ nc.sortShort[sort()] }}</span>
+          </button>
+        </div>
         <div class="chips one-line" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">
           <button type="button" class="chip" [class.on]="types().length === 0" [attr.aria-pressed]="types().length === 0" (click)="types.set([])">{{ nc.filters.all }} <span class="count">{{ counts().all }}</span></button>
           @for (f of filters; track f) {
@@ -100,69 +122,106 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         @if (rows().length === 0 && importedRows().length === 0) {
           <p class="empty">{{ copy.hubNoResults }}</p>
         }
-        <ng-template #noteContent let-r>
-              <div class="meta">
-                <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
-                <span class="book" dir="auto">{{ r.book.title }}</span>
-                <time class="when" [attr.datetime]="r.addedIso" [title]="r.addedFull">{{ r.added }}</time>
-              </div>
+        <ng-template #noteContent let-r let-detail="detail">
               @if (r.area; as area) {
                 <iqra-review-area class="area" [item]="area" />
               }
               @if (r.quote) {
-                <iqra-expandable-text class="text quote" [attr.data-color]="r.a.color" [text]="r.quote" />
+                <iqra-expandable-text class="text quote" [attr.dir]="textDir(r.quote)" [attr.data-color]="r.a.color" [text]="r.quote" />
               }
               @if (r.text) {
-                @if (r.quote || (r.a.embeddedPdf && r.a.type === 'highlight' && r.a.body)) {
-                  <span class="note-label">{{ translate('Note', 'ملاحظة') }}</span>
-                }
-                <iqra-expandable-text class="text" [text]="r.text" />
+                <iqra-expandable-text class="text" [attr.dir]="textDir(r.text)" [class.note-box]="!!(r.quote || r.area)" [class.plain]="r.a.type === 'bookmark'" [text]="r.text" />
               }
-              @if (r.a.tags.length > 0) {
-                <span class="tags">
+              <div class="foot">
+                <span class="meta">
+                  <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
+                  @if (view() !== 'book' || detail) {
+                    <span class="book" dir="auto">{{ r.book.title }}</span><span class="sep" aria-hidden="true">·</span>
+                  }
+                  @if (r.where) { <span class="num" dir="auto">{{ r.where }}</span><span class="sep" aria-hidden="true">·</span> }
+                  <time class="when" [attr.datetime]="r.addedIso" [title]="r.addedFull">{{ r.added }}</time>
                   @for (t of r.a.tags; track t) {
                     <span class="tag" dir="auto">{{ t }}</span>
                   }
+                  @if (inReview().has(r.a.id)) {
+                    <span class="in-review" [title]="copy.inReview" [attr.aria-label]="copy.inReview" data-testid="in-review"><f-icon name="cards" [size]="15" /></span>
+                  }
                 </span>
-              }
-              <div class="actions">
-                <button type="button" class="act edit" (click)="textTarget.set(r.a)">{{ nc.edit }}</button>
-                @if (r.a.type !== 'summary') {
-                  <button type="button" class="act open" (click)="open(r.book, r.a)">{{ nc.openInBook }}</button>
-                }
-                <button type="button" class="act del" (click)="remove(r.a)">{{ copy.delete }}</button>
-                @if (r.where) {
-                  <span class="num" dir="auto">{{ r.where }}</span>
+                @if (!detail) {
+                  <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
+                    <f-icon name="more" [size]="22" />
+                  </button>
                 }
               </div>
+              @if (detail) {
+                <div class="actions">
+                  <button type="button" class="act edit" (click)="textTarget.set(r.a)">{{ nc.edit }}</button>
+                  @if (r.a.type !== 'summary') {
+                    <button type="button" class="act open" (click)="open(r.book, r.a)">{{ nc.openInBook }}</button>
+                  }
+                  @if (canReview(r)) {
+                    <button type="button" class="act review" [disabled]="inReview().has(r.a.id)" (click)="addToReview(r)">{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</button>
+                  }
+                  <button type="button" class="act del" (click)="remove(r.a)">{{ copy.delete }}</button>
+                </div>
+              }
+        </ng-template>
+        <ng-template #swipeCard let-r>
+          <li class="swipe" [class.reviewable]="canReview(r) && !inReview().has(r.a.id)" [iqraSwipeActions]="!wide()" (swiped)="onSwipe(r, $event)" [attr.data-id]="r.a.id">
+            <span class="under to-review" aria-hidden="true"><f-icon name="cards" [size]="20" />{{ copy.addToReview }}</span>
+            <span class="under to-delete" aria-hidden="true"><f-icon name="trash" [size]="20" />{{ copy.delete }}</span>
+            <article class="card" iqraExpandableCard [attr.data-type]="r.a.type">
+              <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: r, detail: false }" />
+            </article>
+          </li>
         </ng-template>
         @if (wide() && selectedRow(); as current) {
           <div class="notes-desktop">
             <ul class="note-list">
-              @for (r of rows(); track r.a.id) {
+              @for (g of listGroups(); track g.key) {
+                @if (g.title) { <li class="list-head" dir="auto">{{ g.title }}</li> }
+                @for (r of g.items; track r.a.id) {
                 <li>
                   <button type="button" class="note-row" [attr.aria-pressed]="r.a.id === current.a.id"
                     (click)="selectedId.set(r.a.id)">
                     <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
-                    <strong dir="auto">{{ r.book.title }}</strong>
+                    <strong dir="auto">{{ view() === 'book' ? (r.quote || r.text || copy.area) : r.book.title }}</strong>
                     <span class="when" dir="auto">{{ r.where || r.added }}</span>
-                    @if (r.quote || r.text || r.area) { <span class="excerpt" dir="auto">{{ r.quote || r.text || copy.area }}</span> }
+                    @if (view() !== 'book' && (r.quote || r.text || r.area)) { <span class="excerpt" dir="auto">{{ r.quote || r.text || copy.area }}</span> }
                   </button>
                 </li>
+                }
               }
             </ul>
             @for (row of [current]; track row.a.id) {
               <article class="card detail" iqraExpandableCard [attr.data-type]="row.a.type">
-                <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: row }" />
+                <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: row, detail: true }" />
               </article>
             }
           </div>
+        } @else if (view() === 'book') {
+          @for (g of groups(); track g.book.id) {
+            <section class="group" [attr.data-book]="g.book.id">
+              <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.book.id)" (click)="toggleGroup(g.book.id)">
+                <span class="group-text">
+                  <strong>{{ g.book.title }}</strong>
+                  <small>{{ nc.count(g.items.length) }}</small>
+                </span>
+                <f-icon class="chev" name="chevD" [size]="20" />
+              </button>
+              @if (!collapsed().has(g.book.id)) {
+                <ul class="list">
+                  @for (r of g.items; track r.a.id) {
+                    <ng-container [ngTemplateOutlet]="swipeCard" [ngTemplateOutletContext]="{ $implicit: r }" />
+                  }
+                </ul>
+              }
+            </section>
+          }
         } @else {
           <ul class="list">
             @for (r of rows(); track r.a.id) {
-              <li class="card" iqraExpandableCard [attr.data-type]="r.a.type">
-                <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: r }" />
-              </li>
+              <ng-container [ngTemplateOutlet]="swipeCard" [ngTemplateOutletContext]="{ $implicit: r }" />
             }
           </ul>
         }
@@ -197,6 +256,36 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
           </ul>
         }
       }
+      <iqra-view-sort-sheet [open]="sortOpen()" [views]="viewOptions" [sorts]="sortOptions()" [(view)]="view" [(sort)]="sort" (closed)="sortOpen.set(false)" />
+      <f-sheet [open]="!!menuRow()" [title]="nc.more" (closed)="menuRow.set(null)">
+        @if (menuRow(); as r) {
+          @if (r.quote || r.text) { <p class="menu-preview" dir="auto">{{ r.quote || r.text }}</p> }
+          <div class="set-list" data-testid="note-menu">
+            @if (r.a.type !== 'summary') {
+              <button type="button" class="set-row" (click)="menuRow.set(null); open(r.book, r.a)"><f-icon class="set-icon" name="external" /><span class="set-text"><span class="set-title">{{ nc.openInBook }}</span></span></button>
+            }
+            <button type="button" class="set-row" (click)="menuRow.set(null); textTarget.set(r.a)"><f-icon class="set-icon" name="edit" /><span class="set-text"><span class="set-title">{{ nc.editNote }}</span></span></button>
+            @if (canReview(r)) {
+              <button type="button" class="set-row" [disabled]="inReview().has(r.a.id)" (click)="menuRow.set(null); addToReview(r)"><f-icon class="set-icon" name="cards" /><span class="set-text"><span class="set-title">{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</span></span></button>
+            }
+            @if (r.quote || r.text) {
+              <button type="button" class="set-row" (click)="menuRow.set(null); copyText(r)"><f-icon class="set-icon" name="copy" /><span class="set-text"><span class="set-title">{{ nc.copyText }}</span></span></button>
+            }
+          </div>
+          <div class="set-list menu-danger">
+            <button type="button" class="set-row danger" (click)="menuRow.set(null); remove(r.a)"><f-icon class="set-icon" name="trash" /><span class="set-text"><span class="set-title">{{ copy.delete }}</span></span></button>
+          </div>
+        }
+      </f-sheet>
+      <f-sheet [open]="helpOpen()" [title]="nc.helpTitle" (closed)="closeHelp()">
+        <ul class="help-list" data-testid="notes-help-sheet">
+          <li><f-icon name="cards" [size]="20" />{{ nc.helpSwipe(reviewSide(), copy.addToReview) }}</li>
+          <li><f-icon name="trash" [size]="20" />{{ nc.helpSwipe(deleteSide(), copy.delete) }}</li>
+          <li><f-icon name="more" [size]="20" />{{ nc.helpMore }}</li>
+          <li><f-icon name="sort" [size]="20" />{{ nc.helpSort }}</li>
+        </ul>
+        <button type="button" class="set-btn got-it" sheet-foot (click)="closeHelp()">{{ nc.gotIt }}</button>
+      </f-sheet>
       <iqra-text-editor-sheet
         [annotation]="textTarget()"
         [showDelete]="false"
@@ -209,15 +298,20 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
   styleUrl: './notes.desktop.css',
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    h1 { margin: 0 0 12px; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    .title-row { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+    h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
+    .help { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
     .empty.notes-empty { max-width: 34ch; margin-inline: auto; }
     .notes-empty-icon { display: inline-block; margin-block-end: 8px; }
     .notes-empty h2 { margin-block: 0 12px; color: var(--fg); font: 600 23px var(--book); }
     .notes-empty p { margin-block: 0 10px; }
     .empty { margin: 32px 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
-    .search { display: block; margin-bottom: 10px; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .search { display: block; flex: 1; min-width: 0; }
     .search input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
-    .search input:focus-visible, .chip:focus-visible, .act:focus-visible, .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sortbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 13px var(--ui); cursor: pointer; }
+    .sortbtn f-icon { color: var(--muted); }
+    .search input:focus-visible, .chip:focus-visible, .act:focus-visible, .sortbtn:focus-visible, .help:focus-visible, .note-more:focus-visible, .group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .chips.one-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .chips.one-line::-webkit-scrollbar { display: none; }
@@ -225,29 +319,59 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
     .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; overflow-wrap: anywhere; }
     .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-    .card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-    .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
-    .ico { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; }
-    .book { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 600; }
-    .when { flex: none; }
+    .card { display: grid; gap: 8px; padding: 12px 14px 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .swipe { position: relative; border-radius: 16px; overflow: hidden; }
+    .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }
+    .swipe:not([data-swipe]) > .card { transition: transform var(--motion-fast, .18s) ease-out; }
+    .under { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding-inline: 20px; color: #fff; font: 600 14px var(--ui); }
+    .under.to-review { background: var(--accent); justify-content: flex-start; }
+    .under.to-delete { background: var(--danger, #a8483a); justify-content: flex-end; }
+    .swipe.reviewable[data-swipe='end'] > .to-review, .swipe[data-swipe='start'] > .to-delete { display: flex; }
+    .swipe[data-swipe-armed='false'] > .under { opacity: .72; }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+    .ico { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; }
+    .ico ::ng-deep svg { width: 16px; height: 16px; }
+    .book { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sep { opacity: .5; }
+    .when, .num { flex: none; font-variant-numeric: tabular-nums; }
     .text { margin: 0; font: 15px/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
-    .area { margin-block: 2px; }
-    .quote { border-inline-start: 3px solid var(--line); padding-inline-start: 9px; }
+    .quote { border-inline-start: 3px solid var(--line); padding-inline-start: 10px; font: 16px/1.55 var(--book); }
     .quote[data-color='yellow'] { border-color: var(--sw-yellow); }
     .quote[data-color='green'] { border-color: var(--sw-green); }
     .quote[data-color='blue'] { border-color: var(--sw-blue); }
     .quote[data-color='pink'] { border-color: var(--sw-pink); }
-    .note-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
+    .note-box { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+    .text.plain { font: 600 15px/1.45 var(--book); }
+    .area { margin-block: 2px; }
+    .foot { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+    .foot .meta { flex: 1; }
+    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; }
+    .in-review { display: inline-flex; color: var(--accent); }
+    .note-more { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; margin-inline-end: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
     .count { opacity: .78; font-variant-numeric: tabular-nums; }
     .act.del { color: var(--muted); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .act { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
-    .num { margin-inline-start: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .act:disabled { color: var(--muted); cursor: default; }
+    .group { margin-top: 14px; }
+    .group-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 2px; border: 0; background: none; color: var(--fg); text-align: start; font: inherit; cursor: pointer; }
+    .group-text { flex: 1; min-width: 0; display: grid; }
+    .group-text strong { font: 600 15px var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .group-text small { color: var(--muted); font-size: 12px; }
+    .group-head .chev { color: var(--muted); transition: transform .15s; }
+    .group-head[aria-expanded='false'] .chev { transform: rotate(90deg); }
+    :host-context([dir='rtl']) .group-head[aria-expanded='false'] .chev { transform: rotate(-90deg); }
+    .group .list { margin-top: 4px; }
+    .menu-preview { margin: 0 4px 12px; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .menu-danger { margin-top: 10px; }
+    .help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
+    .help-list li { display: flex; gap: 12px; align-items: flex-start; }
+    .help-list f-icon { color: var(--accent); margin-top: 2px; }
+    .got-it { width: 100%; min-height: 44px; }
     .imports-title { margin: 18px 0 0; font: 600 20px var(--book); }
     .imported-link { display: inline-flex; align-items: center; }
     @media (prefers-reduced-motion: no-preference) { .chip { transition: background-color 0.12s; } }
+    @media (prefers-reduced-motion: reduce) { .swipe > .card, .group-head .chev { transition: none !important; } }
   `,
 })
 export class NotesPage {
@@ -353,14 +477,100 @@ export class NotesPage {
     return counts;
   });
 
-  /** Cards for every match, newest first. */
+  /** Cards for every match, in the chosen order. */
   protected readonly rows = computed<Row[]>(() => {
     const types = this.types();
     const now = this.clock.now();
     const out = this.matches().filter(({ a }) => types.length === 0 || types.includes(TYPE_PRESETS[a.type]))
       .map(({ a, book }) => this.toRow(a, book, now));
-    return out.sort((x, y) => y.a.createdAt - x.a.createdAt);
+    return sortNotes(out, this.sort());
   });
+
+  protected readonly view = signal<NotesView>(savedNotesView());
+  protected readonly sort = signal<NotesSort>(savedNotesSort());
+  protected readonly sortOpen = signal(false);
+  protected readonly helpOpen = signal(false);
+  protected readonly menuRow = signal<Row | null>(null);
+  protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
+  private readonly reviews = inject(ReviewService);
+  protected readonly inReview = this.reviews.annotationIds();
+  protected readonly viewOptions: readonly ViewOption<NotesView>[] = [
+    { id: 'stream', label: NOTES_COPY.views.stream, icon: 'viewStream' },
+    { id: 'book', label: NOTES_COPY.views.book, icon: 'viewBooks' },
+  ];
+  protected readonly sortOptions = computed<readonly SortOption<NotesSort>[]>(() =>
+    NOTES_SORTS.map((id) => ({ id, label: NOTES_COPY.sorts[id], hint: this.view() === 'book' && id === 'book' ? NOTES_COPY.bookSortHint : undefined })),
+  );
+  protected readonly sortLabel = computed(() => `${NOTES_COPY.views[this.view()]} · ${NOTES_COPY.sorts[this.sort()]}`);
+  protected readonly groups = computed(() => groupNotesByBook(this.rows(), this.sort()));
+  /** The desktop list: one unlabeled run of rows, or a headed run per book. */
+  protected readonly listGroups = computed(() =>
+    this.view() === 'book'
+      ? this.groups().map((g) => ({ key: g.book.id, title: g.book.title, items: g.items }))
+      : [{ key: 'all', title: '', items: this.rows() }],
+  );
+  private readonly rtl = () => typeof document !== 'undefined' && getComputedStyle(document.documentElement).direction === 'rtl';
+  /** Swiping toward the line's end adds to Review; toward its start deletes. These name the physical side. */
+  protected readonly reviewSide = (): 'left' | 'right' => (this.rtl() ? 'left' : 'right');
+  protected readonly deleteSide = (): 'left' | 'right' => (this.rtl() ? 'right' : 'left');
+
+  constructor() {
+    effect(() => saveNotesView(this.view()));
+    effect(() => saveNotesSort(this.sort()));
+    // The tips open by themselves once, the first time there are cards to try them on.
+    effect(() => {
+      if (this.rows().length > 0 && !untracked(() => this.helpOpen()) && !notesTipSeen()) this.helpOpen.set(true);
+    });
+  }
+
+  protected closeHelp(): void {
+    markNotesTipSeen();
+    this.helpOpen.set(false);
+  }
+
+  protected toggleGroup(id: string): void {
+    this.collapsed.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  /** Highlights, notes and PDF areas can go to Review; EPUB areas have no page picture to show. */
+  protected canReview(r: Row): boolean {
+    const t = r.a.type;
+    return t === 'highlight' || t === 'note' || (t === 'area' && !!r.area);
+  }
+
+  protected onSwipe(r: Row, side: SwipeSide): void {
+    if (side === 'start') void this.remove(r.a);
+    else if (this.canReview(r) && !this.inReview().has(r.a.id)) void this.addToReview(r);
+  }
+
+  protected async addToReview(r: Row): Promise<void> {
+    try {
+      const result = await this.reviews.addAnnotation(r.a);
+      this.toast.show(result ? (result.existed ? this.copy.inReview : this.copy.addedToReview) : this.copy.reviewFailed);
+    } catch {
+      this.toast.show(this.copy.reviewFailed);
+    }
+  }
+
+  protected async copyText(r: Row): Promise<void> {
+    try {
+      await navigator.clipboard.writeText([r.quote, r.text].filter(Boolean).join('\n\n'));
+      this.toast.show(this.copy.copied);
+    } catch {
+      this.toast.show(this.copy.saveFailed);
+    }
+  }
+
+  /** The direction of a passage's first strong letter, so its colour bar sits where the text starts. */
+  protected textDir(text: string): 'rtl' | 'ltr' | null {
+    const m = /[A-Za-z\u00C0-\u024F\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.exec(text);
+    if (!m) return null;
+    return /[A-Za-z\u00C0-\u024F]/.test(m[0]) ? 'ltr' : 'rtl';
+  }
 
   protected onInput(e: Event): void {
     this.query.set((e.target as HTMLInputElement).value);
