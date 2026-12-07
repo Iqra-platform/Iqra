@@ -66,7 +66,7 @@ test('library syncs between devices', async ({ browser }) => {
     const deviceA = await openDevice(contextA);
     await deviceA.locator('input[type="file"]').setInputFiles([SAMPLE, BROKEN]);
     // The toast is the role=status element inside the toast component (.toast); the sync status is also role=status.
-    await expect(deviceA.locator('.toast')).toContainText("broken.pdf couldn't be added");
+    await expect(deviceA.locator('.toast')).toContainText('The file is damaged or isn’t a real PDF');
     await deviceA.getByRole('tab', { name: /To read/ }).click();
     await expect(bookCard(deviceA, 'Sample Book')).toBeVisible();
 
