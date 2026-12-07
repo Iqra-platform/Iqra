@@ -258,6 +258,8 @@ export interface ReviewItem extends SyncMeta {
   page: number;
   context: string; // the sentence it was selected in; '' when unknown
   note?: string;
+  /** An optional question shown first in practice for a highlight or note; the saved text is the answer. */
+  question?: string;
   tags?: string[];
   /** Optional page crop for a saved area highlight. Coordinates are relative to the page. */
   area?: Rect;

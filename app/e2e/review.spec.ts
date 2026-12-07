@@ -94,9 +94,11 @@ test.describe('review', () => {
     // Graded Good: nothing is due now, so the badge is gone.
     await expect(nav.getByTestId('due-badge')).toHaveCount(0);
     const card = page.getByTestId('review-item');
-    await expect(card).toContainText('Due tomorrow');
+    // Sorted by due date, the card sits under the "Later" header instead of "Due now".
+    await expect(page.getByTestId('review-group')).toHaveText(/Later/);
     await page.setViewportSize({ width: 360, height: 780 });
-    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    await card.getByTestId('review-more').click();
+    await page.getByTestId('review-menu').getByRole('button', { name: /^Edit/ }).click();
     const edit = page.getByRole('dialog', { name: 'Edit', exact: true });
     await expect(edit.locator('textarea')).toHaveCount(2);
     await edit.getByRole('textbox', { name: 'Translation', exact: true }).fill('Edited translation');

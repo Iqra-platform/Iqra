@@ -121,4 +121,19 @@ describe('PracticeComponent', () => {
     q('[data-testid="exit-practice"]')!.click();
     expect(fixture.componentInstance.exited).toBe(1);
   });
+  it('asks a card that was answered once from its translation, and grades the same item', async () => {
+    const [saved] = await start([{ text: 'book', translation: 'كتاب' }]);
+    const once = { ...saved, srs: { ...saved.srs, reps: 1 } };
+    await db.review.put(once);
+    fixture.destroy();
+    fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.cards.set([once]);
+    fixture.detectChanges();
+    expect(q('[data-testid="card"]')?.getAttribute('data-reversed')).toBe('true');
+    expect(q('[data-testid="front"]')?.textContent).toBe('كتاب');
+    key(' ');
+    expect(q('[data-testid="back"]')?.textContent).toBe('book');
+    key('3');
+    await vi.waitFor(async () => expect((await db.review.get(saved.id))!.srs.reps).toBe(2));
+  });
 });
