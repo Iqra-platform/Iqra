@@ -29,6 +29,11 @@ describe('EPUB chapter Quranic text', () => {
     expect(main.classList.contains('quran')).toBe(false);
   });
 
+  it('leaves a mention of empty ornate brackets alone', () => {
+    const { main } = buildChapter(body('<p>الآيات بين ﴿ ﴾ تظهر بخط المصحف ﴿وَقُل رَّبِّ زِدۡنِي عِلۡمٗا﴾</p>'), 'OEBPS/a.xhtml', 'ar');
+    expect([...main.querySelectorAll('.quran')].map((e) => e.textContent)).toEqual(['﴿وَقُل رَّبِّ زِدۡنِي عِلۡمٗا﴾']);
+  });
+
   it('leaves ordinary Arabic and English untouched', () => {
     const { main } = buildChapter(body('<p>مُحَمَّدٌ رسولُ الله، and English text (with brackets).</p>'), 'OEBPS/a.xhtml', 'ar');
     expect(main.querySelector('.quran')).toBeNull();

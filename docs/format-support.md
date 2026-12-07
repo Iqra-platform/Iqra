@@ -2,6 +2,8 @@
 
 Which PDF and EPUB variants Iqra reads, with a focus on Arabic and English. Shares are rough estimates, not measurements; [#75](https://github.com/Iqra-platform/Iqra/issues/75) tracks building a fixture set to confirm them. Effort uses the backlog's 1–10 scale.
 
+Hand-test books for these variants live in [`app/e2e/fixtures/test-books/`](../app/e2e/fixtures/test-books/), and each one states its expected result on its first page. [`app/e2e/test-books.spec.ts`](../app/e2e/test-books.spec.ts) imports them in the browser suite. To change them, edit `make-test-books.mjs` and rerun it from `app/`.
+
 ## Text encodings
 
 | Variant | Status | Share (estimate) | Effort |

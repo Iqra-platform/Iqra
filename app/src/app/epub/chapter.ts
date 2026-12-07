@@ -18,8 +18,11 @@ const MATH_DROP = new Set(['annotation', 'annotation-xml']);
 const MATH_ATTRIBUTES = 'accent accentunder close columnalign columnspan depth dir display displaystyle fence form height largeop linethickness lspace mathsize mathvariant maxsize minsize movablelimits notation open rowalign rowspan rspace scriptlevel separator separators stretchy symmetric voffset width'.split(' ');
 /** Quranic annotation signs (small high letters, pause and sajdah marks, end of ayah): their presence marks Quranic text. */
 const QURANIC_MARK = /[\u06D6-\u06ED\u08F0-\u08F2]/;
-/** Text between ornate parentheses ﴿ ﴾, the way Arabic books quote a verse inside prose. */
-const ORNATE_QUOTE = /[\uFD3E\uFD3F][^\uFD3E\uFD3F\n]{1,2000}[\uFD3E\uFD3F]/g;
+/**
+ * A verse quoted inside prose: ﴿ (U+FD3F) opens, ﴾ (U+FD3E) closes, with at least one Arabic letter between
+ * them, so a mention of the empty brackets is left alone.
+ */
+const ORNATE_QUOTE = /\uFD3F[^\uFD3E\uFD3F\n]{0,2000}?[\u0621-\u064A\u0671][^\uFD3E\uFD3F\n]{0,2000}?\uFD3E/g;
 /** Where the Quran font is served; absolute because the frame has no base URL. */
 export function quranFontUrl(): string {
   return new URL('assets/fonts/amiri-quran-arabic-400-normal.woff2', typeof document === 'undefined' ? 'http://localhost/' : document.baseURI).href;
