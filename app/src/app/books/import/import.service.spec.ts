@@ -63,8 +63,8 @@ describe('ImportService', () => {
     expect(result.added).toHaveLength(2);
     expect(result.skipped).toEqual(['broken.pdf']);
     expect(toast.show).toHaveBeenCalledTimes(1);
-    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining("broken.pdf couldn't be added"));
-    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining(COPY.import.added(2)));
+    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining(COPY.import.unreadable('broken.pdf')), { tone: 'error' });
+    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining(COPY.import.added(2)), { tone: 'error' });
     const titles = (await db.books.toArray()).map((b) => b.fileName).sort();
     expect(titles).toEqual(['good.pdf', 'good2.pdf']);
   });
@@ -77,7 +77,7 @@ describe('ImportService', () => {
 
     await service.importFiles([pdf('b1.pdf', 'a'), pdf('b2.pdf', 'b'), pdf('g.pdf', 'c')]);
 
-    expect(toast.show).toHaveBeenLastCalledWith("Book added. 2 files couldn't be added: b1.pdf, b2.pdf.");
+    expect(toast.show).toHaveBeenLastCalledWith(`Book added. ${COPY.import.importFailedMany(['b1.pdf', 'b2.pdf'])}`, { tone: 'error' });
   });
 
   it('skips a second import of the same content as a duplicate', async () => {

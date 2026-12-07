@@ -1,5 +1,8 @@
 import { translate } from '../core/app-language';
 
+/** Keeps a file name in its own direction inside a sentence, so a Latin name stays whole in Arabic text. */
+const isolate = (name: string) => `\u2068${name}\u2069`;
+
 export const COPY = {
   welcome: {
     title: translate('Your library, in your own Google Drive', 'مكتبتك في Google Drive الخاص بك'),
@@ -206,13 +209,15 @@ export const COPY = {
       translate(`${n} is already in your library`, `${n} موجود بالفعل في مكتبتك`),
     unreadable: (n: string) =>
       translate(
-        `${n} couldn't be added: it isn't a readable PDF.`,
-        `تعذّرت إضافة ${n}. ملف PDF غير قابل للقراءة.`,
+        `Couldn’t add “${isolate(n)}”. The file is damaged or isn’t a real PDF. Try downloading it again.`,
+        `تعذّرت إضافة «${isolate(n)}». الملف تالف أو ليس PDF حقيقيًا. جرّب تنزيله مرة أخرى.`,
       ),
+    rejected: (n: string, reason: string) =>
+      translate(`Couldn’t add “${isolate(n)}”. ${reason}`, `تعذّرت إضافة «${isolate(n)}». ${reason}`),
     importFailedMany: (names: string[]) =>
       translate(
-        `${names.length} files couldn't be added: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
-        `${names.length} من الملفات تعذّرت إضافتها: ${names.slice(0, 3).join('، ')}${names.length > 3 ? ` و${names.length - 3} أخرى` : ''}.`,
+        `${names.length} files couldn't be added: ${names.slice(0, 3).map(isolate).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`,
+        `${names.length} من الملفات تعذّرت إضافتها: ${names.slice(0, 3).map(isolate).join('، ')}${names.length > 3 ? ` و${names.length - 3} أخرى` : ''}.`,
       ),
     added: (c: number) =>
       c === 1

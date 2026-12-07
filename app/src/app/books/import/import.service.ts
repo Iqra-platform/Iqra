@@ -61,7 +61,7 @@ export class ImportService {
     const added: ID[] = [];
     const existing: ID[] = [];
     const skipped: string[] = [];
-    const failures: { name: string; message: string }[] = [];
+    const failures: { name: string; message: string; duplicate?: boolean }[] = [];
 
     for (const file of files) {
       operationStarted('import');
@@ -70,14 +70,14 @@ export class ImportService {
         if (book.added) added.push(book.id);
         else if (openExisting) existing.push(book.id);
         else {
-          failures.push({ name: file.name, message: COPY.import.duplicate(file.name) });
+          failures.push({ name: file.name, message: COPY.import.duplicate(file.name), duplicate: true });
           skipped.push(file.name);
         }
       } catch (err) {
         const unsupported = err instanceof EpubError || err instanceof UnreadablePdfError;
         operationFailed('import', unsupported ? 'unsupported' : networkReason(err));
         if (!unsupported) console.error('Import failed', err);
-        failures.push({ name: file.name, message: err instanceof EpubError ? `${file.name} · ${epubErrorMessage(err)}` : COPY.import.unreadable(file.name) });
+        failures.push({ name: file.name, message: err instanceof EpubError ? COPY.import.rejected(file.name, epubErrorMessage(err)) : COPY.import.unreadable(file.name) });
         skipped.push(file.name);
       }
     }
@@ -85,7 +85,10 @@ export class ImportService {
     if (failures.length > 0) {
       const failure =
         failures.length === 1 ? failures[0].message : COPY.import.importFailedMany(failures.map((f) => f.name));
-      this.toast.show(added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure);
+      const message = added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure;
+      // A book already in the library is news, not a problem; anything else needs reading.
+      if (failures.every((f) => f.duplicate)) this.toast.show(message);
+      else this.toast.show(message, { tone: 'error' });
     } else if (added.length > 0) {
       this.toast.show(COPY.import.added(added.length));
     }

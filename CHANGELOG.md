@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Understand why a book couldn’t be added. The message now names the file, explains the reason in plain words and what to try, wraps instead of being cut off, and stays until you close it.
+
 - Choose reading preferences from clear rows that open described choices, with a live page-color preview. A separate section applies them to books already in your library.
 
 - Turn on reading reminders with one button. Pick days as circles and the time in one card; on Android, choose phone notifications, Google Calendar or both. Switches look the same across Settings.
