@@ -9,7 +9,8 @@ interface AndroidBookFile {
 export const androidBookFiles = registerPlugin<{
   addListener(event: 'bookOpened', listener: () => void): Promise<PluginListenerHandle>;
   takeOpened(): Promise<{ file?: AndroidBookFile }>;
-  pick(): Promise<{ files: AndroidBookFile[] }>;
+  /** `localOnly` hides cloud sources such as Google Drive. */
+  pick(options?: { localOnly?: boolean }): Promise<{ files: AndroidBookFile[] }>;
 }>('IqraBookFiles');
 
 export async function readAndroidBook(file: AndroidBookFile): Promise<File> {

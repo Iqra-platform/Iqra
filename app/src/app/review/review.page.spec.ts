@@ -1,3 +1,4 @@
+import { CoverCache } from '../books/cover-cache';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,7 +46,7 @@ describe('ReviewPage', () => {
     open.mockClear();
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: DB, useValue: db }, { provide: FilesService, useValue: { openBook: open } }, { provide: CLOCK, useValue: { now: () => NOW } }],
+      providers: [provideRouter([]), { provide: CoverCache, useValue: { get: () => () => undefined } }, { provide: DB, useValue: db }, { provide: FilesService, useValue: { openBook: open } }, { provide: CLOCK, useValue: { now: () => NOW } }],
     });
     reviews = TestBed.inject(ReviewService);
   });

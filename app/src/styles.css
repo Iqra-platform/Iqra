@@ -61,6 +61,7 @@ button.set-row:hover, a.set-row:hover { background: var(--surface-2); }
 button.set-row:disabled { cursor: default; opacity: .55; }
 .set-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .set-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+f-icon.set-icon { display: grid; }
 .set-text { flex: 1; min-width: 0; }
 .set-title { display: block; }
 .set-desc { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45; }

@@ -1,3 +1,4 @@
+import { CoverCache } from '../books/cover-cache';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,6 +57,7 @@ describe('NotesPage', () => {
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({
       providers: [
+        { provide: CoverCache, useValue: { get: () => () => undefined } },
         provideRouter([{ path: 'notes', component: NotesPage }]),
         { provide: DB, useValue: db },
         { provide: CLOCK, useValue: { now: () => 5000 } },

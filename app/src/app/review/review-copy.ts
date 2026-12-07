@@ -96,14 +96,12 @@ export const REVIEW_COPY = {
     questionHint: translate('Practice asks this first and shows the text when you flip the card.', 'يظهر السؤال أولًا في المراجعة، ويظهر النص عند قلب البطاقة.'),
     help: translate('Tips', 'طرق سريعة'),
     helpTitle: translate('How Review works', 'كيف تعمل المراجعة'),
-    helpPractice: translate('Start practice, recall the answer, then show it.', 'ابدأ المراجعة، وتذكّر الإجابة، ثم اعرضها.'),
     helpGrades: translate(
-      'Grade yourself: Again brings the card back in minutes; Hard, Good and Easy space it out more each time.',
-      'قيّم نفسك: «مرة أخرى» تعيد البطاقة بعد دقائق، و«صعب» و«جيد» و«سهل» تُبعد موعدها أكثر في كل مرة.',
+      'Again brings a card back in 10 minutes. The first time, Hard and Good bring it back tomorrow and Easy in 4 days; each right answer spaces it out further.',
+      '«مرة أخرى» تعيد البطاقة بعد 10 دقائق. في المرة الأولى يعيدها «صعب» و«جيد» غدًا و«سهل» بعد 4 أيام، وكل إجابة صحيحة تُبعد موعدها أكثر.',
     ),
     helpBothWays: translate('Words and sentences are asked both ways, in turn.', 'تُسأل الكلمات والجمل بالاتجاهين بالتناوب.'),
-    helpQuestion: translate('Add a question to a highlight or note from its menu to be asked it first.', 'أضف سؤالًا إلى أي تظليل أو ملاحظة من قائمتها ليظهر أولًا في المراجعة.'),
-    helpSort: translate('The sort button switches between a list and by book, and changes the order.', 'يبدّل زر الترتيب بين القائمة و«حسب الكتاب» ويغيّر الترتيب.'),
+    helpQuestion: translate('Add a question to a highlight or note from ⋯ to be asked it first.', 'أضف سؤالًا إلى تظليل أو ملاحظة من ⋯ ليظهر أولًا.'),
     gotIt: translate('Got it', 'فهمت'),
   },
   empty: {
