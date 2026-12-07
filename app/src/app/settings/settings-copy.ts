@@ -143,12 +143,7 @@ export const SETTINGS_COPY = {
       'تظهر التذكيرات في تقويم «Iqra»',
     ),
     days: translate('Days', 'الأيام'),
-    heroTitle: translate('A small habit, every day', 'عادة صغيرة كل يوم'),
-    heroBody: translate(
-      'A gentle reminder at the time you choose, to get back to your book, even for a few pages.',
-      'نذكّرك بلطف في الوقت الذي تختاره، لتعود إلى كتابك ولو بصفحات قليلة.',
-    ),
-    heroAction: translate('Turn on reading reminders', 'فعّل التذكير بالقراءة'),
+    readingHint: translate('A reminder to get back to your book', 'للعودة إلى كتابك في موعده'),
     how: translate('How should we remind you?', 'كيف نذكّرك؟'),
     phoneChip: translate('Phone notification', 'إشعار على الهاتف'),
     reviewHint: translate('When your cards are ready to review', 'عندما تكون بطاقاتك جاهزة للمراجعة'),

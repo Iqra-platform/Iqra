@@ -35,3 +35,11 @@ export function eventId(slot: Date): string {
 
 /** The ids that reminderSlots produces; other Iqra events (such as a test reminder) never match. */
 export const SLOT_EVENT_ID = /^iqra\d{12}$/;
+
+/** Review reminder event ids: iqrar + the slot, so they never match the reading slot ids above. */
+export function reviewEventId(slot: Date): string {
+  return `iqrar${eventId(slot).slice(4)}`;
+}
+
+/** The ids that reviewEventId produces. */
+export const REVIEW_EVENT_ID = /^iqrar\d{12}$/;

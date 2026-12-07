@@ -44,7 +44,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
           </div>
         }
         @if (combined() && section() === 'tags') {
-          <input class="search" type="search" autocomplete="off" dir="auto" [attr.aria-label]="translate('Search tags', 'البحث في الوسوم')" [placeholder]="translate('Search tags', 'البحث في الوسوم')" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
+          <input class="search" type="search" autocomplete="off" [attr.dir]="tagQuery() ? 'auto' : null" [attr.aria-label]="translate('Search tags', 'البحث في الوسوم')" [placeholder]="translate('Search tags', 'البحث في الوسوم')" [value]="tagQuery()" (input)="tagQuery.set($any($event.target).value)" />
           <ul class="options">
             @for (tag of matchingTags(); track tag) {
               <li><button type="button" class="opt" dir="auto" [attr.aria-pressed]="pendingTags().includes(tag)" (click)="toggleTag(tag)">{{ tag }}</button></li>
@@ -58,7 +58,7 @@ import { STATS_COPY } from '../../stats/stats-copy';
           class="search"
           type="search"
           autocomplete="off"
-          dir="auto"
+          [attr.dir]="query() ? 'auto' : null"
           data-testid="book-search"
           [attr.aria-label]="f.searchBooks"
           [placeholder]="f.searchBooks"

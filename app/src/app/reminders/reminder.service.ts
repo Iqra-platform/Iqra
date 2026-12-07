@@ -16,7 +16,7 @@ import { FakeCalendar } from './fake-calendar';
 import { GoogleCalendar } from './google-calendar';
 import { NOTIFIER, buildPhoneNotifications } from './phone-notifications';
 import { pickQuote } from './quotes';
-import { REMINDER_DEFAULTS, SLOT_EVENT_ID, eventId, reminderSlots } from './schedule';
+import { REMINDER_DEFAULTS, REVIEW_EVENT_ID, SLOT_EVENT_ID, eventId, reminderSlots, reviewEventId } from './schedule';
 
 const EVENT_MINUTES = 15;
 /** Slot events and test events: everything Iqra puts in the calendar. */
@@ -98,6 +98,19 @@ export class ReminderService {
    * the app-created scope). So a sync pass runs first.
    */
   async enable(): Promise<'ok' | 'denied' | 'cancelled'> {
+    const connected = await this.connect();
+    if (connected !== 'ok') return connected;
+    await this.save({ enabled: true });
+    this.needsPermission.set(false);
+    await this.fill();
+    return 'ok';
+  }
+
+  /**
+   * User gesture: asks for Calendar access and finds or creates the shared Iqra calendar, without
+   * turning reading reminders on. Review reminders use it too.
+   */
+  async connect(): Promise<'ok' | 'denied' | 'cancelled'> {
     try {
       await this.auth.requestScope(CALENDAR_SCOPE);
     } catch (e) {
@@ -112,10 +125,44 @@ export class ReminderService {
     }
     // Calendar errors are not swallowed here: the screen names them (API off, scope not granted, network, status and reason).
     const calendarId = await this.calendar.ensureCalendar((await this.current()).calendarId);
-    await this.save({ enabled: true, calendarId });
-    this.needsPermission.set(false);
-    await this.fill();
+    await this.save({ calendarId });
     return 'ok';
+  }
+
+  /**
+   * Puts a review reminder in the Iqra calendar at each slot and removes the review events that are
+   * no longer wanted. Uses the cached Calendar token only.
+   */
+  async fillReview(slots: Date[]): Promise<'ok' | 'needs-permission'> {
+    if (!(await this.token())) return 'needs-permission';
+    try {
+      const r = await this.current();
+      const calendarId = await this.calendar.ensureCalendar(r.calendarId);
+      if (calendarId !== r.calendarId) await this.save({ calendarId });
+      const link = `${location.origin}/review`;
+      await this.reconcileEvents(calendarId, REVIEW_EVENT_ID, slots, reviewEventId, (slot) => ({
+        id: reviewEventId(slot),
+        startsAt: isoWithOffset(slot),
+        endsAt: isoWithOffset(new Date(slot.getTime() + EVENT_MINUTES * 60_000)),
+        title: translate('Time to review', 'حان وقت المراجعة'),
+        description: [translate('Revisit a few saved cards.', 'راجع بعض البطاقات التي حفظتها.'), '', link].join('\n'),
+      }));
+      return 'ok';
+    } catch (e) {
+      if (e instanceof CalendarAuthError) return 'needs-permission';
+      throw e;
+    }
+  }
+
+  /** Removes the upcoming review events from the Iqra calendar. Never throws. */
+  async clearReview(): Promise<void> {
+    const calendarId = (await this.current()).calendarId;
+    if (!calendarId || !(await this.token())) return;
+    try {
+      await this.reconcileEvents(calendarId, REVIEW_EVENT_ID, [], reviewEventId, () => { throw new Error('unreachable'); });
+    } catch (e) {
+      console.warn('Review reminders could not be removed from the calendar', e);
+    }
   }
 
   /** Switches reminders off, optionally removing the upcoming Iqra events from the calendar. */
@@ -252,8 +299,14 @@ export class ReminderService {
    */
   private async reconcile(calendarId: string, r: ReminderSettings): Promise<FillResult> {
     const slots = reminderSlots(new Date(this.clock.now()), r);
-    const wanted = new Map(slots.map((s) => [eventId(s), s]));
-    const existing = new Map((await this.calendar.listFutureEvents(calendarId)).filter((e) => SLOT_EVENT_ID.test(e.id)).map((e) => [e.id, e]));
+    let ctx: Awaited<ReturnType<ReminderService['context']>> | undefined;
+    if (slots.length) ctx = await this.context();
+    return this.reconcileEvents(calendarId, SLOT_EVENT_ID, slots, eventId, (slot) => this.buildEvent(slot, ctx!));
+  }
+
+  private async reconcileEvents(calendarId: string, ids: RegExp, slots: Date[], idOf: (slot: Date) => string, build: (slot: Date) => CalendarEvent): Promise<FillResult> {
+    const wanted = new Map(slots.map((s) => [idOf(s), s]));
+    const existing = new Map((await this.calendar.listFutureEvents(calendarId)).filter((e) => ids.test(e.id)).map((e) => [e.id, e]));
     let created = 0;
     let removed = 0;
     for (const e of existing.values()) {
@@ -262,10 +315,8 @@ export class ReminderService {
         removed++;
       }
     }
-    if (!wanted.size) return { created, removed };
-    const ctx = await this.context();
     for (const [id, slot] of wanted) {
-      const event = this.buildEvent(slot, ctx);
+      const event = build(slot);
       const have = existing.get(id);
       if (!have) {
         if ((await this.calendar.insert(calendarId, event)) === 'created') created++;

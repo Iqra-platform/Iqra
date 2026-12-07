@@ -345,8 +345,10 @@ test('reminders: turning on fills the Iqra calendar for 14 days, changing the ti
     await expect(page.getByRole('heading', { name: 'Reminders', exact: true })).toBeVisible();
     const live = () => page.evaluate(() => (window as unknown as E2eCalendar).__iqraCalendar?.live() ?? []);
 
-    // Off: one invitation and one button, no summary line or test notification.
-    await expect(page.getByText('A small habit, every day')).toBeVisible();
+    // Off: two switches, reading and review, with no invitation, summary line or test notification.
+    await expect(page.getByTestId('reminders-enable')).not.toBeChecked();
+    await expect(page.getByTestId('review-switch')).not.toBeChecked();
+    await expect(page.getByText('A small habit, every day')).toHaveCount(0);
     await expect(page.getByTestId('test-reminder')).toHaveCount(0);
     await page.getByTestId('reminders-enable').click();
     await expect(page.getByTestId('reminders-switch')).toBeChecked();
@@ -366,9 +368,16 @@ test('reminders: turning on fills the Iqra calendar for 14 days, changing the ti
     await expect.poll(async () => (await live()).every((e) => e.startsAt.includes('T06:15')) && (await live()).length > 5).toBe(true);
     expect((await live()).length).toBe(first.length);
 
-    // Turning off asks whether to remove the upcoming events; yes removes them.
+    // Review reminders go to the same calendar with their own events.
+    await page.getByTestId('review-switch').click();
+    await expect(page.getByTestId('review-switch')).toBeChecked();
+    await expect(page.getByTestId('review-time')).toBeVisible();
+
+    // Turning reading off asks whether to remove the upcoming events; yes removes only the reading ones.
     await page.getByTestId('reminders-switch').click();
     await page.getByTestId('remove-yes').click();
+    await expect.poll(async () => (await live()).filter((e) => e.title.startsWith('Time to read')).length).toBe(0);
+    await page.getByTestId('review-switch').click();
     await expect.poll(async () => (await live()).length).toBe(0);
     await expect(page.getByTestId('reminder-time')).toHaveCount(0);
     await expect(page.getByTestId('reminders-enable')).toBeVisible();
