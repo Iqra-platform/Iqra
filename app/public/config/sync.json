@@ -1,0 +1,12 @@
+{
+  "autoSync": true,
+  "uploads": true,
+  "contentFlushMs": 15000,
+  "progressFlushMs": 180000,
+  "pollMs": 300000,
+  "slowPollMs": 900000,
+  "staleMs": 60000,
+  "fullCheckMs": 1800000,
+  "manualCooldownMs": 30000,
+  "rateLimitBackoffMs": 120000
+}

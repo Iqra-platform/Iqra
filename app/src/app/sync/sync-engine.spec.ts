@@ -10,9 +10,10 @@ import { DEVICE_ID } from '../core/ids';
 import type { Annotation, Book, Category, Goal, ID, Position, ReadingImport, ReadMark, ReadingSession, ReviewItem, Settings } from '../core/models';
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
-import { DRIVE_ADAPTER, DriveAuthError } from './drive-adapter';
+import { DRIVE_ADAPTER, DriveAuthError, DriveTransientError } from './drive-adapter';
 import { FakeDrive } from './fake-drive';
-import { SyncEngine } from './sync-engine';
+import { DEFAULT_SYNC_CONFIG, SyncConfigService } from './sync-config';
+import { MANIFEST_NAME, SyncEngine } from './sync-engine';
 import type { ShardDoc } from './shards';
 
 interface Device {
@@ -576,7 +577,7 @@ describe('SyncEngine', () => {
     expect(remote.tables.books?.map((r) => r.id).sort()).toEqual(['b1', 'b2']);
   });
 
-  it('a settings change starts a pass by itself 5 s later, and only then', async () => {
+  it('a settings change starts a pass by itself within the content flush delay, and only then', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const listAppData = vi.spyOn(drive, 'listAppData');
     await a.repo.put<Settings>('settings', {
@@ -589,7 +590,7 @@ describe('SyncEngine', () => {
       reminders: {},
       cardDirection: 'mixed',
     });
-    await vi.advanceTimersByTimeAsync(4900);
+    await vi.advanceTimersByTimeAsync(DEFAULT_SYNC_CONFIG.contentFlushMs - 100);
     expect(listAppData).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(200);
     await vi.waitFor(() => expect(a.engine.status()).toBe('synced'));
@@ -598,17 +599,157 @@ describe('SyncEngine', () => {
     expect(remote.tables.settings?.map((r) => r.id)).toEqual(['settings']);
   });
 
-  it('a burst of local changes is one pass: the 5 s timer restarts on each change', async () => {
+  it('a burst of local changes is one pass, and a later change never postpones it', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const listAppData = vi.spyOn(drive, 'listAppData');
     for (const id of ['b1', 'b2', 'b3']) {
       await a.repo.put<Book>('books', bookDraft(id));
-      await vi.advanceTimersByTimeAsync(3000);
+      await vi.advanceTimersByTimeAsync(5000);
     }
-    expect(listAppData).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(2100);
     await vi.waitFor(() => expect(a.engine.status()).toBe('synced'));
     expect(listAppData).toHaveBeenCalledTimes(1);
+    expect((await remoteShard(drive, 'library.json')).tables.books?.map((r) => r.id).sort()).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  it('a page turn waits for the progress delay, and a new note brings the flush forward', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await a.repo.put<Book>('books', bookDraft('b1'));
+    await a.engine.syncNow();
+    const writes = vi.spyOn(drive, 'writeAppDataJson');
+    await a.repo.put<Position>('positions', { id: 'b1:device-a', bookId: 'b1', page: 2, offset: 0, zoom: 1, view: 'page' });
+    await vi.advanceTimersByTimeAsync(DEFAULT_SYNC_CONFIG.contentFlushMs + 1000);
+    expect(writes).not.toHaveBeenCalled();
+    expect(a.engine.status()).toBe('synced');
+    await a.repo.put<Annotation>('annotations', { id: 'n1', bookId: 'b1', type: 'side-note', page: 2, body: 'x', tags: [], createdAt: 1 });
+    await vi.advanceTimersByTimeAsync(DEFAULT_SYNC_CONFIG.contentFlushMs + 100);
+    await vi.waitFor(() => expect(a.engine.status()).toBe('synced'));
+    const remote = await remoteShard(drive, 'book-b1.json');
+    expect(remote.tables.positions?.map((r) => r.id)).toEqual(['b1:device-a']);
+    expect(remote.tables.annotations?.map((r) => r.id)).toEqual(['n1']);
+  });
+
+  describe('quota use', () => {
+    it('a quick pass after a full pass pushes with one metadata read: no listing and no download', async () => {
+      await a.repo.put<Book>('books', bookDraft('b1'));
+      await a.engine.syncNow();
+      await a.repo.put<Book>('books', bookDraft('b2'));
+      for (const key of Object.keys(drive.calls)) delete drive.calls[key];
+      await a.engine.syncQuick();
+      expect(a.engine.status()).toBe('synced');
+      expect(drive.calls).toEqual({ info: 1, write: 2 });
+      expect((await remoteShard(drive, 'library.json')).tables.books?.map((r) => r.id).sort()).toEqual(['b1', 'b2']);
+    });
+
+    it('a quick pass with nothing to send costs one metadata read', async () => {
+      await a.engine.syncNow();
+      for (const key of Object.keys(drive.calls)) delete drive.calls[key];
+      await a.engine.syncQuick();
+      expect(drive.calls).toEqual({ info: 1 });
+      expect(a.engine.status()).toBe('synced');
+    });
+
+    it('a full pass does not download a shard again before writing it when Drive still has the merged version', async () => {
+      await a.repo.put<Book>('books', bookDraft('b1'));
+      await a.engine.syncNow();
+      await a.repo.put<Book>('books', bookDraft('b2'));
+      for (const key of Object.keys(drive.calls)) delete drive.calls[key];
+      await a.engine.syncNow();
+      expect(drive.calls['read']).toBeUndefined();
+      expect(drive.calls['list']).toBe(1);
+    });
+
+    it('a quick pass turns into a full pass when another device wrote, and picks up its changes', async () => {
+      await a.repo.put<Book>('books', bookDraft('b1'));
+      await a.engine.syncNow();
+      await b.engine.syncNow();
+      await b.repo.put<Book>('books', bookDraft('b2'));
+      await b.engine.syncQuick();
+      const listed = drive.calls['list'] ?? 0;
+      await a.engine.syncQuick();
+      expect(drive.calls['list']).toBe(listed + 1);
+      expect((await a.db.books.toArray()).map((r) => r.id).sort()).toEqual(['b1', 'b2']);
+    });
+
+    it('concurrent quick passes on two devices converge: the overwritten change is pushed again', async () => {
+      await a.repo.put<Book>('books', bookDraft('b1'));
+      await a.engine.syncNow();
+      await b.engine.syncNow();
+      // Both devices change the same shard and both believe Drive is unchanged.
+      const markerA = (await drive.listAppData()).find((f) => f.name === MANIFEST_NAME)!;
+      await a.repo.put<Book>('books', bookDraft('a-only'));
+      await b.repo.put<Book>('books', bookDraft('b-only'));
+      vi.spyOn(drive, 'fileInfo').mockResolvedValueOnce(markerA).mockResolvedValueOnce(markerA);
+      await a.engine.syncQuick();
+      await b.engine.syncQuick();
+      // b's write replaced a's. a sees b's marker and repairs the file on its next pass.
+      await a.engine.syncQuick();
+      await b.engine.syncQuick();
+      const ids = (await remoteShard(drive, 'library.json')).tables.books?.map((r) => r.id).sort();
+      expect(ids).toEqual(['a-only', 'b-only', 'b1']);
+      expect((await b.db.books.toArray()).map((r) => r.id).sort()).toEqual(['a-only', 'b-only', 'b1']);
+    });
+
+    it('a deleted change marker falls back to a full pass and is written again', async () => {
+      await a.engine.syncNow();
+      const marker = (await drive.listAppData()).find((f) => f.name === MANIFEST_NAME)!;
+      await drive.deleteFile(marker.id);
+      await a.repo.put<Book>('books', bookDraft('b1'));
+      await a.engine.syncQuick();
+      expect(a.engine.status()).toBe('synced');
+      expect((await drive.listAppData()).filter((f) => f.name === MANIFEST_NAME)).toHaveLength(1);
+    });
+
+    it('a full check runs at least once per fullCheckMs even when the marker is unchanged', async () => {
+      await a.engine.syncNow();
+      const listed = drive.calls['list'];
+      a.clock.t += DEFAULT_SYNC_CONFIG.fullCheckMs;
+      await a.engine.syncQuick();
+      expect(drive.calls['list']).toBe(listed + 1);
+    });
+
+    it('a rate limit starts a backoff that holds checkpoints, then lifts', async () => {
+      await a.repo.put<Book>('books', bookDraft('b1'));
+      drive.failNext(new DriveTransientError(undefined, true));
+      await a.engine.syncNow();
+      expect(a.engine.inBackoff()).toBe(true);
+      const listAppData = vi.spyOn(drive, 'listAppData');
+      await a.engine.flush();
+      expect(listAppData).not.toHaveBeenCalled();
+      a.clock.t += DEFAULT_SYNC_CONFIG.rateLimitBackoffMs;
+      expect(a.engine.inBackoff()).toBe(false);
+      await a.engine.flush();
+      expect(a.engine.status()).toBe('synced');
+    });
+
+    it('manual sync runs at most once per cooldown', async () => {
+      const listAppData = vi.spyOn(drive, 'listAppData');
+      expect(await a.engine.manualSync()).toBe(true);
+      expect(await a.engine.manualSync()).toBe(false);
+      expect(listAppData).toHaveBeenCalledTimes(1);
+      a.clock.t += DEFAULT_SYNC_CONFIG.manualCooldownMs;
+      expect(await a.engine.manualSync()).toBe(true);
+    });
+
+    it('flush does nothing when no change is waiting', async () => {
+      await a.engine.syncNow();
+      for (const key of Object.keys(drive.calls)) delete drive.calls[key];
+      await a.engine.flush();
+      expect(drive.calls).toEqual({});
+    });
+
+    it('switching automatic sync off remotely keeps changes local until a checkpoint', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      TestBed.inject(SyncConfigService).set({ autoSync: false });
+      try {
+        await a.repo.put<Book>('books', bookDraft('b1'));
+        await vi.advanceTimersByTimeAsync(DEFAULT_SYNC_CONFIG.progressFlushMs * 2);
+        expect(drive.calls['list']).toBeUndefined();
+        await a.engine.flush();
+        expect((await remoteShard(drive, 'library.json')).tables.books?.map((r) => r.id)).toEqual(['b1']);
+      } finally {
+        TestBed.inject(SyncConfigService).set({});
+      }
+    });
   });
 
   it('lastPassChanged is true when a pass pushed or pulled, false when nothing moved', async () => {

@@ -110,7 +110,8 @@ export class AccountSection {
   protected async syncNow(): Promise<void> {
     this.syncing.set(true);
     try {
-      await this.sync.syncNow();
+      // At most one manual pass per cooldown (SyncConfig.manualCooldownMs); a quick second tap joins the first.
+      await this.sync.manualSync();
     } finally {
       this.syncing.set(false);
     }

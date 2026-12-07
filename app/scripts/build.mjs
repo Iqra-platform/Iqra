@@ -5,6 +5,7 @@ const args = process.argv.slice(2);
 const defines = {
   IQRA_GOOGLE_CLIENT_ID: process.env.IQRA_GOOGLE_CLIENT_ID,
   IQRA_ANDROID_ORIGIN: process.env.IQRA_ANDROID_ORIGIN,
+  IQRA_SYNC_CONFIG_URL: process.env.IQRA_SYNC_CONFIG_URL,
 };
 
 if (defines.IQRA_GOOGLE_CLIENT_ID &&
@@ -16,6 +17,10 @@ if (defines.IQRA_ANDROID_ORIGIN) {
   if (url.protocol !== 'https:' || url.origin !== defines.IQRA_ANDROID_ORIGIN) {
     throw new Error('IQRA_ANDROID_ORIGIN must be an HTTPS origin without a path or trailing slash.');
   }
+}
+
+if (defines.IQRA_SYNC_CONFIG_URL && new URL(defines.IQRA_SYNC_CONFIG_URL).protocol !== 'https:') {
+  throw new Error('IQRA_SYNC_CONFIG_URL must be an HTTPS URL.');
 }
 
 for (const [key, value] of Object.entries(defines)) {

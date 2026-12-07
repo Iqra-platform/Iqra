@@ -13,3 +13,5 @@ The app shell selects the wide web presentation at 1024 CSS pixels for browser w
 | Team work files | Marketing and product media in Iqra Work Files, independent of readers' Drive data |
 
 A future admin UI should have a separate entry point. Privileged permissions must be checked by the backend. The paused feedback Worker has its own deployment config. See [low-level design](low-level.md) for data flow and [operations](../operations.md) for deployment.
+
+Direction for Drive access, the future backend (Spring Boot on Cloud Run, Neon PostgreSQL, token broker) and remote configuration is recorded in the [backend direction ADR](adr-backend-direction.md).

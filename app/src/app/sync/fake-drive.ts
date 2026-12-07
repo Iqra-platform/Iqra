@@ -41,6 +41,8 @@ export class FakeDrive implements DriveAdapter {
   private clock = 0;
   private nextId = 1;
   private pendingError: Error | null = null;
+  /** Test helper: how many times each Drive call ran, to check the quota a flow costs. */
+  readonly calls: Record<string, number> = {};
 
   failNext(error: Error): void {
     this.pendingError = error;
@@ -86,12 +88,18 @@ export class FakeDrive implements DriveAdapter {
   }
 
   async listAppData(): Promise<DriveFileInfo[]> {
-    await this.gate();
+    await this.gate('list');
     return [...this.files.values()].filter((e) => e.space === 'appData' && !e.folder).map((e) => structuredClone(e.info));
   }
 
+  async fileInfo(fileId: string): Promise<DriveFileInfo | null> {
+    await this.gate('info');
+    const entry = this.files.get(fileId);
+    return entry && !entry.folder ? structuredClone(entry.info) : null;
+  }
+
   async readText(fileId: string): Promise<string> {
-    await this.gate();
+    await this.gate('read');
     const entry = this.require(fileId);
     return typeof entry.data === 'string' ? entry.data : entry.data.text();
   }
@@ -152,7 +160,7 @@ export class FakeDrive implements DriveAdapter {
     data: Blob | string,
     options: { fileId?: string; parentId?: string; appProperties?: Record<string, string> },
   ): Promise<DriveFileInfo> {
-    await this.gate();
+    await this.gate('write');
     const existing = options.fileId !== undefined ? this.files.get(options.fileId) : undefined;
     if (options.fileId !== undefined && (!existing || existing.space !== space || existing.folder)) {
       throw new Error(`File not found: ${options.fileId}`);
@@ -199,7 +207,8 @@ export class FakeDrive implements DriveAdapter {
     return `fake-${this.nextId++}`;
   }
 
-  private async gate(): Promise<void> {
+  private async gate(call = 'other'): Promise<void> {
+    this.calls[call] = (this.calls[call] ?? 0) + 1;
     if (!this.pendingError) return;
     const error = this.pendingError;
     this.pendingError = null;
