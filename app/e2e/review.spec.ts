@@ -186,12 +186,12 @@ test.describe('review', () => {
     const chips = page.getByTestId('kind-chips');
     await expect(chips).toHaveCSS('scrollbar-width', 'none');
     await expect(chips).toHaveCSS('overflow-x', 'auto');
-    await chips.getByRole('button', { name: 'Notes' }).click();
-    await expect(page.getByTestId('review-item')).toHaveCount(0);
-    await chips.getByRole('button', { name: 'Highlights' }).click();
+    // A kind with nothing saved has no chip.
+    await expect(chips.getByRole('button', { name: /^Notes/ })).toHaveCount(0);
+    await chips.getByRole('button', { name: /^Highlights/ }).click();
     await expect(page.getByTestId('review-item')).toHaveCount(1);
     await chips.getByRole('button', { name: /^All / }).click();
-    await expect(chips.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(chips.getByRole('button', { name: /^Highlights/ })).toHaveAttribute('aria-pressed', 'false');
 
     await page.getByTestId('start-practice').click();
     await expect(page.getByTestId('whole-text')).toBeVisible();
@@ -230,6 +230,9 @@ test.describe('review', () => {
     await expect(page).toHaveURL(/review$/);
     await page.getByTestId('start-practice').click();
     await expect(page.getByTestId('card').getByRole('img', { name: 'Saved portion of the PDF page' })).toBeVisible();
+    // Notes shows the same area as a picture, from the crop Review already made.
+    await page.goto('/notes');
+    await expect(page.getByRole('img', { name: 'Saved portion of the PDF page' }).first()).toBeVisible();
   });
 
   test('a desktop drag in the gap between lines stays on actual text', async () => {

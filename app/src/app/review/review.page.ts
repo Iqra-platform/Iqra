@@ -52,7 +52,9 @@ import { canSpeak, speak } from './translation';
         <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
           <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
           @for (k of kinds; track k) {
+            @if (counts()[k] > 0 || chips().includes(k)) {
             <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }} <span class="count">{{ counts()[k] }}</span></button>
+            }
           }
         </div>
         <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
