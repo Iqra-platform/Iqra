@@ -4,10 +4,9 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { translate } from '../core/app-language';
 import { ViewportLayout } from '../core/viewport-layout';
-import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
 import { BackLinkDirective } from '../ui/back-link.directive';
 import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
@@ -141,9 +140,6 @@ class SectionHost implements OnInit {
               }
               <h2 #detailHeading id="settings-detail-title" [attr.aria-level]="wide() ? 2 : 1" tabindex="-1">{{ s.title }}</h2>
               <ng-container [iqraSectionHost]="s" />
-              @if (s.id === 'about') {
-                <button type="button" class="intro" data-testid="show-intro" (click)="showIntro()">{{ introLabel }}</button>
-              }
             </section>
           }
         }
@@ -153,7 +149,6 @@ class SectionHost implements OnInit {
   styleUrl: './settings.desktop.css',
 })
 export class SettingsPage {
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly sanitizer = inject(DomSanitizer);
@@ -164,7 +159,6 @@ export class SettingsPage {
   protected readonly wide = inject(ViewportLayout).wideWeb;
   protected readonly query = signal('');
   protected readonly c = SETTINGS_COPY;
-  protected readonly introLabel = ONBOARDING_COPY.showIntro;
   protected readonly searchLabel = translate('Search settings', 'ابحث في الإعدادات');
   protected readonly sectionsLabel = translate('Settings sections', 'أقسام الإعدادات');
   protected readonly noMatches = translate('Try another word, such as backup or theme.', 'جرّب كلمة أخرى، مثل النسخ الاحتياطي أو المظهر.');
@@ -216,9 +210,5 @@ export class SettingsPage {
       this.icons.set(name, markup);
     }
     return markup;
-  }
-
-  protected showIntro(): void {
-    void this.router.navigate(['/library'], { queryParams: { tour: '1' } });
   }
 }

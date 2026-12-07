@@ -14,6 +14,7 @@ export const SETTINGS_COPY = {
     data: translate('Your data', 'بياناتك'),
   },
   account: {
+    syncGroup: translate('Sync', 'المزامنة'),
     syncNow: translate('Sync now', 'المزامنة الآن'),
     syncing: translate('Syncing…', 'جارٍ المزامنة…'),
     lastSynced: (when: string) => translate(`Last synced ${when}`, `آخر مزامنة ${when}`),
@@ -188,6 +189,8 @@ export const SETTINGS_COPY = {
     no: translate('Keep in calendar', 'إبقاؤها في التقويم'),
   },
   data: {
+    saveGroup: translate('Back up and export', 'النسخ الاحتياطي والتصدير'),
+    bringGroup: translate('Restore and import', 'الاستعادة والاستيراد'),
     exportNotes: translate('Export notes (Markdown zip)', 'تصدير الملاحظات (ملف Markdown مضغوط)'),
     exportHint: translate(
       'One Markdown file per book with your highlights, notes, summaries and bookmarks.',

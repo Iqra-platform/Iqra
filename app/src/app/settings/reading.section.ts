@@ -10,7 +10,6 @@ import { SheetComponent } from '../ui/sheet.component';
 import { ReadingSessionSection } from './reading-session.section';
 
 const copy = {
-  intro: translate('Defaults for books you add. You can still change any book while you read it.', 'الإعدادات الافتراضية للكتب التي تضيفها. يمكنك تغيير أي كتاب أثناء قراءته.'),
   preview: translate('Preview', 'معاينة'),
   sample: translate('Reading feeds the mind, and every page is a step forward.', 'القراءة غذاء العقل، وكل صفحة خطوة إلى الأمام.'),
   afterReading: translate('After reading', 'بعد القراءة'),
@@ -57,8 +56,6 @@ interface Picker { id: PickerId; label: string; title: string; icon: IconName; c
   imports: [SheetComponent, ReadingSessionSection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="intro">{{ c.intro }}</p>
-
     <div class="preview" [attr.data-tone]="pageColor()" aria-hidden="true">
       <span class="preview-label">{{ c.preview }}</span>{{ c.sample }}
     </div>
@@ -130,7 +127,6 @@ interface Picker { id: PickerId; label: string; title: string; icon: IconName; c
   `,
   styles: `
     :host { display: block; }
-    .intro { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
     .preview { margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px;
       background: var(--paper-light); color: var(--ink-light); font-size: 17px; line-height: 1.8; }
     .preview[data-tone='sepia'] { background: var(--paper-sepia); color: var(--ink-sepia); }

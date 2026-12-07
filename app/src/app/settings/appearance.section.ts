@@ -2,13 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { appLanguage, languagePreference, saveLanguage, translate, type LanguagePreference } from '../core/app-language';
 import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
+import { IconComponent } from '../ui/icon.component';
 
 @Component({
   selector: 'iqra-appearance-section',
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset>
-      <legend>{{ themeLabel }}</legend>
+      <legend class="set-group">{{ themeLabel }}</legend>
       <div class="options theme-options">
         @for (option of themes; track option.value) {
           <label class="option" [class.selected]="theme() === option.value">
@@ -21,13 +23,15 @@ import { SettingsService } from '../core/settings.service';
       </div>
     </fieldset>
     <fieldset>
-      <legend>{{ languageLabel }}</legend>
-      <div class="options">
+      <legend class="set-group">{{ languageLabel }}</legend>
+      <div class="set-list">
         @for (option of languages; track option.value) {
-          <label class="option" [class.selected]="language() === option.value">
+          <label class="set-row lang" [class.selected]="language() === option.value">
             <input type="radio" name="iqra-language" [value]="option.value" [checked]="language() === option.value"
               (change)="setLanguage(option.value)" />
-            <span [lang]="option.value === 'system' ? currentLanguage : option.value">{{ option.label }}</span>
+            <span class="set-icon"><f-icon [name]="option.value === 'system' ? 'device' : 'globe'" /></span>
+            <span class="set-text set-title" [lang]="option.value === 'system' ? currentLanguage : option.value">{{ option.label }}</span>
+            @if (language() === option.value) { <span class="tick"><f-icon name="check" /></span> }
           </label>
         }
       </div>
@@ -35,8 +39,11 @@ import { SettingsService } from '../core/settings.service';
   `,
   styles: `
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-    fieldset + fieldset { margin-top: 16px; }
-    legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+    legend { padding: 0; margin: 0 4px 6px; }
+    fieldset + fieldset { margin-top: 22px; }
+    .lang.selected { font-weight: 600; }
+    .lang:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .tick { display: flex; color: var(--accent); }
     .options { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px;
       background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control); }
     .option { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Find every Settings section in the same layout: grouped cards with an icon on each row, switches and arrows in one place, and Sign out set apart. Reading preferences drops its repeated intro line, and About now holds the introduction tour.
 - Understand why a book couldn’t be added. The message now names the file, explains the reason in plain words and what to try, wraps instead of being cut off, and stays until you close it.
 
 - Choose reading preferences from clear rows that open described choices, with a live page-color preview. A separate section applies them to books already in your library.

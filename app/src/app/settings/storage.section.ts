@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { RouterLink } from '@angular/router';
 import { FilesService } from '../books/files.service';
 import { DB } from '../core/db';
+import { IconComponent } from '../ui/icon.component';
 import { Repo } from '../core/repo';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { SETTINGS_COPY } from './settings-copy';
@@ -13,49 +14,60 @@ type Estimate = { usage?: number; quota?: number } | null;
 /** Drive usage and this device's usage as stacked bars, with a link to manage downloads. */
 @Component({
   selector: 'iqra-storage-section',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h3 class="sub-h">{{ c.drive }}</h3>
-    @if (state() === 'loading') {
-      <p class="muted" data-testid="drive-loading" role="status">{{ c.loading }}</p>
-    } @else if (state() === 'error') {
-      <p class="err" data-testid="drive-error" role="alert">{{ c.loadFailed }}</p>
-      <button type="button" class="btn" data-testid="retry" (click)="load()">{{ c.retry }}</button>
-    } @else {
-      <p class="summary" data-testid="drive-summary">{{ driveText() }}</p>
-      <div class="bar" role="img" [attr.aria-label]="c.barLabel(c.drive)">
-        @for (s of drive(); track s.label) {
+    <section class="set-card" aria-labelledby="storage-drive">
+      <h3 class="card-h"><span class="set-icon"><f-icon name="cloud" /></span><span id="storage-drive">{{ c.drive }}</span></h3>
+      @if (state() === 'loading') {
+        <p class="muted" data-testid="drive-loading" role="status">{{ c.loading }}</p>
+      } @else if (state() === 'error') {
+        <p class="err" data-testid="drive-error" role="alert">{{ c.loadFailed }}</p>
+        <button type="button" class="set-btn" data-testid="retry" (click)="load()">{{ c.retry }}</button>
+      } @else {
+        <p class="summary" data-testid="drive-summary">{{ driveText() }}</p>
+        <div class="bar" role="img" [attr.aria-label]="c.barLabel(c.drive)">
+          @for (s of drive(); track s.label) {
+            <span class="seg" [class]="s.label" [style.width.%]="s.fraction * 100"></span>
+          }
+        </div>
+        <ul class="legend" data-testid="drive-legend">
+          @for (s of drive(); track s.label) {
+            <li><span class="dot" [class]="s.label"></span>{{ c.legend[s.label] }} <span class="val">{{ fmt(s.bytes) }}</span></li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="set-card device" aria-labelledby="storage-device">
+      <h3 class="card-h"><span class="set-icon"><f-icon name="device" /></span><span id="storage-device">{{ c.device }}</span></h3>
+      <div class="bar" role="img" [attr.aria-label]="c.barLabel(c.device)">
+        @for (s of device(); track s.label) {
           <span class="seg" [class]="s.label" [style.width.%]="s.fraction * 100"></span>
         }
       </div>
-      <ul class="legend" data-testid="drive-legend">
-        @for (s of drive(); track s.label) {
+      <ul class="legend" data-testid="device-legend">
+        @for (s of device(); track s.label) {
           <li><span class="dot" [class]="s.label"></span>{{ c.legend[s.label] }} <span class="val">{{ fmt(s.bytes) }}</span></li>
         }
+        @if (device().length === 0) {
+          <li><span class="dot downloads"></span>{{ c.legend.downloads }} <span class="val">{{ fmt(0) }}</span></li>
+        }
       </ul>
-    }
+    </section>
 
-    <h3 class="sub-h">{{ c.device }}</h3>
-    <div class="bar" role="img" [attr.aria-label]="c.barLabel(c.device)">
-      @for (s of device(); track s.label) {
-        <span class="seg" [class]="s.label" [style.width.%]="s.fraction * 100"></span>
-      }
+    <div class="set-list manage">
+      <a class="set-row" data-testid="manage-downloads" routerLink="/settings/downloads">
+        <span class="set-icon"><f-icon name="download" /></span>
+        <span class="set-text set-title">{{ c.manage }}</span>
+        <span class="set-chev"><f-icon name="chevL" /></span>
+      </a>
     </div>
-    <ul class="legend" data-testid="device-legend">
-      @for (s of device(); track s.label) {
-        <li><span class="dot" [class]="s.label"></span>{{ c.legend[s.label] }} <span class="val">{{ fmt(s.bytes) }}</span></li>
-      }
-      @if (device().length === 0) {
-        <li><span class="dot downloads"></span>{{ c.legend.downloads }} <span class="val">{{ fmt(0) }}</span></li>
-      }
-    </ul>
-    <a class="btn link" data-testid="manage-downloads" routerLink="/settings/downloads">{{ c.manage }}</a>
   `,
   styles: `
     :host { display: block; }
-    .sub-h { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
-    .sub-h:first-child { margin-top: 0; }
+    .device, .manage { margin-top: 16px; }
+    .card-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font: 600 15px var(--ui); }
     .muted, .summary { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
     .err { margin: 0 0 8px; font-size: 14px; color: var(--danger); }
     .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); }
@@ -63,13 +75,11 @@ type Estimate = { usage?: number; quota?: number } | null;
     .seg.books, .seg.downloads { background: var(--accent); }
     .seg.other, .seg.data, .seg.app { background: var(--warn); }
     .seg.free { background: transparent; }
-    .legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+    .legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; background: var(--line); border: 1px solid var(--line); }
     .dot.books, .dot.downloads { background: var(--accent); border-color: var(--accent); }
     .dot.other, .dot.data, .dot.app { background: var(--warn); border-color: var(--warn); }
     .val { color: var(--muted); margin-inline-start: 2px; }
-    .btn { display: inline-flex; align-items: center; min-height: 40px; margin-top: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; text-decoration: none; }
-    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     @media (prefers-reduced-motion: no-preference) { .seg { transition: width 200ms; } }
   `,
 })
