@@ -55,6 +55,8 @@ public class BookFilesPlugin extends Plugin {
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { PDF, EPUB });
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        // "From device" hides cloud sources such as Google Drive; without it the picker shows every source.
+        if (call.getBoolean("localOnly", false)) intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         try {
             startActivityForResult(call, intent, "picked");
         } catch (android.content.ActivityNotFoundException error) {

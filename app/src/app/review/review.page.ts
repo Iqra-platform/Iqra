@@ -22,6 +22,7 @@ import { PracticeComponent } from './practice.component';
 import { REVIEW_COPY } from './review-copy';
 import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
+import { BookCoverComponent } from '../pages/library/book-cover.component';
 import { IconComponent } from '../ui/icon.component';
 import { ViewSortSheet, type SortOption, type ViewOption } from '../ui/view-sort.sheet';
 import {
@@ -35,7 +36,7 @@ import { canSpeak, speak } from './translation';
 @Component({
   selector: 'iqra-review-page',
   imports: [NgTemplateOutlet, PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent,
-    IconComponent, ViewSortSheet],
+    IconComponent, ViewSortSheet, BookCoverComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -44,7 +45,7 @@ import { canSpeak, speak } from './translation';
           <h1>{{ c.title }}</h1>
           @if (all().length && !practice()) {
             <button type="button" class="help" data-testid="review-help" [attr.aria-label]="v.help" (click)="helpOpen.set(true)">
-              <f-icon name="help" [size]="20" />
+              <f-icon name="help" [size]="22" />
             </button>
           }
         </div>
@@ -65,11 +66,11 @@ import { canSpeak, speak } from './translation';
         @if (!wide()) { <ng-container [ngTemplateOutlet]="practiceAction" /> }
         <div class="review-tools">
           <div class="tool-row">
+            <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
+              [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
             <button type="button" class="sortbtn" data-testid="review-sort" [attr.aria-label]="sortLabel()" (click)="sortOpen.set(true)">
               <f-icon [name]="view() === 'book' ? 'viewBooks' : 'sort'" [size]="18" /><span>{{ v.sortShort[sort()] }}</span>
             </button>
-            <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
-              [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
           </div>
           <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
             <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
@@ -87,11 +88,12 @@ import { canSpeak, speak } from './translation';
           @for (g of bookGroups(); track g.bookId) {
             <section class="group">
               <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.bookId)" (click)="toggleGroup(g.bookId)">
-                <span class="group-text"><strong>{{ g.title }}</strong><small>{{ v.count(g.items.length) }}</small></span>
+                @if (bookOf(g.bookId); as b) { <iqra-book-cover class="gcover" [book]="b" /> }
+                <span class="group-text"><strong><bdi>{{ g.title }}</bdi></strong><small>{{ v.count(g.items.length) }}</small></span>
                 <f-icon class="chev" name="chevD" [size]="20" />
               </button>
               @if (!collapsed().has(g.bookId)) {
-                <ul class="list">
+                <ul class="list joined">
                   @for (r of g.items; track r.id) {
                     <ng-container [ngTemplateOutlet]="cardTpl" [ngTemplateOutletContext]="{ $implicit: r }" />
                   }
@@ -177,11 +179,9 @@ import { canSpeak, speak } from './translation';
       </f-sheet>
       <f-sheet [open]="helpOpen()" [title]="v.helpTitle" (closed)="closeHelp()">
         <ul class="help-list" data-testid="review-help-sheet">
-          <li><f-icon name="cards" [size]="20" />{{ v.helpPractice }}</li>
           <li><f-icon name="history" [size]="20" />{{ v.helpGrades }}</li>
           <li><f-icon name="translate" [size]="20" />{{ v.helpBothWays }}</li>
           <li><f-icon name="edit" [size]="20" />{{ v.helpQuestion }}</li>
-          <li><f-icon name="sort" [size]="20" />{{ v.helpSort }}</li>
         </ul>
         <button type="button" class="set-btn got-it" sheet-foot (click)="closeHelp()">{{ v.gotIt }}</button>
       </f-sheet>
@@ -216,9 +216,10 @@ import { canSpeak, speak } from './translation';
   styleUrl: './review.desktop.css',
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    .title-row { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+    .title-row { display: flex; align-items: center; gap: 2px; margin: 0 0 12px; }
     h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
-    .help, .icon-btn { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+    .icon-btn { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+    .help { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; margin-top: 4px; }
     .icon-btn:last-child { margin-inline-end: -8px; }
     .empty { margin: 32px 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
     .empty h2 { margin: 0 0 6px; color: var(--fg); font: 600 20px var(--book); }
@@ -228,8 +229,11 @@ import { canSpeak, speak } from './translation';
     .none { margin: 0; color: var(--muted); font-size: 13px; }
     .go { min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font: 600 15px var(--ui); cursor: pointer; padding: 0 16px; }
     .go:disabled { opacity: .55; cursor: default; }
-    .tool-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .sortbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 13px var(--ui); cursor: pointer; }
+    .review-tools { display: flex; flex-direction: column; }
+    .tool-row { order: 2; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .tool-row iqra-book-picker { margin: 0; min-width: 0; }
+    .tool-row .sortbtn { margin-inline-start: auto; }
+    .sortbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 500 13px var(--ui); cursor: pointer; }
     .sortbtn f-icon { color: var(--muted); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     @media (max-width: 600px), (pointer: coarse) {
@@ -267,6 +271,10 @@ import { canSpeak, speak } from './translation';
     .due.now { color: var(--accent); font-weight: 600; }
     .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; }
     .group { margin-top: 14px; }
+    .group-head .gcover { width: 30px; flex: none; --book-cover-ratio: 5 / 7; }
+    .list.joined { gap: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+    .list.joined > li + li { border-top: 1px solid var(--line); }
+    .list.joined .card { border: 0; border-radius: 0; }
     .group-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 2px; border: 0; background: none; color: var(--fg); text-align: start; font: inherit; cursor: pointer; }
     .group-text { flex: 1; min-width: 0; display: grid; }
     .group-text strong { font: 600 15px var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

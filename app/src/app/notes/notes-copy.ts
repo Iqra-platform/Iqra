@@ -49,7 +49,5 @@ export const NOTES_COPY = {
   helpTitle: translate('Quick ways with cards', 'طرق سريعة مع البطاقات'),
   helpSwipe: (side: 'left' | 'right', action: string) =>
     translate(`Swipe ${side}: ${action}`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'}: ${action}`),
-  helpMore: translate('The three-dot button has the rest: open in book, edit, copy.', 'زر النقاط الثلاث فيه بقية الأوامر: الفتح في الكتاب والتعديل والنسخ.'),
-  helpSort: translate('The sort button next to search switches between newest first and by book.', 'زر الترتيب بجانب البحث يبدّل بين «الاقتباس أولًا» و«حسب الكتاب» ويغيّر الترتيب.'),
   gotIt: translate('Got it', 'فهمت'),
 } as const;

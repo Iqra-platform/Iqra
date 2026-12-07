@@ -886,7 +886,7 @@ export class LibraryPage {
   protected pickDeviceFiles(): void {
     if (isNativeApp()) {
       this.importMenu.set(false);
-      void this.pickAndroidFiles();
+      void this.pickAndroidFiles(true);
     } else {
       this.pickLocalFiles();
     }
@@ -899,7 +899,9 @@ export class LibraryPage {
 
   protected async pickDriveFile(): Promise<void> {
     if (this.native) {
-      this.pickDeviceFiles();
+      // Android has no Drive-only picker yet: the system picker, which includes Drive.
+      this.importMenu.set(false);
+      void this.pickAndroidFiles(false);
       return;
     }
     if (this.picking()) return;
@@ -918,12 +920,12 @@ export class LibraryPage {
     }
   }
 
-  private async pickAndroidFiles(): Promise<void> {
+  private async pickAndroidFiles(localOnly: boolean): Promise<void> {
     if (this.picking()) return;
     this.picking.set(true);
     try {
       const { androidBookFiles, readAndroidBook } = await import('../../books/import/android-book-files');
-      const { files } = await androidBookFiles.pick();
+      const { files } = await androidBookFiles.pick({ localOnly });
       const readable: File[] = [];
       const failed: string[] = [];
       for (const file of files) {

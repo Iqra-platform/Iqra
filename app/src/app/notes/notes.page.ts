@@ -26,6 +26,7 @@ import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
 import { ToastService } from '../ui/toast.service';
 import { NOTES_COPY } from './notes-copy';
+import { BookCoverComponent } from '../pages/library/book-cover.component';
 import { IconComponent } from '../ui/icon.component';
 import { SheetComponent } from '../ui/sheet.component';
 import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
@@ -79,7 +80,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
 @Component({
   selector: 'iqra-notes-page',
   imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet,
-    IconComponent, SheetComponent, SwipeActionsDirective, ViewSortSheet],
+    IconComponent, SheetComponent, SwipeActionsDirective, ViewSortSheet, BookCoverComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -87,7 +88,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         <h1>{{ title }}</h1>
         @if (total() > 0) {
           <button type="button" class="help" data-testid="notes-help" [attr.aria-label]="nc.help" (click)="helpOpen.set(true)">
-            <f-icon name="help" [size]="20" />
+            <f-icon name="help" [size]="22" />
           </button>
         }
       </div>
@@ -203,14 +204,15 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
           @for (g of groups(); track g.book.id) {
             <section class="group" [attr.data-book]="g.book.id">
               <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.book.id)" (click)="toggleGroup(g.book.id)">
+                <iqra-book-cover class="gcover" [book]="g.book" />
                 <span class="group-text">
-                  <strong>{{ g.book.title }}</strong>
+                  <strong><bdi>{{ g.book.title }}</bdi></strong>
                   <small>{{ nc.count(g.items.length) }}</small>
                 </span>
                 <f-icon class="chev" name="chevD" [size]="20" />
               </button>
               @if (!collapsed().has(g.book.id)) {
-                <ul class="list">
+                <ul class="list joined">
                   @for (r of g.items; track r.a.id) {
                     <ng-container [ngTemplateOutlet]="swipeCard" [ngTemplateOutletContext]="{ $implicit: r }" />
                   }
@@ -281,8 +283,6 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         <ul class="help-list" data-testid="notes-help-sheet">
           <li><f-icon name="cards" [size]="20" />{{ nc.helpSwipe(reviewSide(), copy.addToReview) }}</li>
           <li><f-icon name="trash" [size]="20" />{{ nc.helpSwipe(deleteSide(), copy.delete) }}</li>
-          <li><f-icon name="more" [size]="20" />{{ nc.helpMore }}</li>
-          <li><f-icon name="sort" [size]="20" />{{ nc.helpSort }}</li>
         </ul>
         <button type="button" class="set-btn got-it" sheet-foot (click)="closeHelp()">{{ nc.gotIt }}</button>
       </f-sheet>
@@ -298,9 +298,9 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
   styleUrl: './notes.desktop.css',
   styles: `
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    .title-row { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+    .title-row { display: flex; align-items: center; gap: 2px; margin: 0 0 12px; }
     h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
-    .help { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+    .help { display: inline-grid; place-items: center; flex: none; margin-top: 4px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
     .empty.notes-empty { max-width: 34ch; margin-inline: auto; }
     .notes-empty-icon { display: inline-block; margin-block-end: 8px; }
     .notes-empty h2 { margin-block: 0 12px; color: var(--fg); font: 600 23px var(--book); }
@@ -355,6 +355,11 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
     .act { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
     .act:disabled { color: var(--muted); cursor: default; }
     .group { margin-top: 14px; }
+    .group-head .gcover { width: 30px; flex: none; --book-cover-ratio: 5 / 7; }
+    .list.joined { gap: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+    .list.joined > li + li { border-top: 1px solid var(--line); }
+    .list.joined .card { border: 0; border-radius: 0; }
+    .list.joined .swipe { border-radius: 0; }
     .group-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 2px; border: 0; background: none; color: var(--fg); text-align: start; font: inherit; cursor: pointer; }
     .group-text { flex: 1; min-width: 0; display: grid; }
     .group-text strong { font: 600 15px var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
