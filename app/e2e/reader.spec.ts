@@ -395,6 +395,85 @@ test.describe('reader', () => {
     }
   });
 
+  test('touch, zoomed in: a drag in the page pans it; past a side edge on screen it turns the page and keeps the zoom', async ({ browser }) => {
+    const touch = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 780 } });
+    try {
+      const tp = await openDevice(touch);
+      await addBook(tp);
+      await bookCard(tp).tap();
+      await expectPage(tp, 1);
+      const stage = (await tp.locator('main.stage').boundingBox())!;
+      await tp.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height * 0.7);
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      await expect(tp.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
+      const pan = tp.locator('iqra-pager .pan');
+      await expect.poll(() => pan.evaluate((p) => p.scrollWidth > p.clientWidth + 20)).toBe(true);
+      const cdp = await touch.newCDPSession(tp);
+      const swipe = async (fromX: number, toX: number) => {
+        const y = stage.y + stage.height / 2;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y }] });
+        for (let i = 1; i <= 8; i++) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: fromX + ((toX - fromX) * i) / 8, y }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      // Away from the edges the drag pans the page and never turns it.
+      await pan.evaluate((p) => (p.scrollLeft = (p.scrollWidth - p.clientWidth) / 2));
+      const before = await pan.evaluate((p) => p.scrollLeft);
+      await swipe(300, 120);
+      await expect.poll(() => pan.evaluate((p) => p.scrollLeft)).toBeGreaterThan(before + 50);
+      await expectPage(tp, 1);
+      // At the right edge, pulling on turns to the next page, which opens at its top left, still zoomed.
+      await pan.evaluate((p) => (p.scrollLeft = p.scrollWidth));
+      await swipe(300, 80);
+      await expectPage(tp, 2);
+      await expect(tp.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
+      await expect.poll(() => pan.evaluate((p) => [p.scrollLeft, p.scrollTop])).toEqual([0, 0]);
+      // At the left edge, pulling back returns to page 1, at its bottom right.
+      await swipe(80, 300);
+      await expectPage(tp, 1);
+      await expect.poll(() => pan.evaluate((p) => p.scrollLeft + p.clientWidth >= p.scrollWidth - 1)).toBe(true);
+    } finally {
+      await touch.close();
+    }
+  });
+
+  test('touch, zoomed in with realistic turns: pulling past a side edge zooms out and the same drag curls the page', async ({ browser }) => {
+    const touch = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 780 } });
+    try {
+      const tp = await openDevice(touch);
+      await addBook(tp);
+      await bookCard(tp).tap();
+      await expectPage(tp, 1);
+      const stage = (await tp.locator('main.stage').boundingBox())!;
+      await tp.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height * 0.7);
+      await tp.getByRole('button', { name: 'Reading settings' }).click();
+      const sheet = tp.getByRole('dialog', { name: 'Reading settings' });
+      await sheet.getByRole('radio', { name: 'Realistic turn' }).click();
+      await sheet.getByRole('button', { name: 'Close' }).click();
+      await expect(sheet).toBeHidden();
+      await tp.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height * 0.7);
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      await tp.getByRole('button', { name: 'Zoom in' }).click();
+      const pan = tp.locator('iqra-pager .pan');
+      await expect.poll(() => pan.evaluate((p) => p.scrollWidth > p.clientWidth + 20)).toBe(true);
+      await pan.evaluate((p) => (p.scrollLeft = p.scrollWidth));
+      const cdp = await touch.newCDPSession(tp);
+      const y = stage.y + stage.height / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 340, y }] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 340 - i * 25, y }] });
+        await tp.waitForTimeout(30);
+      }
+      await expect(tp.locator('iqra-pager .viewport')).not.toHaveClass(/zoomed/);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expectPage(tp, 2);
+    } finally {
+      await touch.close();
+    }
+  });
+
   test('the drawer opens below the header and Escape closes it', async () => {
     await openBook(page);
     await openPanel(page, 'Contents');

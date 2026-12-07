@@ -240,12 +240,33 @@ describe('PagerComponent', () => {
     expect(host.changes).toEqual([6]);
   });
 
-  it('keeps a touch-action that forbids browser pinch-zoom in every state', () => {
-    expect(getComputedStyle(viewport()).touchAction).toBe('pan-y');
+  /** Zooms in on a page twice the screen's width, scrolled to scrollLeft. */
+  function zoomIn(scrollLeft: number) {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(800);
     host.zoom.set(2);
     fixture.detectChanges();
+    const pan = el.querySelector('.pan') as HTMLElement;
+    Object.defineProperty(pan, 'scrollLeft', { configurable: true, value: scrollLeft });
+    pan.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    return pan;
+  }
+
+  it('keeps a touch-action that forbids browser pinch-zoom in every state', () => {
+    expect(getComputedStyle(viewport()).touchAction).toBe('pan-y');
+    const pan = zoomIn(200);
     expect(getComputedStyle(viewport()).touchAction).toBe('pan-x pan-y');
-    expect(getComputedStyle(el.querySelector('.pan') as HTMLElement).touchAction).toBe('pan-x pan-y');
+    expect(getComputedStyle(pan).touchAction).toBe('pan-x pan-y');
+  });
+
+  it('zoomed in with a side edge on screen, leaves the drag past that edge to the pager', () => {
+    let pan = zoomIn(400);
+    expect(getComputedStyle(pan).touchAction).toBe('pan-left pan-y');
+    Object.defineProperty(pan, 'scrollLeft', { configurable: true, value: 0 });
+    pan.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    pan = el.querySelector('.pan') as HTMLElement;
+    expect(getComputedStyle(pan).touchAction).toBe('pan-right pan-y');
   });
 
   it('every slot scrolls vertically so a tall page is reachable, and the current one is focusable', () => {
@@ -254,12 +275,46 @@ describe('PagerComponent', () => {
     expect(slot.getAttribute('tabindex')).toBe('0');
   });
 
-  it('does not page when zoomed in', async () => {
-    host.zoom.set(2);
-    fixture.detectChanges();
+  it('does not page when zoomed in away from the side edges', async () => {
+    zoomIn(200);
     await drag(-200, 200);
     await settle();
     expect(host.changes).toEqual([]);
+  });
+
+  it('zoomed in at the right edge, pulling on slides the next page in beside it and keeps the zoom', async () => {
+    zoomIn(400);
+    expect(el.querySelector('.neighbor[data-side="right"]')).not.toBeNull();
+    await drag(-200, 200);
+    await settle();
+    expect(host.changes).toEqual([6]);
+    expect(host.zooms).toEqual([]);
+  });
+
+  it('zoomed in at the left edge of a right-to-left book, pulling on goes to the next page', async () => {
+    host.rtl.set(true);
+    zoomIn(0);
+    await drag(200, 200);
+    await settle();
+    expect(host.changes).toEqual([6]);
+  });
+
+  it('zoomed in, a short pull past the edge springs back', async () => {
+    zoomIn(400);
+    await drag(-20, 400);
+    await settle();
+    expect(host.changes).toEqual([]);
+    expect((el.querySelector('.pan') as HTMLElement).style.transform).toBe('');
+  });
+
+  it('zoomed in with page curl, pulling past the edge zooms out to take the sheet', async () => {
+    host.curl.set(true);
+    zoomIn(400);
+    const t = viewport();
+    now = 1000;
+    t.dispatchEvent(pointer('pointerdown', 300, 100));
+    t.dispatchEvent(pointer('pointermove', 280, 100));
+    expect(host.zooms).toEqual([1]);
   });
 
   it('arrow keys page, swapped for rtl', async () => {
