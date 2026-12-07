@@ -68,6 +68,7 @@ describe('library query', () => {
     expect(DEFAULT_LIBRARY_STATE).toEqual({
       tab: 'all',
       categoryIds: [],
+      subjects: [],
       tags: [],
       minRating: null,
       downloadedOnly: false,
@@ -98,6 +99,13 @@ describe('library query', () => {
     const r = queryLibrary(books, state({ tab: 'to-read', sort: 'title', dir: 'asc' }), ctx);
     expect(r.main.every((b) => b.status === 'to-read')).toBe(true);
     expect(r.main.length).toBeGreaterThan(0);
+  });
+
+  it('matches subjects with OR and counts them as one filter', () => {
+    const withSubjects = [{ ...books[0], subject: 'history' as const }, { ...books[1], subject: 'religion' as const }, books[2]];
+    const r = queryLibrary(withSubjects, state({ subjects: ['history', 'religion'] }), ctx);
+    expect(ids(r.main).sort()).toEqual([books[0].id, books[1].id].sort());
+    expect(activeFilterCount(state({ subjects: ['history'] }))).toBe(1);
   });
 
   it('matches categories with OR', () => {

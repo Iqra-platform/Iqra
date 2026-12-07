@@ -12,6 +12,7 @@ import type { Book, Category } from '../../core/models';
 import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
 import { FakeDrive } from '../../sync/fake-drive';
 import { COPY } from '../../ui/copy';
+import { ToastService } from '../../ui/toast.service';
 import { LibraryPage } from './library.page';
 
 function makeBook(overrides: Partial<Book> & Pick<Book, 'id' | 'title' | 'status'>): Book {
@@ -123,28 +124,114 @@ describe('LibraryPage', () => {
   const loose = makeBook({ id: 'l', title: 'Loose Book', status: 'reading', lastPageReached: 5 });
   const history = makeBook({ id: 'h', title: 'History Book', status: 'reading', lastPageReached: 5, categoryIds: ['cat-2'] });
   const inFiqh = { ...reading, categoryIds: ['cat-1'] };
+  const barChip = (key: string) => el.querySelector<HTMLButtonElement>(`iqra-category-bar [data-chip="${key}"]`)!;
   const titles = () => mainCards().map((c) => c.textContent ?? '');
 
-  it('filters by category from the Filter sheet, offering only categories in use, with a badge and no chips row', async () => {
-    const unused: Category = { id: 'cat-3', name: 'Unused', order: 2, updatedAt: 1000, deviceId: 'device-a' };
-    await seed([inFiqh, loose, history], [...twoCats, unused]);
+  it('shows a category bar with counts and the filter sheet does not list categories', async () => {
+    await seed([inFiqh, paused, { ...toRead, categoryIds: ['cat-1'] }, loose, history], twoCats);
+    await create();
+    await waitFor(() => barChip('cat-1') !== null && barChip('cat-1').textContent!.includes('2'));
+    expect(barChip('all').textContent).toContain('5');
+    expect(barChip('uncategorized').textContent).toContain('2');
+    expect(barChip('cat-2').textContent).toContain('1');
+    expect(el.querySelector('iqra-filter-sheet')!.textContent).not.toContain('Categories');
+    expect(el.querySelector('iqra-filter-sheet [aria-pressed]')?.textContent).not.toContain('Fiqh');
+  });
+
+  it('filters by one category, many categories, Uncategorized and All from the bar', async () => {
+    await seed([inFiqh, loose, history], twoCats);
+    await create();
+    await waitFor(() => titles().length === 3 && barChip('cat-2') !== null);
+
+    barChip('cat-1').click();
+    await waitFor(() => titles().length === 1);
+    expect(titles()[0]).toContain('Reading Book');
+
+    barChip('cat-2').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    await waitFor(() => titles().length === 2);
+    expect(barChip('cat-1').getAttribute('aria-pressed')).toBe('true');
+    expect(barChip('cat-2').getAttribute('aria-pressed')).toBe('true');
+
+    barChip('uncategorized').click();
+    await waitFor(() => titles().length === 1);
+    expect(titles()[0]).toContain('Loose Book');
+
+    barChip('all').click();
+    await waitFor(() => titles().length === 3);
+    expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('says so with a Retry when the category bar code fails to load, and recovers', async () => {
+    const real = (LibraryPage.prototype as unknown as { loadBarComponent: () => Promise<unknown> }).loadBarComponent;
+    const spy = vi.spyOn(LibraryPage.prototype as unknown as { loadBarComponent: () => Promise<unknown> }, 'loadBarComponent');
+    spy.mockRejectedValueOnce(new Error('ChunkLoadError'));
+    localStorage.setItem('iqra.library', JSON.stringify({ categoryIds: ['cat-2'] }));
+    await seed([reading, loose, history], twoCats);
+    await create();
+    await waitFor(() => el.querySelector('[data-testid="bar-failed"]') !== null);
+    expect(el.querySelector('[data-testid="bar-failed"]')!.textContent).toContain('Categories couldn\u2019t load');
+
+    spy.mockImplementation(real);
+    el.querySelector<HTMLButtonElement>('[data-testid="bar-retry"]')!.click();
+    await waitFor(() => barChip('cat-2') !== null);
+    expect(el.querySelector('[data-testid="bar-failed"]')).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('does not count categories in the Filter button badge', async () => {
+    await seed([reading, loose, history], twoCats);
+    await create();
+    await waitFor(() => barChip('cat-2') !== null);
+    barChip('cat-2').click();
+    await waitFor(() => titles().length === 1);
+    expect(el.querySelector('.tools .badge')).toBeNull();
+  });
+
+  it('deletes a category from the bar, and a deleted one drops out of the filter until Undo', async () => {
+    await seed([reading, loose, history], twoCats);
+    await create();
+    await waitFor(() => barChip('cat-2') !== null);
+    barChip('cat-2').click();
+    await waitFor(() => titles().length === 1);
+
+    barChip('cat-2').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="menu-delete"]')!.click();
+    // The filter must not stay hidden on a category that is gone.
+    await waitFor(() => barChip('cat-2') === null && titles().length === 3);
+    expect(barChip('all').getAttribute('aria-pressed')).toBe('true');
+    expect((await db.books.get('h'))!.categoryIds).toEqual([]);
+    TestBed.inject(ToastService).undo();
+    await waitFor(() => barChip('cat-2') !== null);
+    expect((await db.books.get('h'))!.categoryIds).toEqual(['cat-2']);
+  });
+
+  it('keeps the bar inside the page width with many long category names', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `A rather long category name ${i}`, order: i, updatedAt: 1, deviceId: 'device-a' }));
+    await seed([reading], many);
+    await create();
+    await waitFor(() => barChip('m11') !== null);
+    const bar = el.querySelector<HTMLElement>('iqra-category-bar')!;
+    expect(getComputedStyle(bar.querySelector('.strip')!).overflowX).toBe('auto');
+  });
+
+  it('filters by subject from the Filter sheet, offering only subjects in use, with a badge and no chips row', async () => {
+    await seed([{ ...reading, subject: 'history' }, { ...loose, subject: 'religion' }, history], twoCats);
     await create();
     await waitFor(() => titles().length === 3);
-    expect(el.querySelector('iqra-category-bar')).toBeNull();
     el.querySelector<HTMLButtonElement>('.tools .pill')!.click();
     fixture.detectChanges();
-    const sheetChips = () => [...el.querySelectorAll<HTMLButtonElement>('iqra-filter-sheet .chip')].map((b) => b.textContent!.trim());
-    await waitFor(() => sheetChips().includes('History'));
-    expect(sheetChips()).toEqual(expect.arrayContaining(['Fiqh', 'History', 'Uncategorized']));
-    expect(sheetChips()).not.toContain('Unused');
-    [...el.querySelectorAll<HTMLButtonElement>('iqra-filter-sheet .chip')].find((b) => b.textContent!.trim() === 'History')!.click();
+    const subjectChips = () => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="filter-subjects"] .chip')];
+    await waitFor(() => subjectChips().length === 2);
+    expect(subjectChips().map((b) => b.textContent!.trim())).toEqual(['Religion', 'History']);
+    subjectChips()[1].click();
     fixture.detectChanges();
     button('Show books').click();
     await waitFor(() => titles().length === 1);
-    expect(titles()[0]).toContain('History Book');
+    expect(titles()[0]).toContain('Reading Book');
     expect(el.querySelector('.tools .badge')?.textContent?.trim()).toBe('1');
     expect(el.querySelector('[aria-label^="Remove filter"]')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('iqra.library')!).categoryIds).toEqual(['cat-2']);
+    expect(JSON.parse(localStorage.getItem('iqra.library')!).subjects).toEqual(['history']);
   });
 
   it('shows the first-run empty state and opens Add before selecting device files', async () => {

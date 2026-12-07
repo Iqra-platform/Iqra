@@ -168,6 +168,7 @@ export const COPY = {
     title: translate('Filter', 'تصفية'),
     tags: translate('Tags', 'الوسوم'),
     minRating: translate('Minimum rating', 'أدنى تقييم'),
+    subjects: translate('Subjects', 'المجالات'),
     downloadedOnly: translate('Downloaded only', 'الكتب المنزّلة فقط'),
     apply: translate('Show books', 'عرض الكتب'),
     reset: translate('Reset', 'إعادة ضبط'),

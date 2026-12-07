@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Filter your Library by category from the Filter button, which lists only the categories your books use and shows how many filters are on. Filter and Sort sit together at the start of the line, and Sort keeps Recently added, Progress, Rating and Title. The category strip, Up next and its book setting are gone. Continue reading shows the last book read a little larger, with a Resume label, and the others a little smaller.
+- Filter your Library by subject from the Filter button: it lists only the subjects your books have, in two rows that scroll together, and shows how many filters are on. Categories stay on their own bar. Filter and Sort sit together at the start of the line, and Sort keeps Recently added, Progress, Rating and Title. Up next and its book setting are gone. Continue reading shows the last book read a little larger, with a Resume label, and the others a little smaller.
 
 - Browse Notes by book in page order, the book with the newest note first. Cards put the passage first and the details on one small line. Swipe a card to add it to Review or delete it, or use its ⋯ menu. A ? next to the title explains the gestures, and notes already in Review carry a small mark.
 
