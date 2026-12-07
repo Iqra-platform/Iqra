@@ -236,31 +236,19 @@ describe('ReviewPage', () => {
     await settle();
     expect(el().querySelector('iqra-practice [data-testid="progress"]')?.textContent).toBe('0 of 3');
   });
-  it('groups the due-date list under Due now and Later, and other orders drop the headers for a due label', async () => {
+  it('lists cards under Overdue, Due now and Later with no sort or view button', async () => {
     await seed();
     const later = (await db.review.toArray()).find((r) => r.text === 'كتاب')!;
-    await db.review.put({ ...later, srs: { ...later.srs, due: NOW + 3 * 86_400_000, lapses: 0, ease: 2.8 } });
-    const hard = (await db.review.toArray()).find((r) => r.text === 'break the ice')!;
-    await db.review.put({ ...hard, srs: { ...hard.srs, lapses: 3 } });
+    await db.review.put({ ...later, srs: { ...later.srs, due: NOW + 3 * 86_400_000 } });
+    const old = (await db.review.toArray()).find((r) => r.text === 'break the ice')!;
+    await db.review.put({ ...old, srs: { ...old.srs, due: NOW - 3 * 86_400_000 } });
     await create();
     await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(3); });
     const headers = () => [...el().querySelectorAll('[data-testid="review-group"]')].map((h) => h.textContent!.trim());
-    expect(headers()).toEqual(['Due now · 2', 'Later']);
-    expect(el().querySelector('[data-testid="item-due"]')).toBeNull();
-    el().querySelector<HTMLButtonElement>('[data-testid="review-sort"]')!.click();
-    await settle();
-    el().querySelector<HTMLButtonElement>('[data-testid="sort-hardest"]')!.click();
-    await settle();
-    expect(headers()).toEqual([]);
+    expect(headers()).toEqual(['Overdue · 1', 'Due now · 1', 'Later · 1']);
     expect(rows()[0].textContent).toContain('break the ice');
-    expect(rows()[0].querySelector('[data-testid="item-due"]')).not.toBeNull();
-    expect(localStorage.getItem('iqra.device.review.sort')).toBe('"hardest"');
-    el().querySelector<HTMLButtonElement>('[data-testid="review-sort"]')!.click();
-    await settle();
-    el().querySelector<HTMLButtonElement>('[data-testid="view-book"]')!.click();
-    await settle();
-    expect([...el().querySelectorAll('.group-head strong')].map((h) => h.textContent)).toEqual(['Dune', 'Kalila']);
-    localStorage.clear();
+    expect(el().querySelector('[data-testid="item-due"]')).toBeNull();
+    expect(el().querySelector('[data-testid="review-sort"]')).toBeNull();
   });
 
   it('saves an optional question on a highlight, shows it on the card and asks it first in practice', async () => {

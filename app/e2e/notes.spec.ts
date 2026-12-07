@@ -46,20 +46,19 @@ test.describe('notes', () => {
 
   const cards = () => page.locator('iqra-notes-page .card');
 
-  test('switches between newest first and by book, and remembers the choice', async () => {
-    await expect(cards()).toHaveCount(3);
-    await expect(cards().first()).toContainText('Seventh page passage');
-    await page.getByTestId('notes-sort').click();
-    await page.getByTestId('view-book').click();
-    await page.getByRole('button', { name: 'Close' }).click();
+  test('opens by book, switches to newest first, and remembers the choice', async () => {
     const group = page.locator('iqra-notes-page .group');
     await expect(group).toHaveCount(1);
     await expect(group.locator('.card').first()).toContainText('Second page passage');
     await expect(group.locator('.card').last()).toContainText('Seventh page passage');
+    await page.getByTestId('notes-sort').click();
+    await page.getByTestId('view-stream').click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(group).toHaveCount(0);
+    await expect(cards().first()).toContainText('Seventh page passage');
     await page.reload();
-    await expect(page.locator('iqra-notes-page .group')).toHaveCount(1);
-    await page.locator('iqra-notes-page .group-head').click();
-    await expect(cards()).toHaveCount(0);
+    await expect(cards()).toHaveCount(3);
+    await expect(page.locator('iqra-notes-page .group')).toHaveCount(0);
   });
 
   test('the help button explains the gestures', async () => {
@@ -69,9 +68,9 @@ test.describe('notes', () => {
     await expect(tips).toContainText('Swipe left: Delete');
   });
 
-  test('swiping right adds to Review and swiping left deletes with Undo', async () => {
-    const swipe = async (text: string, dx: number) => {
-      const box = (await cards().filter({ hasText: text }).boundingBox())!;
+  test('swiping right adds to Review and swiping left deletes with Undo, in Notes and in Review', async () => {
+    const swipe = async (text: string, dx: number, list = cards()) => {
+      const box = (await list.filter({ hasText: text }).boundingBox())!;
       const y = box.y + box.height / 2;
       const x = box.x + box.width / 2;
       const touch = await context.newCDPSession(page);
@@ -88,6 +87,11 @@ test.describe('notes', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(cards()).toHaveCount(3);
     await page.goto('/review');
-    await expect(page.getByText('Fifth page passage')).toBeVisible();
+    const reviewCards = page.getByTestId('review-item');
+    await expect(reviewCards.filter({ hasText: 'Fifth page passage' })).toBeVisible();
+    await swipe('Fifth page passage', -160, reviewCards);
+    await expect(reviewCards).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(reviewCards).toHaveCount(1);
   });
 });

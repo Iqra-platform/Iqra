@@ -6,14 +6,15 @@ export type NotesSort = 'newest' | 'oldest' | 'edited' | 'book';
 export const NOTES_VIEWS: readonly NotesView[] = ['stream', 'book'];
 export const NOTES_SORTS: readonly NotesSort[] = ['newest', 'oldest', 'edited', 'book'];
 
-const VIEW_KEY = 'notes.view';
+/** Renamed when By book became the default, so earlier saved choices reset to it. */
+const VIEW_KEY = 'notes.layout';
 const SORT_KEY = 'notes.sort';
 export const NOTES_TIP_PREF = 'notes.tipSeen';
 const TIP_KEY = NOTES_TIP_PREF;
 
 export function savedNotesView(): NotesView {
-  const v = getDevicePref<string>(VIEW_KEY, 'stream');
-  return NOTES_VIEWS.includes(v as NotesView) ? (v as NotesView) : 'stream';
+  const v = getDevicePref<string>(VIEW_KEY, 'book');
+  return NOTES_VIEWS.includes(v as NotesView) ? (v as NotesView) : 'book';
 }
 export function saveNotesView(v: NotesView): void {
   setDevicePref(VIEW_KEY, v);
