@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out and the same drag curls the sheet.
+- Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out slowly and gently, then the same drag curls the sheet. The reading settings icon in the reader toolbar is a little smaller.
 
 - Reminders now have two switches, Reading and Review, with no invitation text. Review reminders can go to Google Calendar too, as well as phone notifications on Android. The time shows with its arrow right beside it. The last book in Continue reading shows its percentage and the page it is open at. Review types are ordered All, Notes, Highlights, Words, Sentences. Search fields show their hint on the right in Arabic.
 
