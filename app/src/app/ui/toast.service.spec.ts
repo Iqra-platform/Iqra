@@ -28,6 +28,15 @@ describe('ToastService', () => {
     expect(service.current()).toBeNull();
   });
 
+  it('keeps a problem on screen for 12 seconds so it can be read', () => {
+    service.show('Couldn’t add a book', { tone: 'error' });
+    expect(service.current()?.tone).toBe('error');
+    vi.advanceTimersByTime(11999);
+    expect(service.current()).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(service.current()).toBeNull();
+  });
+
   it('runs undo once and dismisses the toast', () => {
     const spy = vi.fn();
     service.show('X', { undo: spy });

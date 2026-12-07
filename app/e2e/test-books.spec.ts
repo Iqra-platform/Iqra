@@ -58,13 +58,20 @@ test('opens a read-aloud book as text', async ({ page }) => {
 });
 
 for (const [name, message] of [
-  ['05-expected-reject-fixed-layout.epub', 'This EPUB uses a fixed layout.'],
-  ['06-expected-reject-drm.epub', 'This EPUB is protected.'],
+  ['05-expected-reject-fixed-layout.epub', 'It’s a fixed-layout EPUB, like a picture book or magazine'],
+  ['06-expected-reject-drm.epub', 'locked it with DRM'],
 ] as const) {
   test(`explains why ${name} can't open`, async ({ page }) => {
     await importBook(page, name);
-    await expect(page.getByText(message)).toBeVisible();
+    // The whole message wraps into view instead of being cut off, and stays until closed.
+    const alert = page.getByRole('alert').filter({ hasText: message });
+    await expect(alert).toContainText('Couldn’t add');
+    await expect(alert).toContainText(name);
+    const text = alert.locator('span');
+    expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(page.locator('iqra-book-card')).toHaveCount(0);
+    await alert.getByRole('button', { name: 'Close' }).click();
+    await expect(alert).toHaveCount(0);
   });
 }
 

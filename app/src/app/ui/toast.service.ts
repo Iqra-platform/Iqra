@@ -8,6 +8,7 @@ export interface ToastExtra {
 
 export interface ToastState {
   message: string;
+  tone?: 'error';
   undo?: () => void;
   actionLabel?: string;
   extra?: ToastExtra;
@@ -20,9 +21,12 @@ export interface ToastOptions {
   /** A second action next to Undo; the toast closes when it is pressed. */
   extra?: ToastExtra;
   durationMs?: number;
+  /** A problem to read: wraps onto more lines, stays longer and has a Close button. */
+  tone?: 'error';
 }
 
 const DEFAULT_DURATION_MS = 4000;
+const ERROR_DURATION_MS = 12000;
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -34,8 +38,8 @@ export class ToastService {
 
   show(message: string, opts: ToastOptions = {}): void {
     clearTimeout(this.timer);
-    this.state.set({ message, undo: opts.undo, actionLabel: opts.actionLabel, extra: opts.extra });
-    this.timer = setTimeout(() => this.dismiss(), opts.durationMs ?? DEFAULT_DURATION_MS);
+    this.state.set({ message, undo: opts.undo, actionLabel: opts.actionLabel, extra: opts.extra, tone: opts.tone });
+    this.timer = setTimeout(() => this.dismiss(), opts.durationMs ?? (opts.tone === 'error' ? ERROR_DURATION_MS : DEFAULT_DURATION_MS));
   }
 
   undo(): void {
