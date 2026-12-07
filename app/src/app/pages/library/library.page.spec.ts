@@ -370,6 +370,22 @@ describe('LibraryPage', () => {
     expect(cards[0].textContent).toContain('50%');
   });
 
+  it('the featured Continue reading book shows its percentage and the page it is open at', async () => {
+    await create();
+    await db.books.bulkPut([
+      makeBook({ id: 'f1', title: 'Featured', status: 'reading', lastPageReached: 50, lastOpenedAt: 200 }),
+      makeBook({ id: 'f2', title: 'Other', status: 'reading', lastPageReached: 20, lastOpenedAt: 100 }),
+    ]);
+    await db.positions.bulkPut([
+      { id: 'f1:a', bookId: 'f1', page: 42, offset: 0, zoom: 1, view: 'page', updatedAt: 2, deviceId: 'a' },
+      { id: 'f1:b', bookId: 'f1', page: 30, offset: 0, zoom: 1, view: 'page', updatedAt: 1, deviceId: 'b' },
+    ]);
+    await waitFor(() => el.querySelector('[data-testid="recent"] [data-testid="recent-progress"]')?.textContent?.includes('p. 42') === true);
+    const progress = [...el.querySelectorAll('[data-testid="recent"] [data-testid="recent-progress"]')].map((p) => p.textContent?.trim());
+    expect(progress[0]).toBe('50% · p. 42');
+    expect(progress[1]).toBe('20%');
+  });
+
   it('shows a card with page progress and its category in the category colour', async () => {
     await seed([{ ...reading, categoryIds: ['cat-2'] }], twoCats);
     await create();

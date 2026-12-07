@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reminders now have two switches, Reading and Review, with no invitation text. Review reminders can go to Google Calendar too, as well as phone notifications on Android. The time shows with its arrow right beside it. The last book in Continue reading shows its percentage and the page it is open at. Review types are ordered All, Notes, Highlights, Words, Sentences. Search fields show their hint on the right in Arabic.
+
 - Filter your Library by subject from the Filter button: it lists only the subjects your books have, in two rows that scroll together, and shows how many filters are on. Categories stay on their own bar. Filter and Sort sit together at the start of the line, and Sort keeps Recently added, Progress, Rating and Title. Up next and its book setting are gone. Continue reading shows the last book read a little larger, with a Resume label, and the others a little smaller.
 
 - Browse Notes by book in page order, the book with the newest note first. Cards put the passage first and the details on one small line. Swipe a card to add it to Review or delete it, or use its ⋯ menu. A ? next to the title explains the gestures, and notes already in Review carry a small mark.

@@ -99,7 +99,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         <div class="workbar">
         <div class="search-row">
           <label class="search">
-            <input type="search" dir="auto" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
+            <input type="search" [attr.dir]="query() ? 'auto' : null" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
           </label>
         </div>
         <div class="chips one-line" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">

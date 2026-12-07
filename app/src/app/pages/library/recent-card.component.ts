@@ -1,4 +1,6 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, effect, inject, input, signal } from '@angular/core';
+import { translate } from '../../core/app-language';
+import { DB } from '../../core/db';
 import { COPY } from '../../ui/copy';
 import { FilesService } from '../../books/files.service';
 import { bookProgressPercent } from '../../progress/book-progress';
@@ -8,7 +10,7 @@ import { TOP_COPY } from './top-copy';
 
 /**
  * A recently read book in the Continue reading row: cover, title and progress. Tap opens it. The `featured` card, the
- * last book read, is a little larger and carries a Resume label on its cover.
+ * last book read, is a little larger, carries a Resume label on its cover and shows the page it is open at.
  */
 @Component({
   selector: 'iqra-recent-card',
@@ -22,7 +24,7 @@ import { TOP_COPY } from './top-copy';
         }
       </span>
       <span class="t" dir="auto">{{ view().book.title }}</span>
-      <span class="p">{{ percent() }}%</span>
+      <span class="p" data-testid="recent-progress">{{ percent() }}%@if (featured() && page(); as n) {<span class="pg"> · {{ pageText(n) }}</span>}</span>
       <span class="bar" aria-hidden="true"><i [style.width.%]="percent()"></i></span>
     </button>
   `,
@@ -41,10 +43,7 @@ import { TOP_COPY } from './top-copy';
     }
     /* A play mark points right in both languages, like media controls. */
     .play { width: 0; height: 0; border-block: 4.5px solid transparent; border-left: 7px solid currentColor; }
-    /* The Resume label stands in for the percentage on the featured card. */
-    .featured .p { display: none; }
     :host-context([data-wide-web]) .go { display: none; }
-    :host-context([data-wide-web]) .featured .p { display: block; }
     :host-context([data-wide-web]) .cover { grid-column: 1; grid-row: 1 / 4; }
     .t {
       display: block;
@@ -68,6 +67,28 @@ export class RecentCardComponent {
   readonly featured = input(false);
   protected readonly resume = COPY.library.resume;
   protected readonly files = inject(FilesService);
+  private readonly db = inject(DB);
+  /** The page the featured book is open at: the newest saved position on any device, else the furthest page read. */
+  protected readonly page = signal<number | null>(null);
+
+  constructor() {
+    effect(() => {
+      const book = this.view().book;
+      if (!this.featured() || book.format === 'epub') {
+        this.page.set(null);
+        return;
+      }
+      this.page.set(book.lastPageReached > 0 ? book.lastPageReached : null);
+      void this.db.positions.where('bookId').equals(book.id).toArray().then((all) => {
+        const latest = all.filter((p) => !p.deleted).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        if (latest && this.view().book.id === book.id) this.page.set(latest.page);
+      }).catch(() => undefined);
+    });
+  }
+
+  protected pageText(n: number): string {
+    return translate(`p. ${n}`, `ص. ${n}`);
+  }
 
   protected percent(): number {
     return bookProgressPercent(this.view().progress);

@@ -1,4 +1,4 @@
-import { translate } from '../core/app-language';
+import { appLanguage, translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import type { ReminderSettings } from '../core/models';
@@ -15,8 +15,8 @@ const DEBOUNCE_MS = 600;
 type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 /**
- * Reading and review reminders. Off: a short invitation with one button. On: one card with the
- * way to remind (Android: phone and/or Google Calendar), the days as circles and the time.
+ * Reading and review reminders: one card each with its switch. On: the way to remind (Android:
+ * phone and/or Google Calendar), the days as circles and the time.
  */
 @Component({
   selector: 'iqra-reminders-section',
@@ -30,28 +30,24 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
       </div>
     }
 
-    @if (!readingOn()) {
-      <section class="hero" aria-labelledby="reading-hero-title">
-        <span class="badge" aria-hidden="true" [innerHTML]="svg('bell', 40)"></span>
-        <h3 id="reading-hero-title">{{ c.heroTitle }}</h3>
-        <p>{{ c.heroBody }}</p>
-        <button type="button" class="btn primary wide" data-testid="reminders-enable" [disabled]="connecting()" (click)="turnOnReading()">{{ c.heroAction }}</button>
-        @if (!service.phoneAvailable) { <p class="sub hero-note">{{ c.calendarNote }}</p> }
-      </section>
-    } @else {
-      <section class="card" aria-labelledby="reading-title">
-        <label class="switch-row">
-          <span class="grow">
-            <span class="title" id="reading-title">{{ readingTitle }}</span>
-            @if (!service.phoneAvailable) { <span class="sub">{{ c.calendarNote }}</span> }
-          </span>
-          @if (service.phoneAvailable) {
-            <input type="checkbox" role="switch" data-testid="reading-switch" [checked]="true" (change)="toggleReading($event)" />
-          } @else {
-            <input type="checkbox" role="switch" data-testid="reminders-switch" [checked]="enabled()" [disabled]="connecting()" (change)="toggle($event)" />
-          }
-        </label>
+    <section class="card" aria-labelledby="reading-title">
+      <label class="switch-row">
+        <span class="lead-icon" aria-hidden="true" [innerHTML]="svg('bell', 18)"></span>
+        <span class="grow">
+          <span class="title" id="reading-title">{{ readingTitle }}</span>
+          <span class="sub">{{ c.readingHint }}</span>
+        </span>
+        @if (!readingOn()) {
+          <input type="checkbox" role="switch" data-testid="reminders-enable" [checked]="false" [disabled]="connecting()" (change)="turnOnReading($event)" />
+        } @else if (service.phoneAvailable) {
+          <input type="checkbox" role="switch" data-testid="reading-switch" [checked]="true" (change)="toggleReading($event)" />
+        } @else {
+          <input type="checkbox" role="switch" data-testid="reminders-switch" [checked]="enabled()" [disabled]="connecting()" (change)="toggle($event)" />
+        }
+      </label>
 
+      @if (readingOn()) {
+        @if (!service.phoneAvailable) { <p class="sub note">{{ c.calendarNote }}</p> }
         @if (service.phoneAvailable) {
           <p class="label" id="reminder-how">{{ c.how }}</p>
           <div class="methods" role="group" aria-labelledby="reminder-how">
@@ -81,10 +77,14 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
         <label class="time-row">
           <span class="label">{{ c.time }}</span>
-          <input type="time" class="timebox" data-testid="reminder-time" [value]="view().time" (change)="setTime($event)" />
+          <span class="timebox">
+            <span data-testid="reminder-time-text">{{ timeText(view().time) }}</span>
+            <span class="chev" aria-hidden="true" [innerHTML]="svg('chevD', 16)"></span>
+            <input type="time" data-testid="reminder-time" [value]="view().time" (click)="openPicker($event)" (change)="setTime($event)" />
+          </span>
         </label>
-      </section>
-    }
+      }
+    </section>
 
     @if (connecting()) {
       <p class="sub status" role="status">{{ c.connecting }}</p>
@@ -96,33 +96,60 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
       }
     }
 
-    @if (service.phoneAvailable) {
-      <section class="card" aria-labelledby="review-reminders-title">
-        <label class="switch-row">
-          <span class="lead-icon" aria-hidden="true" [innerHTML]="svg('cards', 18)"></span>
-          <span class="grow">
-            <span class="title" id="review-reminders-title">{{ reviewTitle }}</span>
-            <span class="sub">{{ c.reviewHint }}</span>
-          </span>
-          <input type="checkbox" role="switch" data-testid="review-switch" [checked]="review.schedule().enabled" [disabled]="reviewBusy()" (change)="toggleReview($event)" />
-        </label>
-        @if (reviewDenied() || review.permissionNeeded()) {
-          <p class="sub err" role="alert">{{ c.phoneNeedsPermission }}</p>
-        }
-        @if (review.schedule().enabled) {
-          <p class="label" id="review-days">{{ c.days }}</p>
-          <div class="days" role="group" aria-labelledby="review-days">
-            @for (d of dayOrder(); track d) {
-              <button type="button" class="day" data-testid="review-day" [attr.aria-label]="c.dayLong[d]" [attr.aria-pressed]="review.schedule().days.includes(d)" (click)="toggleReviewDay(d)">{{ c.dayShort[d] }}</button>
-            }
+    <section class="card" aria-labelledby="review-reminders-title">
+      <label class="switch-row">
+        <span class="lead-icon" aria-hidden="true" [innerHTML]="svg('cards', 18)"></span>
+        <span class="grow">
+          <span class="title" id="review-reminders-title">{{ reviewTitle }}</span>
+          <span class="sub">{{ c.reviewHint }}</span>
+        </span>
+        <input type="checkbox" role="switch" data-testid="review-switch" [checked]="review.on()" [disabled]="reviewBusy()" (change)="toggleReview($event)" />
+      </label>
+      @if (reviewDenied() || review.permissionNeeded()) {
+        <p class="sub err" role="alert">{{ c.phoneNeedsPermission }}</p>
+      }
+      @if (reviewMessage(); as m) {
+        <p class="sub err" role="alert" data-testid="review-message">{{ m }}</p>
+      }
+      @if (review.on()) {
+        @if (service.phoneAvailable) {
+          <p class="label" id="review-how">{{ c.how }}</p>
+          <div class="methods" role="group" aria-labelledby="review-how">
+            <label class="method">
+              <input type="checkbox" data-testid="review-phone" [checked]="review.schedule().enabled" [disabled]="reviewBusy()" (change)="toggleReviewPhone($event)" />
+              <span class="method-icon" aria-hidden="true" [innerHTML]="svg('bell', 18)"></span>
+              <span>{{ c.phoneChip }}</span>
+            </label>
+            <label class="method">
+              <input type="checkbox" data-testid="review-calendar" [checked]="review.schedule().calendar" [disabled]="reviewBusy()" (change)="toggleReviewCalendar($event)" />
+              <span class="method-icon" aria-hidden="true" [innerHTML]="svg('calendar', 18)"></span>
+              <span>{{ c.calendarLabel }}</span>
+            </label>
           </div>
-          <label class="time-row">
-            <span class="label">{{ c.time }}</span>
-            <input type="time" class="timebox" data-testid="review-time" [value]="review.schedule().time" (change)="setReviewTime($event)" />
-          </label>
         }
-      </section>
-    }
+        @if (review.schedule().calendar) { <p class="sub note">{{ c.calendarNote }}</p> }
+        @if (review.calendarNeedsPermission()) {
+          <div class="notice inline" role="alert">
+            <p class="grow err">{{ c.needsPermission }}</p>
+            <button type="button" class="btn" data-testid="review-reconnect" [disabled]="reviewBusy()" (click)="reconnectReview()">{{ c.reconnect }}</button>
+          </div>
+        }
+        <p class="label" id="review-days">{{ c.days }}</p>
+        <div class="days" role="group" aria-labelledby="review-days">
+          @for (d of dayOrder(); track d) {
+            <button type="button" class="day" data-testid="review-day" [attr.aria-label]="c.dayLong[d]" [attr.aria-pressed]="review.schedule().days.includes(d)" (click)="toggleReviewDay(d)">{{ c.dayShort[d] }}</button>
+          }
+        </div>
+        <label class="time-row">
+          <span class="label">{{ c.time }}</span>
+          <span class="timebox">
+            <span>{{ timeText(review.schedule().time) }}</span>
+            <span class="chev" aria-hidden="true" [innerHTML]="svg('chevD', 16)"></span>
+            <input type="time" data-testid="review-time" [value]="review.schedule().time" (click)="openPicker($event)" (change)="setReviewTime($event)" />
+          </span>
+        </label>
+      }
+    </section>
 
     <f-sheet [open]="confirming()" [title]="c.confirmTitle" (closed)="closeConfirm()">
       <div sheet-foot class="foot-row">
@@ -142,12 +169,7 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     .notice { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 14px;
       border: 1px solid var(--danger); border-radius: 14px; }
     .notice p { margin: 0; font-size: 14px; }
-    .hero { padding: 24px 12px 8px; text-align: center; }
-    .badge { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 auto 14px;
-      border-radius: 26px; background: var(--accent-soft); color: var(--accent); }
-    .hero h3 { margin: 0 0 6px; font: 600 19px var(--ui); }
-    .hero p { max-width: 34ch; margin: 0 auto 18px; color: var(--muted); font-size: 14px; line-height: 1.7; }
-    .hero .hero-note { margin: 10px auto 0; font-size: 13px; }
+    .notice.inline { margin: 12px 0 0; }
     .card { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
     .card:first-child { margin-top: 0; }
     .switch-row { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
@@ -170,13 +192,17 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
     .day[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
     .time-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
     .time-row .label { margin: 0; }
-    .timebox { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control);
-      background: var(--surface-2); color: var(--fg); font: 600 17px var(--ui); }
+    /* The shown time and its chevron sit together; the real time input covers the box, invisible, and opens the picker. */
+    .timebox { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 14px;
+      border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-2); color: var(--fg);
+      font: 600 17px var(--ui); cursor: pointer; }
+    .timebox .chev { display: flex; color: var(--muted); }
+    .timebox input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+    .timebox:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .btn { min-height: 44px; min-width: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-control);
       background: var(--surface); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
     .btn:disabled { opacity: .55; cursor: default; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .btn.wide { width: 100%; max-width: 360px; min-height: 48px; font-size: 15px; }
     .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--accent-fg); }
     button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .foot-row { display: flex; align-items: center; gap: 8px; width: 100%; }
@@ -198,6 +224,23 @@ export class RemindersSection implements OnDestroy {
   /** The Android master switch asked to turn everything off, so phone reminders go too. */
   private offAll = false;
 
+  private readonly timeFormat = new Intl.DateTimeFormat(appLanguage, { hour: 'numeric', minute: '2-digit' });
+
+  /** "21:30" as the reader's clock shows it, e.g. 9:30 PM. */
+  protected timeText(time: string): string {
+    const [h, m] = time.split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? this.timeFormat.format(new Date(2000, 0, 1, h, m)) : time;
+  }
+
+  /** Desktop browsers only focus a time field on click; open its picker as phones do. */
+  protected openPicker(event: Event): void {
+    try {
+      (event.target as HTMLInputElement).showPicker?.();
+    } catch {
+      // Not allowed here (e.g. already open); the field still takes typing.
+    }
+  }
+
   protected svg(name: IconName, size: number): SafeHtml {
     const key = `${name}:${size}`;
     let html = this.icons.get(key);
@@ -208,21 +251,64 @@ export class RemindersSection implements OnDestroy {
     return html;
   }
 
+  protected readonly reviewMessage = signal<string | null>(null);
+
+  /** The review master switch: on starts phone notifications on Android and Google Calendar on the web; off stops both. */
   protected async toggleReview(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     this.reviewDenied.set(false);
+    this.reviewMessage.set(null);
     if (!input.checked) {
       this.review.update({ enabled: false });
+      if (this.review.schedule().calendar) await this.review.disableCalendar();
       return;
     }
+    if (this.service.phoneAvailable) await this.reviewPhoneOn();
+    else await this.reviewCalendarOn();
+    input.checked = this.review.on();
+  }
+
+  protected async toggleReviewPhone(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    this.reviewDenied.set(false);
+    if (input.checked) await this.reviewPhoneOn();
+    else this.review.update({ enabled: false });
+    input.checked = this.review.schedule().enabled;
+  }
+
+  protected async toggleReviewCalendar(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    this.reviewMessage.set(null);
+    if (input.checked) await this.reviewCalendarOn();
+    else await this.review.disableCalendar();
+    input.checked = this.review.schedule().calendar;
+  }
+
+  protected reconnectReview(): Promise<void> {
+    this.reviewMessage.set(null);
+    return this.reviewCalendarOn();
+  }
+
+  private async reviewPhoneOn(): Promise<void> {
     this.reviewBusy.set(true);
     try {
-      if (await this.review.enable()) return;
-      this.reviewDenied.set(true);
+      if (!(await this.review.enable())) this.reviewDenied.set(true);
     } catch {
       this.reviewDenied.set(true);
     } finally {
-      input.checked = this.review.schedule().enabled;
+      this.reviewBusy.set(false);
+    }
+  }
+
+  private async reviewCalendarOn(): Promise<void> {
+    this.reviewBusy.set(true);
+    try {
+      if ((await this.review.enableCalendar()) === 'denied') this.reviewMessage.set(this.c.denied);
+    } catch (e) {
+      const problem = describeCalendarError(e);
+      console.warn('Google Calendar request failed', problem.status, problem.reason, e);
+      this.reviewMessage.set(problem.message);
+    } finally {
       this.reviewBusy.set(false);
     }
   }
@@ -268,11 +354,12 @@ export class RemindersSection implements OnDestroy {
     clearTimeout(this.timer);
   }
 
-  /** The invitation's button: phone notifications on Android, Google Calendar on the web. */
-  protected async turnOnReading(): Promise<void> {
+  /** The reading switch while off: phone notifications on Android, Google Calendar on the web. */
+  protected async turnOnReading(event: Event): Promise<void> {
+    const box = event.target as HTMLInputElement;
     this.clearMessage();
-    if (this.service.phoneAvailable) await this.enablePhone();
-    else await this.enableCalendar();
+    const on = this.service.phoneAvailable ? await this.enablePhone() : await this.enableCalendar();
+    if (!on) box.checked = false;
   }
 
   /** The Android master switch. Off turns off both ways; Google Calendar first asks about its events. */

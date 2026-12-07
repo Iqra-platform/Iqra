@@ -11,7 +11,7 @@ import type { Annotation, Book } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { CALENDAR_API, CalendarAuthError, CalendarTransientError } from './calendar-api';
 import { FakeCalendar } from './fake-calendar';
-import { eventId, reminderSlots } from './schedule';
+import { REVIEW_EVENT_ID, eventId, reminderSlots, reviewEventId } from './schedule';
 import { ReminderService } from './reminder.service';
 
 const NOW = new Date(2026, 10, 18, 22, 0).getTime();
@@ -241,5 +241,31 @@ describe('ReminderService', () => {
     await svc.fill();
     await svc.disable({ removeEvents: false });
     expect(cal.live().length).toBe(expectedCount());
+  });
+  it('review reminders get their own events, which reading changes never touch', async () => {
+    await svc.fill();
+    const slots = reminderSlots(new Date(NOW), { days: [0, 2], time: '19:00' });
+    expect(await svc.fillReview(slots)).toBe('ok');
+    const review = cal.live().filter((e) => REVIEW_EVENT_ID.test(e.id));
+    expect(review.map((e) => e.id)).toEqual(slots.map(reviewEventId));
+    expect(review[0].title).toBe('Time to review');
+    expect(review[0].description).toContain('/review');
+    await svc.disable({ removeEvents: true });
+    expect(cal.live().length).toBe(slots.length);
+    await svc.clearReview();
+    expect(cal.live().length).toBe(0);
+  });
+
+  it('review ids never look like reading slot ids', () => {
+    const slot = new Date(2026, 10, 20, 19, 0);
+    expect(reviewEventId(slot)).toBe('iqrar202611201900');
+    expect(REVIEW_EVENT_ID.test(eventId(slot))).toBe(false);
+  });
+
+  it('connect finds the calendar without turning reading reminders on', async () => {
+    await settings.update({ reminders: { enabled: false } });
+    expect(await svc.connect()).toBe('ok');
+    expect((await reminders())?.['enabled']).toBe(false);
+    expect((await reminders())?.['calendarId']).toBeTruthy();
   });
 });

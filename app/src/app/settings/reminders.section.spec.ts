@@ -12,6 +12,7 @@ import { FakeCalendar } from '../reminders/fake-calendar';
 import { fillRemindersOnOpen } from '../reminders/open-fill';
 import { ReminderService } from '../reminders/reminder.service';
 import { SyncEngine } from '../sync/sync-engine';
+import { ReviewReminderService } from '../reminders/review-reminder.service';
 import { RemindersSection } from './reminders.section';
 
 const NOW = new Date(2026, 10, 18, 22, 0).getTime();
@@ -68,10 +69,13 @@ describe('RemindersSection', () => {
     await db.delete();
   });
 
-  it('when off, invites with one button and no summary or test control', async () => {
+  it('when off, shows the reading and review switches only, with no invitation or test control', async () => {
     await create();
-    expect(q('[data-testid="reminders-enable"]').textContent).toContain('Turn on reading reminders');
-    expect(text()).toContain('A small habit, every day');
+    expect(q<HTMLInputElement>('[data-testid="reminders-enable"]').checked).toBe(false);
+    expect(q<HTMLInputElement>('[data-testid="review-switch"]').checked).toBe(false);
+    expect(text()).toContain('Reading reminders');
+    expect(text()).toContain('Review reminders');
+    expect(text()).not.toContain('A small habit, every day');
     expect(el.querySelector('[data-testid="reminders-switch"]')).toBeNull();
     expect(el.querySelector('[data-testid="reminder-day"]')).toBeNull();
     expect(el.querySelector('[data-testid="test-reminder"]')).toBeNull();
@@ -274,8 +278,8 @@ describe('RemindersSection', () => {
     expect(el.querySelector('[data-testid="test-reminder"]')).toBeNull();
   });
 
-  it('mentions the Iqra calendar', async () => {
-    await create();
+  it('mentions the Iqra calendar once reminders are on', async () => {
+    await create({ enabled: true, calendarId: 'c' });
     expect(text()).toContain('Reminders appear in your "Iqra" calendar');
   });
 });
@@ -356,6 +360,39 @@ describe('RemindersSection phone option', () => {
     fixture.destroy();
   });
 
+  it('on the web, the review switch adds review reminders to Google Calendar', async () => {
+    const fixture = TestBed.createComponent(RemindersSection);
+    const el = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const review = TestBed.inject(ReviewReminderService);
+    const enableCalendar = vi.spyOn(review, 'enableCalendar').mockImplementation(async () => {
+      review.update({ calendar: true });
+      return 'ok';
+    });
+    el.querySelector<HTMLInputElement>('[data-testid="review-switch"]')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="review-time"]')).not.toBeNull();
+    });
+    expect(enableCalendar).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-testid="review-phone"]')).toBeNull();
+    expect(el.textContent).toContain('Reminders appear in your "Iqra" calendar');
+    fixture.destroy();
+  });
+
+  it('shows the time with its chevron beside it', async () => {
+    await TestBed.inject(SettingsService).update({ reminders: { enabled: true, calendarId: 'c', time: '21:30' } });
+    const fixture = TestBed.createComponent(RemindersSection);
+    const el = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="reminder-time-text"]')?.textContent).toMatch(/9:30/);
+    });
+    expect(el.querySelector('.timebox .chev')).not.toBeNull();
+    fixture.destroy();
+  });
+
   async function android(reminders: Record<string, unknown> = {}) {
     g.Capacitor = { isNativePlatform: () => true };
     await TestBed.inject(SettingsService).update({ reminders });
@@ -377,6 +414,15 @@ describe('RemindersSection phone option', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="reminders-enable"]')!.click();
     await fixture.whenStable();
     expect(enablePhone).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
+  it('review reminders in the Android app offer phone and Google Calendar too', async () => {
+    const { fixture, el } = await android();
+    TestBed.inject(ReviewReminderService).update({ enabled: true });
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLInputElement>('[data-testid="review-phone"]')!.checked).toBe(true);
+    expect(el.querySelector<HTMLInputElement>('[data-testid="review-calendar"]')!.checked).toBe(false);
     fixture.destroy();
   });
 
