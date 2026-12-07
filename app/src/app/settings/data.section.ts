@@ -9,6 +9,7 @@ import type { Annotation, Book, SyncRecord, TableName } from '../core/models';
 import { Repo } from '../core/repo';
 import { shardFor } from '../sync/shards';
 import { SyncEngine } from '../sync/sync-engine';
+import { IconComponent } from '../ui/icon.component';
 import { SheetComponent } from '../ui/sheet.component';
 import { COPY } from '../ui/copy';
 import { ToastService } from '../ui/toast.service';
@@ -39,37 +40,43 @@ function saveFile(name: string, blob: Blob): void {
 /** Export notes as Markdown, back up everything, and restore from a backup file. */
 @Component({
   selector: 'iqra-data-section',
-  imports: [SheetComponent, RouterLink],
+  imports: [SheetComponent, RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="row">
-      <a class="btn route-btn" routerLink="/import-reading">{{ readingImportLabel }}</a>
+    <h3 class="set-group">{{ c.saveGroup }}</h3>
+    <div class="set-list">
+      <button type="button" class="set-row" data-testid="backup" [disabled]="busy()" (click)="backup()">
+        <span class="set-icon"><f-icon name="cloud" /></span>
+        <span class="set-text"><span class="set-title">{{ c.backup }}</span><span class="set-desc">{{ c.backupHint }}</span></span>
+        <span class="set-chev"><f-icon name="download" /></span>
+      </button>
+      <button type="button" class="set-row" data-testid="export-notes" [disabled]="busy()" (click)="exportNotes()">
+        <span class="set-icon"><f-icon name="notes" /></span>
+        <span class="set-text"><span class="set-title">{{ c.exportNotes }}</span><span class="set-desc">{{ c.exportHint }}</span></span>
+        <span class="set-chev"><f-icon name="download" /></span>
+      </button>
     </div>
-    <div class="row">
-      <div class="grow">
-        <span class="lbl">{{ c.exportNotes }}</span>
-        <span class="sub">{{ c.exportHint }}</span>
-      </div>
-      <button type="button" class="btn" data-testid="export-notes" [disabled]="busy()" (click)="exportNotes()">{{ c.exportNotes }}</button>
+
+    <h3 class="set-group">{{ c.bringGroup }}</h3>
+    <div class="set-list">
+      <button type="button" class="set-row" data-testid="restore" [disabled]="busy()" (click)="fileInput.click()">
+        <span class="set-icon"><f-icon name="restore" /></span>
+        <span class="set-text">
+          <span class="set-title">{{ c.restore }}</span>
+          <span class="set-desc">{{ c.restoreHint }}</span>
+          @if (error(); as e) {
+            <span class="set-desc err" role="alert" data-testid="restore-error">{{ e }}</span>
+          }
+        </span>
+        <span class="set-chev"><f-icon name="upload" /></span>
+      </button>
+      <a class="set-row" routerLink="/import-reading">
+        <span class="set-icon"><f-icon name="upload" /></span>
+        <span class="set-text set-title">{{ readingImportLabel }}</span>
+        <span class="set-chev"><f-icon name="chevL" /></span>
+      </a>
     </div>
-    <div class="row">
-      <div class="grow">
-        <span class="lbl">{{ c.backup }}</span>
-        <span class="sub">{{ c.backupHint }}</span>
-      </div>
-      <button type="button" class="btn" data-testid="backup" [disabled]="busy()" (click)="backup()">{{ c.backup }}</button>
-    </div>
-    <div class="row">
-      <div class="grow">
-        <span class="lbl">{{ c.restore }}</span>
-        <span class="sub">{{ c.restoreHint }}</span>
-        @if (error(); as e) {
-          <span class="sub err" role="alert" data-testid="restore-error">{{ e }}</span>
-        }
-      </div>
-      <button type="button" class="btn" data-testid="restore" [disabled]="busy()" (click)="fileInput.click()">{{ c.restore }}</button>
-      <input #fileInput type="file" accept=".json,application/json" hidden data-testid="restore-input" (change)="picked($event)" />
-    </div>
+    <input #fileInput type="file" accept=".json,application/json" hidden data-testid="restore-input" (change)="picked($event)" />
 
     <f-sheet [open]="pending() !== null" [title]="c.restoreTitle" (closed)="cancel()">
       <p class="body" data-testid="restore-counts">{{ c.restoreBody(countsText()) }}</p>
@@ -82,21 +89,13 @@ function saveFile(name: string, blob: Blob): void {
   `,
   styles: `
     :host { display: block; }
-    .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-    .row:first-child { border-top: 0; }
-    .grow { flex: 1; min-width: 0; }
-    .lbl { display: block; font-size: 15px; }
-    .sub { display: block; font-size: 13px; color: var(--muted); }
-    .err { color: var(--danger); margin-top: 4px; }
+    .err { color: var(--danger); }
     .btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; flex: none; }
     .btn:disabled { opacity: .55; cursor: default; }
-    .route-btn { box-sizing: border-box; display: inline-flex; align-items: center; text-decoration: none; }
     .btn.solid { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .body { margin: 0; font-size: 15px; }
     .foot-row { display: flex; align-items: center; gap: 8px; width: 100%; }
     .spacer { flex: 1; }
-    @media (max-width: 520px) { .row { flex-wrap: wrap; } .row .btn { width: 100%; } .row .lbl { font-weight: 600; } }
   `,
 })
 export class DataSection {

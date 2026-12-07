@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Find every Settings section in the same layout: grouped cards with an icon on each row, switches and arrows in one place, and Sign out set apart. Reading preferences drops its repeated intro line, and About now holds the introduction tour.
+
 - Choose reading preferences from clear rows that open described choices, with a live page-color preview. A separate section applies them to books already in your library.
 
 - Turn on reading reminders with one button. Pick days as circles and the time in one card; on Android, choose phone notifications, Google Calendar or both. Switches look the same across Settings.

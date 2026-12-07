@@ -6,6 +6,7 @@ import { DB } from '../core/db';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
+import { IconComponent } from '../ui/icon.component';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
 import { CLEAR_DEVICE, FULL_RELOAD } from './clear-device';
@@ -14,32 +15,39 @@ import { SETTINGS_COPY } from './settings-copy';
 /** Who is signed in, sync controls and sign-out. */
 @Component({
   selector: 'iqra-account-section',
-  imports: [SheetComponent],
+  imports: [SheetComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="row">
-      <div class="grow">
-        <p class="status" role="status" data-testid="sync-status">{{ statusText() }}</p>
-        <p class="sub" data-testid="last-synced">{{ lastSyncedText() }}</p>
-        @if (sync.lastError(); as err) {
-          <p class="sub err" dir="auto">{{ err }}</p>
-        }
+    <h3 class="set-group">{{ c.syncGroup }}</h3>
+    <div class="set-list">
+      <div class="set-row">
+        <span class="set-icon"><f-icon name="cloud" /></span>
+        <span class="set-text">
+          <span class="set-title" role="status" data-testid="sync-status">{{ statusText() }}</span>
+          <span class="set-desc" data-testid="last-synced">{{ lastSyncedText() }}</span>
+          @if (sync.lastError(); as err) {
+            <span class="set-desc err" dir="auto">{{ err }}</span>
+          }
+        </span>
+        <button type="button" class="set-btn" data-testid="sync-now" [disabled]="syncing()" (click)="syncNow()">
+          {{ syncing() ? c.syncing : c.syncNow }}
+        </button>
       </div>
-      <button type="button" class="btn" data-testid="sync-now" [disabled]="syncing()" (click)="syncNow()">
-        {{ syncing() ? c.syncing : c.syncNow }}
-      </button>
+      <label class="set-row">
+        <span class="set-icon"><f-icon name="device" /></span>
+        <span class="set-text">
+          <span class="set-title">{{ c.syncMobile }}</span>
+          <span class="set-desc">{{ c.syncMobileHint }}</span>
+        </span>
+        <input type="checkbox" role="switch" [checked]="mobile()" (change)="setMobile($event)" />
+      </label>
     </div>
 
-    <label class="row toggle">
-      <span class="grow">
-        <span class="lbl">{{ c.syncMobile }}</span>
-        <span class="sub">{{ c.syncMobileHint }}</span>
-      </span>
-      <input type="checkbox" role="switch" [checked]="mobile()" (change)="setMobile($event)" />
-    </label>
-
-    <div class="row">
-      <button type="button" class="btn danger" data-testid="sign-out" (click)="confirming.set(true)">{{ c.signOut }}</button>
+    <div class="set-list leave">
+      <button type="button" class="set-row danger" data-testid="sign-out" (click)="confirming.set(true)">
+        <span class="set-icon"><f-icon name="signOut" /></span>
+        <span class="set-text set-title">{{ c.signOut }}</span>
+      </button>
     </div>
 
     <f-sheet [open]="confirming()" [title]="c.confirmTitle" (closed)="cancel()">
@@ -60,19 +68,15 @@ import { SETTINGS_COPY } from './settings-copy';
   `,
   styles: `
     :host { display: block; }
-    .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-    .row:first-child { border-top: 0; }
-    .sub { display: block; font-size: 13px; color: var(--muted); margin: 0; }
+    .leave { margin-top: 22px; }
     .err { color: var(--danger); }
-    .status { margin: 0; font-size: 14px; }
     .grow { flex: 1; min-width: 0; }
     .lbl { display: block; font-size: 15px; }
-    .toggle { cursor: pointer; }
+    .sub { display: block; font-size: 13px; color: var(--muted); margin: 0; }
     .btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
     .btn:disabled { opacity: .55; cursor: default; }
     .btn.danger { color: var(--danger); }
     .btn.solid { background: var(--danger); border-color: var(--danger); color: var(--accent-fg); }
-    .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .body { margin: 0 0 14px; font-size: 15px; }
     .check { display: flex; gap: 12px; align-items: flex-start; min-height: 40px; cursor: pointer; }
     .check input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--accent); }
