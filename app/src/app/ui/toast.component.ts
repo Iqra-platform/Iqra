@@ -6,13 +6,16 @@ import { ToastService } from './toast.service';
   selector: 'f-toast',
   template: `
     @if (toast.current(); as t) {
-      <div class="toast" role="status" aria-live="polite">
+      <div class="toast" [class.error]="t.tone === 'error'" [attr.role]="t.tone === 'error' ? 'alert' : 'status'" aria-live="polite">
         <span dir="auto">{{ t.message }}</span>
         @if (t.undo) {
           <button type="button" (click)="toast.undo()">{{ t.actionLabel ?? undoLabel }}</button>
         }
         @if (t.extra; as x) {
           <button type="button" data-testid="toast-extra" (click)="toast.runExtra()">{{ x.label }}</button>
+        }
+        @if (t.tone === 'error' && !t.undo && !t.extra) {
+          <button type="button" data-testid="toast-close" (click)="toast.dismiss()">{{ closeLabel }}</button>
         }
       </div>
     }
@@ -29,7 +32,8 @@ import { ToastService } from './toast.service';
       align-items: center;
       gap: 10px;
       max-width: calc(100% - 32px);
-      padding: 10px 10px 10px 16px;
+      padding-block: 10px;
+      padding-inline: 16px 10px;
       border-radius: var(--radius-control);
       background: var(--tool-bg);
       color: var(--tool-fg);
@@ -41,8 +45,10 @@ import { ToastService } from './toast.service';
     .toast span {
       overflow: hidden;
       text-overflow: ellipsis;
-      padding-right: 6px;
+      padding-inline-end: 6px;
     }
+    .toast.error { align-items: flex-start; width: min(480px, calc(100% - 32px)); white-space: normal; line-height: 1.55; }
+    .toast.error span { overflow: visible; padding-block: 8px; }
     .toast button {
       flex: none;
       min-width: 40px;
@@ -63,4 +69,5 @@ import { ToastService } from './toast.service';
 export class ToastComponent {
   protected readonly toast = inject(ToastService);
   protected readonly undoLabel = COPY.common.undo;
+  protected readonly closeLabel = COPY.common.close;
 }
