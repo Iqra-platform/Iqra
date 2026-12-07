@@ -26,7 +26,7 @@ describe('AccountSection', () => {
     status: signal<SyncStatus>('synced'),
     lastSyncedAt: signal<number | null>(null),
     lastError: signal<string | null>(null),
-    syncNow: vi.fn(async () => undefined),
+    manualSync: vi.fn(async () => true),
     ngOnDestroy: vi.fn(),
   };
 
@@ -42,7 +42,7 @@ describe('AccountSection', () => {
     order = [];
     clear.mockClear();
     reload.mockClear();
-    sync.syncNow.mockClear();
+    sync.manualSync.mockClear();
     sync.ngOnDestroy.mockClear();
     sync.lastSyncedAt.set(null);
     sync.lastError.set(null);
@@ -87,10 +87,10 @@ describe('AccountSection', () => {
     expect(text()).toContain('Quota hiccup');
   });
 
-  it('Sync now calls the engine', async () => {
+  it('Sync now asks the engine for a manual sync, which applies the cooldown', async () => {
     q('[data-testid="sync-now"]').click();
     await settle();
-    expect(sync.syncNow).toHaveBeenCalledTimes(1);
+    expect(sync.manualSync).toHaveBeenCalledTimes(1);
   });
 
   it('saves Sync on mobile data as a device pref, not in the database', () => {

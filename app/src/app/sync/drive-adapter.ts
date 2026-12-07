@@ -44,6 +44,8 @@ export class DriveTimeoutError extends Error {
 
 export interface DriveAdapter {
   listAppData(): Promise<DriveFileInfo[]>;
+  /** One file's name and modified time: a metadata read, far cheaper than a listing. Null when the file is gone. */
+  fileInfo(fileId: string): Promise<DriveFileInfo | null>;
   readText(fileId: string): Promise<string>;
   writeAppDataJson(name: string, json: string, fileId?: string): Promise<DriveFileInfo>;
   writeAppDataBlob(name: string, blob: Blob, fileId?: string): Promise<DriveFileInfo>;

@@ -20,6 +20,10 @@ When switching from the old `pilot` branch, add the `develop` origin to the exis
 
 Public OAuth IDs are centralized as defaults in `app/src/environments/deployment.ts`. The build wrapper validates environment overrides. Provide public origins with HTTPS and no trailing slash. Keep R2, signing, and service credentials in platform secret stores. Configure Cloudflare Access separately from Google sign-in.
 
+## Remote sync configuration
+
+`app/public/config/sync.json` ships with the web build, and every client reads it at start and when the app becomes visible, at most hourly. Edit it and deploy to slow sync down, pause uploads (`"uploads": false`) or stop automatic sync (`"autoSync": false`) during a Drive incident. Clients clamp every value to safe bounds and keep the last good file offline. Keys, defaults and bounds are in [Drive sync](architecture/sync-quota.md#remote-configuration). Native builds read their bundled copy unless the build sets `IQRA_SYNC_CONFIG_URL` to an HTTPS URL that allows the Capacitor origin through CORS, such as the production web origin's `/config/sync.json`.
+
 ## Android signing and public delivery
 
 Apply the `android-apk` label to a pull request to build a debug APK for its current revision. Remove and reapply the label to build a later revision, or open **Actions › Android › Run workflow** and select the feature branch. The run uploads an `iqra-apk` artifact.

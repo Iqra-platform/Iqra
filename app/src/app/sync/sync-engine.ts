@@ -10,7 +10,8 @@ import type { Annotation, Book, ID, Position, ReadMark, ReadingImport, ReadingSe
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { COPY } from '../ui/copy';
-import { DRIVE_ADAPTER, DriveAuthError, DriveFileInfo } from './drive-adapter';
+import { DRIVE_ADAPTER, DriveAuthError, DriveFileInfo, DriveTransientError } from './drive-adapter';
+import { SyncConfigService } from './sync-config';
 import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
@@ -36,7 +37,15 @@ const TABLES: TableName[] = [
 const SHARD_NAME = /^(?:(?:epub-)?(?:library|review|book-.+|sessions-\d{4}-\d{2})|reading-imports)\.json$/;
 /** A deleted book's local files are removed once its tombstone is this old. */
 const LOCAL_SWEEP_MS = 15_000;
-const DEBOUNCE_MS = 5000;
+/**
+ * The change marker every device rewrites after copying changes to Drive. Reading its metadata (5 quota units) tells a
+ * device whether anything changed since its last full pass, without listing the folder (100) or reading shards (200).
+ */
+export const MANIFEST_NAME = 'sync-manifest.json';
+/** Progress records change on every page turn. They wait longer before going to Drive than user-authored records. */
+const PROGRESS_TABLES = new Set<TableName>(['positions', 'readMarks', 'sessions']);
+/** A rate-limit backoff doubles at most this many times. */
+const MAX_BACKOFF_LEVEL = 5;
 /** A run still going after this long is abandoned, so a stalled call cannot block later syncs. */
 const RUN_TIMEOUT_MS = 2 * 60_000;
 /** How long resume() waits for a silent token renewal before syncing with whatever token there is (none: it pauses). */
@@ -46,8 +55,23 @@ interface PullResult {
   errors: string[];
   /** Extra copies of duplicated shards, keyed by shard name. */
   extras: Map<string, DriveFileInfo[]>;
-  /** The Drive file each shard is written to: the oldest copy. */
-  primaryIds: Map<string, string>;
+  /** The Drive file each shard is written to: the oldest copy, as listed. */
+  primaries: Map<string, DriveFileInfo>;
+}
+
+/** What this device knows about the change marker. Kept in memory, so each app start begins with a full pass. */
+interface ManifestState {
+  id?: string;
+  /** The marker's modifiedTime when this device last caught up with Drive. */
+  seen?: string;
+  /** When the last full pass finished without errors. */
+  fullAt: number;
+}
+
+type PassMode = 'full' | 'quick';
+
+function isRateLimit(error: unknown): boolean {
+  return error instanceof DriveTransientError && error.rateLimited;
 }
 
 function groupByName(listing: DriveFileInfo[]): Map<string, DriveFileInfo[]> {
@@ -93,6 +117,7 @@ export class SyncEngine implements OnDestroy {
   private readonly auth = inject(AuthApi);
   private readonly clock = inject(CLOCK);
   private readonly uploads = inject(UploadQueue);
+  private readonly syncConfig = inject(SyncConfigService);
 
   private readonly statusSignal = signal<SyncStatus>('paused');
   private readonly lastSyncedSignal = signal<number | null>(null);
@@ -111,13 +136,21 @@ export class SyncEngine implements OnDestroy {
   private runId = 0;
   private started = false;
   private changesSub: Subscription | null = null;
-  private debounceTimer: ReturnType<typeof setTimeout> | undefined;
+  private flushTimer: ReturnType<typeof setTimeout> | undefined;
+  private flushDue = 0;
+  private manifest: ManifestState = { fullAt: 0 };
+  private backoffUntil = 0;
+  private backoffLevel = 0;
+  private lastManualAt = Number.NEGATIVE_INFINITY;
+  /** Set while a pass runs when it wrote at least one shard. */
+  private pushed = false;
   /** Set while a pass runs when it pulls or pushes something; copied to `lastPassChanged` when the pass ends. */
   private changed = false;
 
   /**
-   * Subscribes to local changes: each marks its shard dirty and schedules a pass 5 s later. When else to sync (start,
-   * visibility, online, polling, leaving the reader) is the SyncScheduler's decision. Calling it again does nothing.
+   * Subscribes to local changes: each marks its shard dirty and schedules a quick pass within the flush delay of its
+   * kind (SyncConfig). When else to sync (start, visibility, online, polling, leaving the reader) is the SyncScheduler's
+   * decision. Calling it again does nothing.
    */
   start(): void {
     if (this.started) return;
@@ -129,24 +162,63 @@ export class SyncEngine implements OnDestroy {
    * Tries a silent token renewal when the token has expired, then syncs. The state flips to
    * expired only inside token(), so the expiry check must run here, not read state() alone.
    */
-  async resume(): Promise<void> {
+  async resume(mode: PassMode = 'full'): Promise<void> {
     if (this.auth.state() !== 'signed-out' && this.auth.token() === null) {
       // A renewal that GIS never answers must not hold every caller: the poll re-arms only after resume() ends.
       await withTimeout(this.auth.trySilent(), SILENT_WAIT_MS).catch(() => false);
     }
-    await this.syncNow();
+    await this.startPass(mode);
   }
 
-  /** Runs one pass. Concurrent calls share the running pass. */
+  /** Runs one full pass: lists Drive, pulls what changed and pushes local changes. Concurrent calls share a pass. */
   syncNow(): Promise<void> {
-    this.inFlight ??= this.runWithWatchdog().finally(() => {
+    return this.startPass('full');
+  }
+
+  /**
+   * Runs a quick pass: when the change marker shows that no other device wrote since the last full pass, only the local
+   * changes are pushed. Otherwise it runs a full pass. Concurrent calls share a pass.
+   */
+  syncQuick(): Promise<void> {
+    return this.startPass('quick');
+  }
+
+  /** A checkpoint (reader closed, app hidden): copies pending local changes to Drive now, if there are any. */
+  async flush(): Promise<void> {
+    if (this.inBackoff()) return;
+    if (!(await this.db.syncState.filter((s) => s.dirty && !s.error).first())) return;
+    await this.syncQuick();
+  }
+
+  /**
+   * The reader's Sync button: a full pass, at most once per manual cooldown. A tap inside the cooldown joins the running
+   * pass, or does nothing. Returns whether it started a pass.
+   */
+  async manualSync(): Promise<boolean> {
+    const now = this.clock.now();
+    if (now - this.lastManualAt < this.syncConfig.config().manualCooldownMs) {
+      await this.inFlight;
+      return false;
+    }
+    this.lastManualAt = now;
+    await this.syncNow();
+    return true;
+  }
+
+  /** True while Drive's rate limit asked automatic syncs to wait. */
+  inBackoff(): boolean {
+    return this.clock.now() < this.backoffUntil;
+  }
+
+  private startPass(mode: PassMode): Promise<void> {
+    this.inFlight ??= this.runWithWatchdog(mode).finally(() => {
       this.inFlight = null;
     });
     return this.inFlight;
   }
 
   /** Resolves when the run ends, or after RUN_TIMEOUT_MS with status error. */
-  private runWithWatchdog(): Promise<void> {
+  private runWithWatchdog(mode: PassMode): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let reportedFailure = false;
     const fail = (reason?: Parameters<typeof operationFailed>[1]) => {
@@ -162,30 +234,54 @@ export class SyncEngine implements OnDestroy {
         resolve();
       }, RUN_TIMEOUT_MS);
     });
-    return Promise.race([this.run(fail), expired]).finally(() => clearTimeout(timer));
+    return Promise.race([this.run(fail, mode), expired]).finally(() => clearTimeout(timer));
   }
 
   ngOnDestroy(): void {
     this.changesSub?.unsubscribe();
-    clearTimeout(this.debounceTimer);
+    clearTimeout(this.flushTimer);
+    this.flushTimer = undefined;
     this.started = false;
   }
 
   private onLocalChange(table: TableName, rec: SyncRecord): void {
     const shard = shardFor(table, rec);
-    this.statusSignal.set(!navigator.onLine ? 'offline' : this.auth.token() === null ? 'paused' : 'saving');
+    const progress = PROGRESS_TABLES.has(table);
+    const status = !navigator.onLine ? 'offline' : this.auth.token() === null ? 'paused' : 'saving';
+    // A page turn is not worth a "syncing" status for minutes; notes, highlights and library changes are.
+    if (!progress || status !== 'saving') this.statusSignal.set(status);
     // The change event fires inside the caller's Dexie transaction; marking runs in its own.
     Dexie.ignoreTransaction(() => this.patchState(shard, { dirty: true })).catch((error: unknown) => this.handleFailure(error));
-    this.scheduleSync();
+    const config = this.syncConfig.config();
+    this.armFlush(progress ? config.progressFlushMs : config.contentFlushMs);
   }
 
-  /** Runs a pass DEBOUNCE_MS from now, replacing any pass already scheduled. */
-  private scheduleSync(): void {
-    clearTimeout(this.debounceTimer);
-    this.debounceTimer = setTimeout(() => void this.syncNow(), DEBOUNCE_MS);
+  /**
+   * Schedules a quick pass within delayMs. A later change never pushes an armed flush back, so a stream of page turns
+   * still reaches Drive within the progress delay; an earlier deadline (a new note) brings it forward.
+   */
+  private armFlush(delayMs: number): void {
+    const due = this.clock.now() + delayMs;
+    if (this.flushTimer !== undefined && this.flushDue <= due) return;
+    clearTimeout(this.flushTimer);
+    this.flushDue = due;
+    this.flushTimer = setTimeout(() => this.onFlushTimer(), delayMs);
   }
 
-  private async run(fail: (reason?: Parameters<typeof operationFailed>[1]) => void): Promise<void> {
+  private onFlushTimer(): void {
+    this.flushTimer = undefined;
+    if (!this.started || !this.syncConfig.config().autoSync) return;
+    if (this.inBackoff()) {
+      this.armFlush(this.backoffUntil - this.clock.now());
+      return;
+    }
+    // A pass already running may have read the dirty flags before this change: run again after it.
+    void (this.inFlight ?? Promise.resolve())
+      .then(() => this.syncQuick())
+      .catch(() => undefined);
+  }
+
+  private async run(fail: (reason?: Parameters<typeof operationFailed>[1]) => void, mode: PassMode): Promise<void> {
     if (!navigator.onLine) {
       this.statusSignal.set('offline');
       return;
@@ -199,19 +295,36 @@ export class SyncEngine implements OnDestroy {
     const current = (): boolean => id === this.runId;
     let authStopped = false;
     this.changed = false;
+    this.pushed = false;
     try {
       if (await this.db.syncState.filter((s) => s.dirty).first()) this.statusSignal.set('saving');
-      await this.runDueDeletes();
-      const listing = await this.drive.listAppData();
-      const pulled = await this.pull(listing);
+      const quickErrors = mode === 'quick' ? await this.quickPass() : null;
+      let errors: string[];
+      if (quickErrors) {
+        errors = quickErrors;
+      } else {
+        await this.runDueDeletes();
+        const listing = await this.drive.listAppData();
+        const marker = oldestFirst(listing.filter((f) => f.name === MANIFEST_NAME))[0];
+        const pulled = await this.pull(listing);
+        if (!current()) return;
+        await this.removeDuplicateBooks();
+        if (!current()) return;
+        errors = [...pulled.errors, ...(await this.push(pulled.primaries))];
+        await this.deleteMergedExtras(pulled.extras);
+        // Only a pass that pulled and pushed everything has caught up with the marker it listed.
+        const caughtUp = errors.length === 0;
+        this.manifest = {
+          id: marker?.id,
+          seen: caughtUp ? marker?.modifiedTime : undefined,
+          fullAt: caughtUp ? this.clock.now() : this.manifest.fullAt,
+        };
+      }
       if (!current()) return;
-      await this.removeDuplicateBooks();
-      if (!current()) return;
-      const errors = [...pulled.errors, ...(await this.push(pulled.primaryIds))];
-      await this.deleteMergedExtras(pulled.extras);
-      if (!current()) return;
+      if (this.pushed || (!quickErrors && !this.manifest.id)) await this.writeManifest(errors.length === 0);
       await this.sweepLocalFiles();
       if (!current()) return;
+      this.backoffLevel = 0;
       if (errors.length > 0) {
         fail();
         this.setError(errors[0]);
@@ -220,7 +333,7 @@ export class SyncEngine implements OnDestroy {
       // A change made during the run leaves its shard dirty: keep saving and sync again soon.
       if (await this.db.syncState.filter((s) => s.dirty && !s.error).first()) {
         this.statusSignal.set('saving');
-        this.scheduleSync();
+        this.armFlush(this.syncConfig.config().contentFlushMs);
         return;
       }
       this.lastErrorSignal.set(null);
@@ -229,6 +342,7 @@ export class SyncEngine implements OnDestroy {
       this.statusSignal.set('synced');
     } catch (error) {
       authStopped = error instanceof DriveAuthError;
+      if (isRateLimit(error)) this.startBackoff();
       if (current()) {
         fail(authStopped ? 'permission' : networkReason(error));
         this.handleFailure(error);
@@ -238,8 +352,56 @@ export class SyncEngine implements OnDestroy {
     }
   }
 
+  /**
+   * The quick path. Returns null when it cannot be trusted and a full pass must run: no known change marker, a full
+   * pass is due, a shard is in error, deletes are queued, or another device wrote since this one caught up.
+   */
+  private async quickPass(): Promise<string[] | null> {
+    const { id, seen, fullAt } = this.manifest;
+    const now = this.clock.now();
+    if (!id || !seen || now - fullAt >= this.syncConfig.config().fullCheckMs) return null;
+    const states = await this.db.syncState.toArray();
+    if (states.some((s) => s.error || (s.dirty && s.remoteId && !s.remoteModified))) return null;
+    if ((await this.db.pendingDriveDeletes.toArray()).some((d) => d.notBefore <= now)) return null;
+    const marker = await this.drive.fileInfo(id);
+    if (!marker || marker.modifiedTime !== seen) {
+      if (!marker) this.manifest = { fullAt: 0 };
+      return null;
+    }
+    // Nothing changed on Drive since the last full pass, so each shard's file is the one this device last merged.
+    const known = new Map<string, DriveFileInfo>();
+    for (const s of states) {
+      if (s.remoteId && s.remoteModified) known.set(s.shard, { id: s.remoteId, name: s.shard, modifiedTime: s.remoteModified });
+    }
+    return this.push(known);
+  }
+
+  /**
+   * Rewrites the change marker after this device wrote shards, so other devices know to catch up. The new marker counts
+   * as seen only when this pass caught up with Drive. Never fails a pass.
+   */
+  private async writeManifest(caughtUp: boolean): Promise<void> {
+    const json = JSON.stringify({ schemaVersion: SCHEMA_VERSION, writtenAt: this.clock.now() });
+    try {
+      const info = await this.drive.writeAppDataJson(MANIFEST_NAME, json, this.manifest.id);
+      this.manifest = { ...this.manifest, id: info.id, seen: caughtUp ? info.modifiedTime : undefined };
+    } catch (error) {
+      if (error instanceof DriveAuthError || isRateLimit(error)) throw error;
+      // The marker is an optimization: without it, the next pass lists Drive in full.
+      console.warn('Sync marker write failed', error);
+      this.manifest = { fullAt: 0 };
+    }
+  }
+
+  private startBackoff(): void {
+    const base = this.syncConfig.config().rateLimitBackoffMs;
+    this.backoffUntil = this.clock.now() + base * 2 ** this.backoffLevel;
+    this.backoffLevel = Math.min(MAX_BACKOFF_LEVEL, this.backoffLevel + 1);
+  }
+
   /** PDF uploads run after every pass that was not stopped by auth or offline, whatever the shards did. */
   private runUploads(): void {
+    if (!this.syncConfig.config().uploads) return;
     this.uploads
       .run()
       .then(() => {
@@ -269,7 +431,7 @@ export class SyncEngine implements OnDestroy {
    * becomes its remote file, and the others are removed after a successful push.
    */
   private async pull(listing: DriveFileInfo[]): Promise<PullResult> {
-    const result: PullResult = { errors: [], extras: new Map(), primaryIds: new Map() };
+    const result: PullResult = { errors: [], extras: new Map(), primaries: new Map() };
     const groups = groupByName(listing.filter((f) => SHARD_NAME.test(f.name)));
     // A shard whose file is gone forgets its remote id; the next push recreates the file.
     for (const state of await this.db.syncState.toArray()) {
@@ -280,7 +442,7 @@ export class SyncEngine implements OnDestroy {
     for (const [name, files] of groups) {
       try {
         const primary = oldestFirst(files)[0];
-        result.primaryIds.set(name, primary.id);
+        result.primaries.set(name, primary);
         if (files.length > 1) {
           await this.pullDuplicates(name, oldestFirst(files), result);
           continue;
@@ -289,7 +451,7 @@ export class SyncEngine implements OnDestroy {
         if (state?.remoteId === primary.id && state.remoteModified === primary.modifiedTime && !state.error) continue;
         await this.pullOne(primary, result);
       } catch (error) {
-        if (error instanceof DriveAuthError) throw error;
+        if (error instanceof DriveAuthError || isRateLimit(error)) throw error;
         console.warn('Sync pull failed', error);
         result.errors.push(syncErrorMessage(error));
       }
@@ -448,16 +610,16 @@ export class SyncEngine implements OnDestroy {
   }
 
   /** Writes the shards that changed locally. Returns the unreadable-file messages. */
-  private async push(primaryIds: Map<string, string>): Promise<string[]> {
+  private async push(primaries: Map<string, DriveFileInfo>): Promise<string[]> {
     const errors: string[] = [];
     const dirty = await this.db.syncState.filter((s) => s.dirty && !s.error).toArray();
     for (const state of dirty) {
       try {
-        const message = await this.pushShard(state, primaryIds.get(state.shard));
+        const message = await this.pushShard(state, primaries.get(state.shard));
         if (message) errors.push(message);
       } catch (error) {
         // One shard's failure must not stop the others. Its dirty flag is already restored.
-        if (error instanceof DriveAuthError) throw error;
+        if (error instanceof DriveAuthError || isRateLimit(error)) throw error;
         console.warn('Sync push failed', error);
         errors.push(syncErrorMessage(error));
       }
@@ -465,14 +627,19 @@ export class SyncEngine implements OnDestroy {
     return errors;
   }
 
-  /** fileId comes only from the fresh listing; undefined creates the file. */
-  private async pushShard(state: SyncState, listedId: string | undefined): Promise<string | null> {
+  /**
+   * listed is the shard's Drive file from a fresh listing, or from the last full pass when the change marker shows
+   * Drive is unchanged; undefined creates the file. When the file is the version this device last merged, its records
+   * are already in the local tables and it is not downloaded again.
+   */
+  private async pushShard(state: SyncState, listed: DriveFileInfo | undefined): Promise<string | null> {
     const shard = state.shard;
-    const fileId = listedId;
+    const fileId = listed?.id;
+    const alreadyMerged = !!listed && state.remoteId === listed.id && state.remoteModified === listed.modifiedTime;
     // Cleared before the read, so a change made during the push sets it again.
     await this.patchState(shard, { dirty: false });
     try {
-      const remote: ShardDoc | null = fileId
+      const remote: ShardDoc | null = fileId && !alreadyMerged
         ? parseShardDoc(await this.drive.readText(fileId))
         : { schemaVersion: SCHEMA_VERSION, tables: {} };
       if (!remote) {
@@ -484,6 +651,7 @@ export class SyncEngine implements OnDestroy {
       const json = JSON.stringify({ schemaVersion: SCHEMA_VERSION, tables: merged } satisfies ShardDoc);
       const info = await this.drive.writeAppDataJson(shard, json, fileId);
       this.changed = true;
+      this.pushed = true;
       await this.patchState(shard, { remoteId: info.id, remoteModified: info.modifiedTime, error: undefined });
       return null;
     } catch (error) {

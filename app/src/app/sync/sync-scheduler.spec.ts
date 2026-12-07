@@ -9,6 +9,7 @@ import { CLOCK } from '../core/clock';
 import { Repo } from '../core/repo';
 import { POLL_MS, SLOW_POLL_MS, STALE_MS, SyncScheduler } from './sync-scheduler';
 import { SyncEngine, type SyncStatus } from './sync-engine';
+import { DEFAULT_SYNC_CONFIG, SyncConfigService, type SyncConfig } from './sync-config';
 
 @Component({ template: '' })
 class Blank {}
@@ -21,6 +22,9 @@ function fakeEngine() {
     start: vi.fn(),
     resume: vi.fn(async (): Promise<void> => undefined),
     syncNow: vi.fn(async (): Promise<void> => undefined),
+    syncQuick: vi.fn(async (): Promise<void> => undefined),
+    flush: vi.fn(async (): Promise<void> => undefined),
+    inBackoff: vi.fn(() => false),
     status: signal<SyncStatus>('synced'),
     lastSyncedAt: signal<number | null>(null),
     lastPassChanged: false,
@@ -34,6 +38,7 @@ describe('SyncScheduler', () => {
   let scheduler: SyncScheduler;
   let router: Router;
   let changes: Subject<unknown>;
+  let config: ReturnType<typeof signal<SyncConfig>>;
 
   const setVisible = (visible: boolean) => {
     Object.defineProperty(document, 'visibilityState', { value: visible ? 'visible' : 'hidden', configurable: true });
@@ -54,6 +59,7 @@ describe('SyncScheduler', () => {
     engine = fakeEngine();
     auth = new FakeAuthService();
     changes = new Subject();
+    config = signal<SyncConfig>({ ...DEFAULT_SYNC_CONFIG });
     await auth.signIn();
     TestBed.configureTestingModule({
       providers: [
@@ -62,6 +68,7 @@ describe('SyncScheduler', () => {
         { provide: AuthApi, useValue: auth },
         { provide: SyncEngine, useValue: engine },
         { provide: Repo, useValue: { changes$: changes.asObservable() } },
+        { provide: SyncConfigService, useValue: { config, refresh: vi.fn(async () => undefined) } },
       ],
     });
     scheduler = TestBed.inject(SyncScheduler);
@@ -75,11 +82,40 @@ describe('SyncScheduler', () => {
     vi.useRealTimers();
   });
 
-  it('starts the engine and syncs once when the app starts; starting again does nothing more', () => {
+  it('starts the engine and runs one full pass when the app starts; starting again does nothing more', () => {
     scheduler.start();
     scheduler.start();
     expect(engine.start).toHaveBeenCalledTimes(1);
     expect(engine.resume).toHaveBeenCalledTimes(1);
+    expect(engine.resume).toHaveBeenCalledWith();
+  });
+
+  describe('checkpoints', () => {
+    it('hiding the app flushes pending changes at once', () => {
+      scheduler.start();
+      setVisible(false);
+      expect(engine.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('the page being hidden or closed flushes pending changes', () => {
+      scheduler.start();
+      window.dispatchEvent(new Event('pagehide'));
+      expect(engine.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not flush offline', () => {
+      scheduler.start();
+      setOnline(false);
+      setVisible(false);
+      expect(engine.flush).not.toHaveBeenCalled();
+    });
+
+    it('still flush when automatic sync is switched off remotely', () => {
+      config.set({ ...DEFAULT_SYNC_CONFIG, autoSync: false });
+      scheduler.start();
+      setVisible(false);
+      expect(engine.flush).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('coming back to the tab', () => {
@@ -94,6 +130,7 @@ describe('SyncScheduler', () => {
       setVisible(false);
       setVisible(true);
       expect(engine.resume).toHaveBeenCalledTimes(1);
+      expect(engine.resume).toHaveBeenCalledWith('quick');
     });
 
     it('syncs when it has never synced', () => {
@@ -113,10 +150,17 @@ describe('SyncScheduler', () => {
     });
   });
 
-  it('syncs when the connection returns', () => {
+  it('runs a quick pass when the connection returns', () => {
     scheduler.start();
     window.dispatchEvent(new Event('online'));
-    expect(engine.syncNow).toHaveBeenCalledTimes(1);
+    expect(engine.syncQuick).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits out a rate-limit backoff instead of syncing when the connection returns', () => {
+    scheduler.start();
+    engine.inBackoff.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    expect(engine.syncQuick).not.toHaveBeenCalled();
   });
 
   describe('opening the Library', () => {
@@ -143,26 +187,24 @@ describe('SyncScheduler', () => {
   });
 
   describe('leaving the reader', () => {
-    it('syncs at once, but only after the position and session writes finished', async () => {
+    it('flushes at once, but only after the position and session writes finished', async () => {
       scheduler.start();
-      engine.syncNow.mockClear();
       engine.lastSyncedAt.set(now - 1000);
       let finish!: () => void;
       const done = new Promise<void>((r) => (finish = r));
       scheduler.afterReader(done);
       await advance(0);
-      expect(engine.syncNow).not.toHaveBeenCalled();
+      expect(engine.flush).not.toHaveBeenCalled();
       finish();
       await advance(0);
-      expect(engine.syncNow).toHaveBeenCalledTimes(1);
+      expect(engine.flush).toHaveBeenCalledTimes(1);
     });
 
-    it('still syncs when the write failed', async () => {
+    it('still flushes when the write failed', async () => {
       scheduler.start();
-      engine.syncNow.mockClear();
       scheduler.afterReader(Promise.reject(new Error('db')));
       await advance(0);
-      expect(engine.syncNow).toHaveBeenCalledTimes(1);
+      expect(engine.flush).toHaveBeenCalledTimes(1);
     });
 
     it('does not sync while offline or when sign-in has lapsed', async () => {
@@ -175,12 +217,12 @@ describe('SyncScheduler', () => {
       auth.markExpired();
       scheduler.afterReader(Promise.resolve());
       await advance(0);
-      expect(engine.syncNow).not.toHaveBeenCalled();
+      expect(engine.flush).not.toHaveBeenCalled();
     });
   });
 
   describe('the poll', () => {
-    it('syncs every 2 minutes while the tab is visible and signed in', async () => {
+    it('runs a quick pass every poll interval while the tab is visible and signed in', async () => {
       scheduler.start();
       engine.resume.mockClear();
       await advance(POLL_MS - 1000);
@@ -190,9 +232,39 @@ describe('SyncScheduler', () => {
       engine.lastPassChanged = true;
       await advance(POLL_MS);
       expect(engine.resume).toHaveBeenCalledTimes(2);
+      expect(engine.resume).toHaveBeenLastCalledWith('quick');
     });
 
-    it('backs off to 5 minutes after 3 idle passes, and a pass that found changes brings it back to 2', async () => {
+    it('follows the remote poll interval', async () => {
+      config.set({ ...DEFAULT_SYNC_CONFIG, pollMs: 60_000 });
+      scheduler.start();
+      engine.resume.mockClear();
+      await advance(61_000);
+      expect(engine.resume).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops polling and stale checks when automatic sync is switched off remotely', async () => {
+      config.set({ ...DEFAULT_SYNC_CONFIG, autoSync: false });
+      scheduler.start();
+      engine.resume.mockClear();
+      await advance(3 * POLL_MS);
+      setVisible(false);
+      setVisible(true);
+      expect(engine.resume).not.toHaveBeenCalled();
+    });
+
+    it('skips ticks during a rate-limit backoff', async () => {
+      scheduler.start();
+      engine.resume.mockClear();
+      engine.inBackoff.mockReturnValue(true);
+      await advance(POLL_MS);
+      expect(engine.resume).not.toHaveBeenCalled();
+      engine.inBackoff.mockReturnValue(false);
+      await advance(POLL_MS);
+      expect(engine.resume).toHaveBeenCalledTimes(1);
+    });
+
+    it('slows down after 3 idle passes, and a pass that found changes brings it back', async () => {
       scheduler.start();
       engine.resume.mockClear();
       engine.lastPassChanged = false;
@@ -210,7 +282,7 @@ describe('SyncScheduler', () => {
     });
 
     describe('the idle back-off ends when the owner is active', () => {
-      /** Three quiet passes: the poll has slowed to 5 minutes. */
+      /** Three quiet passes: the poll has slowed down. */
       async function slowDown(): Promise<void> {
         scheduler.start();
         engine.resume.mockClear();
@@ -218,7 +290,7 @@ describe('SyncScheduler', () => {
         for (let i = 0; i < 3; i++) await advance(POLL_MS);
         expect(engine.resume).toHaveBeenCalledTimes(3);
       }
-      /** After the trigger the next pass comes within 2 minutes and the following one 2 minutes later again. */
+      /** After the trigger the next pass comes within one poll interval, and the following one again. */
       async function expectFast(): Promise<void> {
         engine.resume.mockClear();
         await advance(POLL_MS + 1000);
@@ -325,10 +397,13 @@ describe('SyncScheduler', () => {
     engine.resume.mockClear();
     scheduler.ngOnDestroy();
     window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('pagehide'));
     setVisible(false);
     setVisible(true);
     await advance(10 * POLL_MS);
     expect(engine.syncNow).not.toHaveBeenCalled();
+    expect(engine.syncQuick).not.toHaveBeenCalled();
+    expect(engine.flush).not.toHaveBeenCalled();
     expect(engine.resume).not.toHaveBeenCalled();
   });
 });

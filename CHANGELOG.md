@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sync uses far less of Google Drive. Every change is still saved on your device at once. Notes, highlights and library changes reach Drive within about 15 seconds, and your reading position within a few minutes, or at once when you close the book or leave the app. Sync now runs at most once every 30 seconds.
+
 - Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out and the same drag curls the sheet.
 
 - Reminders now have two switches, Reading and Review, with no invitation text. Review reminders can go to Google Calendar too, as well as phone notifications on Android. The time shows with its arrow right beside it. The last book in Continue reading shows its percentage and the page it is open at. Review types are ordered All, Notes, Highlights, Words, Sentences. Search fields show their hint on the right in Arabic.

@@ -102,6 +102,16 @@ export class GoogleDrive implements DriveAdapter {
     return all;
   }
 
+  fileInfo(fileId: string): Promise<DriveFileInfo | null> {
+    return withDeadline(REQUEST_TIMEOUT_MS, async (signal) => {
+      const params = new URLSearchParams({ fields: 'id,name,modifiedTime' });
+      const res = await this.request(`${BASE}/drive/v3/files/${encodeURIComponent(fileId)}?${params}`, { signal });
+      if (res.status === 404) return null;
+      await ensureOk(res, 'metadata');
+      return toInfo((await res.json()) as DriveFileResource);
+    });
+  }
+
   readText(fileId: string): Promise<string> {
     return withDeadline(REQUEST_TIMEOUT_MS, async (signal) => {
       const res = await this.request(`${BASE}/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, { signal });
