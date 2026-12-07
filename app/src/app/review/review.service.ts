@@ -140,7 +140,7 @@ export class ReviewService {
     }
   }
 
-  update(id: ID, patch: Partial<Pick<ReviewItem, 'text' | 'translation' | 'note' | 'context' | 'tags'>>): Promise<ReviewItem | undefined> {
+  update(id: ID, patch: Partial<Pick<ReviewItem, 'text' | 'translation' | 'note' | 'question' | 'context' | 'tags'>>): Promise<ReviewItem | undefined> {
     return this.repo.update<ReviewItem>('review', id, (cur) => ({
       ...patch,
       // A highlight or note keeps its kind when its text is edited; a word, phrase or sentence is re-sized by length.

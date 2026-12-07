@@ -8,6 +8,7 @@ import { DB } from '../core/db';
 import { Repo } from '../core/repo';
 import { icon } from '../ui/icons';
 import { cardFor, isWholeCard, type Grade } from './review-logic';
+import { askReversed, questionOf } from './review-view';
 import { REVIEW_COPY } from './review-copy';
 import { ReviewAreaComponent } from './review-area.component';
 import { ReviewService } from './review.service';
@@ -34,8 +35,17 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
         <span [style.width.%]="total() ? (done() / total()) * 100 : 0"></span>
       </div>
       @if (card(); as k) {
-        @if (whole()) {
+        @if (whole() && question() && !flipped()) {
+          <div class="card ask" data-testid="card" data-question="true">
+            <span class="q-label">{{ c.questionLabel }}</span>
+            <p class="question" dir="auto" data-testid="question">{{ question() }}</p>
+            <p class="src"><span dir="auto">{{ bookTitle() }}</span> · {{ pageLabel() }}</p>
+          </div>
+        } @else if (whole()) {
           <div class="card whole" data-testid="card" data-whole="true">
+            @if (question()) {
+              <p class="asked" dir="auto">{{ question() }}</p>
+            }
             @if (k.area) {
               <iqra-review-area [item]="k" [auto]="true" />
             } @else {
@@ -47,7 +57,8 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
             <p class="src" data-testid="whole-source"><span dir="auto">{{ bookTitle() }}</span> · {{ pageLabel() }}</p>
           </div>
         } @else {
-        <div class="card" data-testid="card" [attr.data-flipped]="flipped()">
+        <div class="card" data-testid="card" [attr.data-flipped]="flipped()" [attr.data-reversed]="reversed()">
+          @if (reversed()) { <span class="q-label">{{ c.recallOriginal }}</span> }
           <div class="side">
             <p class="front" dir="auto" [attr.lang]="face().frontLang" data-testid="front">{{ face().front }}</p>
             @if (speech) {
@@ -68,7 +79,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
           }
         </div>
         }
-        @if (!whole() && !flipped()) {
+        @if (needsFlip() && !flipped()) {
           <button type="button" class="flip" data-testid="flip" (click)="flip()">{{ c.flip }}</button>
           <p class="hint">{{ c.flipHint }}</p>
         } @else {
@@ -99,6 +110,10 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
     .card.whole { gap: 12px; justify-items: stretch; }
     .quote { margin: 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); font: 22px/1.55 var(--book); overflow-wrap: anywhere; }
     .wnote { margin: 0; font: 16px/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .card.ask { justify-items: center; text-align: center; }
+    .q-label { justify-self: center; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--ui); }
+    .question { margin: 0; font: 600 22px/1.55 var(--ui); overflow-wrap: anywhere; }
+    .asked { margin: 0; color: var(--muted); font: 600 15px/1.5 var(--ui); overflow-wrap: anywhere; }
     .src { margin: 0; color: var(--muted); font: 13px var(--ui); }
     .side { display: flex; align-items: flex-start; gap: 6px; }
     .front, .back { flex: 1; min-width: 0; margin: 0; text-align: center; overflow-wrap: anywhere; font: 26px/1.5 var(--book); }
@@ -149,20 +164,33 @@ export class PracticeComponent {
     const k = this.card();
     return !!k && isWholeCard(k);
   });
+  /** A highlight's or note's question, asked before the saved text; '' when it has none. */
+  protected readonly question = computed(() => {
+    const k = this.card();
+    return k ? questionOf(k) : '';
+  });
+  /** Whether this word or sentence is asked from its translation this time. */
+  protected readonly reversed = computed(() => {
+    const k = this.card();
+    return !!k && askReversed(k);
+  });
+  protected readonly needsFlip = computed(() => !!this.card() && (!this.whole() || !!this.question()));
   protected readonly face = computed(() => {
     const k = this.card();
-    return k ? cardFor(k) : { front: '', back: '', frontLang: 'en' as const, backLang: 'ar' as const };
+    if (!k) return { front: '', back: '', frontLang: 'en' as const, backLang: 'ar' as const };
+    const f = cardFor(k);
+    return this.reversed() ? { front: f.back, back: f.front, frontLang: f.backLang, backLang: f.frontLang } : f;
   });
   protected readonly bookTitle = computed(() => (this.bookRecs() ?? []).find((b) => b.id === this.card()?.bookId)?.title ?? '');
   protected readonly pageLabel = computed(() => REVIEW_COPY.list.page(this.card()?.page ?? 0));
 
   protected flip(): void {
-    if (this.card() && !this.whole()) this.flipped.set(true);
+    if (this.needsFlip()) this.flipped.set(true);
   }
 
   protected async grade(g: Grade): Promise<void> {
     const k = this.card();
-    if (!k || (!this.whole() && !this.flipped())) return;
+    if (!k || (this.needsFlip() && !this.flipped())) return;
     this.flipped.set(false);
     if (g === 'again') this.extra.update((e) => [...e, k]);
     else this.doneCount.update((n) => n + 1);
@@ -194,7 +222,7 @@ export class PracticeComponent {
       return;
     }
     const n = Number(e.key);
-    if (n >= 1 && n <= 4 && (this.flipped() || this.whole())) {
+    if (n >= 1 && n <= 4 && (this.flipped() || !this.needsFlip())) {
       e.preventDefault();
       void this.grade(GRADES[n - 1]);
     }

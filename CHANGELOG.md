@@ -4,6 +4,8 @@
 
 - Browse Notes your way: newest first or grouped by book in page order, with four sort orders under one button next to search. Cards put the passage first and the details on one small line. Swipe a card to add it to Review or delete it, or use its ⋯ menu. A ? next to the title explains the gestures, and notes already in Review carry a small mark.
 
+- Review your cards your way too: sort by due date, newest, hardest, easiest or book, in a list with Due now and Later headers or grouped by book. Each card's ⋯ menu edits, opens the book, shows the original note in Notes or deletes it. Add a question to a highlight or note to be asked it first. Words and sentences are now asked both ways, in turn. A ? next to the title explains how practice works.
+
 - See area highlights faster in Review, and now in Notes too: each cropped area is made once and kept. Notes show each highlight in its color and name a bookmark by its chapter. Filters reads in Arabic, and empty type chips are hidden.
 
 - Find every Settings section in the same layout: grouped cards with an icon on each row, switches and arrows in one place, and Sign out set apart. Reading preferences drops its repeated intro line, and About now holds the introduction tour.

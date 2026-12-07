@@ -321,6 +321,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
     .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
     .card { display: grid; gap: 8px; padding: 12px 14px 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
     .swipe { position: relative; border-radius: 16px; overflow: hidden; }
+    .swipe.focused > .card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
     .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }
     .swipe:not([data-swipe]) > .card { transition: transform var(--motion-fast, .18s) ease-out; }
     .under { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding-inline: 20px; color: #fff; font: 600 14px var(--ui); }
@@ -408,6 +409,9 @@ export class NotesPage {
   private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
   /** Set by `?book=` (a book's own Notes link): starts the book filter with that book. */
   private readonly bookParam = computed(() => this.params()?.get('book') ?? null);
+  /** Set by `?note=` (Review's Show in Notes): that note is selected and scrolled to once. */
+  private readonly noteParam = computed(() => this.params()?.get('note') ?? null);
+  private focusedNote: string | null = null;
   /** The chip a `?type=` value turns on. */
   private readonly typePreset = computed(() => TYPE_PRESETS[this.params()?.get('type') as Annotation['type']] ?? null);
 
@@ -515,6 +519,19 @@ export class NotesPage {
   protected readonly deleteSide = (): 'left' | 'right' => (this.rtl() ? 'right' : 'left');
 
   constructor() {
+    effect(() => {
+      const id = this.noteParam();
+      if (!id || id === this.focusedNote || !this.rows().some((r) => r.a.id === id)) return;
+      this.focusedNote = id;
+      this.selectedId.set(id);
+      setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`iqra-notes-page li.swipe[data-id="${CSS.escape(id)}"]`);
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('focused');
+        setTimeout(() => el.classList.remove('focused'), 1800);
+      });
+    });
     effect(() => saveNotesView(this.view()));
     effect(() => saveNotesSort(this.sort()));
     // The tips open by themselves once, the first time there are cards to try them on.

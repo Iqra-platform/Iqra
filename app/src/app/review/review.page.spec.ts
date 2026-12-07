@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
@@ -23,6 +23,12 @@ describe('ReviewPage', () => {
   const open = vi.fn();
   const el = () => fixture.nativeElement as HTMLElement;
   const rows = () => Array.from(el().querySelectorAll('[data-testid="review-item"]'));
+  /** Opens a card's ⋯ menu and returns its row named `label`. */
+  const menuItem = async (card: Element, label: string) => {
+    card.querySelector<HTMLButtonElement>('[data-testid="review-more"]')!.click();
+    await settle();
+    return [...el().querySelectorAll<HTMLButtonElement>('[data-testid="review-menu"] .set-row, f-sheet .set-row.danger')].find((b) => b.textContent?.trim() === label)!;
+  };
   const settle = async () => {
     await fixture.whenStable();
     fixture.detectChanges();
@@ -148,7 +154,7 @@ describe('ReviewPage', () => {
       await settle();
       expect(rows()).toHaveLength(3);
     });
-    el().querySelector<HTMLButtonElement>('.act.del')!.click();
+    (await menuItem(rows()[0], 'Delete')).click();
     await vi.waitFor(async () => {
       await settle();
       expect(rows()).toHaveLength(2);
@@ -171,8 +177,7 @@ describe('ReviewPage', () => {
     });
     const item = (await db.review.toArray()).find((r) => r.text === 'serendipity')!;
     const card = rows().find((row) => row.querySelector('.text')?.textContent?.trim() === item.text)!;
-    const edit = [...card.querySelectorAll<HTMLButtonElement>('.act')].find((b) => b.textContent?.trim() === 'Edit')!;
-    edit.click();
+    (await menuItem(card, 'Edit')).click();
     await settle();
     const fields = el().querySelectorAll<HTMLTextAreaElement>('.field textarea');
     expect(fields).toHaveLength(2);
@@ -214,8 +219,7 @@ describe('ReviewPage', () => {
       await settle();
       expect(rows()).toHaveLength(3);
     });
-    const btn = Array.from(rows().find((r) => r.textContent?.includes('serendipity'))!.querySelectorAll<HTMLButtonElement>('.act')).find((b) => b.textContent?.trim() === 'Open in book')!;
-    btn.click();
+    (await menuItem(rows().find((r) => r.textContent?.includes('serendipity'))!, 'Open in book')).click();
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }), { page: 3 });
   });
 
@@ -226,9 +230,74 @@ describe('ReviewPage', () => {
       await settle();
       expect(el().querySelector('[data-testid="start-practice"]')?.textContent).toContain('3 due today');
     });
-    expect(el().querySelector('[role="radio"]')).toBeNull();
+    expect(el().querySelector('.review-tools [role="radio"], .practice-row [role="radio"]')).toBeNull();
     el().querySelector<HTMLButtonElement>('[data-testid="start-practice"]')!.click();
     await settle();
     expect(el().querySelector('iqra-practice [data-testid="progress"]')?.textContent).toBe('0 of 3');
+  });
+  it('groups the due-date list under Due now and Later, and other orders drop the headers for a due label', async () => {
+    await seed();
+    const later = (await db.review.toArray()).find((r) => r.text === 'كتاب')!;
+    await db.review.put({ ...later, srs: { ...later.srs, due: NOW + 3 * 86_400_000, lapses: 0, ease: 2.8 } });
+    const hard = (await db.review.toArray()).find((r) => r.text === 'break the ice')!;
+    await db.review.put({ ...hard, srs: { ...hard.srs, lapses: 3 } });
+    await create();
+    await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(3); });
+    const headers = () => [...el().querySelectorAll('[data-testid="review-group"]')].map((h) => h.textContent!.trim());
+    expect(headers()).toEqual(['Due now · 2', 'Later']);
+    expect(el().querySelector('[data-testid="item-due"]')).toBeNull();
+    el().querySelector<HTMLButtonElement>('[data-testid="review-sort"]')!.click();
+    await settle();
+    el().querySelector<HTMLButtonElement>('[data-testid="sort-hardest"]')!.click();
+    await settle();
+    expect(headers()).toEqual([]);
+    expect(rows()[0].textContent).toContain('break the ice');
+    expect(rows()[0].querySelector('[data-testid="item-due"]')).not.toBeNull();
+    expect(localStorage.getItem('iqra.device.review.sort')).toBe('"hardest"');
+    el().querySelector<HTMLButtonElement>('[data-testid="review-sort"]')!.click();
+    await settle();
+    el().querySelector<HTMLButtonElement>('[data-testid="view-book"]')!.click();
+    await settle();
+    expect([...el().querySelectorAll('.group-head strong')].map((h) => h.textContent)).toEqual(['Dune', 'Kalila']);
+    localStorage.clear();
+  });
+
+  it('saves an optional question on a highlight, shows it on the card and asks it first in practice', async () => {
+    await db.books.put(book('b1', 'Dune'));
+    await db.annotations.put({ id: 'h1', bookId: 'b1', type: 'highlight', page: 2, tags: [], deviceId: 'd', updatedAt: 1, createdAt: 1,
+      text: { page: 2, start: { item: 0, offset: 0 }, end: { item: 0, offset: 1 }, rects: [], quote: 'Fear is the mind-killer.' } } as never);
+    await reviews.addAnnotation((await db.annotations.get('h1'))!);
+    await create();
+    await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(1); });
+    (await menuItem(rows()[0], 'Edit question, note and tags')).click();
+    await settle();
+    const q = el().querySelector<HTMLTextAreaElement>('[data-testid="question-input"]')!;
+    q.value = 'What kills the mind?';
+    q.dispatchEvent(new Event('input'));
+    el().querySelector<HTMLButtonElement>('[data-testid="save-edit"]')!.click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(rows()[0].querySelector('[data-testid="item-question"]')?.textContent).toContain('What kills the mind?');
+    });
+    el().querySelector<HTMLButtonElement>('[data-testid="start-practice"]')!.click();
+    await settle();
+    expect(el().querySelector('iqra-practice [data-testid="question"]')?.textContent).toBe('What kills the mind?');
+    expect(el().querySelector('iqra-practice [data-testid="whole-text"]')).toBeNull();
+    el().querySelector<HTMLButtonElement>('iqra-practice [data-testid="flip"]')!.click();
+    await settle();
+    expect(el().querySelector('iqra-practice [data-testid="whole-text"]')?.textContent).toContain('Fear is the mind-killer.');
+  });
+
+  it('Show in Notes opens Notes at the card\'s source note', async () => {
+    await db.books.put(book('b1', 'Dune'));
+    await db.annotations.put({ id: 'h1', bookId: 'b1', type: 'highlight', page: 2, tags: [], deviceId: 'd', updatedAt: 1, createdAt: 1,
+      text: { page: 2, start: { item: 0, offset: 0 }, end: { item: 0, offset: 1 }, rects: [], quote: 'Fear' } } as never);
+    await reviews.addAnnotation((await db.annotations.get('h1'))!);
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await create();
+    await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(1); });
+    (await menuItem(rows()[0], 'Show in Notes')).click();
+    expect(nav).toHaveBeenCalledWith(['/notes'], { queryParams: { book: 'b1', note: 'h1' } });
   });
 });
