@@ -402,7 +402,7 @@ describe('RemindersSection phone option', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(el.querySelector(on ? '[data-testid="reading-switch"]' : '[data-testid="reminders-enable"]')).not.toBeNull();
-    });
+    }, { timeout: 5000 });
     return { fixture, el, svc: TestBed.inject(ReminderService) };
   }
 

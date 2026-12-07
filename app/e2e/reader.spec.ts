@@ -425,8 +425,11 @@ test.describe('reader', () => {
       await expect.poll(() => pan.evaluate((p) => p.scrollLeft)).toBeGreaterThan(before + 50);
       await expectPage(tp, 1);
       // At the right edge, pulling on turns to the next page, which opens at its top left, still zoomed.
-      await pan.evaluate((p) => (p.scrollLeft = p.scrollWidth));
-      await expect.poll(() => pan.evaluate((p) => getComputedStyle(p).touchAction)).toBe('pan-left pan-y');
+      // The zoom may still be settling: keep scrolling to the right edge until the browser leaves that drag to the pager.
+      await expect.poll(() => pan.evaluate((p) => {
+        p.scrollLeft = p.scrollWidth;
+        return getComputedStyle(p).touchAction;
+      })).toBe('pan-left pan-y');
       await swipe(300, 80);
       await expectPage(tp, 2);
       await expect(tp.locator('iqra-pager .viewport')).toHaveClass(/zoomed/);
@@ -460,8 +463,11 @@ test.describe('reader', () => {
       await tp.getByRole('button', { name: 'Zoom in' }).click();
       const pan = tp.locator('iqra-pager .pan');
       await expect.poll(() => pan.evaluate((p) => p.scrollWidth > p.clientWidth + 20)).toBe(true);
-      await pan.evaluate((p) => (p.scrollLeft = p.scrollWidth));
-      await expect.poll(() => pan.evaluate((p) => getComputedStyle(p).touchAction)).toBe('pan-left pan-y');
+      // The zoom may still be settling: keep scrolling to the right edge until the browser leaves that drag to the pager.
+      await expect.poll(() => pan.evaluate((p) => {
+        p.scrollLeft = p.scrollWidth;
+        return getComputedStyle(p).touchAction;
+      })).toBe('pan-left pan-y');
       const cdp = await touch.newCDPSession(tp);
       const y = stage.y + stage.height / 2;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 340, y }] });
