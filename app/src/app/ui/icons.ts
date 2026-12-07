@@ -69,6 +69,10 @@ const ICON = {
   // Reminders: a notification and a calendar.
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
+  sort: '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4m-3.5 3.5L17 4l3.5 3.5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>',
+  viewStream: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>',
+  viewBooks: '<rect x="4" y="4" width="5" height="7" rx="1"/><path d="M12 6h8M12 9h6"/><rect x="4" y="13" width="5" height="7" rx="1"/><path d="M12 15h8M12 18h6"/>',
 } as const;
 
 export type IconName = keyof typeof ICON;

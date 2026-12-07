@@ -31,7 +31,8 @@ test('keeps an unlinked Kindle highlight, finds it in Notes and links it to an E
   await page.getByRole('button', { name: 'Save link' }).click();
   await expect(result(page)).toHaveText('1 linked · 0 kept unlinked · 0 skipped');
   await page.getByRole('link', { name: 'Open Notes' }).click();
-  await page.getByRole('button', { name: 'Open in book' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByTestId('note-menu').getByRole('button', { name: 'Open in book' }).click();
   await expect(page.frameLocator('iqra-epub-reader iframe[data-reader-frame]').getByText('unique passage')).toBeInViewport();
 
   await page.goto('/import-reading');
