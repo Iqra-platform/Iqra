@@ -2,25 +2,18 @@ import { DEFAULT_LIBRARY_STATE, type LibraryState, type LibraryTab, type SortKey
 
 const STORAGE_KEY = 'iqra.library';
 const TABS: readonly LibraryTab[] = ['all', 'reading', 'to-read', 'finished'];
-export const SORTS: readonly SortKey[] = ['recent-read', 'recent-added', 'progress', 'priority', 'rating', 'title'];
+export const SORTS: readonly SortKey[] = ['recent-added', 'progress', 'rating', 'title'];
 
-/** The filters the Filter sheet edits. Categories are chosen on the category bar instead. */
+/** The filters the Filter sheet edits besides categories, which come in through `selectedCategories`. */
 export type FilterValue = Pick<LibraryState, 'tags' | 'minRating' | 'downloadedOnly'>;
 
 /** Direction a sort key starts in when it is picked from the Sort menu. */
 export const DEFAULT_DIR: Record<SortKey, LibraryState['dir']> = {
-  'recent-read': 'desc',
   'recent-added': 'desc',
   progress: 'desc',
-  priority: 'asc',
   rating: 'desc',
   title: 'asc',
 };
-
-/** Priority ignores direction, so its arrow is hidden and picking it again changes nothing. */
-export function sortHasDirection(key: SortKey): boolean {
-  return key !== 'priority';
-}
 
 /** Reads the saved state. Anything malformed falls back to the default for that field. */
 export function loadLibraryState(): LibraryState {

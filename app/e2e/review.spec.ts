@@ -188,8 +188,8 @@ test.describe('review', () => {
     const chips = page.getByTestId('kind-chips');
     await expect(chips).toHaveCSS('scrollbar-width', 'none');
     await expect(chips).toHaveCSS('overflow-x', 'auto');
-    // A kind with nothing saved has no chip.
-    await expect(chips.getByRole('button', { name: /^Notes/ })).toHaveCount(0);
+    // A kind with nothing saved still has its chip, showing 0.
+    await expect(chips.getByRole('button', { name: /^Notes/ })).toContainText('0');
     await chips.getByRole('button', { name: /^Highlights/ }).click();
     await expect(page.getByTestId('review-item')).toHaveCount(1);
     await chips.getByRole('button', { name: /^All / }).click();

@@ -5,7 +5,7 @@ import { bookProgress, bookProgressPercent } from '../../progress/book-progress'
 export { bookProgress };
 
 export type LibraryTab = 'reading' | 'to-read' | 'finished' | 'all';
-export type SortKey = 'recent-read' | 'recent-added' | 'progress' | 'priority' | 'rating' | 'title';
+export type SortKey = 'recent-added' | 'progress' | 'rating' | 'title';
 
 export interface LibraryState {
   tab: LibraryTab;
@@ -25,7 +25,6 @@ export interface LibraryCtx {
   /** Ids of the live categories. Without it, a book is uncategorized when its `categoryIds` is empty. */
   liveCategories?: ReadonlySet<ID>;
   downloaded: Set<ID>;
-  upNext: ID[];
   markedCounts: Map<ID, number>;
 }
 
@@ -60,7 +59,7 @@ export function queryLibrary(
   books: Book[],
   s: LibraryState,
   ctx: LibraryCtx,
-): { upNext: Book[]; main: Book[]; paused: Book[] } {
+): { main: Book[]; paused: Book[] } {
   const compare = compareFor(s, ctx);
   const sorted = (list: Book[]) => [...list].sort((a, b) => compare(a, b) || tieBreak(a, b));
   const matched = books.filter(b => matchesFilters(b, s, ctx));
@@ -68,25 +67,15 @@ export function queryLibrary(
   switch (s.tab) {
     case 'reading':
       return {
-        upNext: [],
         main: sorted(matched.filter(b => b.status === 'reading')),
         paused: sorted(matched.filter(b => b.status === 'paused')),
       };
-    case 'to-read': {
-      const rank = new Map(ctx.upNext.map((id, i) => [id, i]));
-      const toRead = matched.filter(b => b.status === 'to-read');
-      return {
-        upNext: toRead
-          .filter(b => rank.has(b.id))
-          .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)),
-        main: sorted(toRead.filter(b => !rank.has(b.id))),
-        paused: [],
-      };
-    }
+    case 'to-read':
+      return { main: sorted(matched.filter(b => b.status === 'to-read')), paused: [] };
     case 'finished':
-      return { upNext: [], main: sorted(matched.filter(b => b.status === 'finished')), paused: [] };
+      return { main: sorted(matched.filter(b => b.status === 'finished')), paused: [] };
     case 'all':
-      return { upNext: [], main: sorted(matched), paused: [] };
+      return { main: sorted(matched), paused: [] };
   }
 }
 
@@ -157,7 +146,6 @@ function tieBreak(a: Book, b: Book): number {
 
 function compareFor(s: LibraryState, ctx: LibraryCtx): (a: Book, b: Book) => number {
   const sign = s.dir === 'asc' ? 1 : -1;
-  const recentRead = (b: Book) => b.lastOpenedAt ?? b.addedAt;
   switch (s.sort) {
     case 'title':
       return (a, b) => sign * titleCompare(a, b);
@@ -168,14 +156,6 @@ function compareFor(s: LibraryState, ctx: LibraryCtx): (a: Book, b: Book) => num
         if (b.rating === undefined) return -1;
         return sign * (a.rating - b.rating);
       };
-    case 'priority': {
-      // Direction does not apply: Up next rank first, then most recently read.
-      const rank = new Map(ctx.upNext.map((id, i) => [id, i]));
-      const rankOf = (b: Book) => rank.get(b.id) ?? ctx.upNext.length;
-      return (a, b) => rankOf(a) - rankOf(b) || recentRead(b) - recentRead(a);
-    }
-    case 'recent-read':
-      return (a, b) => sign * (recentRead(a) - recentRead(b));
     case 'recent-added':
       return (a, b) => sign * (a.addedAt - b.addedAt);
     case 'progress':

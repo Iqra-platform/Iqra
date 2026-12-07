@@ -1,4 +1,4 @@
-import { groupNotesByBook, savedNotesSort, savedNotesView, saveNotesSort, saveNotesView, sortNotes } from './notes-view';
+import { groupNotesByBook, sortNotes } from './notes-view';
 
 const row = (id: string, book: string, createdAt: number, page: number, updatedAt = createdAt) => ({
   a: { id, createdAt, updatedAt, page },
@@ -25,16 +25,5 @@ describe('notes view', () => {
     expect(groupNotesByBook(rows, 'oldest').map((g) => g.book.id)).toEqual(['b1', 'b2']);
     expect(groupNotesByBook(rows, 'edited').map((g) => g.book.id)).toEqual(['b1', 'b2']);
     expect(groupNotesByBook(rows, 'book').map((g) => g.book.title)).toEqual(['Apple', 'Zebra']);
-  });
-
-  it('remembers the view and sort on the device, ignoring unknown values', () => {
-    expect(savedNotesView()).toBe('book');
-    expect(savedNotesSort()).toBe('newest');
-    saveNotesView('book');
-    saveNotesSort('edited');
-    expect(savedNotesView()).toBe('book');
-    expect(savedNotesSort()).toBe('edited');
-    localStorage.setItem('iqra.device.notes.sort', '"bogus"');
-    expect(savedNotesSort()).toBe('newest');
   });
 });

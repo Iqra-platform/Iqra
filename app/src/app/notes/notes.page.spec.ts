@@ -79,8 +79,7 @@ describe('NotesPage', () => {
     expect(el.querySelector('.empty')!.textContent).toContain(COPY.annotations.hubEmpty);
   });
 
-  it('renders newest-first cards with book title, relative time and a full-date tooltip', async () => {
-    localStorage.setItem('iqra.device.notes.layout', '"stream"');
+  it('renders cards with relative time and a full-date tooltip, the newest book first, with no view or sort button', async () => {
     await db.annotations.bulkPut([
       makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, color: 'green', text: anchor('natural selection'), createdAt: 5000 - 3 * 86_400_000 }),
       makeAnn({ id: 'n1', bookId: 'b2', type: 'note', page: 2, body: 'think about this', text: anchor('quote'), createdAt: 5000 - 120_000 }),
@@ -88,7 +87,8 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => cards().length === 2);
     expect(cards()[0].textContent).toContain('think about this');
-    expect(cards()[0].querySelector('.book')!.textContent).toBe('Origin');
+    expect(el.querySelector('.group-head strong')!.textContent).toBe('Origin');
+    expect(el.querySelector('[data-testid="notes-sort"]')).toBeNull();
     expect(cards()[0].querySelector('time')!.textContent).toBe('2 minutes ago');
     expect(cards()[1].querySelector('time')!.textContent).toBe('3 days ago');
     expect(cards()[1].querySelector('time')!.getAttribute('title')).toBeTruthy();
@@ -177,7 +177,7 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => rows().length === 4);
     const labels = () => [...el.querySelectorAll('[data-testid="type-chips"] .chip')].map((c) => c.textContent!.trim());
-    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Bookmarks 1']); // types with nothing saved are hidden
+    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0', 'Bookmarks 1']); // every type shows, even at 0
     expect(labels()).not.toContain('Areas');
     expect(el.querySelector('[data-testid="type-chips"]')!.classList.contains('one-line')).toBe(true);
     expect(el.querySelector('[data-testid="type-chips"] .chip')!.getAttribute('aria-pressed')).toBe('true');
@@ -303,13 +303,6 @@ describe('NotesPage', () => {
     expect(groups[0].querySelector('.card .book')).toBeNull();
     groups[0].querySelector<HTMLButtonElement>('.group-head')!.click();
     await waitFor(() => el.querySelectorAll('.card').length === 1);
-    expect(localStorage.getItem('iqra.device.notes.layout')).toBe('"book"');
-
-    el.querySelector<HTMLButtonElement>('[data-testid="notes-sort"]')!.click();
-    await waitFor(() => !!el.querySelector('[data-testid="sort-book"]'));
-    el.querySelector<HTMLButtonElement>('[data-testid="sort-book"]')!.click();
-    await waitFor(() => el.querySelector('[data-testid="notes-sort"]')!.textContent!.trim() === 'Book');
-    expect(localStorage.getItem('iqra.device.notes.sort')).toBe('"book"');
   });
 
   it('adds a highlight to Review from the menu and then marks it as in Review', async () => {

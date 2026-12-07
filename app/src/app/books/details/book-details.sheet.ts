@@ -26,7 +26,7 @@ import { BookDetailsService } from './book-details.service';
 
 const STATUSES: readonly Book['status'][] = ['to-read', 'reading', 'paused', 'finished'];
 
-/** Edits held until Save. `upNext` stays null until the switch is touched, so it follows the live list. */
+/** Edits held until Save. */
 interface Draft {
   title: string;
   author: string;
@@ -35,7 +35,6 @@ interface Draft {
   subject: BookSubject | undefined;
   rating: number | undefined;
   review: string;
-  upNext: boolean | null;
 }
 
 function draftOf(b: Book): Draft {
@@ -47,7 +46,6 @@ function draftOf(b: Book): Draft {
     subject: isSubject(b.subject) ? b.subject : undefined,
     rating: b.rating,
     review: b.review ?? '',
-    upNext: null,
   };
 }
 
@@ -121,17 +119,6 @@ function draftOf(b: Book): Draft {
               }
             </div>
 
-            <div class="switch-row">
-              <span id="bd-upnext-lbl">{{ copy.upNext }}</span>
-              <button
-                type="button"
-                class="switch"
-                role="switch"
-                aria-labelledby="bd-upnext-lbl"
-                [attr.aria-checked]="upNextOn()"
-                (click)="set('upNext', !upNextOn())"
-              ></button>
-            </div>
           </section>
           <section class="detail-card" aria-labelledby="bd-impressions">
             <h4 id="bd-impressions">{{ translate('Rating and review', 'التقييم والانطباع') }}</h4>
@@ -264,37 +251,6 @@ function draftOf(b: Book): Draft {
     .rating input { flex: 1; min-width: 0; min-height: 40px; margin: 0; accent-color: var(--accent); }
     .rate-value { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .clear-rating { min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
-    .switch-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 18px;
-      font-size: 14.5px;
-    }
-    .switch {
-      width: 44px;
-      height: 26px;
-      border-radius: 999px;
-      background: var(--line);
-      border: 0;
-      position: relative;
-      flex: none;
-      padding: 0;
-    }
-    .switch::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: var(--surface);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
-    }
-    .switch[aria-checked="true"] { background: var(--accent); }
-    .switch[aria-checked="true"]::after { transform: translateX(18px); }
     .btn-primary, .btn-ghost {
       min-height: 40px;
       border: 0;
@@ -339,12 +295,6 @@ export class BookDetailsSheetComponent {
   protected readonly categoryCopy = COPY.categoryBar;
   private readonly newCategoryInput = viewChild<ElementRef<HTMLInputElement>>('newCategory');
 
-  protected readonly upNextOn = computed(() => {
-    const b = this.book();
-    const d = this.draft();
-    if (!b || !d) return false;
-    return d.upNext ?? this.catalog.upNext().includes(b.id);
-  });
   protected readonly canSave = computed(() => (this.draft()?.title.trim() ?? '') !== '');
 
   private readonly statsHost = viewChild('statsHost', { read: ViewContainerRef });
@@ -486,7 +436,6 @@ export class BookDetailsSheetComponent {
     if (!d || this.book()?.id !== b.id) return;
     this.saving.set(true);
     try {
-      const upNext = this.upNextOn();
       const saved = await this.details.save(b.id, {
         title: d.title.trim(),
         author: d.author.trim(),
@@ -502,7 +451,6 @@ export class BookDetailsSheetComponent {
         return;
       }
       if (!saved) return;
-      await this.catalog.toggleUpNext(b.id, upNext);
       this.details.close();
       this.toast.show(this.copy.saved);
     } catch (error) {

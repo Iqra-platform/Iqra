@@ -30,12 +30,8 @@ import { BookCoverComponent } from '../pages/library/book-cover.component';
 import { IconComponent } from '../ui/icon.component';
 import { SheetComponent } from '../ui/sheet.component';
 import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
-import { ViewSortSheet, type SortOption, type ViewOption } from '../ui/view-sort.sheet';
 import { ReviewService } from '../review/review.service';
-import {
-  NOTES_SORTS, groupNotesByBook, markNotesTipSeen, notesTipSeen, saveNotesSort, saveNotesView, savedNotesSort, savedNotesView,
-  sortNotes, type NotesSort, type NotesView,
-} from './notes-view';
+import { groupNotesByBook, markNotesTipSeen, notesTipSeen, sortNotes } from './notes-view';
 import { relativeTime } from './relative-time';
 
 type Filter = Exclude<keyof typeof NOTES_COPY.filters, 'all'>;
@@ -80,7 +76,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
 @Component({
   selector: 'iqra-notes-page',
   imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet,
-    IconComponent, SheetComponent, SwipeActionsDirective, ViewSortSheet, BookCoverComponent],
+    IconComponent, SheetComponent, SwipeActionsDirective, BookCoverComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -105,16 +101,11 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
           <label class="search">
             <input type="search" dir="auto" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
           </label>
-          <button type="button" class="sortbtn" data-testid="notes-sort" [attr.aria-label]="sortLabel()" (click)="sortOpen.set(true)">
-            <f-icon [name]="view() === 'book' ? 'viewBooks' : 'sort'" [size]="18" /><span>{{ nc.sortShort[sort()] }}</span>
-          </button>
         </div>
         <div class="chips one-line" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">
           <button type="button" class="chip" [class.on]="types().length === 0" [attr.aria-pressed]="types().length === 0" (click)="types.set([])">{{ nc.filters.all }} <span class="count">{{ counts().all }}</span></button>
           @for (f of filters; track f) {
-            @if (counts()[f] > 0 || types().includes(f)) {
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }} <span class="count">{{ counts()[f] }}</span></button>
-            }
           }
         </div>
         <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
@@ -136,7 +127,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               <div class="foot">
                 <span class="meta">
                   <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
-                  @if (view() !== 'book' || detail) {
+                  @if (detail) {
                     <span class="book" dir="auto">{{ r.book.title }}</span><span class="sep" aria-hidden="true">·</span>
                   }
                   @if (r.where) { <span class="num" dir="auto">{{ r.where }}</span><span class="sep" aria-hidden="true">·</span> }
@@ -186,9 +177,8 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
                   <button type="button" class="note-row" [attr.aria-pressed]="r.a.id === current.a.id"
                     (click)="selectedId.set(r.a.id)">
                     <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
-                    <strong dir="auto">{{ view() === 'book' ? (r.quote || r.text || copy.area) : r.book.title }}</strong>
+                    <strong dir="auto">{{ r.quote || r.text || copy.area }}</strong>
                     <span class="when" dir="auto">{{ r.where || r.added }}</span>
-                    @if (view() !== 'book' && (r.quote || r.text || r.area)) { <span class="excerpt" dir="auto">{{ r.quote || r.text || copy.area }}</span> }
                   </button>
                 </li>
                 }
@@ -200,7 +190,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               </article>
             }
           </div>
-        } @else if (view() === 'book') {
+        } @else {
           @for (g of groups(); track g.book.id) {
             <section class="group" [attr.data-book]="g.book.id">
               <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.book.id)" (click)="toggleGroup(g.book.id)">
@@ -220,12 +210,6 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               }
             </section>
           }
-        } @else {
-          <ul class="list">
-            @for (r of rows(); track r.a.id) {
-              <ng-container [ngTemplateOutlet]="swipeCard" [ngTemplateOutletContext]="{ $implicit: r }" />
-            }
-          </ul>
         }
         @if (importedRows().length) {
           <h2 class="imports-title">{{ translate('Imported reading data', 'بيانات القراءة المستوردة') }}</h2>
@@ -258,7 +242,6 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
           </ul>
         }
       }
-      <iqra-view-sort-sheet [open]="sortOpen()" [views]="viewOptions" [sorts]="sortOptions()" [(view)]="view" [(sort)]="sort" (closed)="sortOpen.set(false)" />
       <f-sheet [open]="!!menuRow()" [title]="nc.more" (closed)="menuRow.set(null)">
         @if (menuRow(); as r) {
           @if (r.quote || r.text) { <p class="menu-preview" dir="auto">{{ r.quote || r.text }}</p> }
@@ -309,9 +292,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
     .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
     .search { display: block; flex: 1; min-width: 0; }
     .search input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
-    .sortbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 13px var(--ui); cursor: pointer; }
-    .sortbtn f-icon { color: var(--muted); }
-    .search input:focus-visible, .chip:focus-visible, .act:focus-visible, .sortbtn:focus-visible, .help:focus-visible, .note-more:focus-visible, .group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .search input:focus-visible, .chip:focus-visible, .act:focus-visible, .help:focus-visible, .note-more:focus-visible, .group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .chips.one-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .chips.one-line::-webkit-scrollbar { display: none; }
@@ -492,32 +473,18 @@ export class NotesPage {
     const now = this.clock.now();
     const out = this.matches().filter(({ a }) => types.length === 0 || types.includes(TYPE_PRESETS[a.type]))
       .map(({ a, book }) => this.toRow(a, book, now));
-    return sortNotes(out, this.sort());
+    return sortNotes(out, 'newest');
   });
 
-  protected readonly view = signal<NotesView>(savedNotesView());
-  protected readonly sort = signal<NotesSort>(savedNotesSort());
-  protected readonly sortOpen = signal(false);
   protected readonly helpOpen = signal(false);
   protected readonly menuRow = signal<Row | null>(null);
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
   private readonly reviews = inject(ReviewService);
   protected readonly inReview = this.reviews.annotationIds();
-  protected readonly viewOptions: readonly ViewOption<NotesView>[] = [
-    { id: 'stream', label: NOTES_COPY.views.stream, icon: 'viewStream' },
-    { id: 'book', label: NOTES_COPY.views.book, icon: 'viewBooks' },
-  ];
-  protected readonly sortOptions = computed<readonly SortOption<NotesSort>[]>(() =>
-    NOTES_SORTS.map((id) => ({ id, label: NOTES_COPY.sorts[id], hint: this.view() === 'book' && id === 'book' ? NOTES_COPY.bookSortHint : undefined })),
-  );
-  protected readonly sortLabel = computed(() => `${NOTES_COPY.views[this.view()]} · ${NOTES_COPY.sorts[this.sort()]}`);
-  protected readonly groups = computed(() => groupNotesByBook(this.rows(), this.sort()));
-  /** The desktop list: one unlabeled run of rows, or a headed run per book. */
-  protected readonly listGroups = computed(() =>
-    this.view() === 'book'
-      ? this.groups().map((g) => ({ key: g.book.id, title: g.book.title, items: g.items }))
-      : [{ key: 'all', title: '', items: this.rows() }],
-  );
+  /** One section per book, the book with the newest note first. */
+  protected readonly groups = computed(() => groupNotesByBook(this.rows(), 'newest'));
+  /** The desktop list: a headed run of rows per book. */
+  protected readonly listGroups = computed(() => this.groups().map((g) => ({ key: g.book.id, title: g.book.title, items: g.items })));
   private readonly rtl = () => typeof document !== 'undefined' && getComputedStyle(document.documentElement).direction === 'rtl';
   /** Swiping toward the line's end adds to Review; toward its start deletes. These name the physical side. */
   protected readonly reviewSide = (): 'left' | 'right' => (this.rtl() ? 'left' : 'right');
@@ -537,8 +504,6 @@ export class NotesPage {
         setTimeout(() => el.classList.remove('focused'), 1800);
       });
     });
-    effect(() => saveNotesView(this.view()));
-    effect(() => saveNotesSort(this.sort()));
     // The tips open by themselves once, the first time there are cards to try them on.
     effect(() => {
       if (this.rows().length > 0 && !untracked(() => this.helpOpen()) && !notesTipSeen()) this.helpOpen.set(true);

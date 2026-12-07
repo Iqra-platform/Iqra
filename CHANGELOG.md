@@ -2,13 +2,15 @@
 
 ## Unreleased
 
-- Browse Notes your way: grouped by book in page order, newest book first, or one newest-first stream, with four sort orders under one button next to search. Cards put the passage first and the details on one small line. Swipe a card to add it to Review or delete it, or use its ⋯ menu. A ? next to the title explains the gestures, and notes already in Review carry a small mark.
+- Filter your Library by category from the Filter button, which lists only the categories your books use and shows how many filters are on. Filter and Sort sit together at the start of the line, and Sort keeps Recently added, Progress, Rating and Title. The category strip, Up next and its book setting are gone. Continue reading shows the last book read a little larger, with a Resume label, and the others a little smaller.
+
+- Browse Notes by book in page order, the book with the newest note first. Cards put the passage first and the details on one small line. Swipe a card to add it to Review or delete it, or use its ⋯ menu. A ? next to the title explains the gestures, and notes already in Review carry a small mark.
 
 - Review your cards in one list by due date, under Overdue, Due now and Later. Swipe a card to delete it, with Undo. Each card's ⋯ menu edits, opens the book, shows the original note in Notes or deletes it. Add a question to a highlight or note to be asked it first. Words and sentences are now asked both ways, in turn. A ? next to the title explains how practice works.
 
 - Grouping Notes by book now shows each book's cover above one list of its cards. Menu icons sit centred, the ? sits right next to the title, and its tips cover only what needs explaining, such as when each grade brings a card back. On Android, From device now shows only files on the phone.
 
-- See area highlights faster in Review, and now in Notes too: each cropped area is made once and kept. Notes show each highlight in its color and name a bookmark by its chapter. Filters reads in Arabic, and empty type chips are hidden.
+- See area highlights faster in Review, and now in Notes too: each cropped area is made once and kept. Notes show each highlight in its color and name a bookmark by its chapter. Filters reads in Arabic. Type chips in Notes and Review all stay in place, showing 0 when empty.
 
 - Find every Settings section in the same layout: grouped cards with an icon on each row, switches and arrows in one place, and Sign out set apart. Reading preferences drops its repeated intro line, and About now holds the introduction tour.
 - Understand why a book couldn’t be added. The message now names the file, explains the reason in plain words and what to try, wraps instead of being cut off, and stays until you close it.

@@ -46,19 +46,14 @@ test.describe('notes', () => {
 
   const cards = () => page.locator('iqra-notes-page .card');
 
-  test('opens by book, switches to newest first, and remembers the choice', async () => {
+  test('opens by book in page order with no view or sort button', async () => {
     const group = page.locator('iqra-notes-page .group');
     await expect(group).toHaveCount(1);
     await expect(group.locator('.card').first()).toContainText('Second page passage');
     await expect(group.locator('.card').last()).toContainText('Seventh page passage');
-    await page.getByTestId('notes-sort').click();
-    await page.getByTestId('view-stream').click();
-    await page.getByRole('button', { name: 'Close' }).click();
-    await expect(group).toHaveCount(0);
-    await expect(cards().first()).toContainText('Seventh page passage');
-    await page.reload();
-    await expect(cards()).toHaveCount(3);
-    await expect(page.locator('iqra-notes-page .group')).toHaveCount(0);
+    await expect(page.getByTestId('notes-sort')).toHaveCount(0);
+    await page.locator('iqra-notes-page .group-head').click();
+    await expect(cards()).toHaveCount(0);
   });
 
   test('the help button explains the gestures', async () => {
