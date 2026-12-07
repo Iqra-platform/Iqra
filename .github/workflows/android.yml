@@ -3,7 +3,7 @@ name: Android
 on:
   pull_request:
     branches: [develop, main]
-    paths: ['app/**', '.github/workflows/android.yml']
+    types: [labeled]
   # Every merge to main builds a signed production APK and publishes it as a GitHub release.
   push:
     branches: [main]
@@ -14,11 +14,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ github.event.label.name || 'build' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   apk:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'android-apk'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'verification' }}

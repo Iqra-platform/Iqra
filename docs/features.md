@@ -4,6 +4,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 
 | Feature | Entry points and implementation |
 | --- | --- |
+| CI verification and Android builds | [Verify app](../.github/workflows/verify.yml), [Android](../.github/workflows/android.yml), [operations](operations.md#android-signing-and-public-delivery) |
 | Navigation: Library, Notes, Review, Community and Profile tabs; Android Back fallbacks | `app.ts` (`tabs`, `onNativeBack`), `ui/back-fallback.ts`, `app.routes.ts` (`/stats` → `/profile/stats`, `/profile/downloads` → `/settings/downloads`), [browser scenario](../app/e2e/community.spec.ts) |
 | Onboarding and Google sign-in | `pages/welcome.component.ts`, `onboarding/`, `auth/auth.service.ts`, `auth/native-google.ts`, `auth/scope-grant.ts` |
 | Library, book import and organization | `pages/library/library.page.ts`, `books/import/`, `books/` |
