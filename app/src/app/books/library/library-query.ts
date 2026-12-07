@@ -1,5 +1,5 @@
 import { COPY } from '../../ui/copy';
-import type { Book, ID } from '../../core/models';
+import type { Book, BookSubject, ID } from '../../core/models';
 import { bookProgress, bookProgressPercent } from '../../progress/book-progress';
 
 export { bookProgress };
@@ -10,6 +10,8 @@ export type SortKey = 'recent-added' | 'progress' | 'rating' | 'title';
 export interface LibraryState {
   tab: LibraryTab;
   categoryIds: ID[];
+  /** Books with any of these subjects; empty is every subject. */
+  subjects: BookSubject[];
   tags: string[];
   minRating: number | null;
   downloadedOnly: boolean;
@@ -31,6 +33,7 @@ export interface LibraryCtx {
 export const DEFAULT_LIBRARY_STATE: LibraryState = {
   tab: 'all',
   categoryIds: [],
+  subjects: [],
   tags: [],
   minRating: null,
   downloadedOnly: false,
@@ -88,12 +91,13 @@ export function recentBooks(books: Book[], limit = 5): Book[] {
 }
 
 export function activeFilterCount(s: LibraryState): number {
-  return [s.categoryIds.length > 0, s.tags.length > 0, s.minRating !== null, s.downloadedOnly].filter(Boolean).length;
+  return [s.categoryIds.length > 0, s.subjects.length > 0, s.tags.length > 0, s.minRating !== null, s.downloadedOnly].filter(Boolean).length;
 }
 
 function matchesFilters(b: Book, s: LibraryState, ctx: LibraryCtx): boolean {
   if (b.deleted) return false;
   if (s.categoryIds.length > 0 && !matchesCategories(b, s.categoryIds, ctx)) return false;
+  if (s.subjects.length > 0 && !(b.subject && s.subjects.includes(b.subject))) return false;
   if (!s.tags.every(tag => b.tags.includes(tag))) return false;
   if (s.minRating !== null && (b.rating === undefined || b.rating < s.minRating)) return false;
   if (s.downloadedOnly && !ctx.downloaded.has(b.id)) return false;

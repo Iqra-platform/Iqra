@@ -25,6 +25,7 @@ import { ToastService } from '../../ui/toast.service';
 import {
   activeFilterCount,
   bookProgress,
+  categoryCounts,
   recentBooks,
   queryLibrary,
   tabCounts,
@@ -49,6 +50,7 @@ import { Repo } from '../../core/repo';
 import { BookCompletionService } from '../../progress/book-completion.service';
 import { COPY } from '../../ui/copy';
 import { icon, type IconName } from '../../ui/icons';
+import { SUBJECTS } from '../../books/subject/subjects';
 import { BookCardComponent, type BookView } from './book-card.component';
 import { FilterSheetComponent } from './filter-sheet.component';
 import { DEFAULT_DIR, loadLibraryState, saveLibraryState, type FilterValue } from './library-state';
@@ -59,6 +61,8 @@ const RECENT_LIMIT = 5;
 
 /** The palette slot (1 to 8) of a category, the same rule Stats uses (its `order` modulo eight), so colours match. */
 const categoryHue = (order: number): number => (((Math.trunc(order) % 8) + 8) % 8) + 1;
+
+type BarComponentType = typeof import('../../books/library/category-bar.component').CategoryBarComponent;
 
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
@@ -134,6 +138,18 @@ function hasFiles(e: DragEvent): boolean {
         @if (wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
 
       </div>
+      @if (showCategoryBar()) {
+        <!-- The bar's code loads on demand (see mountBar), so it stays out of the initial bundle. -->
+        <div class="bar-slot">
+          <ng-container #barHost />
+          @if (barFailed()) {
+            <p class="bar-failed" role="status" data-testid="bar-failed">
+              <span>{{ barCopy.loadFailed }}</span> ·
+              <button type="button" class="retry" data-testid="bar-retry" (click)="retryBar()">{{ barCopy.retry }}</button>
+            </p>
+          }
+        </div>
+      }
       @if (!wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
       <ng-template #libraryTools>
         <div class="tools">
@@ -228,8 +244,7 @@ function hasFiles(e: DragEvent): boolean {
       [open]="filterOpen()"
       [value]="filterValue()"
       [tags]="allTags()"
-      [categoryOptions]="filterCategoryOptions()"
-      [selectedCategories]="state().categoryIds"
+      [subjects]="filterSubjects()"
       (apply)="applyFilters($event)"
       (closed)="filterOpen.set(false)"
     />
@@ -363,8 +378,14 @@ function hasFiles(e: DragEvent): boolean {
       font-variant-numeric: tabular-nums;
     }
 
+    /* Holds the row's height while the bar's code loads. */
+    .bar-slot { min-height: 52px; }
+    .bar-slot:empty { min-height: 0; }
+    .bar-failed { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    .retry { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
+    .retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .library-controls { display: contents; }
-    /* Filter and Sort sit together at the start of the line, right under the tabs. */
+    /* Filter and Sort sit together at the start of the line, under the category bar. */
     .tools {
       display: flex;
       flex: none;
@@ -479,6 +500,7 @@ export class LibraryPage {
   protected readonly picking = signal(false);
   protected readonly importMenu = signal(false);
   protected readonly driveKey = signal('');
+  protected readonly barCopy = COPY.categoryBar;
   protected readonly tabs = TABS;
   private focusSearch = false;
 
@@ -491,7 +513,10 @@ export class LibraryPage {
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly barHost = viewChild('barHost', { read: ViewContainerRef });
   private readonly topHost = viewChild('topHost', { read: ViewContainerRef });
+  /** The bar's code could not be loaded. */
+  protected readonly barFailed = signal(false);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -536,6 +561,14 @@ export class LibraryPage {
   });
 
   protected readonly counts = computed(() => tabCounts(this.books()));
+  protected readonly catCounts = computed(() =>
+    categoryCounts(
+      this.books(),
+      this.categories().map((c) => c.id),
+    ),
+  );
+  /** The bar is for managing categories too, so it stays once any exist; with nothing at all there is nothing to filter. */
+  protected readonly showCategoryBar = computed(() => this.books().length > 0 || this.categories().length > 0);
   private readonly result = computed(() => queryLibrary(this.books(), this.effective(), this.ctx()));
   protected readonly recentViews = computed(() => recentBooks(this.books(), RECENT_LIMIT).map((b) => this.viewOf(b)));
   protected readonly finishedCount = computed(() => this.books().filter((b) => b.status === 'finished').length);
@@ -546,10 +579,10 @@ export class LibraryPage {
   protected readonly hasActiveFilters = computed(() => this.activeCount() > 0 || this.effective().query.trim() !== '');
   protected readonly filterValue = computed<FilterValue>(() => {
     const s = this.effective();
-    return { tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
+    return { subjects: s.subjects, tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
   });
-  /** Count the controls available in the sheet for this presentation. */
-  protected readonly sheetFilterCount = computed(() => activeFilterCount(this.effective()));
+  /** Counts the filters set in the sheet. Categories are chosen on the bar, so they are not counted. */
+  protected readonly sheetFilterCount = computed(() => activeFilterCount({ ...this.effective(), categoryIds: [] }));
   protected readonly sortLabel = computed(() => COPY.sort[this.state().sort]);
   protected readonly noBooks = computed(() => this.loaded() && this.books().length === 0);
   protected readonly noMatches = computed(
@@ -562,15 +595,11 @@ export class LibraryPage {
   protected readonly searching = signal(false);
   protected readonly searchOpen = computed(() => this.searching() || this.state().query !== '');
   protected readonly wideWeb = inject(ViewportLayout).wideWeb;
-  /** Only the categories some book is in, plus Uncategorized when a book has none. */
-  protected readonly filterCategoryOptions = computed(() => [
-    ...this.categories()
-      .filter((c) => this.books().some((book) => book.categoryIds.includes(c.id)) || this.state().categoryIds.includes(c.id))
-      .map(({ id, name }) => ({ id, name })),
-    ...(this.books().some((book) => !book.categoryIds.length) || this.state().categoryIds.includes(UNCATEGORIZED)
-      ? [{ id: UNCATEGORIZED, name: COPY.categoryBar.uncategorized }]
-      : []),
-  ]);
+  /** The subjects some book has, in the fixed list order, plus any still selected. */
+  protected readonly filterSubjects = computed(() => {
+    const used = new Set<string>([...this.books().map((b) => b.subject ?? ''), ...this.state().subjects]);
+    return SUBJECTS.filter((s) => used.has(s.id)).map((s) => ({ id: s.id, name: translate(s.en, s.ar) }));
+  });
   protected readonly filterOpen = signal(false);
   protected readonly sortOpen = signal(false);
   protected readonly dropActive = signal(false);
@@ -612,6 +641,10 @@ export class LibraryPage {
       const host = this.topHost();
       if (host && host.length === 0) void this.mountTop(host);
     });
+    effect(() => {
+      const host = this.barHost();
+      if (host && host.length === 0) void this.mountBar(host);
+    });
     // Focuses the search field once it has rendered.
     afterEveryRender(() => {
       if (this.focusSearch) {
@@ -619,6 +652,16 @@ export class LibraryPage {
         this.searchInput()?.nativeElement.focus();
       }
     });
+  }
+
+  /** The lazy import, on its own so a failed load can be retried (and tested). */
+  protected loadBarComponent(): Promise<BarComponentType> {
+    return import('../../books/library/category-bar.component').then((m) => m.CategoryBarComponent);
+  }
+
+  protected retryBar(): void {
+    const host = this.barHost();
+    if (host && host.length === 0) void this.mountBar(host);
   }
 
   /** Loads the greeting and Continue reading row on first need and keeps its inputs in step with the page. */
@@ -639,6 +682,35 @@ export class LibraryPage {
       { injector: this.injector },
     );
     ref.onDestroy(() => inputs.destroy());
+  }
+
+  /** Loads the category bar's code on first need and keeps its inputs in step with the page. */
+  private async mountBar(host: ViewContainerRef): Promise<void> {
+    let CategoryBarComponent: BarComponentType;
+    try {
+      CategoryBarComponent = await this.loadBarComponent();
+    } catch {
+      // A stale deploy or no connection: say so and offer a retry instead of leaving an empty slot.
+      if (!this.gone) this.barFailed.set(true);
+      return;
+    }
+    this.barFailed.set(false);
+    // The page or the slot may have gone, or another load may have filled it, while the code was loading.
+    if (this.gone || host.length > 0 || this.barHost() !== host) return;
+    const ref = host.createComponent(CategoryBarComponent);
+    const sub = ref.instance.selectedChange.subscribe((ids) => this.setState({ categoryIds: ids }));
+    const inputs = effect(
+      () => {
+        ref.setInput('categories', this.categories());
+        ref.setInput('counts', this.catCounts());
+        ref.setInput('selected', this.effective().categoryIds);
+      },
+      { injector: this.injector },
+    );
+    ref.onDestroy(() => {
+      sub.unsubscribe();
+      inputs.destroy();
+    });
   }
 
   @HostListener('dragenter', ['$event'])
@@ -779,14 +851,14 @@ export class LibraryPage {
     (el.parentElement?.children[next] as HTMLElement | undefined)?.focus();
   }
 
-  protected applyFilters(value: FilterValue & { categoryIds?: ID[] }): void {
+  protected applyFilters(value: FilterValue): void {
     this.setState({ ...value });
     this.filterOpen.set(false);
   }
 
   protected clearFilters(): void {
     this.searching.set(false);
-    this.setState({ categoryIds: [], tags: [], minRating: null, downloadedOnly: false, query: '' });
+    this.setState({ categoryIds: [], subjects: [], tags: [], minRating: null, downloadedOnly: false, query: '' });
   }
 
   /** Picking the current key flips the direction. Picking another key starts it in its default direction. */
