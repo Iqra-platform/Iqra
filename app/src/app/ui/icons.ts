@@ -63,6 +63,9 @@ const ICON = {
   external: '<path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/>',
   device: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
   notePlus: '<path d="M5 4h10l4 4v12H5z"/><path d="M12 10v6M9 13h6"/>',
+  // Reminders: a notification and a calendar.
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
 } as const;
 
 export type IconName = keyof typeof ICON;

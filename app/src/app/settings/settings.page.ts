@@ -40,7 +40,7 @@ const GROUPS: readonly SectionGroup[] = [
         icon: 'bookOpen', load: () => import('./reading.section').then((m) => m.ReadingSection) },
       { id: 'reminders', title: SETTINGS_COPY.sections.reminders,
         description: translate('Reading schedule and calendar', 'جدول القراءة والتقويم'), keywords: 'notification time إشعارات وقت تنبيه',
-        icon: 'history', load: () => import('./reminders.section').then((m) => m.RemindersSection) },
+        icon: 'bell', load: () => import('./reminders.section').then((m) => m.RemindersSection) },
     ],
   },
   {

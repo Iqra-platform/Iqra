@@ -38,7 +38,7 @@ describe('RemindersSection', () => {
     el = fixture.nativeElement as HTMLElement;
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(q('[data-testid="reminders-switch"]')).not.toBeNull();
+      expect(q('[data-testid="reminders-switch"], [data-testid="reminders-enable"]')).not.toBeNull();
       if (reminders['enabled']) expect(q('[data-testid="reminder-time"]')).not.toBeNull();
     });
   }
@@ -68,11 +68,20 @@ describe('RemindersSection', () => {
     await db.delete();
   });
 
-  it('turning the switch on calls enable once and shows the connecting state', async () => {
+  it('when off, invites with one button and no summary or test control', async () => {
+    await create();
+    expect(q('[data-testid="reminders-enable"]').textContent).toContain('Turn on reading reminders');
+    expect(text()).toContain('A small habit, every day');
+    expect(el.querySelector('[data-testid="reminders-switch"]')).toBeNull();
+    expect(el.querySelector('[data-testid="reminder-day"]')).toBeNull();
+    expect(el.querySelector('[data-testid="test-reminder"]')).toBeNull();
+  });
+
+  it('the button calls enable once, shows the connecting state, then the card', async () => {
     await create();
     let release!: (v: 'ok') => void;
     const enable = vi.spyOn(svc, 'enable').mockReturnValue(new Promise((r) => (release = r)));
-    q<HTMLInputElement>('[data-testid="reminders-switch"]').click();
+    q<HTMLButtonElement>('[data-testid="reminders-enable"]').click();
     fixture.detectChanges();
     expect(enable).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Connecting to Google Calendar…');
@@ -81,29 +90,37 @@ describe('RemindersSection', () => {
     expect(text()).not.toContain('Connecting to Google Calendar…');
   });
 
+  it('when on, shows one card with the switch, the days and the time, and no summary line', async () => {
+    await create({ enabled: true, calendarId: 'c' });
+    expect(q<HTMLInputElement>('[data-testid="reminders-switch"]').checked).toBe(true);
+    expect(el.querySelectorAll('[data-testid="reminder-day"]').length).toBe(7);
+    expect(q('[data-testid="reminder-time"]')).not.toBeNull();
+    expect(text()).not.toContain('Next:');
+    expect(el.querySelector('[data-testid="reminders-enable"]')).toBeNull();
+  });
+
   it('shows the denied message and stays off', async () => {
     await create();
     vi.spyOn(svc, 'enable').mockResolvedValue('denied');
-    q<HTMLInputElement>('[data-testid="reminders-switch"]').click();
+    q<HTMLButtonElement>('[data-testid="reminders-enable"]').click();
     await settle();
     expect(text()).toContain("Google didn't allow calendar access. Reminders stay off.");
-    expect(q<HTMLInputElement>('[data-testid="reminders-switch"]').checked).toBe(false);
+    expect(q('[data-testid="reminders-enable"]')).not.toBeNull();
   });
 
   it('stays quiet and off when the popup is cancelled', async () => {
     await create();
     vi.spyOn(svc, 'enable').mockResolvedValue('cancelled');
-    q<HTMLInputElement>('[data-testid="reminders-switch"]').click();
+    q<HTMLButtonElement>('[data-testid="reminders-enable"]').click();
     await settle();
     expect(q('[data-testid="reminders-message"]')).toBeNull();
-    expect(q<HTMLInputElement>('[data-testid="reminders-switch"]').checked).toBe(false);
+    expect(q('[data-testid="reminders-enable"]')).not.toBeNull();
   });
 
-  it('lists the days in the week order of the settings, 40px targets', async () => {
+  it('shows the days inline in the week order of the settings, with full names for screen readers', async () => {
     await create({ enabled: true, calendarId: 'c' });
-    q<HTMLButtonElement>('[data-testid="open-reminder-days"]').click();
-    fixture.detectChanges();
-    const labels = () => Array.from(el.querySelectorAll('[data-testid="reminder-day"]')).map((b) => b.textContent!.trim());
+    const labels = () => Array.from(el.querySelectorAll('[data-testid="reminder-day"]')).map((b) => b.getAttribute('aria-label'));
+    expect(Array.from(el.querySelectorAll('[data-testid="reminder-day"]')).map((b) => b.textContent!.trim())).toEqual(['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']);
     expect(labels()).toEqual(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
     await settings.update({ weekStartsOn: 1 });
     await vi.waitFor(() => {
@@ -115,9 +132,7 @@ describe('RemindersSection', () => {
   it('day toggles update days, debounced, then rebuild once', async () => {
     await create({ enabled: true, calendarId: 'c', days: [6, 0] });
     const rebuild = vi.spyOn(svc, 'rebuild').mockResolvedValue({ created: 0, removed: 0 });
-    q<HTMLButtonElement>('[data-testid="open-reminder-days"]').click();
-    fixture.detectChanges();
-    const day = (label: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="reminder-day"]')).find((b) => b.textContent!.trim() === label)!;
+    const day = (label: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="reminder-day"]')).find((b) => b.getAttribute('aria-label') === label)!;
     day('Monday').click();
     day('Sunday').click();
     fixture.detectChanges();
@@ -180,7 +195,7 @@ describe('RemindersSection', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(q('[data-testid="needs-permission"]')).not.toBeNull();
-      expect(q<HTMLInputElement>('[data-testid="reminders-switch"]').checked).toBe(false);
+      expect(q('[data-testid="reminders-enable"]')).not.toBeNull();
     });
     expect(q('[data-testid="reconnect"]')).not.toBeNull();
     cal.failWith = null;
@@ -198,7 +213,7 @@ describe('RemindersSection', () => {
     const turnOn = async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       await create();
-      q<HTMLInputElement>('[data-testid="reminders-switch"]').click();
+      q<HTMLButtonElement>('[data-testid="reminders-enable"]').click();
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(msg()).not.toBeNull();
@@ -212,7 +227,7 @@ describe('RemindersSection', () => {
       expect(msg().textContent).toContain(SETTINGS_COPY.reminders.apiDisabled);
       expect(detail()!.textContent).toContain('403 accessNotConfigured');
       expect(console.warn).toHaveBeenCalled();
-      expect(q<HTMLInputElement>('[data-testid="reminders-switch"]').checked).toBe(false);
+      expect(q('[data-testid="reminders-enable"]')).not.toBeNull();
     });
 
     it('insufficient permissions says the scope was not granted', async () => {
@@ -243,7 +258,7 @@ describe('RemindersSection', () => {
       cal.failWith = new CalendarTransientError('x', 403, 'accessNotConfigured');
       await turnOn();
       cal.failWith = null;
-      q<HTMLInputElement>('[data-testid="reminders-switch"]').click();
+      q<HTMLButtonElement>('[data-testid="reminders-enable"]').click();
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(msg()).toBeNull();
@@ -341,16 +356,51 @@ describe('RemindersSection phone option', () => {
     fixture.destroy();
   });
 
-  it('shows next to Google Calendar in the Android app', async () => {
+  async function android(reminders: Record<string, unknown> = {}) {
     g.Capacitor = { isNativePlatform: () => true };
+    await TestBed.inject(SettingsService).update({ reminders });
     const fixture = TestBed.createComponent(RemindersSection);
-    await fixture.whenStable();
-    fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="phone-switch"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="reminders-switch"]')).not.toBeNull();
+    const on = reminders['phone'] || reminders['enabled'];
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector(on ? '[data-testid="reading-switch"]' : '[data-testid="reminders-enable"]')).not.toBeNull();
+    });
+    return { fixture, el, svc: TestBed.inject(ReminderService) };
+  }
+
+  it('when off in the Android app, invites with one button that turns on phone notifications', async () => {
+    const { fixture, el, svc } = await android();
+    const enablePhone = vi.spyOn(svc, 'enablePhone').mockResolvedValue('ok');
+    expect(el.querySelector('[data-testid="phone-switch"]')).toBeNull();
+    expect(el.querySelector('[data-testid="review-switch"]')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid="reminders-enable"]')!.click();
+    await fixture.whenStable();
+    expect(enablePhone).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
+  it('when on in the Android app, offers phone and Google Calendar as the way to remind', async () => {
+    const { fixture, el } = await android({ phone: true });
+    expect(el.querySelector<HTMLInputElement>('[data-testid="phone-switch"]')!.checked).toBe(true);
+    expect(el.querySelector<HTMLInputElement>('[data-testid="reminders-switch"]')!.checked).toBe(false);
+    expect(el.querySelector<HTMLInputElement>('[data-testid="reading-switch"]')!.checked).toBe(true);
     expect(el.textContent).toContain('Google Calendar');
-    expect(el.textContent).toContain('Phone notifications');
+    expect(el.textContent).toContain('Phone notification');
+    fixture.destroy();
+  });
+
+  it('the Android master switch asks about calendar events, then turns off both ways', async () => {
+    const { fixture, el, svc } = await android({ phone: true, enabled: true, calendarId: 'c' });
+    const disable = vi.spyOn(svc, 'disable').mockResolvedValue();
+    const disablePhone = vi.spyOn(svc, 'disablePhone').mockResolvedValue();
+    el.querySelector<HTMLInputElement>('[data-testid="reading-switch"]')!.click();
+    fixture.detectChanges();
+    expect(el.ownerDocument.body.textContent).toContain('Remove upcoming reminders from the calendar?');
+    el.ownerDocument.querySelector<HTMLButtonElement>('[data-testid="remove-no"]')!.click();
+    await fixture.whenStable();
+    expect(disable).toHaveBeenCalledWith({ removeEvents: false });
+    expect(disablePhone).toHaveBeenCalledTimes(1);
     fixture.destroy();
   });
 });

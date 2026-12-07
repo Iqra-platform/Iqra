@@ -68,7 +68,6 @@ import { SETTINGS_COPY } from './settings-copy';
     .grow { flex: 1; min-width: 0; }
     .lbl { display: block; font-size: 15px; }
     .toggle { cursor: pointer; }
-    .toggle input { width: 40px; height: 24px; flex: none; accent-color: var(--accent); }
     .btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
     .btn:disabled { opacity: .55; cursor: default; }
     .btn.danger { color: var(--danger); }

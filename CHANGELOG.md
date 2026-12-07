@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Choose reading preferences from clear rows that open described choices, with a live page-color preview. A separate section applies them to books already in your library.
+
+- Turn on reading reminders with one button. Pick days as circles and the time in one card; on Android, choose phone notifications, Google Calendar or both. Switches look the same across Settings.
+
 - See math formulas in EPUB textbooks. Iqra now shows equations written in MathML instead of leaving them out.
 
 - Read Quranic verses in EPUBs in a Uthmani Quran font. Verses quoted between ﴿ ﴾ and text with Quranic marks show their pause and recitation signs clearly.
