@@ -1,6 +1,6 @@
-# Proposed ADR — Drive Gateway: server-held Google tokens, per-user budgets and abuse control
+# ADR — Drive Gateway: server-held Google tokens, per-user budgets and abuse control
 
-**Status:** proposed, awaiting owner approval. Nothing in this ADR is implemented or provisioned.
+**Status:** accepted by the owner on 9 December 2026 (all six decisions). Not yet implemented or provisioned; the proof of concept comes first.
 **Supersedes:** the draft "Google Drive access and book transfers" ADR (token broker, Worker for book transfers in phase 2).
 **Owner constraints (8 December 2026):**
 
@@ -210,7 +210,7 @@ The console is hosted in this repository as a small page behind **Cloudflare Acc
 | Kill switches and the server-side limits object | Several admins with roles |
 | Audit log of every admin action | |
 
-## Decisions for the owner
+## Decisions (approved 9 December 2026)
 
 1. **Adopt the Drive Gateway before launch**, replacing the token broker and the phase-2 transfer Worker.
 2. **Data plane on Cloudflare Workers and Durable Objects; Spring and Neon as control plane only.**
