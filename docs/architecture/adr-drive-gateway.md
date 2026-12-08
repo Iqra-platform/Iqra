@@ -187,7 +187,7 @@ That is about **1,350 Drive units per DAU per day**. Drive call counts per DAU a
 - **Drive request cost.**
   - Under this design Drive stays free until about 5 million MAU, because Google's daily free allowance on Scaled is large and the Gateway removes almost all listing calls.
   - Beyond that, each extra DAU costs about $0.036 a month in Medium writes.
-  - At a 1% subscription rate and USD 3 net per subscriber, each DAU brings about $0.15 a month. The margin stays positive as Iqra grows.
+  - At a 1% subscription rate and the planning calculator's blended price of USD 1.90 (USD 1.615 after the 15% store fee), each DAU brings about $0.08 a month. The margin stays positive as Iqra grows. See the [cost model](../cost-model-and-billing-protection.md).
   - Cutting average writes from 6 to 3 per DAU halves the cost and moves the first Drive charge to about 10 million MAU. The sync review (deliverable 3) sets that target.
 - **Daily egress.**
   - The 1 TiB/day project limit cannot be raised on the Standard Tier, because Standard accepts no quota requests. Google has not said whether Scaled can raise it. Google has also not started enforcing it yet.
