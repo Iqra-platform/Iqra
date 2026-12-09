@@ -1,7 +1,7 @@
 # Remote configuration across platforms
 
-**Status:** proposed for owner approval (9 December 2026).
-**Builds on:** the earlier decision to serve a static configuration file from Cloudflare.
+**Status:** Live on web (1.11.5-dev, 9 December 2026). Android does not fetch it yet: see [delivery today](#delivery-today) and [decision G6](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+**Mega feature:** [Platform](README.md) · **Code:** `app/src/app/core/remote-config.ts`, `app/public/config/v1.json`, `app/public/_headers` · **Tests:** `core/remote-config.spec.ts`
 
 ## Requirements
 
@@ -44,9 +44,26 @@ Kill switches must reach running apps quickly. The app must never stall or misbe
 - **Targeting.** `rules` apply in order on top of `values`. They can match `platform` (`web`, `android`, `desktop`) and `minAppVersion` or `maxAppVersion`. This allows switching off a feature only in a broken release.
 - **Validation.**
   - The app ignores unknown keys and keys of the wrong type.
-  - It clamps every number to the safe range compiled into that release; see the parameter table in the [sync policy](sync-policy.md#remote-configurable-parameters).
+  - It clamps every number to the safe range compiled into that release; see the parameter table in the [sync policy](../sync/sync-policy.md#remote-configurable-parameters).
   - A file that fails to parse is ignored as a whole.
   - HTTPS from Iqra's own domain is the integrity guarantee. Signing the file is unnecessary while it only tunes behaviour within safe bounds.
+
+## Delivery today
+
+**No credentials are involved.** The config file is public and read-only: it holds only tuning values and switches, never secrets, so anyone may read it and nobody needs access to Cloudflare to fetch it.
+
+| Platform | How the app reaches the file | Works today? |
+| --- | --- | --- |
+| **Web** | The file is part of the web app's static assets (`app/public/config/v1.json`). Cloudflare Workers Builds deploys it with every build of `main` (production) and `develop` (Dev preview). The app fetches the relative URL `/config/v1.json`, which is the same site it was loaded from. Cloudflare serves it with `Cache-Control: no-cache`, so every check revalidates. On the Dev preview the browser is already through Cloudflare Access, so the same request passes. | **Yes** |
+| **Android** | The app's web code is bundled inside the APK and runs from `https://localhost`, so a relative URL would read the copy bundled in the APK, which never changes. The code therefore needs an absolute URL. It builds one from the build variable `IQRA_ANDROID_ORIGIN`, and that variable is not set in either GitHub environment. With no origin, `configUrl()` returns `null`, and Android runs on the defaults compiled into the release. | **No.** Kill switches do not reach Android yet |
+
+**Proposed fix (G6, needs approval).** Fetch the production file from Android too:
+
+1. Add a build variable `IQRA_CONFIG_ORIGIN` = the production web origin, used by `configUrl()` on native builds. Dev APKs read production config as well, because the Dev preview is behind Cloudflare Access, which an app cannot pass.
+2. Add `Access-Control-Allow-Origin: https://localhost` to the `/config/*` rule in `app/public/_headers`, so the Android WebView may read the response.
+3. When the Gateway is live, the file moves to `https://api.<domain>/config/v1.json` and the Gateway also returns the current config version on every sync response.
+
+Rejected options: R2 (another upload step and a public bucket to manage), and Firebase Remote Config (a Google SDK and a second config system).
 
 ## When the app fetches it
 
@@ -64,7 +81,7 @@ The fetch interval is itself a config value, clamped between 5 and 60 minutes.
 | Situation | Behaviour |
 |---|---|
 | First run, offline | Bundled defaults |
-| Offline, or Cloudflare unreachable | Last-known-good from local storage (IndexedDB on web and Android) |
+| Offline, or Cloudflare unreachable | Last-known-good from the device preference `remoteConfig` (`localStorage`) |
 | File invalid | Keep last-known-good; record the failure in local diagnostics |
 | A value outside its safe range | Clamped to the range |
 
@@ -85,4 +102,4 @@ The real emergency brake is the Gateway: it enforces server-side kill switches o
 
 - The file changes only through a reviewed commit to `develop` or `main`. Git history is the audit log.
 - The admin console's server-side switches are recorded in the control-plane audit log.
-- A CI check validates the file against the schema and the safe ranges before deploy.
+- A unit test (`remote-config.spec.ts`) validates the deployed file against the schema and the safe ranges, so CI fails before a bad file can deploy.

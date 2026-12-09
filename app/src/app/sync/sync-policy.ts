@@ -1,7 +1,7 @@
 import type { NumberKey } from '../core/remote-config';
 import type { SyncRecord, TableName } from '../core/models';
 
-/** Data classes of the sync policy (docs/architecture/sync-policy.md). Each has its own timing. */
+/** Data classes of the sync policy (docs/features/sync/sync-policy.md). Each has its own timing. */
 export type SyncClass = 'annotations' | 'readingState' | 'library' | 'settings' | 'review' | 'imports';
 
 export interface Timing {

@@ -1,6 +1,6 @@
 # Working on Iqra
 
-Start at [docs/README.md](docs/README.md). Use the [feature index](docs/features.md) to find entry points and tests. Read the relevant [high-level](docs/architecture/high-level.md) and [low-level design](docs/architecture/low-level.md) before changing storage, sync, reading, or deployments.
+Start at the [knowledge base](docs/README.md): it is the single source for architecture, data model, APIs, flows, edge cases and scenarios, for this app and for the [backend](https://github.com/Iqra-platform/iqra-backend). Read the relevant [system](docs/system/README.md) and [feature](docs/features/README.md) pages before changing anything, and follow the [knowledge base guide](docs/kb-guide.md): update the matching page in the same PR as the code, and start new sub-features as *Proposed* pages for owner approval. Use the [source index](docs/features.md) to find entry points and tests.
 
 ## Working agreements
 

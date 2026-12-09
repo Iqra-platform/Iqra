@@ -3,7 +3,7 @@
 - **Assignee:** Claude Code
 - **Branch:** `claude/sync-policy`
 - **Status:** implemented; PR open against `develop`.
-- **Design:** [sync policy](../../architecture/sync-policy.md), [remote configuration](../../architecture/remote-config.md).
+- **Design:** [sync policy](../../features/sync/sync-policy.md), [remote configuration](../../features/platform/remote-config.md).
 
 ## What changed
 

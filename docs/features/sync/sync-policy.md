@@ -1,7 +1,7 @@
 # Sync policy by data class
 
 **Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`).
-**Goal:** cut Drive writes to about 3 per active reader per day without losing edits, and make every timing remote-configurable within safe bounds. The 3-writes target keeps Drive free to about 11M MAU; see the [cost model](../cost-model-and-billing-protection.md).
+**Goal:** cut Drive writes to about 3 per active reader per day without losing edits, and make every timing remote-configurable within safe bounds. The 3-writes target keeps Drive free to about 11M MAU; see the [cost model](../../system/cost-model-and-billing-protection.md).
 
 ## How sync works today (code at `develop`, December 2026)
 
@@ -60,11 +60,11 @@
 | Sync on return or Library when last pass older than | 60 s | **5 min** |
 | App start, connection back, renewed token | Pass | Pass (unchanged) |
 
-With the [Drive Gateway](adr-drive-gateway.md), the poll asks the reader ledger for its revision and costs no Drive quota. Until then each poll is one listing.
+With the [Drive Gateway](../../system/decisions/adr-drive-gateway.md), the poll asks the reader ledger for its revision and costs no Drive quota. Until then each poll is one listing.
 
 ## Remote-configurable parameters
 
-All values come from the [remote configuration](remote-config.md). The app clamps every value to its safe range, so a bad config cannot cause a request storm or delay data indefinitely. The bundled defaults apply when no config has ever loaded.
+All values come from the [remote configuration](../platform/remote-config.md). The app clamps every value to its safe range, so a bad config cannot cause a request storm or delay data indefinitely. The bundled defaults apply when no config has ever loaded.
 
 | Key | Default | Safe min | Safe max |
 |---|---:|---:|---:|
@@ -96,7 +96,7 @@ All values come from the [remote configuration](remote-config.md). The app clamp
   - A queued change is never dropped. It waits, and the pass status shows "Saved on this device".
 - **Retries** back off exponentially with jitter up to `sync.retry.maxSec`. They honour `Retry-After` from Google or the Gateway.
 
-**Server-side limits.** The Gateway's per-reader budgets and the project governor are the security boundary, as described in the [ADR](adr-drive-gateway.md#budgets-and-limits).
+**Server-side limits.** The Gateway's per-reader budgets and the project governor are the security boundary, as described in the [ADR](../../system/decisions/adr-drive-gateway.md#budgets-and-limits).
 
 - They hold against a modified app.
 - A `429` or `503` from the Gateway puts the client into backoff. Data stays queued locally.

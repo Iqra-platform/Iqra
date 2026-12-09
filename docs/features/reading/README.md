@@ -1,0 +1,35 @@
+# Reading
+
+**Status:** Live · **Repo:** app · **Related:** [Library](../library/README.md), [Notes](../notes/README.md), [sync policy](../sync/sync-policy.md)
+
+## Purpose and scope
+
+Opening a book and reading it: PDF and EPUB rendering on the device, page turning, zoom, Reading Mode for PDF, positions and progress, reading sessions and their summary, per-format reading defaults, the first-use guide, and importing reading history from Kindle, Play Books and PDF markup.
+
+## Sub-features
+
+| Sub-feature | Status | Page | Code | Tests |
+| --- | --- | --- | --- | --- |
+| PDF reader and Reading Mode | Live | Page pending | `reader/reader.page.ts`, `reader/page-view.component.ts`, `reader/reflow-view.component.ts` | [reader.spec.ts](../../../app/src/app/../../e2e/reader.spec.ts) |
+| EPUB reader | Live | [Format support](../library/format-support.md); page pending | `epub/` | [epub.spec.ts](../../../app/src/app/../../e2e/epub.spec.ts) |
+| Page turning: swipe, scroll, realistic curl, zoomed turn | Live | Page pending | `reader/pager.component.ts`, `reader/page-curl.ts`, `epub/epub-pages.ts` | reader and EPUB browser tests |
+| Positions and progress (last page / marked) | Live | Page pending | `positions` and `readMarks` through `core/repo.ts` | reader tests |
+| Reading sessions and session summary | Live | Page pending | `reader/session.service.ts`, `reader/session-tracker.ts` | `reader/*.spec.ts` |
+| Reading preferences and bulk apply | Live | Page pending | `settings/reading.section.ts`, `core/reading-preferences.ts` | [reading-preferences.spec.ts](../../../app/src/app/../../e2e/reading-preferences.spec.ts) |
+| First-use reader guide | Live | Page pending | `reader/reader-guide.component.ts` | reader tests |
+| Reading history import | Live | [Reading import](reading-import.md) | `data/reading-imports/` | [reading-import.spec.ts](../../../app/src/app/../../e2e/reading-import.spec.ts) |
+
+## Data owned
+
+`positions` (one per book per device), `readMarks`, `sessions` (written once, never edited), `readingImports`. Per-book reading options live on `books`.
+
+## Cross-cutting rules
+
+- Rendering is on the device only; no book content leaves it except to the reader's own Drive.
+- Page turns are local writes. They do not start a sync; the position is pushed when the reader closes or at its 15-minute max wait ([sync policy](../sync/sync-policy.md)).
+- The active-time clock pauses while the app is in the background.
+- EPUB locations are text offsets in the sanitized spine item, so they survive layout changes.
+
+## Open questions
+
+None open.
