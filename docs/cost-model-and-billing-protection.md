@@ -1,6 +1,12 @@
 # Cost model and billing protection
 
-**Status:** for owner review (9 December 2026).
+**Status:** reviewed by the owner on 9 December 2026. The blended $1.90 price is approved as the planning price.
+
+**Owner setup progress (9 December 2026):**
+
+- Step 1 done: the Drive OAuth project has no billing account.
+- Step 2 done: per-user Drive quota lowered to **10,000 units per minute**, lower than the 20,000 proposed.
+- Step 3: publishing status is In production; brand verification is still pending and the owner will do it later.
 **Builds on:** the accepted [Drive Gateway ADR](architecture/adr-drive-gateway.md).
 **Owner rule:** no spending before the first paying subscriber, and no growth stage at which more readers means a loss.
 
@@ -227,7 +233,7 @@ These figures are before marketing, salaries and income tax. Infrastructure cost
 | # | When | Where | Setting and value | Why | Billing? | Risk | How to verify |
 |---|---|---|---|---|---|---|---|
 | 1 | Now | [Google Cloud billing projects](https://console.cloud.google.com/billing/projects) | The project that owns Iqra's Drive OAuth client shows **"Billing is disabled"**. If a billing account is linked, unlink it. | Keeps Drive on the Standard Tier, which cannot bill. | No | Unlinking stops paid services in that project. Check none are needed. | The project's billing page says no billing account. |
-| 2 | Now | Cloud Console › APIs & Services › Google Drive API › **Quotas & System Limits** | Lower "Queries per minute per user" to about **20,000 units**. | A second fence behind the Gateway; limits damage from a leaked development token today. | No | Too low throttles a heavy honest user. 20,000 is about 15× a normal day's peak minute. | The quota row shows your override value. |
+| 2 | Now | Cloud Console › APIs & Services › Google Drive API › **Quotas & System Limits** | Lower "Queries per minute per user" to about **20,000 units** (owner set **10,000**). | A second fence behind the Gateway; limits damage from a leaked development token today. | No | Too low throttles a heavy honest user. 20,000 is about 15× a normal day's peak minute. | The quota row shows your override value. |
 | 3 | Now | [Google Auth Platform › Audience](https://console.cloud.google.com/auth/audience) | Publishing status **In production**. Keep only `drive.file` and `drive.appdata`. | Testing status kills refresh tokens after 7 days. | No | Production may need brand verification. These two scopes are expected to be non-sensitive; confirm on the Data access page. | Status shows "In production"; Data access lists only the two scopes. |
 | 4 | Gateway work | Google Auth Platform › **Clients** | Create one **Web application** client. Redirect URI: the Gateway's callback. Store the secret only as a Cloudflare Worker secret. | Server-held tokens, as approved. | No | The secret in Git or chat would defeat the design. Paste it only into Cloudflare. | The `wrangler secret list` command shows the name; the value is never printed. |
 | 5 | Gateway work | [Cloudflare dashboard](https://dash.cloudflare.com/) › Workers & Pages | Stay on the **Free** plan. | Hard limits, $0. | No | None | The plan page shows Free. |
