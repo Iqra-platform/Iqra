@@ -16,7 +16,7 @@ In: web and Android sign-in, session refresh, sign-out of one device or all, add
 | --- | --- | --- |
 | Access JWT | Device memory only | `sub` account ID, `rk` ledger routing key, `sid` session ID, `iid` install ID, `plan`, `iat`, `exp` (15 min), `kid`. Signed with Ed25519; private key in a Worker secret, rotated by `kid` |
 | Refresh token | Web: `HttpOnly; Secure; SameSite=Strict` cookie on `api.<domain>` (needs G2) or IndexedDB (fallback). Android: Android Keystore-backed secure storage | Opaque: `<rk>.<sid>.<256-bit random>`. The prefix routes to the ledger without a lookup |
-| Session row | Ledger `sessions` | `sid`, `install_id`, `platform`, `app_version`, `refresh_hash` (SHA-256), `family_id`, `created_at`, `last_used_at`, `expires_at`, `revoked_at`, `revoke_reason` |
+| Session row | Ledger `sessions` | See [reader ledger › sessions](../drive-gateway/reader-ledger.md#sessions-one-row-per-signed-in-device) |
 | Google grant | Ledger `google_grant` | Refresh token encrypted with AES-GCM (key in a Worker secret, versioned), granted scopes, cached access token and expiry, `state` (`ok`, `invalid`) |
 
 `installId` is the app's existing `DEVICE_ID`.
@@ -27,30 +27,53 @@ See [Gateway API › auth](../drive-gateway/api.md#auth). Summary: `POST /v1/aut
 
 ## Flows
 
-```text
-Web sign-in
-  app ── Google Identity Services code client (popup, redirect_uri=postmessage, access_type=offline) ──▶ Google consent
-  Google ── code ──▶ app ── POST /v1/auth/google {code, installId, platform, appVersion} ──▶ Worker
-  Worker ── code + client secret ──▶ oauth2.googleapis.com/token ──▶ {access, refresh, id_token}
-  Worker ── verify id_token (aud, iss, exp) → google sub ──▶ ledger idFromName(sub)
-  ledger: first time? create account (outbox → control plane) · store grant · create session (device limit)
-  Worker ──▶ app: {accessJwt, expiresIn, refreshToken | Set-Cookie, account, plan}
+**Web sign-in**
 
-Android sign-in
-  app ── Google AuthorizationClient.requestOfflineAccess(webClientId) ──▶ serverAuthCode ──▶ same POST
-  PoC check: if the native API also returns a Google access token to the device, Android signs in
-  through a Custom Tab with the Web client instead, so no token reaches the device.
+```mermaid
+sequenceDiagram
+    actor Reader
+    participant App
+    participant Google
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    Reader->>App: Continue with Google
+    App->>Google: consent popup (Iqra web client, offline access)
+    Google-->>App: one-time code (no token)
+    App->>Worker: POST /v1/auth/google {code, installId}
+    Worker->>Google: code + client secret
+    Google-->>Worker: access token, refresh token, id_token (sub)
+    Worker->>Ledger: open ledger for rk(sub)
+    Ledger->>Ledger: save encrypted refresh token, create session
+    Ledger-->>Worker: accountId, session
+    Worker-->>App: Iqra access JWT (15 min) + Iqra refresh token
+    Note over App: The app never sees a Google token
+```
 
-Refresh (every ~14 minutes while in use, or on 401 token_expired)
-  app ── POST /v1/auth/refresh {refreshToken, installId} ──▶ ledger
-  ledger: hash matches the current token of the family? → rotate, new JWT
-          matches an older token of the family (reuse) → revoke the whole family, 401 session_revoked
+**Android sign-in** is the same, except that the first two steps use Google's native authorization, which returns a `serverAuthCode`. The PoC checks that no Google access token reaches the phone this way; if one does, Android uses a Custom Tab with the web client instead.
+
+**Refresh** (about every 14 minutes while the app is in use)
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    App->>Worker: POST /v1/auth/refresh {refresh token}
+    Worker->>Ledger: rk from the token prefix
+    alt token matches the current hash
+        Ledger->>Ledger: rotate: new token, old one becomes prev_refresh_hash
+        Ledger-->>Worker: ok
+        Worker-->>App: new JWT + new refresh token
+    else token matches prev_refresh_hash (it was copied)
+        Ledger->>Ledger: revoke the session, event token_reuse
+        Worker-->>App: 401 session_revoked
+    end
 ```
 
 ## Rules and edge cases
 
 - **Offline:** an expired JWT does not stop local use. The app refreshes when back online and syncs afterwards.
-- **Token reuse:** presenting an already-rotated refresh token revokes that session family (theft signal). An event is logged.
+- **Token reuse:** presenting the previous, already-rotated refresh token revokes that session (theft signal). An event is logged.
 - **Device limit:** 5 active sessions. A sixth sign-in signs out the least recently used session and tells the reader which device was signed out. Free and subscriber plans share this limit.
 - **Idle expiry:** a session unused for 60 days expires. No absolute limit while in use.
 - **Google grant invalid** (`invalid_grant`: the reader removed Iqra in their Google account, or the token expired unused): the ledger marks the grant `invalid`; Drive calls answer `401 reauth_required`; the app asks the reader to continue with Google again and keeps all local data.
@@ -63,7 +86,7 @@ Refresh (every ~14 minutes while in use, or on 401 token_expired)
 
 1. Given a new reader, when they sign in on web, then the ledger holds an encrypted refresh token, the browser receives no Google token, and `GET /v1/me` returns their account.
 2. Given a signed-in device, when the JWT expires, then the app refreshes once and retries the request without the reader noticing.
-3. Given a stolen refresh token used after the real device refreshed, then both sessions of that family are revoked and the real device is asked to sign in again.
+3. Given a stolen refresh token used after the real device refreshed, then that session is revoked and the real device is asked to sign in again.
 4. Given six devices, when the sixth signs in, then the least recently used device is signed out and its next request returns `401 session_revoked`.
 5. Given the reader removed Iqra from their Google account, when the app next syncs, then it shows *Continue with Google* and loses no local data.
 6. Given a suspended reader, when they sign in, then the app opens, shows the suspension message, and local reading works.

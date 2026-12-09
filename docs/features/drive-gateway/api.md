@@ -37,7 +37,7 @@
 | `POST /auth/google/scopes` | `{code, scopes: ["calendar"]}` | `{scopes}` |
 | `POST /auth/signout` | — | `204`; this session revoked |
 | `POST /auth/signout-all` | — | `204`; every session revoked, Google grant kept |
-| `GET /me` | — | `{account, plan, state, until, devices: [{sid, platform, lastUsedAt, current}], usageToday, limits}` |
+| `GET /me` | — | `{account, plan, state, until, devices: [{sid, platform, lastUsedAt, current}], usageToday, usageMonth, limits}` |
 | `DELETE /me/devices/{sid}` | — | `204`; signs out that device |
 | `DELETE /account` | `{confirm: true, wipeAppData: bool}` | `202`; see [account lifecycle](../accounts/account-lifecycle.md) |
 
@@ -87,7 +87,7 @@ Called only by the control plane. Each request is signed with an HMAC-SHA-256 ov
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /internal/readers/{rk}` | Ledger summary: state, plan, sessions, usage today and 7 days, recent events |
+| `GET /internal/readers/{rk}` | Ledger summary: state, plan, sessions, usage today, 7 days and this month, recent events |
 | `PUT /internal/readers/{rk}/plan` | `{plan, until}` |
 | `PUT /internal/readers/{rk}/limits` | Per-reader overrides `{key: value}` with `reason` |
 | `POST /internal/readers/{rk}/state` | `{state: "active"\|"suspended"\|"blocked", until?, reason}` |

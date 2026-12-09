@@ -17,31 +17,58 @@ The app keeps its local-first model, shards, merge and [sync policy](../sync/syn
 
 ## Flows
 
-```text
-Check (every poll, flush or start)
-  app ── GET /sync/state  If-None-Match: "<last revision>" ──▶ ledger
-        304 → nothing changed, no Drive call
-        200 {revision, shards} → pull only shards whose rev differs from the local copy
+**Check, then pull only what changed**
 
-Pull
-  app ── GET /sync/shards/library.json ──▶ Worker ── files.get alt=media (200 units) ──▶ Drive ──stream──▶ app
-  app merges into IndexedDB with merge.ts and records rev as the shard's base
-
-Push (a due or flushed shard)
-  app merges local dirty records onto the last pulled content → full shard JSON
-  app ── PUT /sync/shards/library.json  If-Match: "<base rev>" ──▶ Worker
-  Worker ── shardLease(name, baseRev) ──▶ ledger: rev ≠ baseRev → 409 {rev}
-  Worker ── files.update uploadType=media (50 units) ──▶ Drive
-  Worker ── shardCommit ──▶ ledger: rev+1, revision+1 ──▶ app 200 {rev}
-  app clears dirty flags only now
-
-Conflict
-  app ◀── 409 {rev} ── pull that shard, merge local dirty records again, PUT with the new base
-  After 3 conflicts in a row on one shard, wait for the next pass
-
-First Gateway sync of an existing reader (adoption)
-  ledger has no shards → one files.list on appDataFolder (100 units) → rev = 1 for each shard found
+```mermaid
+sequenceDiagram
+    participant App
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    participant Drive
+    App->>Worker: GET /sync/state (If-None-Match: 64)
+    Worker->>Ledger: current revision?
+    alt nothing changed
+        Ledger-->>Worker: 64
+        Worker-->>App: 304 (no Drive call)
+    else another device wrote
+        Ledger-->>Worker: 65, library.json rev 43
+        Worker-->>App: 200 {revision 65, shards}
+        App->>Worker: GET /sync/shards/library.json
+        Worker->>Drive: download file (200 units)
+        Drive-->>Worker: JSON
+        Worker-->>App: JSON (ETag 43)
+        App->>App: merge into the local database
+    end
 ```
+
+**Push a change, and what happens on a conflict**
+
+```mermaid
+sequenceDiagram
+    participant App as Phone
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    participant Drive
+    App->>App: merge local changes onto library.json rev 43
+    App->>Worker: PUT /sync/shards/library.json (If-Match: 43)
+    Worker->>Ledger: lease library.json, based on 43?
+    alt still 43
+        Ledger-->>Worker: lease granted (30 s)
+        Worker->>Drive: update file (50 units)
+        Drive-->>Worker: ok
+        Worker->>Ledger: commit: rev 44, revision 66
+        Worker-->>App: 200 {rev 44}
+        App->>App: now clear the dirty flags
+    else the laptop already wrote 44
+        Ledger-->>Worker: conflict, current rev 44
+        Worker-->>App: 409 {rev 44}
+        App->>Worker: GET /sync/shards/library.json
+        App->>App: merge again on top of 44
+        App->>Worker: PUT … (If-Match: 44)
+    end
+```
+
+**First Gateway sync of an existing reader:** the ledger has no shard rows yet, so the Gateway lists `appDataFolder` once (100 units) and records each file with `rev = 1`. No file is changed.
 
 ## Rules and edge cases
 

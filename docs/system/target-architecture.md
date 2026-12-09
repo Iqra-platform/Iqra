@@ -1,6 +1,6 @@
 # Target architecture
 
-**Status:** the shape is *Approved* ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026). The details on this page and in the linked feature pages are *Proposed* and wait for owner approval before the proof of concept.
+**Status:** the shape is *Approved* ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026), and the backend design was approved in principle on 10 December 2026. The details on this page and in the linked feature pages are *Proposed* and wait for owner approval before the proof of concept.
 
 ## Components
 

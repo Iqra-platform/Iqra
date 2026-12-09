@@ -8,22 +8,50 @@ Book files and covers stay in the reader's own Drive. Downloads stream through t
 
 ## Flows
 
-```text
-Upload
-  app ── POST /books/uploads {name, mimeType, sizeBytes, sha256} ──▶ ledger reserve(up_bytes)
-  Worker ── files.create uploadType=resumable, X-Upload-Content-Length=sizeBytes, parent = Iqra folder ──▶ Drive
-  Worker ──▶ app {uploadUrl}         (the Drive session URL; it accepts only this one file)
-  app ── PUT chunks (≤ 64 MB, Content-Range) ──▶ Drive directly; resume after a drop with a status query
-  app ── POST /books/uploads/{fileId}/complete ──▶ ledger commit(actual bytes)
+**Upload**
 
-Download (open a book not on this device)
-  app ── GET /books/files/{fileId}  Range: bytes=… ──▶ Worker ── reserve(down_bytes) ──▶ ledger
-  Worker ── files.get alt=media + Range (200 units) ──▶ Drive ──stream──▶ app   (Cache-Control: private, no-store)
-  Worker ── commit(bytes actually sent) ──▶ ledger
-
-Restore on a new device
-  first downloads carry ?restore=1 → counted against that install's 2 GB burst, not the daily cap
+```mermaid
+sequenceDiagram
+    participant App
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    participant Drive
+    App->>Worker: POST /books/uploads {name, size, sha256}
+    Worker->>Ledger: reserve upload bytes
+    Ledger-->>Worker: ok
+    Worker->>Drive: open a resumable upload for exactly this size
+    Drive-->>Worker: upload session URL
+    Worker-->>App: uploadUrl
+    loop chunks of up to 64 MB
+        App->>Drive: PUT chunk directly (no token needed for this URL)
+    end
+    App->>Worker: POST /books/uploads/{fileId}/complete
+    Worker->>Ledger: commit the bytes used
 ```
+
+**Download** (opening a book that is not on this device)
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    participant Drive
+    App->>Worker: GET /books/files/{fileId} (Range)
+    Worker->>Ledger: reserve download bytes (daily, weekly or restore allowance)
+    alt within budget
+        Ledger-->>Worker: ok
+        Worker->>Drive: download with the reader's token (200 units)
+        Drive-->>Worker: bytes
+        Worker-->>App: bytes streamed, never cached
+        Worker->>Ledger: commit the bytes actually sent
+    else over budget
+        Ledger-->>Worker: no
+        Worker-->>App: 429 with the reset time
+    end
+```
+
+**Restore on a new device:** the first downloads carry `?restore=1` and count against that install's 2 GB restore allowance instead of the daily cap.
 
 ## Drive Picker
 
