@@ -117,15 +117,16 @@ A change to one note rewrites only that book's file, not the whole library.
 
 ### `usage`: counters per time window
 
-Budgets are "N per minute", "N per day" or "N per week", so the ledger keeps one row per window and adds to it on every request.
+Budgets are "N per minute", "N per day", "N per week" or "N per month", so the ledger keeps one row per window and adds to it on every request. Month rows also give the control plane each reader's monthly totals for cost review and plan limits.
 
 | `bucket` | `writes` | `checks` | `drive_units` | `down_bytes` | `up_bytes` | `restore_bytes` | `calendar_calls` | `limit_events` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `m:2026-12-10T14:05` (that minute) | 1 | 2 | 250 | 0 | 0 | 0 | 0 | 0 |
 | `d:2026-12-10` (that day) | 4 | 38 | 1,450 | 12 MB | 0 | 0 | 2 | 0 |
 | `w:2026-W50` (that ISO week) | 19 | 260 | 7,900 | 220 MB | 35 MB | 0 | 9 | 1 |
+| `mo:2026-12` (that calendar month, UTC) | 61 | 1,020 | 29,400 | 1.1 GB | 140 MB | 640 MB | 31 | 2 |
 
-`drive_units` are Google's quota units: a write costs 50, a read or download 200, a listing 100. Minute rows are deleted after 2 hours, day rows after 35 days, week rows after 8 weeks.
+`drive_units` are Google's quota units: a write costs 50, a read or download 200, a listing 100. Minute rows are deleted after 2 hours, day rows after 35 days, week rows after 8 weeks, and month rows after 13 months, so a full year can be compared with the same month last year. At the start of each month, `alarm()` puts last month's row in the outbox as a `usage.monthly` message, and the control plane stores it in `usage_monthly_totals`.
 
 ### `restore_grants`: one row per new device
 

@@ -31,6 +31,7 @@ Postgres, managed by Liquibase, following [expand → migrate → contract](../.
 | `audit_log` | `id` PK, `at`, `actor`, `action`, `target_type`, `target_id`, `reason`, `before` jsonb, `after` jsonb | Append-only; the application role cannot update or delete rows |
 | `abuse_cases` | `id` PK, `account_id`, `opened_at`, `trigger`, `state` (`open`, `actioned`, `dismissed`), `notes`, `closed_at` | Opened when the Gateway flags an account |
 | `usage_daily_totals` | `day` PK, `readers_active`, `drive_units`, `down_bytes`, `up_bytes`, `limit_events` | From the governor shards, one row a day |
+| `usage_monthly_totals` | (`account_id`, `month`) PK, `writes`, `checks`, `drive_units`, `down_bytes`, `up_bytes`, `restore_bytes`, `calendar_calls`, `limit_events` | One row per reader per month, from the ledger's `usage.monthly` outbox message; kept 13 months for cost review and plan limits |
 
 Per-reader usage is **not** copied into Postgres: it stays in the ledger and the console reads it through `GET /internal/readers/{rk}`. This avoids a million rows a day.
 
@@ -39,7 +40,7 @@ Per-reader usage is **not** copied into Postgres: it stays in the ledger and the
 | Method and path | Purpose |
 | --- | --- |
 | `GET /admin/readers?q=` | Find by email or account ID |
-| `GET /admin/readers/{id}` | Account, plan, state, devices, usage today and 7 days, recent events (from the Gateway) |
+| `GET /admin/readers/{id}` | Account, plan, state, devices, usage today, 7 days and this month, the last 12 monthly totals, recent events (from the Gateway and `usage_monthly_totals`) |
 | `POST /admin/readers/{id}/state` | Suspend until a date, block or unblock, with a required reason |
 | `PUT /admin/readers/{id}/limits` | Per-reader overrides, with a reason |
 | `POST /admin/readers/{id}/sessions/revoke` | Sign out every device |
