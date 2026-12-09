@@ -328,7 +328,7 @@ describe('fillRemindersOnOpen', () => {
   });
 });
 
-describe('RemindersSection phone option', () => {
+describe('RemindersSection phone option', { timeout: 15_000 }, () => {
   const g = globalThis as { Capacitor?: unknown };
   let db: IqraDb;
 

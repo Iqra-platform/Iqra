@@ -6,6 +6,7 @@ import { analyticsConsent, setAnalyticsConsent } from '../analytics/events';
 import { ANDROID_RELEASE, APP_VERSION } from '../core/app-version';
 import { isNativeApp } from '../core/platform';
 import { UpdateNotice } from '../core/update-notice';
+import { DebugTrigger } from '../debug/debug-trigger';
 import { LegalDialog } from './legal.dialog';
 import { IconComponent } from '../ui/icon.component';
 import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
@@ -36,7 +37,7 @@ import { ONBOARDING_COPY } from '../onboarding/onboarding-copy';
         <img class="mark" src="icons/icon-192.png" width="48" height="48" alt="" />
         <span>
           <strong>Iqra</strong>
-          <span class="set-desc">Version {{ version }} &middot; {{ platform }}</span>
+          <span class="set-desc" data-testid="app-version" (click)="debug.versionTapped()">Version {{ version }} &middot; {{ platform }}</span>
         </span>
       </div>
       @if (updates.update(); as update) {
@@ -84,6 +85,8 @@ export class AboutSection {
   protected readonly setConsent = setAnalyticsConsent;
   protected readonly updates = inject(UpdateNotice);
   protected readonly version = APP_VERSION;
+  /** Seven taps on the version open the debug screen in Dev builds; production ignores them. */
+  protected readonly debug = inject(DebugTrigger);
   protected readonly androidRelease = ANDROID_RELEASE;
   protected readonly platform = isNativeApp() ? 'Android' : 'Web';
   protected readonly introLabel = ONBOARDING_COPY.showIntro;

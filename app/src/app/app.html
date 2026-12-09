@@ -60,3 +60,8 @@
   <iqra-badge-celebration />
 }
 <f-toast />
+@if (debug.open()) {
+  @defer {
+    <iqra-debug-panel />
+  }
+}

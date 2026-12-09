@@ -24,6 +24,8 @@ import { ToastComponent } from './ui/toast.component';
 import { NavHistory } from './ui/nav-history.service';
 import { backFallback } from './ui/back-fallback';
 import { TooltipService } from './ui/tooltip.service';
+import { DebugTrigger } from './debug/debug-trigger';
+import { DebugPanelComponent } from './debug/debug-panel.component';
 
 interface Tab {
   path: string;
@@ -49,6 +51,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     SubjectPromptSheet,
     BadgeCelebrationComponent,
     AccountMenuComponent,
+    DebugPanelComponent,
   ],
   selector: 'app-root',
   styleUrls: ['./app.css', './app.desktop.css'],
@@ -69,6 +72,8 @@ export class App {
   protected readonly androidRelease = ANDROID_RELEASE;
   protected readonly version = APP_VERSION;
   protected readonly due = inject(ReviewService).dueCount();
+  /** Dev builds only: shake, `?debug=1` or seven taps on the version open the debug screen. */
+  protected readonly debug = inject(DebugTrigger);
 
   constructor() {
     const root = this.doc.documentElement;

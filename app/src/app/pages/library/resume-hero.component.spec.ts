@@ -20,6 +20,8 @@ describe('resumeFacts', () => {
 
   it('falls back to the furthest page opened, and shows no page for an EPUB', () => {
     expect(resumeFacts(book(), [], 'me')).toEqual({ page: 40, chapter: 'One', lastReadAt: 1_000, elsewhere: false });
+    expect(resumeFacts(book({ lastPageReached: 0 }), [], 'me')).toMatchObject({ page: 1, chapter: 'One' });
+    expect(resumeFacts(book({ lastPageReached: 0, lastOpenedAt: undefined }), [], 'me')).toMatchObject({ page: null });
     expect(resumeFacts(book({ format: 'epub' }), [pos('me', 3, 2_000)], 'me')).toMatchObject({ page: null, chapter: null });
   });
 });

@@ -29,7 +29,9 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .filter((p) => p.bookId === book.id && !p.deleted)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const isPdf = book.format !== 'epub';
-  const page = isPdf ? (latest?.page ?? (book.lastPageReached > 0 ? book.lastPageReached : null)) : null;
+  // No saved position yet: the reader resumes at the furthest page reached, and page 1 once the book was opened.
+  const fallback = book.lastPageReached > 0 ? book.lastPageReached : book.lastOpenedAt ? 1 : null;
+  const page = isPdf ? (latest?.page ?? fallback) : null;
   const chapter = page !== null ? (chapterAt(book.outline ?? [], page)?.title.trim() || null) : null;
   const lastReadAt = Math.max(latest?.updatedAt ?? 0, book.lastOpenedAt ?? 0) || null;
   const elsewhere = !!latest && !latest.id.endsWith(`:${deviceId}`) && latest.updatedAt >= (book.lastOpenedAt ?? 0);
