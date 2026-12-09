@@ -236,13 +236,26 @@ describe('UploadQueue', () => {
     try {
       const book = await importBook();
       await auth.signIn();
-      vi.spyOn(drive, 'uploadBook').mockReturnValueOnce(new Promise(() => {}));
+      // Entry ids are random, so the book or its cover may go first: the first upload never answers, the rest do.
+      let stall = true;
+      const once = <T extends (...args: never[]) => Promise<unknown>>(real: T) =>
+        ((...args: Parameters<T>) => {
+          if (!stall) return real(...args);
+          stall = false;
+          return new Promise(() => {});
+        }) as T;
+      const uploadBook = once(drive.uploadBook.bind(drive));
+      const writeAppDataBlob = once(drive.writeAppDataBlob.bind(drive));
+      vi.spyOn(drive, 'uploadBook').mockImplementation(uploadBook);
+      vi.spyOn(drive, 'writeAppDataBlob').mockImplementation(writeAppDataBlob);
       const stalled = queue.run();
       await vi.advanceTimersByTimeAsync(10 * 60_000);
       await stalled;
+      // Only the stall needs fake time: the next run's database work schedules real timers.
+      vi.useRealTimers();
 
       await queue.run();
-      expect((await pendingFor(book.id)).some((u) => u.kind === 'pdf')).toBe(false);
+      expect(await pendingFor(book.id)).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
