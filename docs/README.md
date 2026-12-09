@@ -3,6 +3,8 @@
 - [Feature and source index](features.md)
 - [Book format support](format-support.md)
 - [High-level design](architecture/high-level.md) and [low-level design](architecture/low-level.md)
+- [ADR: Drive Gateway](architecture/adr-drive-gateway.md): server-held Google tokens, per-user budgets and abuse control
+- [Cost model and billing protection](cost-model-and-billing-protection.md): per-service costs at 10K–10M MAU, hard limits and owner setup steps
 - [Cloudflare, Android and configuration](operations.md)
 - [Release and promotion process](releasing.md)
 - [Voice and tone](design/voice-and-tone.md)
