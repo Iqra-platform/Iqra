@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sync uploads less often and on the right moments. Each kind of data has its own timing: notes and highlights wait up to 10 minutes while you work, the reading position is sent when you leave the reader, and settings go within seconds. Leaving the app, leaving Review, closing the reader, signing out and Sync now still send everything at once. Sync now has a short cooldown and hourly and daily limits; your changes are always saved on the device first. Timings and emergency switches come from a remote configuration file, so they can change without an app update.
+
 - Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out slowly and gently, then the same drag curls the sheet. The reading settings icon in the reader toolbar is a little smaller.
 
 - Reminders now have two switches, Reading and Review, with no invitation text. Review reminders can go to Google Calendar too, as well as phone notifications on Android. The time shows with its arrow right beside it. The last book in Continue reading shows its percentage and the page it is open at. Review types are ordered All, Notes, Highlights, Words, Sentences. Search fields show their hint on the right in Arabic.

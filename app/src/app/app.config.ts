@@ -1,3 +1,4 @@
+import { RemoteConfig } from './core/remote-config';
 import { ApplicationConfig, Injector, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -35,6 +36,8 @@ export const appConfig: ApplicationConfig = {
       installChunkReload(() => clock.now(), inject(PAGE_RELOAD));
       const injector = inject(Injector);
       void import('./core/app-update').then((m) => injector.get(m.AppUpdateService).start()).catch(() => undefined);
+      // Remote configuration: last-known-good at once, revalidated in the background (never blocks start).
+      inject(RemoteConfig).start();
       const auth = inject(AuthApi);
       const sync = inject(SyncEngine);
       const scheduler = inject(SyncScheduler);
@@ -63,7 +66,11 @@ export const appConfig: ApplicationConfig = {
     { provide: AuthApi, useClass: FAKE_DRIVE ? FakeAuthService : AUTH_IMPL },
     {
       provide: DRIVE_ADAPTER,
-      useFactory: () => (FAKE_DRIVE ? new FakeDrive() : new GoogleDrive(inject(AuthApi))),
+      useFactory: () => {
+        if (FAKE_DRIVE) return new FakeDrive();
+        const config = inject(RemoteConfig);
+        return new GoogleDrive(inject(AuthApi), undefined, undefined, () => config.flag('transfer.downloads.enabled'));
+      },
     },
   ],
 };

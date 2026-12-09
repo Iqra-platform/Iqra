@@ -78,6 +78,8 @@ export class GoogleDrive implements DriveAdapter {
     private readonly tokens: TokenSource,
     fetchFn: typeof fetch = (input, init) => fetch(input, init),
     private readonly sleep: Sleep = defaultSleep,
+    /** The remote kill switch for book downloads (transfer.downloads.enabled). */
+    private readonly downloadsAllowed: () => boolean = () => true,
   ) {
     this.fetchFn = fetchFn;
   }
@@ -136,6 +138,7 @@ export class GoogleDrive implements DriveAdapter {
 
   /** The response may take up to 60 s to start, and each read may wait up to 60 s for more bytes. */
   async downloadBlob(fileId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal, expectedBytes = 0, resourceKey?: string): Promise<Blob> {
+    if (!this.downloadsAllowed()) throw new DriveTransientError('Downloads are paused by the remote configuration');
     const headers = resourceKey ? { 'X-Goog-Drive-Resource-Keys': `${fileId}/${resourceKey}` } : undefined;
     const res = await withDeadline(
       REQUEST_TIMEOUT_MS,

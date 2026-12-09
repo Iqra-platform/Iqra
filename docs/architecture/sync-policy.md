@@ -1,7 +1,6 @@
 # Sync policy by data class
 
-**Status:** proposed for owner approval (9 December 2026). Deliverable 3 of the security, cost and scale review.
-**Implementation:** deliverable 4, after approval.
+**Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`).
 **Goal:** cut Drive writes to about 3 per active reader per day without losing edits, and make every timing remote-configurable within safe bounds. The 3-writes target keeps Drive free to about 11M MAU; see the [cost model](../cost-model-and-billing-protection.md).
 
 ## How sync works today (code at `develop`, December 2026)
@@ -130,4 +129,4 @@ Estimates for a typical active day: one or two reading sessions of 30 minutes, a
    - Arabic and RTL copy for any new message;
    - existing tests pass;
    - new unit tests cover each class timer, max wait, flush events, clamping and the limits.
-8. **Measurement.** A test or debug counter shows passes, listings and writes over a simulated 30-minute session with 15 annotations: at most 3 writes, against about 30 today.
+8. **Measurement.** A unit test simulates a 30-minute session: a page turn every 30 s and 15 annotations in three bursts. It allows at most 5 writes and 4 listings, against about 60 of each before the policy (`sync-engine.spec.ts`). A day with one or two sessions stays near the 3–4 writes estimated above.

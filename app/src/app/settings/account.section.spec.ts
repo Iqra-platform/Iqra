@@ -1,3 +1,5 @@
+import { ToastService } from '../ui/toast.service';
+import { devicePrefKey } from '../core/device-prefs';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -27,6 +29,7 @@ describe('AccountSection', () => {
     lastSyncedAt: signal<number | null>(null),
     lastError: signal<string | null>(null),
     syncNow: vi.fn(async () => undefined),
+    flushPending: vi.fn(async () => undefined),
     ngOnDestroy: vi.fn(),
   };
 
@@ -87,10 +90,24 @@ describe('AccountSection', () => {
     expect(text()).toContain('Quota hiccup');
   });
 
-  it('Sync now calls the engine', async () => {
+  it('Sync now calls the engine with a flush', async () => {
+    localStorage.removeItem(devicePrefKey('syncManualPresses'));
     q('[data-testid="sync-now"]').click();
     await settle();
     expect(sync.syncNow).toHaveBeenCalledTimes(1);
+    expect(sync.syncNow).toHaveBeenCalledWith({ flush: true });
+  });
+
+  it('a second Sync now within the cooldown explains when it is available and does not sync', async () => {
+    localStorage.removeItem(devicePrefKey('syncManualPresses'));
+    const toast = TestBed.inject(ToastService);
+    const show = vi.spyOn(toast, 'show');
+    q('[data-testid="sync-now"]').click();
+    await settle();
+    q('[data-testid="sync-now"]').click();
+    await settle();
+    expect(sync.syncNow).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith(expect.stringContaining('Sync now is available again at'));
   });
 
   it('saves Sync on mobile data as a device pref, not in the database', () => {

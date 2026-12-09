@@ -4,6 +4,8 @@ import Dexie from 'dexie';
 import type { Subscription } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
 import { CLOCK } from '../core/clock';
+import { getDevicePref, setDevicePref } from '../core/device-prefs';
+import { RemoteConfig } from '../core/remote-config';
 import { withTimeout } from '../core/timeout';
 import { DB, SyncState } from '../core/db';
 import type { Annotation, Book, ID, Position, ReadMark, ReadingImport, ReadingSession, SyncRecord, TableName } from '../core/models';
@@ -14,8 +16,22 @@ import { DRIVE_ADAPTER, DriveAuthError, DriveFileInfo } from './drive-adapter';
 import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
+import { EventWindow, ShardDeadlines, autoAllowance, retryDelayMs, syncClassOf, timingFor } from './sync-policy';
 
-export type SyncStatus = 'synced' | 'saving' | 'offline' | 'paused' | 'error';
+/**
+ * `pending`: changes are saved on this device and wait for their class's sync time. `held`: the remote kill switch has
+ * paused sync; local saving continues.
+ */
+export type SyncStatus = 'synced' | 'pending' | 'saving' | 'offline' | 'paused' | 'held' | 'error';
+
+export interface SyncOptions {
+  /**
+   * Push every dirty shard now, whatever its class timer says (manual sync, leaving the reader, hiding the app,
+   * sign-out). False for polls and timers: only due shards are pushed, and the automatic pass budget applies.
+   * Default true.
+   */
+  flush?: boolean;
+}
 
 type ShardTables = ShardDoc['tables'];
 
@@ -36,7 +52,6 @@ const TABLES: TableName[] = [
 const SHARD_NAME = /^(?:(?:epub-)?(?:library|review|book-.+|sessions-\d{4}-\d{2})|reading-imports)\.json$/;
 /** A deleted book's local files are removed once its tombstone is this old. */
 const LOCAL_SWEEP_MS = 15_000;
-const DEBOUNCE_MS = 5000;
 /** A run still going after this long is abandoned, so a stalled call cannot block later syncs. */
 const RUN_TIMEOUT_MS = 2 * 60_000;
 /** How long resume() waits for a silent token renewal before syncing with whatever token there is (none: it pauses). */
@@ -93,6 +108,12 @@ export class SyncEngine implements OnDestroy {
   private readonly auth = inject(AuthApi);
   private readonly clock = inject(CLOCK);
   private readonly uploads = inject(UploadQueue);
+  private readonly config = inject(RemoteConfig);
+  private readonly deadlines = new ShardDeadlines();
+  private readonly autoPasses = new EventWindow(
+    () => getDevicePref<number[]>('syncAutoPasses', []),
+    (times) => setDevicePref('syncAutoPasses', times),
+  );
 
   private readonly statusSignal = signal<SyncStatus>('paused');
   private readonly lastSyncedSignal = signal<number | null>(null);
@@ -107,6 +128,11 @@ export class SyncEngine implements OnDestroy {
   onAfterPull: ((dropped: { keep: ID; drop: ID }[]) => Promise<void>) | null = null;
 
   private inFlight: Promise<void> | null = null;
+  private inFlightFlush = false;
+  /** A flush asked for while a non-flush pass runs: it starts when that pass ends. */
+  private followUp: Promise<void> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private retryAttempt = 0;
   /** Changes on each run and on each abandoned run, so a stale run stops reporting. */
   private runId = 0;
   private started = false;
@@ -116,7 +142,7 @@ export class SyncEngine implements OnDestroy {
   private changed = false;
 
   /**
-   * Subscribes to local changes: each marks its shard dirty and schedules a pass 5 s later. When else to sync (start,
+   * Subscribes to local changes: each marks its shard dirty and arms a pass at its class's due time. When else to sync (start,
    * visibility, online, polling, leaving the reader) is the SyncScheduler's decision. Calling it again does nothing.
    */
   start(): void {
@@ -129,24 +155,44 @@ export class SyncEngine implements OnDestroy {
    * Tries a silent token renewal when the token has expired, then syncs. The state flips to
    * expired only inside token(), so the expiry check must run here, not read state() alone.
    */
-  async resume(): Promise<void> {
+  async resume(options: SyncOptions = {}): Promise<void> {
     if (this.auth.state() !== 'signed-out' && this.auth.token() === null) {
       // A renewal that GIS never answers must not hold every caller: the poll re-arms only after resume() ends.
       await withTimeout(this.auth.trySilent(), SILENT_WAIT_MS).catch(() => false);
     }
-    await this.syncNow();
+    await this.syncNow(options);
   }
 
-  /** Runs one pass. Concurrent calls share the running pass. */
-  syncNow(): Promise<void> {
-    this.inFlight ??= this.runWithWatchdog().finally(() => {
+  /**
+   * A flush event (hiding the app, leaving Review): pushes everything waiting, but only when something is waiting, so a
+   * flush with nothing to send costs no Drive request.
+   */
+  async flushPending(): Promise<void> {
+    if (!this.started) return;
+    if (!(await this.db.syncState.filter((s) => s.dirty && !s.error).first())) return;
+    await this.syncNow({ flush: true });
+  }
+
+  /** Runs one pass. Concurrent calls share the running pass; a flush asked during a non-flush pass runs right after it. */
+  syncNow(options: SyncOptions = {}): Promise<void> {
+    const flush = options.flush ?? true;
+    if (this.inFlight) {
+      if (!flush || this.inFlightFlush) return this.inFlight;
+      this.followUp ??= this.inFlight.then(() => {
+        this.followUp = null;
+        return this.syncNow({ flush: true });
+      });
+      return this.followUp;
+    }
+    this.inFlightFlush = flush;
+    this.inFlight = this.runWithWatchdog(flush).finally(() => {
       this.inFlight = null;
     });
     return this.inFlight;
   }
 
   /** Resolves when the run ends, or after RUN_TIMEOUT_MS with status error. */
-  private runWithWatchdog(): Promise<void> {
+  private runWithWatchdog(flush: boolean): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let reportedFailure = false;
     const fail = (reason?: Parameters<typeof operationFailed>[1]) => {
@@ -162,30 +208,52 @@ export class SyncEngine implements OnDestroy {
         resolve();
       }, RUN_TIMEOUT_MS);
     });
-    return Promise.race([this.run(fail), expired]).finally(() => clearTimeout(timer));
+    return Promise.race([this.run(fail, flush), expired]).finally(() => clearTimeout(timer));
   }
 
   ngOnDestroy(): void {
     this.changesSub?.unsubscribe();
     clearTimeout(this.debounceTimer);
+    clearTimeout(this.retryTimer);
     this.started = false;
   }
 
   private onLocalChange(table: TableName, rec: SyncRecord): void {
     const shard = shardFor(table, rec);
-    this.statusSignal.set(!navigator.onLine ? 'offline' : this.auth.token() === null ? 'paused' : 'saving');
+    const cls = syncClassOf(table);
+    this.deadlines.note(shard, cls, timingFor(cls, table, rec, (key) => this.config.num(key)), this.clock.now());
+    this.statusSignal.set(this.idleStatus());
     // The change event fires inside the caller's Dexie transaction; marking runs in its own.
     Dexie.ignoreTransaction(() => this.patchState(shard, { dirty: true })).catch((error: unknown) => this.handleFailure(error));
-    this.scheduleSync();
+    this.armDue();
   }
 
-  /** Runs a pass DEBOUNCE_MS from now, replacing any pass already scheduled. */
-  private scheduleSync(): void {
+  /** What to show while changes wait: offline, signed out, held by the kill switch, or waiting for their sync time. */
+  private idleStatus(): SyncStatus {
+    if (!navigator.onLine) return 'offline';
+    if (this.auth.token() === null) return 'paused';
+    if (!this.config.flag('sync.enabled')) return 'held';
+    return 'pending';
+  }
+
+  /** Arms one timer for the earliest due shard, replacing any timer already armed. */
+  private armDue(at = this.deadlines.earliest()): void {
     clearTimeout(this.debounceTimer);
-    this.debounceTimer = setTimeout(() => void this.syncNow(), DEBOUNCE_MS);
+    if (at === undefined || !this.started) return;
+    const delay = Math.max(0, at - this.clock.now());
+    this.debounceTimer = setTimeout(() => void this.syncNow({ flush: false }), delay);
   }
 
-  private async run(fail: (reason?: Parameters<typeof operationFailed>[1]) => void): Promise<void> {
+  /** A failed pass retries with exponential backoff and jitter (sync.retry.*). */
+  private armRetry(): void {
+    clearTimeout(this.retryTimer);
+    if (!this.started || !navigator.onLine) return;
+    const delay = retryDelayMs(this.retryAttempt, (key) => this.config.num(key));
+    this.retryAttempt += 1;
+    this.retryTimer = setTimeout(() => void this.syncNow({ flush: false }), delay);
+  }
+
+  private async run(fail: (reason?: Parameters<typeof operationFailed>[1]) => void, flush: boolean): Promise<void> {
     if (!navigator.onLine) {
       this.statusSignal.set('offline');
       return;
@@ -194,6 +262,21 @@ export class SyncEngine implements OnDestroy {
       this.statusSignal.set('paused');
       return;
     }
+    if (!this.config.flag('sync.enabled')) {
+      this.statusSignal.set('held');
+      return;
+    }
+    const now = this.clock.now();
+    if (!flush) {
+      // Polls and timers keep to the automatic budget; a flush is never refused, but it counts.
+      const allowance = autoAllowance(this.autoPasses, now, (key) => this.config.num(key));
+      if (!allowance.allowed) {
+        this.armDue(Math.max(allowance.at, this.deadlines.earliest() ?? allowance.at));
+        return;
+      }
+    }
+    this.autoPasses.record(now);
+    clearTimeout(this.retryTimer);
     operationStarted('sync');
     const id = ++this.runId;
     const current = (): boolean => id === this.runId;
@@ -207,7 +290,7 @@ export class SyncEngine implements OnDestroy {
       if (!current()) return;
       await this.removeDuplicateBooks();
       if (!current()) return;
-      const errors = [...pulled.errors, ...(await this.push(pulled.primaryIds))];
+      const errors = [...pulled.errors, ...(await this.push(pulled.primaryIds, flush))];
       await this.deleteMergedExtras(pulled.extras);
       if (!current()) return;
       await this.sweepLocalFiles();
@@ -215,23 +298,26 @@ export class SyncEngine implements OnDestroy {
       if (errors.length > 0) {
         fail();
         this.setError(errors[0]);
+        this.armRetry();
         return;
       }
-      // A change made during the run leaves its shard dirty: keep saving and sync again soon.
-      if (await this.db.syncState.filter((s) => s.dirty && !s.error).first()) {
-        this.statusSignal.set('saving');
-        this.scheduleSync();
-        return;
-      }
+      this.retryAttempt = 0;
       this.lastErrorSignal.set(null);
       this.lastSyncedSignal.set(this.clock.now());
       this.lastPassChanged = this.changed;
+      // Shards not yet due, or changed during the run, wait for their time.
+      if (await this.db.syncState.filter((s) => s.dirty && !s.error).first()) {
+        this.statusSignal.set('pending');
+        this.armDue();
+        return;
+      }
       this.statusSignal.set('synced');
     } catch (error) {
       authStopped = error instanceof DriveAuthError;
       if (current()) {
         fail(authStopped ? 'permission' : networkReason(error));
         this.handleFailure(error);
+        if (!authStopped) this.armRetry();
       }
     } finally {
       if (current() && !authStopped) this.runUploads();
@@ -448,9 +534,12 @@ export class SyncEngine implements OnDestroy {
   }
 
   /** Writes the shards that changed locally. Returns the unreadable-file messages. */
-  private async push(primaryIds: Map<string, string>): Promise<string[]> {
+  private async push(primaryIds: Map<string, string>, flush: boolean): Promise<string[]> {
     const errors: string[] = [];
-    const dirty = await this.db.syncState.filter((s) => s.dirty && !s.error).toArray();
+    const now = this.clock.now();
+    const dirty = await this.db.syncState
+      .filter((s) => s.dirty && !s.error && (flush || this.deadlines.isDue(s.shard, now)))
+      .toArray();
     for (const state of dirty) {
       try {
         const message = await this.pushShard(state, primaryIds.get(state.shard));
@@ -469,7 +558,8 @@ export class SyncEngine implements OnDestroy {
   private async pushShard(state: SyncState, listedId: string | undefined): Promise<string | null> {
     const shard = state.shard;
     const fileId = listedId;
-    // Cleared before the read, so a change made during the push sets it again.
+    // Cleared before the read, so a change made during the push sets it (and its deadline) again.
+    this.deadlines.clear(shard);
     await this.patchState(shard, { dirty: false });
     try {
       const remote: ShardDoc | null = fileId
