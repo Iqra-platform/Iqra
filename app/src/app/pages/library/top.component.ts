@@ -12,6 +12,8 @@ import type { BookView } from './book-card.component';
 import { firstName, statLines } from './greeting';
 import { fullQuoteOfTheDay } from './quotes';
 import { RecentCardComponent } from './recent-card.component';
+import { ResumeHeroComponent } from './resume-hero.component';
+import { ViewportLayout } from '../../core/viewport-layout';
 import { TOP_COPY } from './top-copy';
 
 const ROTATE_MS = 3000;
@@ -23,7 +25,7 @@ const ROTATE_MS = 3000;
 @Component({
   selector: 'iqra-library-top',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RecentCardComponent, SyncStatusComponent],
+  imports: [RecentCardComponent, ResumeHeroComponent, SyncStatusComponent],
   template: `
     <div class="brand" data-testid="brand">
       <img class="logo" src="icons/icon-192.png" width="28" height="28" alt="" />
@@ -69,7 +71,9 @@ const ROTATE_MS = 3000;
       <iqra-sync-status />
     </header>
 
-    @if (recent().length > 0) {
+    @if (wide() && recent().length > 0) {
+      <iqra-resume-hero [recent]="recent()" />
+    } @else if (recent().length > 0) {
       <section class="recent card" data-testid="recent" aria-labelledby="recent-h">
         <h2 id="recent-h" class="sec-h">{{ copy.continue }}</h2>
         <ul class="recent-row scroll-rail">
@@ -132,6 +136,8 @@ export class LibraryTopComponent {
   private readonly auth = inject(AuthApi);
   private readonly clock = inject(CLOCK);
   protected readonly copy = TOP_COPY;
+  /** Wide web shows the Resume hero and Also reading list; phones keep the Continue reading row. */
+  protected readonly wide = inject(ViewportLayout).wideWeb;
 
   private readonly goalService = inject(GoalService);
   private readonly settings = inject(SettingsService);

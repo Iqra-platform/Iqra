@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Iqra v4 · Library</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.greet { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+.greet h1 { margin: 0; font: 600 30px/1.2 var(--book); }
+.greet p { margin: 4px 0 0; color: var(--muted); }
+.greet .end { margin-inline-start: auto; display: flex; gap: 8px; }
+.lib-h { display: flex; align-items: center; gap: 12px; margin: 26px 0 12px; }
+.lib-h h2 { margin: 0; font: 600 22px var(--book); }
+.lib-h .end { margin-inline-start: auto; }
+.controls { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-block: 1px solid var(--line); }
+.controls .field { width: 260px; }
+.controls .spacer { flex: 1; }
+.cats { display: flex; gap: 6px; margin: 12px 0 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 22px 20px; }
+.bk { display: grid; gap: 3px; position: relative; }
+.bk .cover { margin-bottom: 6px; font-size: 14px; }
+.bk b { font-size: 13.5px; line-height: 1.3; }
+.bk span { color: var(--muted); font-size: 12px; }
+.bk .st { position: absolute; top: 8px; right: 8px; background: rgba(253,251,246,.94); color: var(--fg); font-weight: 600; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
+.bk .st.done { background: var(--accent); color: #fff; }
+/* A: hero + up next */
+.cont-a { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+.hero { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 22px; padding: 20px; }
+.hero h3 { margin: 2px 0 2px; font: 600 22px/1.25 var(--book); }
+.hero .meta { color: var(--muted); }
+.hero .where { margin: 14px 0 8px; display: flex; justify-content: space-between; font-size: 13px; }
+.hero .bar { height: 6px; }
+.hero .acts { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+.upnext { padding: 14px 16px; }
+.upnext ul { list-style: none; margin: 0; padding: 0; }
+.upnext li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 6px; border-radius: 10px; }
+.upnext li:hover { background: var(--surface-2); }
+.upnext li + li { border-top: 1px solid var(--line); }
+.upnext .cover { padding: 0; font-size: 0; }
+.upnext b { display: block; font-size: 13.5px; }
+.upnext small { color: var(--muted); font-size: 12px; }
+.upnext .bar { margin-top: 5px; height: 3px; }
+.upnext .pct { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* B: shelf like the phone */
+.shelf { padding: 16px 18px 18px; background: var(--surface-2); border: 0; }
+.shelf-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.shelf-h h2 { margin: 0; font: 600 18px var(--book); }
+.shelf-row { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr) 1.2fr; gap: 18px; align-items: end; }
+.rc .cover { font-size: 13px; }
+.rc .go { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: center; align-items: center; gap: 6px; height: 32px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px var(--ui); box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.rc .go svg { width: 13px; height: 13px; }
+.rc b { display: block; margin-top: 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc small { color: var(--muted); font-size: 12px; }
+.rc .bar { margin-top: 5px; height: 3px; }
+.today { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 14px; border-radius: 14px; background: var(--surface); }
+.today .big { font: 600 26px var(--book); }
+/* C: right rail */
+.c-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; }
+.rail-col { display: grid; gap: 14px; align-content: start; }
+.rail-card { padding: 16px; }
+.rail-card .feat { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 14px; }
+.rail-card h3 { margin: 0; font: 600 17px/1.3 var(--book); }
+.quote-card { padding: 16px; background: #F1ECDD; border: 0; }
+.quote-card p { margin: 0; font: italic 15px/1.55 var(--book); }
+</style></head>
+<body><div class="doc">
+<header>
+  <h1>Library — desktop options</h1>
+  <p class="lede">Phone reference: greeting with rotating stat line and <i>Today’s quote</i>; <b>Continue reading</b> row of the 5 most recent books where the <b>last-read book is larger, has a Resume button on its cover and shows its page</b>; then the library with status tabs (All / Reading / To read / Finished with counts), search, subject bar, Filter (subjects, tags, rating, downloaded) and Sort. Today’s desktop drops the Resume button and page and shrinks covers to thumbnails — all three options restore them.</p>
+  <p class="lede"><b>Tab highlight bug:</b> on desktop <code>.seg</code> is <code>width: fit-content</code> while each <code>.seg-tab</code> keeps the phone’s <code>flex: 1; min-width: 0; padding-inline: 4px; white-space: nowrap</code>. Equal-width flex items are sized from the shared width, so longer labels (“To read 6”, “Finished 1”) overflow their own button and the count sits partly outside the selected background. Fix (shown in every option): on desktop make tabs hug their content (<code>flex: none; padding-inline: 12px</code>) and render the count as a small pill inside the tab.</p>
+  <nav class="toc"><a href="#a">A · Resume hero</a><a href="#b">B · Phone shelf</a><a href="#c">C · Reading rail</a></nav>
+</header>
+
+<!-- ============ A ============ -->
+<div class="option" id="a"><h2>A · Resume hero + up next <small>Recommended</small></h2>
+<p class="why"><b>Why:</b> The one action most visits start with is “keep reading the last book”. Kindle web, Apple Books (“Continue”) and Readwise Reader all give the current book a single large target with exact position; the next 4 books stay one click away. Keeps every phone feature (Resume, page, %, 5 recents) but uses desktop width for context (chapter, last device, time left) instead of stretching a mobile row.</p>
+<section class="frame" data-active="library"><main>
+  <div class="greet"><div><h1>Good evening, Noor</h1><p>24 min read today · 3-day streak</p></div>
+    <div class="end"><button class="btn" data-i="quote">Today’s quote</button></div></div>
+  <div class="cont-a">
+    <article class="card hero">
+      <div data-cover="0"></div>
+      <div>
+        <div class="label" style="margin:0 0 6px">Continue reading</div>
+        <h3>The Salt Orchard</h3><div class="meta">Mira Haddad · EPUB</div>
+        <div class="where"><span>Chapter 4 · “The Dry Season” · <b>p. 132</b> of 348</span><span class="muted">38%</span></div>
+        <div class="bar"><i style="width:38%"></i></div>
+        <div class="acts"><button class="btn primary" style="height:42px;padding:0 20px"><span style="width:14px;height:14px;display:inline-flex" data-i="play"></span>Resume</button>
+          <button class="btn">Details</button><span class="muted" style="margin-inline-start:6px;font-size:12.5px">Last read 2 h ago on your phone · ~3 h left</span></div>
+        <div class="mynote" style="margin-top:18px;font:14px/1.5 var(--book)"><span class="muted" style="font:600 11px var(--ui);letter-spacing:.05em;display:block;margin-bottom:2px">YOUR LAST HIGHLIGHT · P. 129</span>“The orchard kept its own calendar, and we learned to read it the way one learns a face.”</div>
+      </div>
+    </article>
+    <article class="card upnext">
+      <div class="label">Also reading</div>
+      <ul>
+        <li><div data-cover="1"></div><div><b>A Grammar of Rivers</b><small>p. 211 · yesterday</small><div class="bar"><i style="width:64%"></i></div></div><span class="pct">64%</span></li>
+        <li><div data-cover="2"></div><div><b>Lanterns of Qadis</b><small>Ch. 2 · 3 days ago</small><div class="bar"><i style="width:21%"></i></div></div><span class="pct">21%</span></li>
+        <li><div data-cover="3"></div><div><b>Notes on Patience</b><small>p. 88 · last week</small><div class="bar"><i style="width:51%"></i></div></div><span class="pct">51%</span></li>
+        <li><div data-cover="4"></div><div><b>The Paper Lighthouse</b><small>Ch. 1 · 2 weeks ago</small><div class="bar"><i style="width:12%"></i></div></div><span class="pct">12%</span></li>
+      </ul>
+    </article>
+  </div>
+  <div class="lib-h"><h2>Library</h2><span class="muted">12 books</span><div class="end"><button class="btn primary" data-i="plus">Import book</button></div></div>
+  <div class="controls">
+    <div class="seg ring-o" role="tablist"><button aria-selected="true">All <span class="ct">12</span></button><button>Reading <span class="ct">5</span></button><button>To read <span class="ct">6</span></button><button>Finished <span class="ct">1</span></button></div>
+    <span class="spacer"></span>
+    <label class="field" data-i="search">Title or author<kbd>/</kbd></label>
+    <button class="select" data-i="filter">Filter</button>
+    <button class="select"><span class="lbl">Sort:</span> Recently read<span class="caret"></span></button>
+  </div>
+  <div class="cats"><span class="chip on">All subjects</span><span class="chip">Philosophy <span class="ct">3</span></span><span class="chip">History <span class="ct">2</span></span><span class="chip">Language <span class="ct">4</span></span><span class="chip">Fiction <span class="ct">3</span></span></div>
+  <div class="grid" data-grid="0-7"></div>
+  <div class="fix" style="top:600px;left:660px"><b>Fixed</b>Tabs hug their text; the count is a pill inside the highlight.</div>
+</main></section></div>
+
+<!-- ============ B ============ -->
+<div class="option" id="b"><h2>B · Phone shelf, desktop-sized</h2>
+<p class="why"><b>Why:</b> Strict feature parity: the same shelf metaphor as the phone (Apple Books “Continue reading” row, Kindle home carousel) so users switching devices see the same thing. The featured cover is larger with the <b>Resume</b> pill and <b>page</b>, the other four show % and a bar. The spare width holds a compact <i>Today</i> tile (time read, streak, quote) instead of empty space. Simplest to build: mostly removing desktop overrides in <code>recent-card.component.ts</code>.</p>
+<section class="frame" data-active="library"><main>
+  <div class="greet"><div><h1>Good evening, Noor</h1><p>24 min read today · 3-day streak</p></div></div>
+  <section class="card shelf">
+    <div class="shelf-h"><h2>Continue reading</h2><span class="muted">5 books</span></div>
+    <div class="shelf-row">
+      <div class="rc"><div style="position:relative"><div data-cover="0"></div><span class="go" data-i="play">Resume</span></div><b>The Salt Orchard</b><small>38% · p. 132</small><div class="bar"><i style="width:38%"></i></div></div>
+      <div class="rc"><div data-cover="1"></div><b>A Grammar of Rivers</b><small>64%</small><div class="bar"><i style="width:64%"></i></div></div>
+      <div class="rc"><div data-cover="2"></div><b>Lanterns of Qadis</b><small>21%</small><div class="bar"><i style="width:21%"></i></div></div>
+      <div class="rc"><div data-cover="3"></div><b>Notes on Patience</b><small>51%</small><div class="bar"><i style="width:51%"></i></div></div>
+      <div class="rc"><div data-cover="4"></div><b>The Paper Lighthouse</b><small>12%</small><div class="bar"><i style="width:12%"></i></div></div>
+      <div class="today"><div class="label" style="margin:0">Today</div><div class="big">24 min</div><div class="muted" style="font-size:12.5px">of 30 min goal · 3-day streak</div><div class="bar"><i style="width:80%"></i></div><button class="btn" style="justify-content:center" data-i="quote">Today’s quote</button></div>
+    </div>
+  </section>
+  <div class="lib-h"><h2>Library</h2><div class="end"><button class="btn primary" data-i="plus">Import book</button></div></div>
+  <div class="controls">
+    <div class="seg"><button>All <span class="ct">12</span></button><button>Reading <span class="ct">5</span></button><button aria-selected="true">To read <span class="ct">6</span></button><button>Finished <span class="ct">1</span></button></div>
+    <span class="chip" style="margin-inline-start:8px">Philosophy</span><span class="chip">History</span><span class="chip">Language</span><span class="chip">+2</span>
+    <span class="spacer"></span>
+    <label class="field" data-i="search" style="width:220px">Search</label>
+    <button class="icon-btn" aria-label="Filter" data-i="filter"></button><button class="icon-btn" aria-label="Sort" data-i="sort"></button>
+  </div>
+  <div class="grid" style="margin-top:18px" data-grid="6-12"></div>
+</main></section></div>
+
+<!-- ============ C ============ -->
+<div class="option" id="c"><h2>C · Library first, reading rail on the right</h2>
+<p class="why"><b>Why:</b> For readers with large libraries the grid is the main job (Goodreads “My books”, Calibre-web, Notion galleries). A 320 px right rail keeps <b>Resume</b>, the other recent books, today’s goal and the quote always visible while the grid scrolls — the “master + context rail” pattern Linear and Readwise use. Costs grid columns; best above ~1280 px, collapsing to option A’s hero below that.</p>
+<section class="frame" data-active="library"><main>
+  <div class="c-wrap">
+    <div>
+      <div class="greet" style="margin-bottom:14px"><div><h1>Library</h1><p>12 books · 5 reading</p></div><div class="end"><button class="btn primary" data-i="plus">Import book</button></div></div>
+      <div class="controls">
+        <div class="seg"><button>All <span class="ct">12</span></button><button aria-selected="true">Reading <span class="ct">5</span></button><button>To read <span class="ct">6</span></button><button>Finished <span class="ct">1</span></button></div>
+        <span class="spacer"></span>
+        <label class="field" data-i="search" style="width:200px">Search</label>
+        <button class="select" data-i="filter">Filter <span class="ct">1</span></button>
+        <button class="select">Recently read<span class="caret"></span></button>
+      </div>
+      <div class="cats"><span class="chip">All subjects</span><span class="chip on">Philosophy <span class="ct">3</span></span><span class="chip">History</span><span class="chip">Language</span><span class="chip">Fiction</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)" data-grid="0-10"></div>
+    </div>
+    <aside class="rail-col">
+      <section class="card rail-card">
+        <div class="label">Continue reading</div>
+        <div class="feat"><div style="position:relative"><div data-cover="0"></div></div>
+          <div><h3>The Salt Orchard</h3><div class="muted" style="font-size:12.5px">p. 132 of 348 · 38%</div><div class="bar" style="margin:8px 0 12px"><i style="width:38%"></i></div>
+          <button class="btn primary" style="width:100%;justify-content:center" data-i="play">Resume</button></div></div>
+        <div class="upnext" style="padding:10px 0 0"><ul>
+          <li><div data-cover="1"></div><div><b>A Grammar of Rivers</b><div class="bar"><i style="width:64%"></i></div></div><span class="pct">64%</span></li>
+          <li><div data-cover="2"></div><div><b>Lanterns of Qadis</b><div class="bar"><i style="width:21%"></i></div></div><span class="pct">21%</span></li>
+          <li><div data-cover="3"></div><div><b>Notes on Patience</b><div class="bar"><i style="width:51%"></i></div></div><span class="pct">51%</span></li>
+          <li><div data-cover="4"></div><div><b>The Paper Lighthouse</b><div class="bar"><i style="width:12%"></i></div></div><span class="pct">12%</span></li>
+        </ul></div>
+      </section>
+      <section class="card rail-card"><div class="label">Today</div><div style="font:600 24px var(--book)">24 <span class="muted" style="font:14px var(--ui)">of 30 min</span></div><div class="bar" style="margin:8px 0"><i style="width:80%"></i></div><div class="muted" style="font-size:12.5px">3-day streak · 18 pages</div></section>
+      <section class="card quote-card"><div class="label">Today’s quote</div><p>“Read slowly enough that the sentence has time to arrive.”</p><div class="muted" style="margin-top:6px;font-size:12px">— from your quotes</div></section>
+    </aside>
+  </div>
+</main></section></div>
+</div>
+<script src="books.js"></script><script src="mock.js"></script>
+</body></html>

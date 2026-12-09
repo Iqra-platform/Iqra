@@ -1,5 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import type { Category, Goal, ID } from '../core/models';
+import type { Book, Category, Goal, ID, ReadingSession } from '../core/models';
+import { CLOCK } from '../core/clock';
+import { ViewportLayout } from '../core/viewport-layout';
+import { amountText, goalSentence, quickTargets, suggestTarget } from './goal-insight';
+import type { WeekStartsOn } from './week';
 import { SheetComponent } from '../ui/sheet.component';
 import { ToastService } from '../ui/toast.service';
 import { formatMinutes } from './format';
@@ -17,6 +21,55 @@ import { STATS_COPY } from './stats-copy';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <f-sheet [desktopSwipeToClose]="true" [open]="open()" [title]="goal() ? c.editTitle : c.newTitle" (closed)="closed.emit()">
+      @if (wide()) {
+      <div class="calm" data-testid="goal-editor-wide">
+        <p class="preview" data-testid="goal-preview" aria-live="polite">{{ sentence() }}</p>
+
+        <span class="lbl" id="gw-measure">{{ c.track }}</span>
+        <div class="seg" role="group" aria-labelledby="gw-measure">
+          <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="setMeasure('time')">{{ c.timeShort }}</button>
+          <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="setMeasure('pages')">{{ c.pagesShort }}</button>
+          <button type="button" data-measure="books" [attr.aria-pressed]="measure() === 'books'" (click)="setMeasure('books')">{{ c.booksShort }}</button>
+        </div>
+
+        <span class="lbl" id="gw-period">{{ c.period }}</span>
+        <div class="seg" role="group" aria-labelledby="gw-period">
+          @for (p of periods(); track p) {
+            <button type="button" [attr.data-period]="p" [attr.aria-pressed]="period() === p" (click)="period.set(p)">{{ periodLabel(p) }}</button>
+          }
+        </div>
+
+        <label class="lbl" for="goal-target">{{ targetLabel() }}</label>
+        <div class="target-row">
+          <div class="stepper">
+            <button type="button" class="step" [attr.aria-label]="c.less" [disabled]="(target() ?? 0) <= stepSize()" (click)="nudge(-1)">−</button>
+            <input id="goal-target" class="field num" type="text" inputmode="numeric" autocomplete="off" [value]="targetText()" (input)="onTarget($event)" [attr.aria-invalid]="valid() || targetText() === '' ? null : 'true'" />
+            <button type="button" class="step" [attr.aria-label]="c.more" (click)="nudge(1)">+</button>
+          </div>
+          <div class="quick" role="group" [attr.aria-label]="c.quickLabel">
+            @for (q of quick(); track q) {
+              <button type="button" class="chip" [attr.aria-pressed]="target() === q" (click)="targetText.set('' + q)">{{ amount(q) }}</button>
+            }
+          </div>
+        </div>
+        @if (targetText() !== '' && !valid()) {
+          <p class="hint err">{{ c.invalid }}</p>
+        }
+        @if (suggestion(); as n) {
+          @if (n !== target()) {
+            <button type="button" class="suggest" data-testid="goal-suggestion" (click)="targetText.set('' + n)">{{ c.suggest(amount(n)) }}</button>
+          }
+        }
+
+        <span class="lbl" id="gw-books">{{ c.which }}</span>
+        <div class="chips wrap" role="group" aria-labelledby="gw-books" data-testid="goal-categories">
+          <button type="button" class="chip" [attr.aria-pressed]="categoryId() === null" (click)="categoryId.set(null)">{{ allBooks }}</button>
+          @for (cat of categories(); track cat.id) {
+            <button type="button" class="chip" dir="auto" [attr.aria-pressed]="categoryId() === cat.id" (click)="categoryId.set(cat.id)">{{ cat.name }}</button>
+          }
+        </div>
+      </div>
+      } @else {
       <span class="lbl" id="ge-books">{{ c.books }}</span>
       <div class="chips scroll-rail" role="group" aria-labelledby="ge-books" data-testid="goal-categories">
         <button type="button" class="chip" [attr.aria-pressed]="categoryId() === null" (click)="categoryId.set(null)">{{ allBooks }}</button>
@@ -46,6 +99,7 @@ import { STATS_COPY } from './stats-copy';
       } @else if (valid() && measure() === 'time') {
         <p class="hint">{{ c.hint(hours(), per()) }}</p>
       }
+      }
 
       <div sheet-foot class="foot-row">
         @if (goal()) {
@@ -57,6 +111,16 @@ import { STATS_COPY } from './stats-copy';
     </f-sheet>
   `,
   styles: `
+    .calm .preview { margin: 0 0 6px; padding: 14px 16px; border-radius: 14px; background: var(--accent-soft); color: var(--fg); font: 600 17px/1.4 var(--book); overflow-wrap: anywhere; }
+    .calm .lbl { margin-top: 18px; }
+    .chips.wrap { flex-wrap: wrap; overflow: visible; }
+    .target-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .stepper { display: inline-flex; align-items: stretch; flex: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+    .stepper .step { width: 44px; min-height: 44px; border: 0; background: none; color: var(--fg); font: 600 20px var(--ui); cursor: pointer; }
+    .stepper .step:disabled { opacity: .35; cursor: default; }
+    .stepper .num { width: 88px; border: 0; border-inline: 1px solid var(--line); border-radius: 0; text-align: center; font-variant-numeric: tabular-nums; }
+    .quick { display: flex; flex-wrap: wrap; gap: 6px; }
+    .suggest { display: block; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 13.5px var(--ui); text-align: start; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
     .lbl { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
@@ -83,6 +147,13 @@ export class GoalEditorSheet {
   readonly goal = input<Goal | null>(null);
   readonly categories = input<Category[]>([]);
   readonly closed = output<void>();
+  /** Recent reading, for the suggestion on wide screens. */
+  readonly sessions = input<ReadingSession[]>([]);
+  readonly books = input<Book[]>([]);
+  readonly weekStartsOn = input<WeekStartsOn>(1);
+
+  protected readonly wide = inject(ViewportLayout).wideWeb;
+  private readonly clock = inject(CLOCK);
 
   protected readonly c = STATS_COPY.goals;
   protected readonly allBooks = STATS_COPY.allBooks;
@@ -106,6 +177,16 @@ export class GoalEditorSheet {
     return /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : null;
   });
   protected readonly valid = computed(() => this.target() !== null);
+  protected readonly stepSize = computed(() => (this.measure() === 'books' ? 1 : 5));
+  protected readonly quick = computed(() => quickTargets(this.measure(), this.period()));
+  protected readonly sentence = computed(() => {
+    const id = this.categoryId();
+    const scope = id === null ? null : (this.categories().find((c) => c.id === id)?.name ?? null);
+    return goalSentence(this.measure(), this.target() ?? 0, this.period(), scope);
+  });
+  protected readonly suggestion = computed(() =>
+    this.open() ? suggestTarget(this.measure(), this.period(), this.categoryId(), this.sessions(), this.books(), this.clock.now(), this.weekStartsOn()) : null,
+  );
   protected readonly hours = computed(() => formatMinutes(this.target() ?? 0));
 
   constructor() {
@@ -118,7 +199,8 @@ export class GoalEditorSheet {
         this.categoryId.set(g?.categoryId ?? null);
         this.measure.set(g?.measure ?? 'time');
         this.period.set(g ? goalPeriod(g) : 'week');
-        this.targetText.set(g ? String(g.target) : '');
+        // Wide screens start a new goal at a middle quick target, so the preview reads as a whole sentence.
+        this.targetText.set(g ? String(g.target) : this.wide() ? String(quickTargets(this.measure(), this.period())[1]) : '');
       });
     });
   }
@@ -132,6 +214,18 @@ export class GoalEditorSheet {
     this.measure.set(measure);
     const allowed = periodsFor(measure);
     if (!allowed.includes(this.period())) this.period.set(this.period() === 'day' ? 'week' : 'month');
+  }
+
+  protected amount(n: number): string {
+    return amountText(this.measure(), n);
+  }
+
+  /** Steps the target by 5 minutes or pages, or by 1 book, never below one step. */
+  protected nudge(dir: 1 | -1): void {
+    const step = this.stepSize();
+    const now = this.target() ?? 0;
+    const next = dir > 0 ? Math.floor(now / step) * step + step : Math.ceil(now / step) * step - step;
+    this.targetText.set(String(Math.max(step, next)));
   }
 
   protected onTarget(ev: Event): void {

@@ -1,6 +1,6 @@
 import { appLanguage } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
 import { DB } from '../core/db';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
@@ -101,6 +101,12 @@ export class AccountSection {
   protected readonly confirming = signal(false);
   protected readonly clear = signal(false);
   protected readonly working = signal(false);
+  private readonly route = inject(ActivatedRoute);
+
+  constructor() {
+    // The wide header's account menu opens Sign out here, so its confirmation and device choice stay in one place.
+    if (this.route.snapshot.queryParamMap.get('signout') === '1') this.confirming.set(true);
+  }
 
   protected readonly statusText = computed(() => COPY.sync[this.sync.status()]);
   protected readonly lastSyncedText = computed(() => {
@@ -134,6 +140,9 @@ export class AccountSection {
     if (this.working()) return;
     this.confirming.set(false);
     this.clear.set(false);
+    if (this.route.snapshot.queryParamMap.has('signout')) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { signout: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
   }
 
   /** Signs out, and when asked removes this device's data. Drive is never touched. */

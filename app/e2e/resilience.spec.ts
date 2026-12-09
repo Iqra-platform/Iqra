@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openProfile } from './shell';
 
 // After a deploy the old lazy chunks are gone from the server. The app must recover by itself (one reload) instead of
 // leaving a dead tab.
@@ -19,7 +20,7 @@ test('a lazy chunk that fails to load reloads the app once and the page opens', 
     }
   });
   const reloaded = page.waitForEvent('load');
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await openProfile(page);
   await reloaded;
   await page.unroute('**/chunk-*.js');
   await page.goto('/stats');
@@ -44,7 +45,7 @@ test('the Stats page shows an error with Retry, not a blank page, when the datab
   });
   await page.goto('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await openProfile(page);
   await page.getByTestId('all-stats').click();
   await expect(page.getByTestId('stats-error')).toBeVisible();
   await page.evaluate(() => ((window as unknown as { __failReads: boolean }).__failReads = false));

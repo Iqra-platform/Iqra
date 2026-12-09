@@ -57,49 +57,32 @@
   background: var(--surface);
 }
 
-.desktop-brand,
-.desktop-profile {
+.desktop-brand {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 42px;
-  color: var(--fg);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.desktop-brand { color: var(--accent); font-size: 20px; }
-.desktop-brand img { border-radius: 8px; }
-.desktop-profile {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
-.desktop-profile img { border-radius: 50%; object-fit: cover; }
-.profile-icon {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent-soft);
   color: var(--accent);
+  font-size: 20px;
+  font-weight: 600;
+  text-decoration: none;
 }
+.desktop-brand img { border-radius: 8px; }
 
 :host([data-wide-web]) {
   --desktop-page-width: 1380px;
   --desktop-page-gutter: clamp(20px, 3vw, 44px);
 }
 
-:host([data-wide-web]) .nav-group {
+:host([data-wide-web]) .nav-divider {
+  margin: 8px 12px;
+  border: 0;
   border-top: 1px solid var(--line);
-  margin-top: 10px;
-  padding: 13px 12px 2px;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 12px;
 }
 
-:host([data-wide-web]) .nav-group:first-child { border: 0; padding-block-start: 0; margin: 0; }
+:host([data-wide-web]) .nav-version {
+  margin: auto 0 0;
+  padding: 12px 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}

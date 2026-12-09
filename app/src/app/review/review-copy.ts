@@ -86,6 +86,23 @@ export const REVIEW_COPY = {
     helpBothWays: translate('Words and sentences are asked both ways, in turn.', 'تُسأل الكلمات والجمل بالاتجاهين بالتناوب.'),
     helpQuestion: translate('Add a question to a highlight or note from ⋯ to be asked it first.', 'أضف سؤالًا إلى تظليل أو ملاحظة من ⋯ ليظهر أولًا.'),
     gotIt: translate('Got it', 'فهمت'),
+    /** The wide Today panel. */
+    cardsTotal: (n: number) => (n === 1 ? translate('1 card', 'بطاقة واحدة') : translate(`${n} cards`, arCount(n, AR.card))),
+    dueToday: translate('due today', 'للمراجعة اليوم'),
+    overdueCount: (n: number) => translate(`${n} overdue`, `${n} متأخرة`),
+    dueNowCount: (n: number) => translate(`${n} due now`, `${n} مستحقة الآن`),
+    aboutMinutes: (n: number) => translate(`about ${n} min`, `نحو ${n} د`),
+    forecastLabel: translate('Cards due in the next 7 days', 'البطاقات المستحقة في الأيام السبعة القادمة'),
+    forecastDay: (day: string, n: number) => translate(`${day}: ${n} due`, `${day}: ${n} للمراجعة`),
+    today: translate('Today', 'اليوم'),
+    /** The pill beside Practice; the number is wrapped in <bdi> by the template. */
+    duePill: translate('due', 'مستحقة'),
+    practiceLabel: (n: number) => translate(`Practice ${n} cards due today`, `مراجعة ${arCount(n, AR.card)} مستحقة اليوم`),
+    columns: { kind: translate('Type', 'النوع'), card: translate('Card', 'البطاقة'), answer: translate('Answer', 'الإجابة'), source: translate('Source', 'المصدر'), due: translate('Due', 'الموعد') },
+    showGroup: (n: number) => translate(`Show ${n} later cards`, `عرض ${arCount(n, AR.card)} لاحقة`),
+    hideGroup: translate('Hide later cards', 'إخفاء البطاقات اللاحقة'),
+    showMore: (n: number) => translate(`Show ${Math.min(n, 50)} more`, `عرض ${Math.min(n, 50)} أخرى`),
+    pageNote: translate('Shown 50 at a time', 'تُعرض 50 في كل مرة'),
   },
   empty: {
     title: translate('Come back to what you learned', 'عُد إلى ما تعلّمته'),
