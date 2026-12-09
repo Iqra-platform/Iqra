@@ -20,26 +20,60 @@ Transitions and limits are in [limits and abuse](../drive-gateway/limits-and-abu
 
 ## Flows
 
-```text
-First sign-in
-  ledger creates account (accountId UUID) → outbox: "account.created" → control plane POST /internal/accounts
-  If the control plane is cold or down, the outbox retries with backoff using Durable Object alarms.
-  The reader is never kept waiting for the control plane.
+**First sign-in while the control plane is asleep**
 
-Plan change (purchase, refund, admin)
-  control plane → Gateway PUT /internal/readers/{rk}/plan → ledger updates plan and budgets at once
-
-Account deletion (Settings › Account › Delete account)
-  app → DELETE /v1/account {confirm: true, wipeAppData: bool}
-  ledger: if wipeAppData, delete every appDataFolder shard (books in My Drive are never touched)
-          → revoke Google grant (oauth2.googleapis.com/revoke) → delete sessions, grant, counters
-          → outbox "account.deleted" → control plane anonymises the row and keeps the audit trail
-  app: signs out; local data stays unless the reader also clears the device
-
-Inactivity
-  No session used for 180 days → ledger deletes the Google refresh token (data minimisation);
-  the account and settings stay; the next sign-in asks for consent again.
+```mermaid
+sequenceDiagram
+    participant App
+    participant Ledger as Reader ledger
+    participant CP as Control plane
+    App->>Ledger: first sign-in
+    Ledger->>Ledger: create account + outbox row account.created
+    Ledger-->>App: signed in (no waiting)
+    Ledger->>CP: POST /internal/accounts
+    CP--xLedger: no answer (cold or down)
+    Note over Ledger: alarm retries after 1, 2, 4… minutes
+    Ledger->>CP: POST /internal/accounts (retry)
+    CP-->>Ledger: 200
+    Ledger->>Ledger: delete outbox row
 ```
+
+**Plan change** (purchase, refund or admin)
+
+```mermaid
+sequenceDiagram
+    participant CP as Control plane
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    CP->>Worker: PUT /internal/readers/{rk}/plan (signed)
+    Worker->>Ledger: set plan and plan_until
+    Ledger-->>CP: 200, new budgets apply on the next request
+```
+
+**Account deletion**
+
+```mermaid
+sequenceDiagram
+    actor Reader
+    participant App
+    participant Worker as Gateway Worker
+    participant Ledger as Reader ledger
+    participant Drive
+    participant Google as Google OAuth
+    participant CP as Control plane
+    Reader->>App: Delete account (+ optionally delete synced data)
+    App->>Worker: DELETE /v1/account {wipeAppData}
+    opt wipeAppData
+        Worker->>Drive: delete appDataFolder shards (books are never touched)
+    end
+    Worker->>Google: revoke the refresh token
+    Worker->>Ledger: delete grant, sessions, counters; outbox account.deleted
+    Ledger->>CP: account.deleted (anonymise, keep audit)
+    Worker-->>App: 202
+    App->>App: sign out; local data stays unless the reader clears the device
+```
+
+**Inactivity:** no session used for 180 days → the ledger deletes the Google refresh token. The account stays; the next sign-in asks for consent again.
 
 ## Rules and edge cases
 
