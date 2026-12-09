@@ -7,9 +7,9 @@ The app shell selects the wide web presentation at 1024 CSS pixels for browser w
 | Boundary | Owner and responsibility |
 | --- | --- |
 | UI repository | Reader, platform adapters, build and release workflows, and future admin UI if needed |
-| Future backend repository | Service code, API contracts, authentication and authorization, and service deployments |
+| [iqra-backend](https://github.com/Iqra-platform/iqra-backend) | Drive Gateway and control-plane code and deployments. Its design lives in this repository's [knowledge base](../README.md); see the [target architecture](target-architecture.md) |
 | Cloudflare | Web production from `main`, protected acceptance testing from `develop`, and public Android delivery when configured |
 | Google Cloud | OAuth clients, Drive and Calendar scopes, and optional Picker |
 | Team work files | Marketing and product media in Iqra Work Files, independent of readers' Drive data |
 
-A future admin UI should have a separate entry point. Privileged permissions must be checked by the backend. The paused feedback Worker has its own deployment config. See [low-level design](low-level.md) for data flow and [operations](../operations.md) for deployment.
+A future admin UI should have a separate entry point. Privileged permissions must be checked by the backend. The paused feedback Worker has its own deployment config. See [low-level design](app-architecture.md) for data flow and [operations](../operations.md) for deployment.

@@ -2,7 +2,7 @@
 
 **Status:** reference for when backend work starts (9 December 2026). No backend exists yet.
 
-The approved design puts the request path in the [Drive Gateway](adr-drive-gateway.md) on Cloudflare. Spring on Cloud Run and Neon PostgreSQL form the **control plane**:
+The approved design puts the request path in the [Drive Gateway](decisions/adr-drive-gateway.md) on Cloudflare. Spring on Cloud Run and Neon PostgreSQL form the **control plane**:
 
 - accounts and entitlements;
 - subscriptions;
@@ -117,7 +117,7 @@ The control plane is off the reading path, so a cold start delays only:
 - store webhooks;
 - hourly usage summaries.
 
-**Target:** p95 cold start under 3 s. `min-instances` stays 0, as the [billing protection](../cost-model-and-billing-protection.md#billing-protection-per-service) requires.
+**Target:** p95 cold start under 3 s. `min-instances` stays 0, as the [billing protection](cost-model-and-billing-protection.md#billing-protection-per-service) requires.
 
 | Technique | When | Notes |
 |---|---|---|

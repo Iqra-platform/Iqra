@@ -13,7 +13,7 @@ interface NumberSpec {
 }
 
 /**
- * Every value the remote configuration may change (docs/architecture/remote-config.md and sync-policy.md). The ranges
+ * Every value the remote configuration may change (docs/features/platform/remote-config.md and sync-policy.md). The ranges
  * are compiled into each release, so a wrong config can tune behaviour but never cause a request storm or hold data back
  * for long. A key not listed here is ignored.
  */
@@ -130,7 +130,7 @@ export function configUrl(): string | null {
 }
 
 /**
- * The remote configuration (docs/architecture/remote-config.md). It starts from the last good document stored on this
+ * The remote configuration (docs/features/platform/remote-config.md). It starts from the last good document stored on this
  * device, or the bundled defaults, and never waits for the network. It revalidates at start, every `config.refreshMin`
  * while visible, and on return after that long.
  */

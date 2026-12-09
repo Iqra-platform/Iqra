@@ -1,0 +1,23 @@
+# Notes
+
+**Status:** Live · **Repo:** app · **Related:** [Reading](../reading/README.md), [Review](../review/README.md)
+
+## Purpose and scope
+
+Marking up books and finding those marks again: highlights, notes, area highlights, side notes, summaries and bookmarks in the readers, and the Notes hub that lists them by book.
+
+## Sub-features
+
+| Sub-feature | Status | Page | Code | Tests |
+| --- | --- | --- | --- | --- |
+| Annotations in the readers (selection toolbar, highlight layer) | Live | Page pending | `annotations/`, `reader/highlight-layer.component.ts`, `reader/selection-toolbar.component.ts` | `annotations/*.spec.ts` |
+| Notes hub: by book, filters, swipe actions | Live | Page pending | `notes/notes.page.ts`, `notes/notes-view.ts`, `ui/swipe-actions.directive.ts` | [notes.spec.ts](../../../app/src/app/../../e2e/notes.spec.ts) |
+
+## Data owned
+
+`annotations` in the per-book shard. PDF anchors use pdf.js text items and page rectangles; EPUB anchors use text offsets with quote, prefix and suffix.
+
+## Cross-cutting rules
+
+- Annotations sync on the annotations class: 2-minute debounce, 10-minute max wait, and at once when the reader closes.
+- Imported PDF markup is marked `embeddedPdf` so it is not painted twice.
