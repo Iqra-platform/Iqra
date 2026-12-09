@@ -1,3 +1,4 @@
+import { RemoteConfig } from '../core/remote-config';
 import { Injectable, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
 import { CLOCK } from '../core/clock';
@@ -21,6 +22,7 @@ export class UploadQueue {
   private readonly db = inject(DB);
   private readonly repo = inject(Repo);
   private readonly drive = inject(DRIVE_ADAPTER);
+  private readonly config = inject(RemoteConfig);
   private readonly auth = inject(AuthApi);
   private readonly clock = inject(CLOCK);
   private readonly toast = inject(ToastService);
@@ -41,6 +43,8 @@ export class UploadQueue {
 
   /** Processes the queue. Concurrent calls share the running pass. Does nothing offline or when signed out. */
   run(): Promise<void> {
+    // The remote kill switch: queued uploads stay queued until it is turned back on.
+    if (!this.config.flag('transfer.uploads.enabled')) return Promise.resolve();
     if (this.inFlight) {
       this.rerun = true;
       return this.inFlight;

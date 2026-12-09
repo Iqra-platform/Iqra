@@ -1,8 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { SyncEngine } from '../sync/sync-engine';
 import { ViewportLayout } from '../core/viewport-layout';
 import { translate } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, DestroyRef, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TagCatalog } from '../annotations/tag-catalog.service';
@@ -270,6 +271,18 @@ export class ReviewPage {
   protected readonly displayText = normalizeSelection;
   protected readonly speech = canSpeak();
   private readonly sanitizer = inject(DomSanitizer);
+  /** Leaving Review is a flush event: the grades made here are pushed now (sync-policy.md). */
+  private readonly flushOnLeave = (() => {
+    const injector = inject(Injector);
+    inject(DestroyRef).onDestroy(() => {
+      try {
+        void injector.get(SyncEngine).flushPending().catch(() => undefined);
+      } catch {
+        // No sync engine (signed-out previews, tests): nothing to push.
+      }
+    });
+    return true;
+  })();
   protected readonly itemIcons = {
     area: this.sanitizer.bypassSecurityTrustHtml(icon('areaSelect', 18)),
     note: this.sanitizer.bypassSecurityTrustHtml(icon('note', 18)),

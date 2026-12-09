@@ -3,16 +3,17 @@ import { NavigationEnd, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
 import { CLOCK } from '../core/clock';
+import { NUMBER_SPECS, RemoteConfig } from '../core/remote-config';
 import { Repo } from '../core/repo';
 import { SyncEngine } from './sync-engine';
 
+/** Bundled defaults (the remote configuration can change them within safe ranges; see sync-policy.md). */
 /** A last sync older than this counts as stale: coming back to the tab or opening the Library syncs again. */
-export const STALE_MS = 60_000;
+export const STALE_MS = NUMBER_SPECS['sync.staleSec'].def * 1000;
 /** The background poll while the tab is visible. */
-export const POLL_MS = 120_000;
-/** The poll after IDLE_PASSES passes in a row that found nothing new. */
-export const SLOW_POLL_MS = 300_000;
-const IDLE_PASSES = 3;
+export const POLL_MS = NUMBER_SPECS['sync.poll.visibleSec'].def * 1000;
+/** The poll after `sync.poll.idlePasses` passes in a row that found nothing new. */
+export const SLOW_POLL_MS = NUMBER_SPECS['sync.poll.idleSec'].def * 1000;
 
 /**
  * When to sync (spec section 8, Plan 6 item 13). The engine does the work and also syncs 5 s after a local change; this
@@ -27,6 +28,7 @@ export class SyncScheduler implements OnDestroy {
   private readonly clock = inject(CLOCK);
   private readonly router = inject(Router);
   private readonly repo = inject(Repo);
+  private readonly config = inject(RemoteConfig);
 
   private started = false;
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -38,17 +40,19 @@ export class SyncScheduler implements OnDestroy {
   private readonly onVisible = (): void => {
     if (document.visibilityState === 'visible') {
       this.resetBackoff();
-      this.armPoll(POLL_MS);
+      this.armPoll(this.pollMs());
       this.syncIfStale();
     } else {
       clearTimeout(this.pollTimer);
       this.pollTimer = undefined;
+      // Leaving the app is a flush event: everything waiting is pushed now.
+      if (this.started && this.canSync()) void this.engine.flushPending().catch(() => undefined);
     }
   };
   private readonly onOnline = (): void => {
     this.resetBackoff();
-    if (this.canSync()) void this.engine.syncNow().catch(() => undefined);
-    else if (this.canTry()) void this.engine.resume().catch(() => undefined);
+    if (this.canSync()) void this.engine.syncNow({ flush: false }).catch(() => undefined);
+    else if (this.canTry()) void this.engine.resume({ flush: false }).catch(() => undefined);
   };
 
   constructor() {
@@ -72,7 +76,7 @@ export class SyncScheduler implements OnDestroy {
       if (e.urlAfterRedirects.split(/[?#]/)[0] === '/library') this.syncIfStale();
     });
     this.changesSub = this.repo.changes$.subscribe(() => this.resetBackoff());
-    this.armPoll(POLL_MS);
+    this.armPoll(this.pollMs());
     void this.engine.resume().catch(() => undefined);
   }
 
@@ -109,7 +113,9 @@ export class SyncScheduler implements OnDestroy {
   private syncIfStale(): void {
     if (!this.started || !this.canTry()) return;
     const last = this.engine.lastSyncedAt();
-    if (last === null || this.clock.now() - last >= STALE_MS) void this.engine.resume().catch(() => undefined);
+    if (last === null || this.clock.now() - last >= this.config.num('sync.staleSec') * 1000) {
+      void this.engine.resume({ flush: false }).catch(() => undefined);
+    }
   }
 
   private onToken(version: number): void {
@@ -123,9 +129,9 @@ export class SyncScheduler implements OnDestroy {
    * slowed poll is re-armed, so a stream of changes cannot keep pushing a normal poll back.
    */
   private resetBackoff(): void {
-    const wasSlow = this.idle >= IDLE_PASSES;
+    const wasSlow = this.idle >= this.idlePasses();
     this.idle = 0;
-    if (wasSlow && this.pollTimer !== undefined) this.armPoll(POLL_MS);
+    if (wasSlow && this.pollTimer !== undefined) this.armPoll(this.pollMs());
   }
 
   private armPoll(delayMs: number): void {
@@ -140,12 +146,20 @@ export class SyncScheduler implements OnDestroy {
     this.pollTimer = undefined;
     if (document.visibilityState === 'visible' && this.canSync()) {
       try {
-        await this.engine.resume();
+        await this.engine.resume({ flush: false });
       } catch {
         // The engine reports its own failures through its status.
       }
       this.idle = this.engine.lastPassChanged ? 0 : this.idle + 1;
     }
-    this.armPoll(this.idle >= IDLE_PASSES ? SLOW_POLL_MS : POLL_MS);
+    this.armPoll(this.idle >= this.idlePasses() ? this.config.num('sync.poll.idleSec') * 1000 : this.pollMs());
+  }
+
+  private pollMs(): number {
+    return this.config.num('sync.poll.visibleSec') * 1000;
+  }
+
+  private idlePasses(): number {
+    return this.config.num('sync.poll.idlePasses');
   }
 }

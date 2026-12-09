@@ -17,6 +17,11 @@ export const SETTINGS_COPY = {
     syncGroup: translate('Sync', 'المزامنة'),
     syncNow: translate('Sync now', 'المزامنة الآن'),
     syncing: translate('Syncing…', 'جارٍ المزامنة…'),
+    syncLimited: (time: string) =>
+      translate(
+        `Your changes are saved on this device and sync on their own. Sync now is available again at ${time}.`,
+        `تغييراتك محفوظة على هذا الجهاز وتتم مزامنتها تلقائيًا. يمكنك استخدام «المزامنة الآن» مرة أخرى في ${time}.`,
+      ),
     lastSynced: (when: string) => translate(`Last synced ${when}`, `آخر مزامنة ${when}`),
     neverSynced: translate('Not synced yet', 'لم تتم المزامنة بعد'),
     syncMobile: translate('Sync on mobile data', 'المزامنة عبر بيانات الجوّال'),

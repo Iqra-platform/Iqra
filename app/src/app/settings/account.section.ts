@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
 import { DB } from '../core/db';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
+import { ManualSync } from '../sync/manual-sync';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { IconComponent } from '../ui/icon.component';
@@ -87,6 +88,7 @@ import { SETTINGS_COPY } from './settings-copy';
 export class AccountSection {
   protected readonly auth = inject(AuthApi);
   protected readonly sync = inject(SyncEngine);
+  private readonly manual = inject(ManualSync);
   private readonly db = inject(DB);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -108,9 +110,15 @@ export class AccountSection {
   });
 
   protected async syncNow(): Promise<void> {
+    const allowance = this.manual.allowance();
+    if (!allowance.allowed) {
+      const time = new Intl.DateTimeFormat(appLanguage, { timeStyle: 'short' }).format(allowance.at);
+      this.toast.show(this.c.syncLimited(time));
+      return;
+    }
     this.syncing.set(true);
     try {
-      await this.sync.syncNow();
+      await this.manual.run();
     } finally {
       this.syncing.set(false);
     }
@@ -134,6 +142,8 @@ export class AccountSection {
     this.working.set(true);
     const wipe = this.clear();
     try {
+      // Sign-out is a flush event: push what is waiting first (bounded, so an offline device still signs out).
+      await Promise.race([this.sync.flushPending().catch(() => undefined), new Promise((r) => setTimeout(r, 10_000))]);
       this.auth.signOut();
       if (!wipe) {
         this.confirming.set(false);
