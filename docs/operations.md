@@ -18,6 +18,8 @@ Set the root directory to `app` in **Builds → Previews Base** as well as in **
 
 When switching from the old `pilot` branch, add the `develop` origin to the existing preview OAuth client in Google Cloud and to the Picker API key’s website restrictions if Picker is enabled. Trigger a `develop` preview build and verify the deployed commit, Access, and Google sign-in. Once the replacement preview is verified and any open promotion PR from `pilot` is superseded, retire the old branch, its preview build filter if configured, and its old allowed origin.
 
+The Dev debug screen is on only in the `develop` preview, other branch previews and the Android Dev APK. `scripts/build.mjs` turns it on when `WORKERS_CI_BRANCH` (set by Workers Builds) is anything but `main`, or when `IQRA_CHANNEL=dev`. Production builds compile it off. To open it, shake the phone, add `?debug=1`, or tap the version in Settings › About seven times.
+
 Public OAuth IDs are centralized as defaults in `app/src/environments/deployment.ts`. The build wrapper validates environment overrides. Provide public origins with HTTPS and no trailing slash. Keep R2, signing, and service credentials in platform secret stores. Configure Cloudflare Access separately from Google sign-in.
 
 ## Android signing and public delivery
