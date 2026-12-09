@@ -23,6 +23,8 @@ jobs:
         working-directory: app
     env:
       IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
+      # Includes the Dev-only debug screen (shake to open).
+      IQRA_CHANNEL: dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

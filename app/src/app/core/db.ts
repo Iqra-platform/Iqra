@@ -1,3 +1,4 @@
+import { diag } from '../debug/diag-log';
 import { InjectionToken, signal } from '@angular/core';
 import Dexie, { type Table } from 'dexie';
 import type {
@@ -92,12 +93,19 @@ export class IqraDb extends Dexie {
     super(name);
     const reload = hooks.reload ?? (() => location.reload());
     this.on('versionchange', () => {
+      diag('db', 'versionchange: closing and reloading');
       this.close();
       reload();
       return false;
     });
-    this.on('blocked', () => this.blockedSignal.set(true));
-    this.on('ready', () => this.blockedSignal.set(false));
+    this.on('blocked', () => {
+      diag('db', 'upgrade blocked by another tab');
+      this.blockedSignal.set(true);
+    });
+    this.on('ready', () => {
+      diag('db', 'open', { version: this.verno });
+      this.blockedSignal.set(false);
+    });
     this.version(1).stores({
       books: 'id, updatedAt, sha256, status, lastOpenedAt, addedAt',
       categories: 'id',

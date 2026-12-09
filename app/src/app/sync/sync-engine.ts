@@ -1,3 +1,4 @@
+import { diag, errorText } from '../debug/diag-log';
 import { networkReason, operationFailed, operationStarted } from '../analytics/events';
 import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import Dexie from 'dexie';
@@ -255,14 +256,17 @@ export class SyncEngine implements OnDestroy {
 
   private async run(fail: (reason?: Parameters<typeof operationFailed>[1]) => void, flush: boolean): Promise<void> {
     if (!navigator.onLine) {
+      diag('sync', 'skipped: offline');
       this.statusSignal.set('offline');
       return;
     }
     if (this.auth.token() === null) {
+      diag('sync', 'skipped: no token', { auth: this.auth.state() });
       this.statusSignal.set('paused');
       return;
     }
     if (!this.config.flag('sync.enabled')) {
+      diag('sync', 'skipped: held by remote config');
       this.statusSignal.set('held');
       return;
     }
@@ -271,6 +275,7 @@ export class SyncEngine implements OnDestroy {
       // Polls and timers keep to the automatic budget; a flush is never refused, but it counts.
       const allowance = autoAllowance(this.autoPasses, now, (key) => this.config.num(key));
       if (!allowance.allowed) {
+        diag('sync', 'skipped: automatic budget used');
         this.armDue(Math.max(allowance.at, this.deadlines.earliest() ?? allowance.at));
         return;
       }
@@ -285,7 +290,9 @@ export class SyncEngine implements OnDestroy {
     try {
       if (await this.db.syncState.filter((s) => s.dirty).first()) this.statusSignal.set('saving');
       await this.runDueDeletes();
+      diag('sync', 'pass start', { run: id, flush });
       const listing = await this.drive.listAppData();
+      diag('sync', 'listed Drive', { files: listing.length, shards: listing.filter((f) => SHARD_NAME.test(f.name)).length });
       const pulled = await this.pull(listing);
       if (!current()) return;
       await this.removeDuplicateBooks();
@@ -296,6 +303,7 @@ export class SyncEngine implements OnDestroy {
       await this.sweepLocalFiles();
       if (!current()) return;
       if (errors.length > 0) {
+        diag('sync', 'pass failed', { run: id, errors: errors.length, first: errors[0] });
         fail();
         this.setError(errors[0]);
         this.armRetry();
@@ -312,8 +320,10 @@ export class SyncEngine implements OnDestroy {
         return;
       }
       this.statusSignal.set('synced');
+      diag('sync', 'pass done', { run: id, changed: this.changed });
     } catch (error) {
       authStopped = error instanceof DriveAuthError;
+      diag('sync', 'pass threw', { run: id, auth: authStopped, current: current(), error: errorText(error) });
       if (current()) {
         fail(authStopped ? 'permission' : networkReason(error));
         this.handleFailure(error);
@@ -336,6 +346,7 @@ export class SyncEngine implements OnDestroy {
 
   private handleFailure(error: unknown): void {
     if (error instanceof DriveAuthError) {
+      diag('sync', 'Drive rejected the token');
       this.auth.markExpired(error.token);
       this.statusSignal.set('paused');
       return;
@@ -447,6 +458,22 @@ export class SyncEngine implements OnDestroy {
       // An old vendor export can be imported years later. Keep its redacted deletion receipt.
       const retain = table === 'readingImports' ? (records: SyncRecord[]) => records : (records: SyncRecord[]) => pruneTombstones(records, now);
       const result = mergeTable(retain(local), remoteRecs);
+      if (result.toLocal.length > 0 || remoteRecs.length !== local.length) {
+        const localLive = local.filter((r) => !r.deleted).length;
+        const remoteLive = remoteRecs.filter((r) => !r.deleted).length;
+        const newlyDeleted = result.toLocal.filter((r) => r.deleted && local.some((l) => l.id === r.id && !l.deleted));
+        diag('merge', `${shard} ${table}`, {
+          localLive,
+          localDeleted: local.length - localLive,
+          remoteLive,
+          remoteDeleted: remoteRecs.length - remoteLive,
+          toLocal: result.toLocal.length,
+          toLocalDeleted: result.toLocal.filter((r) => r.deleted).length,
+          hidesLocal: newlyDeleted.length,
+          hiddenIds: newlyDeleted.slice(0, 5).map((r) => `${r.id.slice(0, 8)}@${r.deviceId.slice(0, 8)}`),
+          needsPush: result.needsPush,
+        });
+      }
       await this.applyRemote(table, result.toLocal);
       needsPush ||= result.needsPush;
       const kept = retain(result.merged);
@@ -475,6 +502,7 @@ export class SyncEngine implements OnDestroy {
     const pairs = duplicateBooks(books);
     if (pairs.length === 0) return;
     const byId = new Map(books.map((book) => [book.id, book]));
+    diag('sync', 'duplicate books', { pairs: pairs.length, drops: pairs.slice(0, 5).map((p) => p.drop.slice(0, 8)) });
     for (const { keep, drop } of pairs) {
       const kept = byId.get(keep)!;
       const dropped = byId.get(drop)!;
@@ -573,10 +601,12 @@ export class SyncEngine implements OnDestroy {
       const { merged } = await this.db.transaction('rw', this.syncTables(), () => this.mergeIntoLocal(shard, remote));
       const json = JSON.stringify({ schemaVersion: SCHEMA_VERSION, tables: merged } satisfies ShardDoc);
       const info = await this.drive.writeAppDataJson(shard, json, fileId);
+      diag('push', shard, { created: !fileId, bytes: json.length });
       this.changed = true;
       await this.patchState(shard, { remoteId: info.id, remoteModified: info.modifiedTime, error: undefined });
       return null;
     } catch (error) {
+      diag('push', `${shard} failed`, { error: errorText(error) });
       await this.patchState(shard, { dirty: true });
       throw error;
     }
