@@ -23,6 +23,8 @@ Open `http://localhost:4200`. See [Contributing](CONTRIBUTING.md) for Google set
 | [Feature index](docs/features.md) | User capabilities, source entry points, and tests |
 | [High-level design](docs/architecture/high-level.md) | Platforms, infrastructure, data boundaries, and repo ownership |
 | [Low-level design](docs/architecture/low-level.md) | Storage, sync, reader, imports, and authentication internals |
+| [Drive Gateway ADR](docs/architecture/adr-drive-gateway.md) | **Accepted.** Server-held Google tokens, per-reader budgets, abuse control and the admin console scope |
+| [Cost model and billing protection](docs/cost-model-and-billing-protection.md) | **Key reference.** Per-service costs from 10K to 10M MAU, hard spending limits and owner setup steps |
 | [Operations](docs/operations.md) | Cloudflare, configuration, Android delivery, and rollback |
 | [Release process](docs/releasing.md) | Acceptance testing on `develop` and promotion to `main` |
 | [Brand and product assets](brand/README.md) | Logos, screenshots, and product reference |
