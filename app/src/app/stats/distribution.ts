@@ -43,8 +43,6 @@ export interface Slice {
   pct: number;
   /** How many groups the remainder holds; 1 for a plain slice. */
   count: number;
-  /** The remainder's groups, largest first, with their whole percent of the total (only on 'other'). */
-  members?: { key: ID | null; value: number; pct: number }[];
 }
 
 /** The most slices a split shows: with more groups, the top ones plus "Other". */
@@ -85,7 +83,8 @@ export function categoriesRead(
 /**
  * How the reading in `range` splits by category, book or genre (subject), largest first. Pages are unique (book, page, day), as in
  * the totals; time is active milliseconds. A book counts under its first live category; `forcedCategory` (an active
- * category filter) puts every book under that one. More than MAX_SLICES groups become the top ones plus "Other".
+ * category filter) puts every book under that one. More than `maxSlices` groups become the top ones plus "Other";
+ * pass Infinity to show every group as its own slice.
  */
 export function distribution(
   sessions: readonly ReadingSession[],
@@ -95,6 +94,7 @@ export function distribution(
   measure: HeatMeasure,
   by: SplitBy,
   forcedCategory?: ID,
+  maxSlices = MAX_SLICES,
 ): Slice[] {
   const byId = new Map(books.map((b) => [b.id, b]));
   const order = new Map(categories.map((c) => [c.id, c.order]));
@@ -114,14 +114,10 @@ export function distribution(
     .map(([key, g]) => ({ key, value: measure === 'pages' ? g.pages.size : g.ms }))
     .filter((g) => g.value > 0)
     .sort((a, b) => b.value - a.value || (by === 'category' ? rank(a.key) - rank(b.key) : 0) || String(a.key).localeCompare(String(b.key)));
-  const head = sorted.length > MAX_SLICES ? sorted.slice(0, MAX_SLICES - 1) : sorted;
+  const head = sorted.length > maxSlices ? sorted.slice(0, maxSlices - 1) : sorted;
   const rest = sorted.slice(head.length);
   const slices: Omit<Slice, 'pct'>[] = head.map((g) => ({ ...g, count: 1 }));
-  if (rest.length > 0) {
-    const total = sorted.reduce((a, g) => a + g.value, 0);
-    const members = rest.map((g) => ({ ...g, pct: Math.round((g.value / total) * 100) }));
-    slices.push({ key: 'other', value: rest.reduce((a, g) => a + g.value, 0), count: rest.length, members });
-  }
+  if (rest.length > 0) slices.push({ key: 'other', value: rest.reduce((a, g) => a + g.value, 0), count: rest.length });
   const pcts = wholePercents(slices.map((s) => s.value));
   return slices.map((s, i) => ({ ...s, pct: pcts[i] }));
 }

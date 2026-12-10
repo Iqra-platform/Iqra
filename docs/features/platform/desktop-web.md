@@ -1,6 +1,6 @@
 # Desktop web layout
 
-**Status:** Live (v4, [#111](https://github.com/Iqra-platform/Iqra/issues/111); owner feedback round [#117](https://github.com/Iqra-platform/Iqra/issues/117) in development) · **Mega feature:** [Platform](README.md) · **Last reviewed:** 2026-12-11
+**Status:** Live (v4, [#111](https://github.com/Iqra-platform/Iqra/issues/111); owner feedback rounds [#117](https://github.com/Iqra-platform/Iqra/issues/117) and [#119](https://github.com/Iqra-platform/Iqra/issues/119)) · **Mega feature:** [Platform](README.md) · **Last reviewed:** 2026-12-11
 
 ## Summary
 
@@ -27,11 +27,12 @@ ViewportLayout.wideWeb (matchMedia ≥ 1024 px, never on native)
 ```
 
 - **Shell.** The sidebar shows Library, Notes, Review, Community, a divider and Stats; Settings (gear) is pinned at the bottom, above the app version. The header avatar opens a menu: Profile, Reading stats, Badges, Privacy and Sign out. Settings moved out of the menu so it appears once, in the place desktop apps usually keep it; Privacy stays in the menu because it is rarely opened and belongs with the account. Sign out opens the existing confirmation in Settings (`/settings?section=account&signout=1`), so the device-wipe choice stays in one place.
-- **Library.** A compact Resume hero (cover, chapter, page N of M, %, Resume, Details, and when and on which device it was last read) sits beside a "Recently read" list of the other recent books (up to four). The To read / Reading / Finished tabs hug their content, and each count is a pill inside its tab. In the grid the cover fills the card's width, and each book's ⋯ details button shows on hover or keyboard focus (always on touch screens).
+- **Library.** A compact Resume hero (cover, chapter, page N of M, %, Resume, Details, and when and on which device it was last read) sits beside a "Recently read" list of the same width, holding the other recent books (up to ten). About four and a half rows show, and the rest scroll with a thin scrollbar and gentle snapping. The To read / Reading / Finished tabs hug their content, and each count is a pill inside its tab. In the grid the cover fills the card's width, and each book's ⋯ details button shows on hover or keyboard focus (always on touch screens).
 - **Notes.** One 38 px toolbar row: Search, the Type control, a gap, then Sort (Newest, Oldest, Recently edited, Book title). A facet column lists Books (several can be picked; picked rows are highlighted, the heading shows how many are picked and a Clear action) and Tags. Cards stay grouped by book, and swipe actions become hover actions on the note itself (Add to Review, Open in book, Edit, Copy, Delete), with no ⋯ menu. Each passage and note shows at most two full lines, with Show more / Show less only when it overflows.
 - **Review.** A Today panel shows the due count, overdue and due-now counts, "about N min" (20 s a card), a 7-day forecast (today includes overdue cards) and Practice. The Practice button is a "Practice" label plus a "<bdi>N</bdi> due" pill that never wraps, with the full sentence as its accessible name. Below it, one compact table row per card is grouped Overdue, Due now and Later; each group starts with its own heading (a coloured mark, larger type) after a band of page colour, so groups read as sections, not rows. Later starts collapsed, and rows show 50 at a time.
 - **Stats.** One column: Overview, Goals, Reading activity, Breakdown. Each goal card shows a progress ring, the goal as a sentence, its scope and current value, a pace chip (to go today, On track, Behind with the daily amount needed, or Goal reached), when the period ends, and the last 7 finished periods as hit or miss squares. Periods before the goal was set are empty.
-- **Breakdown (all layouts).** A Book / Category / Genre switch groups the pie. Genre is the book's optional subject from the fixed list (`books/subject/subjects.ts`); books without one show as "No genre". Opening the "Other" legend row lists the groups inside it with their share. Every legend row follows the UI direction, with each label isolated in `<bdi>`, so mixed Arabic and English titles line up.
+- **Breakdown (all layouts).** One switch, labelled with the current grouping, cycles By book → By category → By genre → By book. Genre is the book's optional subject from the fixed list (`books/subject/subjects.ts`); books without one show as "No genre". Tapping the "Other" legend row puts its groups into the pie and legend as slices of their own; "Group small ones" folds them back, and changing grouping, period, measure or filter folds them too. Book and genre slices, and categories when there are more than eight, take a 12-hue chart palette (`--chart-1…12`, light and dark) whose neighbours differ strongly; up to eight categories keep their own colour, as on the heat map. Every legend row follows the UI direction, with each label isolated in `<bdi>`, so mixed Arabic and English titles line up.
+- **Profile.** The badges card shows the earned badges (the best level of each track, then specials) beside the three earned last with when, and an "All badges" link to the full list.
 - **Goal editor.** One calm sheet with a live sentence preview, a choice of what to track (Time, Pages, Books) and how often, a stepper with three quick targets, a suggestion from the last four periods, and which books it covers. The rules are unchanged: books can't be daily, and time or pages can't be yearly.
 
 ## Rules and edge cases
@@ -48,7 +49,7 @@ ViewportLayout.wideWeb (matchMedia ≥ 1024 px, never on native)
 - Given any Library tab, its count lies inside its own highlight.
 - Given 1023 px, the phone tab bar with Profile comes back and the avatar menu is gone.
 - Given a wide Stats page, Overview is above Goals, which is above Reading activity.
-- Given a breakdown with more than four groups, when Other is opened, then it lists the remaining books (or categories or genres) with their share.
+- Given a breakdown with more than four groups, when Other is tapped, then every group is its own slice, and Group small ones brings Other back.
 - Given Notes on a wide window, when two books are picked in the Books filter, then only their notes show, the heading says "2 selected", and Clear shows all books again.
 
 ## Code and tests

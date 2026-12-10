@@ -5,15 +5,13 @@ import { DonutComponent, type DonutSlice } from './donut.component';
 const SLICES: DonutSlice[] = [
   { key: 'a', label: 'كتاب الصلاة', pct: 60, color: 'red' },
   { key: 'b', label: 'English Title', pct: 30, color: 'blue' },
-  {
-    key: 'other', label: 'Other (2)', pct: 10, color: 'gray',
-    members: [{ key: 'c', label: 'Third', pct: 9 }, { key: 'd', label: 'Fourth', pct: 0 }],
-  },
+  { key: 'other', label: 'Other (2)', pct: 10, color: 'gray', count: 2 },
 ];
 
-function render(slices: DonutSlice[]) {
+function render(slices: DonutSlice[], expanded = false) {
   const fixture = TestBed.createComponent(DonutComponent);
   fixture.componentRef.setInput('slices', slices);
+  fixture.componentRef.setInput('expanded', expanded);
   fixture.detectChanges();
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
@@ -21,7 +19,7 @@ function render(slices: DonutSlice[]) {
 describe('DonutComponent', () => {
   it('isolates every label in a bdi inside a row that follows the UI direction', () => {
     const { el } = render(SLICES);
-    const names = [...el.querySelectorAll('.leg > li .n')];
+    const names = [...el.querySelectorAll('.leg li .n')];
     expect(names).toHaveLength(3);
     for (const n of names) {
       expect(n.hasAttribute('dir')).toBe(false);
@@ -29,24 +27,23 @@ describe('DonutComponent', () => {
     }
   });
 
-  it('opens Other to list the books it holds, and closes it again', () => {
+  it('asks to open Other into its own slices, and offers to group them again once open', () => {
     const { fixture, el } = render(SLICES);
+    let expanded = 0;
+    let collapsed = 0;
+    fixture.componentInstance.expand.subscribe(() => expanded++);
+    fixture.componentInstance.collapse.subscribe(() => collapsed++);
     const other = el.querySelector<HTMLButtonElement>('[data-testid="donut-other"]')!;
-    expect(other.getAttribute('aria-expanded')).toBe('false');
-    expect(el.querySelector('[data-testid="donut-members"]')).toBeNull();
+    expect(other.getAttribute('aria-label')).toBe('Show the 2 in Other');
+    expect(el.querySelector('[data-testid="donut-group"]')).toBeNull();
     other.click();
-    fixture.detectChanges();
-    expect(other.getAttribute('aria-expanded')).toBe('true');
-    const rows = [...el.querySelectorAll('[data-testid="donut-members"] li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
-    expect(rows).toEqual(['Third 9%', 'Fourth <1%']);
-    other.click();
-    fixture.detectChanges();
-    expect(el.querySelector('[data-testid="donut-members"]')).toBeNull();
-  });
+    expect(expanded).toBe(1);
 
-  it('keeps a plain Other row when it has no members', () => {
-    const { el } = render([{ key: 'other', label: 'Other (3)', pct: 100, color: 'gray' }]);
+    fixture.componentRef.setInput('slices', SLICES.slice(0, 2));
+    fixture.componentRef.setInput('expanded', true);
+    fixture.detectChanges();
     expect(el.querySelector('[data-testid="donut-other"]')).toBeNull();
-    expect(el.textContent).toContain('Other (3)');
+    el.querySelector<HTMLButtonElement>('[data-testid="donut-group"]')!.click();
+    expect(collapsed).toBe(1);
   });
 });

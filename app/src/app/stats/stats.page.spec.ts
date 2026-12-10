@@ -572,8 +572,14 @@ describe('StatsPage', () => {
       expect(legendRows()).toEqual(['Fiqh 75%', 'History 25%']);
       btn(STATS_COPY.time).click();
       await settle(() => expect(legendRows()).toEqual(['History 75%', 'Fiqh 25%']));
-      [...toggle().querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Book')!.click();
+      // One switch cycles book → category → genre → book; from category the next press is genre.
+      toggle().click();
+      await settle(() => expect(toggle().getAttribute('data-split')).toBe('genre'));
+      expect(toggle().textContent).toContain('By genre');
+      expect(legendRows()).toEqual(['No genre 100%']);
+      toggle().click();
       await settle(() => expect(toggle().getAttribute('data-split')).toBe('book'));
+      expect(toggle().getAttribute('aria-label')).toBe('By book. Switch to by category');
       expect(legendRows()).toEqual(['History Book 75%', 'Book b1 25%']);
       legend('Fiqh').click();
       await settle(() => expect(legendRows()).toEqual(['Book b1 100%']));

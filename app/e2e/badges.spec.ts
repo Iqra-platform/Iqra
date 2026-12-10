@@ -76,6 +76,16 @@ test('badges: tracks, the introduction, details and New markers', async ({ page 
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await seed(page);
 
+  // Wide web shows the earned badges and the latest ones, with a link named All badges.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/profile');
+  const wideCard = page.getByTestId('badges-card');
+  await expect(wideCard.getByTestId('earned-badges').locator('li').first()).toBeVisible();
+  await expect(wideCard.getByTestId('latest-badges').locator('li')).not.toHaveCount(0);
+  await expect(wideCard).toContainText('earned');
+  await expect(page.getByTestId('open-badges')).toHaveText('All badges');
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await page.goto('/profile');
   const card = page.getByTestId('open-badges');
   await expect(card).toContainText('earned');

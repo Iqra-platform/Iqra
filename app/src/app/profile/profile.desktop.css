@@ -1,4 +1,18 @@
 :host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
 
-:host-context([data-wide-web]) .badges .slots { display: none; }
-:host-context([data-wide-web]) .badges { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding-inline: 0; }
+/* Wide badges card: the earned emblems beside the latest few, with a link to the full list. */
+.wide-badges { margin-top: 18px; padding: 16px 18px 18px; }
+.wide-badges .head { justify-content: flex-start; margin-bottom: 14px; }
+.earned-n { color: var(--muted); font-size: 13px; }
+.all { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; padding: 4px 8px; border-radius: var(--radius-control); color: var(--accent); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.all:hover { background: var(--surface-2); }
+.all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.badge-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 28px; }
+.badge-cols h3 { margin: 0 0 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.emblems { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.latest { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.latest li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.latest-text { display: grid; min-width: 0; }
+.latest-name { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.latest-when { color: var(--muted); font-size: 12.5px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

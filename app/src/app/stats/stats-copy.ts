@@ -113,14 +113,13 @@ export const STATS_COPY = {
   split: {
     category: translate('By category', 'حسب التصنيف'),
     book: translate('By book', 'حسب الكتاب'),
-    showCategory: translate('Show by category', 'العرض حسب التصنيف'),
-    showBook: translate('Show by book', 'العرض حسب الكتاب'),
-    /** The breakdown switch: group the pie by Book, Category or Genre (a book's subject). */
-    groupBy: translate('Group by', 'التجميع حسب'),
-    byBook: translate('Book', 'الكتاب'),
-    byCategory: translate('Category', 'التصنيف'),
-    byGenre: translate('Genre', 'النوع'),
+    genre: translate('By genre', 'حسب النوع'),
+    /** The breakdown switch's name: the current grouping, then the one a press moves to. */
+    switchTo: (current: string, next: string) => translate(`${current}. Switch to ${next.toLowerCase()}`, `${current}. التبديل إلى ${next}`),
     noGenre: translate('No genre', 'بلا نوع'),
+    /** "Other" opened into its own slices, and the action that folds the small ones back. */
+    showOther: (n: number) => translate(`Show the ${n} in Other`, `عرض العناصر الـ${n} في «أخرى»`),
+    groupSmall: translate('Group small ones', 'تجميع الصغيرة'),
     other: (n: number) => translate(`Other (${n})`, `أخرى (${n})`),
     measure: translate('Measure', 'القياس'),
   },

@@ -3,7 +3,7 @@ import { appLanguage, translate } from '../core/app-language';
 import { ViewportLayout } from '../core/viewport-layout';
 import { amountText, goalHistory, goalPace, goalSentence, periodEndText } from './goal-insight';
 import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { UNCATEGORIZED } from '../books/library/library-query';
 import { BookDetailsService } from '../books/details/book-details.service';
@@ -286,18 +286,19 @@ const LOAD_TIMEOUT_MS = 8000;
       <ng-template #breakdownTpl>
         @if (!periodEmpty() && slices().length > 0) {
           <div class="period-chart" data-testid="distribution">
-            <div class="seg split-seg" role="group" data-testid="split-toggle" [attr.data-split]="splitBy()" [attr.aria-label]="l.split.groupBy">
-              @for (o of splitOptions; track o.by) {
-                <button type="button" [attr.aria-pressed]="splitBy() === o.by" (click)="chooseSplit(o.by)">{{ o.label }}</button>
-              }
-            </div>
+            <h3>
+              <button type="button" class="split" data-testid="split-toggle" [attr.data-split]="splitBy()"
+                [attr.aria-label]="l.split.switchTo(splitLabel(splitBy()), splitLabel(nextSplit()))" (click)="cycleSplit()">
+                {{ splitLabel(splitBy()) }}<span class="swap" aria-hidden="true">⇄</span>
+              </button>
+            </h3>
             @if (period() === 'all') {
               <div class="seg" role="group" [attr.aria-label]="l.split.measure">
                 <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ l.pages }}</button>
                 <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
               </div>
             }
-            <iqra-donut [slices]="slices()" />
+            <iqra-donut [slices]="slices()" [expanded]="otherOpen()" (expand)="otherOpen.set(true)" (collapse)="otherOpen.set(false)" />
           </div>
         }
       </ng-template>
@@ -336,8 +337,10 @@ const LOAD_TIMEOUT_MS = 8000;
     .totals .tile > span { overflow-wrap: anywhere; }
     .totals .tile .d { line-height: 1.4; }
     .totals .v { font-size: 20px; }
-    .split-seg { margin-bottom: 12px; }
-    .split-seg button { min-height: 34px; }
+    .period-chart > h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .split { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--accent); font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+    .split:hover { background: var(--surface-2); }
+    .swap { font-size: 13px; letter-spacing: 0; }
     .tile { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
     .k { font-size: 12px; color: var(--muted); }
     .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -622,25 +625,39 @@ export class StatsPage {
     return choice !== null && choice.category === this.filter().categoryId ? choice.by : this.autoSplit();
   });
 
-  protected readonly splitOptions: { by: SplitBy; label: string }[] = [
-    { by: 'book', label: L.split.byBook },
-    { by: 'category', label: L.split.byCategory },
-    { by: 'genre', label: L.split.byGenre },
-  ];
+  /** One switch cycles the grouping: book, then category, then genre, then book again. */
+  private static readonly SPLIT_ORDER: readonly SplitBy[] = ['book', 'category', 'genre'];
+  protected readonly nextSplit = computed<SplitBy>(() => {
+    const order = StatsPage.SPLIT_ORDER;
+    return order[(order.indexOf(this.splitBy()) + 1) % order.length];
+  });
 
-  protected chooseSplit(by: SplitBy): void {
-    this.splitChoice.set({ by, category: this.filter().categoryId ?? null });
+  protected splitLabel(by: SplitBy): string {
+    return by === 'book' ? L.split.book : by === 'category' ? L.split.category : L.split.genre;
   }
+
+  protected cycleSplit(): void {
+    this.splitChoice.set({ by: this.nextSplit(), category: this.filter().categoryId ?? null });
+  }
+
+  /** "Other" opened into slices of its own; closes again whenever the grouping, period, measure or filter changes. */
+  protected readonly otherOpen = linkedSignal({
+    source: () => [this.splitBy(), this.period(), this.measure(), this.filter().categoryId, this.anchor()] as const,
+    computation: () => false,
+  });
 
   protected readonly slices = computed<DonutSlice[]>(() => {
     const by = this.splitBy();
     const categoryId = this.filter().categoryId;
     const forced = categoryId && categoryId !== UNCATEGORIZED ? categoryId : undefined;
-    const slices = distribution(this.sessions(), this.books(), this.categories(), this.bounds(), this.measure(), by, forced);
+    const max = this.otherOpen() ? Number.POSITIVE_INFINITY : undefined;
+    const slices = distribution(this.sessions(), this.books(), this.categories(), this.bounds(), this.measure(), by, forced, max);
     const cats = new Map(this.categories().map((c) => [c.id, c]));
     const titles = new Map(this.books().map((b) => [b.id, b.title]));
     const otherColor = 'color-mix(in srgb, var(--muted) 35%, var(--surface))';
-    const bookShades = [100, 70, 45];
+    // Up to eight categories keep their own colour, as on the heat map; otherwise slices take the chart palette in order.
+    const ownCategoryColors = this.categories().length <= 8;
+    const chart = (i: number) => `var(--chart-${(i % 12) + 1})`;
     const name = (key: ID | null): string =>
       by === 'book'
         ? (titles.get(key!) ?? '')
@@ -650,19 +667,14 @@ export class StatsPage {
             ? L.filters.uncategorized
             : (cats.get(key)?.name ?? '');
     return slices.map((s, i) => {
-      if (s.key === 'other') {
-        const members = s.members?.map((m) => ({ key: m.key ?? 'none', label: name(m.key), pct: m.pct }));
-        return { key: 'other', label: L.split.other(s.count), pct: s.pct, color: otherColor, members };
-      }
-      if (by === 'book' || by === 'genre') {
-        return { key: s.key ?? 'none', label: name(s.key), pct: s.pct, color: `color-mix(in srgb, var(--accent) ${bookShades[i] ?? 30}%, var(--surface))` };
-      }
+      if (s.key === 'other') return { key: 'other', label: L.split.other(s.count), pct: s.pct, color: otherColor, count: s.count };
+      if (by === 'book' || by === 'genre') return { key: s.key ?? 'none', label: name(s.key), pct: s.pct, color: chart(i) };
       const cat = s.key === null ? undefined : cats.get(s.key);
       return {
         key: s.key ?? 'uncategorized',
         label: cat ? cat.name : L.filters.uncategorized,
         pct: s.pct,
-        color: cat ? `var(--cat-${categoryHue(cat.order)})` : 'var(--accent)',
+        color: !ownCategoryColors ? chart(i) : cat ? `var(--cat-${categoryHue(cat.order)})` : 'var(--accent)',
       };
     });
   });
