@@ -33,6 +33,8 @@ interface Tab {
   icon: IconName;
   /** Drawn after a divider in the wide sidebar. */
   divider?: boolean;
+  /** Pinned to the bottom of the wide sidebar. */
+  pinned?: boolean;
 }
 
 // Welcome and the reader are full-screen: no tab bar there.
@@ -107,10 +109,14 @@ export class App {
     { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
 
-  /** Wide screens list the reading places only; the header avatar menu holds Profile and the account pages. */
+  /**
+   * Wide screens list the reading places, then Stats, with Settings pinned at the bottom (a common desktop place for
+   * it). The header avatar menu holds Profile, Badges, Privacy and Sign out.
+   */
   protected readonly desktopTabs: readonly Tab[] = [
     this.tabs[0], this.tabs[1], this.tabs[2], this.tabs[3],
     { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats', divider: true },
+    { path: '/settings', label: COPY.nav.settings, icon: 'gear', pinned: true },
   ];
   protected readonly visibleTabs = computed(() => this.wideWeb() ? this.desktopTabs : this.tabs);
   protected readonly exactProfile = { exact: true };

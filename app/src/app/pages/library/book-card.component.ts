@@ -123,8 +123,14 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     .details:hover::before, .details:focus-visible::before { background: var(--surface-2); }
     .metadata { display: block; }
     .book:focus-visible { border-radius: 8px; }
-    :host-context([data-wide-web]) .cover,
-    :host-context([data-wide-web]) .cover-actions { width: min(100%, 88px); }
+    /* Wide web: the cover fills the card, and the details button shows on hover or focus (always on touch). */
+    :host-context([data-wide-web]) .bt { margin-top: 8px; font-size: 13px; }
+    :host-context([data-wide-web]) .cat, :host-context([data-wide-web]) .bs { font-size: 11.5px; }
+    @media (hover: hover) {
+      :host-context([data-wide-web]) .details { opacity: 0; transition: opacity 120ms ease; }
+      :host-context([data-wide-web]) .tile:hover .details,
+      :host-context([data-wide-web]) .tile:focus-within .details { opacity: 1; }
+    }
     .cover { position: relative; display: block; }
     .cloud, .ring {
       position: absolute;

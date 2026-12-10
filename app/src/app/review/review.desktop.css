@@ -40,8 +40,13 @@
 .rows thead th:nth-child(2) { width: 34%; }
 .rows thead th:nth-child(3) { width: 26%; }
 .rows thead th:nth-child(5) { width: 110px; }
-.group-row th { height: 36px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 12.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+/* Each group is its own section: a band of page colour above it, then a heading with a coloured mark. */
+.group-row th { height: 46px; padding-block: 10px 8px; background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--fg); font: 700 15px var(--ui); }
+tbody + tbody .group-row th { border-top: 14px solid var(--bg); box-shadow: inset 0 1px 0 var(--line); }
+.group-label::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-inline-end: 9px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
 .group-label.overdue { color: var(--danger); }
+.group-label.overdue::before { background: var(--danger); }
+tbody[data-bucket='later'] .group-label::before { background: var(--muted); }
 .group-toggle { margin-inline-start: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 600 12.5px var(--ui); letter-spacing: 0; text-transform: none; cursor: pointer; }
 .row td { height: 46px; border-bottom: 1px solid var(--line); }
 tbody:last-of-type .row:last-child td { border-bottom: 0; }

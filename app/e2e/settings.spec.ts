@@ -23,7 +23,8 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await page.getByTestId('clear-device').check();
   await page.getByTestId('confirm-sign-out').click();
   // The e2e build signs in again on load, so the reload lands back in the library: with an empty database.
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  // Sign-out first flushes sync (bounded at 10 s) and the wipe may wait out a closing connection (up to 3 s).
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({ timeout: 15_000 });
 });
 
 test('compact Settings search opens one section and Back returns to its index', async ({ page }) => {

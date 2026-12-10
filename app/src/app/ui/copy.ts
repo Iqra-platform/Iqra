@@ -398,6 +398,7 @@ export const COPY = {
     /** Short tab label: the full Arabic title does not fit five tabs at 320 px. */
     profileTab: translate('Profile', 'الملف'),
     profile: translate('Profile', 'الملف الشخصي'),
+    settings: translate('Settings', 'الإعدادات'),
   },
   placeholder: { notesTitle: translate('Notes', 'الملاحظات') },
   annotations: {

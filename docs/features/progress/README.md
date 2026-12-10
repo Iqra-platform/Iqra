@@ -10,7 +10,7 @@ Showing the reader how they are doing: reading stats, goals, badges and the prof
 
 | Sub-feature | Status | Page | Code | Tests |
 | --- | --- | --- | --- | --- |
-| Stats at `/profile/stats`: totals, distribution, week, heat map | Live | Page pending | `stats/` | [stats.spec.ts](../../../app/src/app/../../e2e/stats.spec.ts) |
+| Stats at `/profile/stats`: totals, distribution by book, category or genre (Other opens to its members), week, heat map | Live | Page pending | `stats/` | [stats.spec.ts](../../../app/src/app/../../e2e/stats.spec.ts) |
 | Goals: time, pages or books per day, week, month or year | Live | Page pending | `stats/goal-*.ts`, `stats/aggregate.ts` | stats tests |
 | Badges: nine tracks × six levels, six specials, celebration | Live | Page pending | `badges/` | [badges.spec.ts](../../../app/src/app/../../e2e/badges.spec.ts), `badge-rules.spec.ts` |
 | Profile hub | Live | Page pending | `profile/` | [settings.spec.ts](../../../app/src/app/../../e2e/settings.spec.ts) |

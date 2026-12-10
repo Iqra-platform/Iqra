@@ -33,7 +33,7 @@
     <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
       @for (tab of visibleTabs(); track tab.path) {
         @if (tab.divider) { <hr class="nav-divider" aria-hidden="true" /> }
-        <a class="tab" [routerLink]="tab.path"
+        <a class="tab" [class.pinned]="tab.pinned" [routerLink]="tab.path"
           [attr.data-tour-target]="tab.path.slice(1)"
           [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
           (pointerdown)="preloadTab(tab.path)"

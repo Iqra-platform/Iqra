@@ -35,15 +35,15 @@ describe('AccountMenuComponent', () => {
   it('opens a menu with the account places and the sync state', async () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     trigger().click();
-    await vi.waitFor(() => expect(items().length).toBe(6));
-    expect(items().map((i) => i.textContent?.trim())).toEqual(['Profile', 'Reading stats', 'Badges', 'Settings', 'Privacy', 'Sign out']);
+    await vi.waitFor(() => expect(items().length).toBe(5));
+    expect(items().map((i) => i.textContent?.trim())).toEqual(['Profile', 'Reading stats', 'Badges', 'Privacy', 'Sign out']);
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector('.who-sync')?.textContent).toContain('Synced');
   });
 
   it('goes to the chosen place and closes', async () => {
     trigger().click();
-    await vi.waitFor(() => expect(items().length).toBe(6));
+    await vi.waitFor(() => expect(items().length).toBe(5));
     items()[1].click();
     expect(router.navigate).toHaveBeenCalledWith(['/profile/stats'], {});
     await vi.waitFor(() => expect(items().length).toBe(0));
@@ -51,8 +51,8 @@ describe('AccountMenuComponent', () => {
 
   it('sends Sign out to the confirmation in Settings', async () => {
     trigger().click();
-    await vi.waitFor(() => expect(items().length).toBe(6));
-    items()[5].click();
+    await vi.waitFor(() => expect(items().length).toBe(5));
+    items()[4].click();
     expect(router.navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { section: 'account', signout: '1' } });
   });
 
@@ -60,7 +60,7 @@ describe('AccountMenuComponent', () => {
     trigger().click();
     await vi.waitFor(() => expect(document.activeElement).toBe(items()[0]));
     items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect(document.activeElement).toBe(items()[5]);
+    expect(document.activeElement).toBe(items()[4]);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await vi.waitFor(() => expect(items().length).toBe(0));
     expect(document.activeElement).toBe(trigger());

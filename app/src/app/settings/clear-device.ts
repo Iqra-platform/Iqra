@@ -11,13 +11,29 @@ const KEEP = new Set(['iqra.deviceId']);
  */
 export type ClearDevice = (db: IqraDb) => Promise<void>;
 
-/** Deletes an IndexedDB database. Resolves when it is gone; rejects when another tab keeps it open. */
-function deleteDatabase(name: string): Promise<void> {
+/** How long a blocked delete may wait for the open connections to close before it counts as another tab. */
+export const BLOCKED_GRACE_MS = 3_000;
+
+/**
+ * Deletes an IndexedDB database. Resolves when it is gone; rejects when another tab keeps it open.
+ * `blocked` also fires while this page's own connection is still closing (a transaction was finishing when it was
+ * closed), so it starts a short grace period instead of failing at once: the delete usually completes within it.
+ */
+export function deleteDatabase(name: string, idb: Pick<IDBFactory, 'deleteDatabase'> = indexedDB): Promise<void> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.deleteDatabase(name);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error ?? new Error('Could not delete the database'));
-    req.onblocked = () => reject(new Error('Another tab is using the database'));
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    const req = idb.deleteDatabase(name);
+    req.onsuccess = () => {
+      clearTimeout(grace);
+      resolve();
+    };
+    req.onerror = () => {
+      clearTimeout(grace);
+      reject(req.error ?? new Error('Could not delete the database'));
+    };
+    req.onblocked = () => {
+      grace ??= setTimeout(() => reject(new Error('Another tab is using the database')), BLOCKED_GRACE_MS);
+    };
   });
 }
 

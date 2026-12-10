@@ -53,7 +53,7 @@ export const TOP_COPY = {
   openBook: (title: string) => translate(`Open ${title}`, `فتح ${title}`),
   resume: translate('Resume', 'متابعة'),
   details: translate('Details', 'التفاصيل'),
-  alsoReading: translate('Also reading', 'تقرأ أيضًا'),
+  alsoReading: translate('Recently read', 'قرأتها مؤخرًا'),
   pageOf: (n: number, total: number) =>
     total > 0 ? translate(`p. ${n} of ${total}`, `ص. ${n} من ${total}`) : translate(`p. ${n}`, `ص. ${n}`),
   pageShort: (n: number) => translate(`p. ${n}`, `ص. ${n}`),

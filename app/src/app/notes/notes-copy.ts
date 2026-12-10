@@ -42,6 +42,9 @@ export const NOTES_COPY = {
     ),
   filtersLabel: translate('Filter notes', 'تصفية الملاحظات'),
   allBooks: translate('All books', 'جميع الكتب'),
+  /** Wide Books filter: how many are picked, and the action that picks none again. */
+  booksSelected: (n: number) => translate(`${n} selected`, n === 1 ? 'كتاب واحد محدد' : n === 2 ? 'كتابان محددان' : `${arCount(n, AR.book)} محددة`),
+  clearSelection: translate('Clear', 'مسح التحديد'),
   tagsLabel: translate('Tags', 'الوسوم'),
   sortLabel: translate('Sort:', 'الترتيب:'),
   sorts: {
