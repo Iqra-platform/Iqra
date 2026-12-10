@@ -1,6 +1,7 @@
 import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { DEBUG_TOOLS } from './debug-flag';
-import { diag, installDiagCapture } from './diag-log';
+import { diag, errorText, installDiagCapture } from './diag-log';
 
 /** A change in acceleration (m/s²) between two readings that counts as one jolt of a shake. */
 export const SHAKE_JOLT = 14;
@@ -28,6 +29,10 @@ export class DebugTrigger {
     const win = inject(DOCUMENT).defaultView;
     if (!win) return;
     installDiagCapture(win);
+    inject(Router, { optional: true })?.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) diag('nav', event.urlAfterRedirects.split('?')[0]);
+      else if (event instanceof NavigationError) diag('nav', 'failed', { url: event.url.split('?')[0], error: errorText(event.error) });
+    });
     if (new URLSearchParams(win.location.search).has('debug')) this.show('url');
     win.addEventListener('devicemotion', (event) => this.onMotion(event));
   }
