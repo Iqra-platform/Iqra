@@ -572,7 +572,7 @@ describe('StatsPage', () => {
       expect(legendRows()).toEqual(['Fiqh 75%', 'History 25%']);
       btn(STATS_COPY.time).click();
       await settle(() => expect(legendRows()).toEqual(['History 75%', 'Fiqh 25%']));
-      toggle().click();
+      [...toggle().querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Book')!.click();
       await settle(() => expect(toggle().getAttribute('data-split')).toBe('book'));
       expect(legendRows()).toEqual(['History Book 75%', 'Book b1 25%']);
       legend('Fiqh').click();

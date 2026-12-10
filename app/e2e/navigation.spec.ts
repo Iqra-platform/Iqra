@@ -150,10 +150,17 @@ test('wide web: reading places in the sidebar, the account in the avatar menu, R
   const account = page.getByTestId('account-menu');
   const menu = page.getByRole('menu', { name: 'Account menu' });
   await expect(root).toHaveAttribute('data-wide-web', '');
-  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Stats']);
+  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Stats', 'Settings']);
+  // Settings is pinned to the bottom of the sidebar.
+  const settingsBox = (await nav.getByRole('link', { name: 'Settings' }).boundingBox())!;
+  const statsBox = (await nav.getByRole('link', { name: 'Stats' }).boundingBox())!;
+  expect(settingsBox.y - (statsBox.y + statsBox.height)).toBeGreaterThan(100);
+  await nav.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goto('/library');
 
   await account.click();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Reading stats', 'Badges', 'Settings', 'Privacy', 'Sign out']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Reading stats', 'Badges', 'Privacy', 'Sign out']);
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Reading stats' })).toBeFocused();

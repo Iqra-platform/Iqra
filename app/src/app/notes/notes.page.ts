@@ -130,10 +130,10 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
                 <iqra-review-area class="area" [item]="area" />
               }
               @if (r.quote) {
-                <iqra-expandable-text class="text quote" [attr.dir]="textDir(r.quote)" [attr.data-color]="r.a.color" [text]="r.quote" />
+                <iqra-expandable-text class="text quote" [attr.dir]="textDir(r.quote)" [attr.data-color]="r.a.color" [text]="r.quote" [clampLines]="wide() ? 2 : null" />
               }
               @if (r.text) {
-                <iqra-expandable-text class="text" [attr.dir]="textDir(r.text)" [class.note-box]="!!(r.quote || r.area)" [class.plain]="r.a.type === 'bookmark'" [text]="r.text" />
+                <iqra-expandable-text class="text" [attr.dir]="textDir(r.text)" [class.note-box]="!!(r.quote || r.area)" [class.plain]="r.a.type === 'bookmark'" [text]="r.text" [clampLines]="wide() ? 2 : null" />
               }
               <div class="foot">
                 <span class="meta">
@@ -156,11 +156,16 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
                       <button type="button" class="hact" (click)="open(r.book, r.a)"><f-icon name="external" [size]="16" />{{ nc.openInBook }}</button>
                     }
                     <button type="button" class="hact" (click)="textTarget.set(r.a)"><f-icon name="edit" [size]="16" />{{ nc.edit }}</button>
+                    @if (r.quote || r.text) {
+                      <button type="button" class="hact icon" [attr.aria-label]="nc.copyText" [title]="nc.copyText" (click)="copyText(r)"><f-icon name="copy" [size]="16" /></button>
+                    }
+                    <button type="button" class="hact icon del" data-testid="note-delete" [attr.aria-label]="copy.delete" [title]="copy.delete" (click)="remove(r.a)"><f-icon name="trash" [size]="16" /></button>
                   </span>
+                } @else {
+                  <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
+                    <f-icon name="more" [size]="22" />
+                  </button>
                 }
-                <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
-                  <f-icon name="more" [size]="22" />
-                </button>
               </div>
         </ng-template>
         <ng-template #swipeCard let-r>
@@ -175,7 +180,13 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         <div class="notes-body" [class.with-facets]="wide()">
         @if (wide()) {
           <aside class="facets" data-testid="notes-facets" [attr.aria-label]="nc.filtersLabel">
-            <h2 class="facet-h">{{ nc.books }}</h2>
+            <div class="facet-head">
+              <h2 class="facet-h">{{ nc.books }}</h2>
+              @if (bookIds().length) {
+                <span class="facet-sel" data-testid="facet-selected">{{ nc.booksSelected(bookIds().length) }}</span>
+                <button type="button" class="facet-clear" data-testid="facet-clear" (click)="bookIds.set([])">{{ nc.clearSelection }}</button>
+              }
+            </div>
             <ul class="facet-books">
               <li><button type="button" class="facet-book" [attr.aria-pressed]="bookIds().length === 0" (click)="bookIds.set([])">
                 <span class="facet-all" aria-hidden="true"><f-icon name="library" [size]="16" /></span><span class="facet-name">{{ nc.allBooks }}</span><span class="facet-n">{{ facetTotal() }}</span>
@@ -579,9 +590,10 @@ export class NotesPage {
     this.query.set((e.target as HTMLInputElement).value);
   }
 
-  /** Wide facets pick one book at a time; picking it again shows all books. */
+  /** Wide facets pick several books; picking one again drops it, and none picked shows all books. */
   protected pickBook(id: string): void {
-    this.bookIds.set(this.bookIds().length === 1 && this.bookIds()[0] === id ? [] : [id]);
+    const picked = this.bookIds();
+    this.bookIds.set(picked.includes(id) ? picked.filter((b) => b !== id) : [...picked, id]);
   }
 
   protected toggleTag(tag: string): void {

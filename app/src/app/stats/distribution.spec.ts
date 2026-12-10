@@ -90,6 +90,23 @@ describe('distribution', () => {
       ['n', 20],
       ['other', 20],
     ]);
+    // Other keeps its books, largest first, each with its share of the whole.
+    expect(slices[3].members!.map((m) => [m.key, m.value / MIN, m.pct])).toEqual([
+      ['f2', 10, 9],
+      ['p', 5, 4],
+      ['s', 5, 4],
+    ]);
+  });
+
+  it('splits by genre from each book subject, with no subject under null', () => {
+    const withSubjects = books.map((b) => (b.id === 'f1' || b.id === 'h' ? { ...b, subject: 'history' as const } : b.id === 'n' ? { ...b, subject: 'literature' as const } : b));
+    const slices = distribution(sessions, withSubjects, cats, NOV, 'pages', 'genre');
+    expect(slices.map((s) => [s.key, s.value])).toEqual([
+      ['history', 7],
+      [null, 4],
+      ['literature', 2],
+    ]);
+    expect(slices.every((s) => s.members === undefined)).toBe(true);
   });
 
   it('puts every book under a forced category, and uncategorized under null', () => {

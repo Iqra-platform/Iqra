@@ -317,9 +317,14 @@ test.describe('stats heat map', () => {
     // One category read: opens by book.
     await expect(toggle).toHaveAttribute('data-split', 'book');
     await expect(page.locator('iqra-donut li')).toHaveText([/Outline Book\s*100%/]);
-    await toggle.click();
+    await expect(toggle.getByRole('button', { name: 'Book', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await toggle.getByRole('button', { name: 'Category', exact: true }).click();
     await expect(toggle).toHaveAttribute('data-split', 'category');
     await expect(page.locator('iqra-donut li')).toHaveText([/Fiqh\s*100%/]);
+    // Genre is the book's subject; this book has none.
+    await toggle.getByRole('button', { name: 'Genre', exact: true }).click();
+    await expect(page.locator('iqra-donut li')).toHaveText([/No genre\s*100%/]);
+    await toggle.getByRole('button', { name: 'Category', exact: true }).click();
 
     await page.getByRole('button', { name: 'All time', exact: true }).click();
     await expect(page.getByTestId('period-label')).toContainText('Since');

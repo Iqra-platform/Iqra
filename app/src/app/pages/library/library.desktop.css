@@ -6,8 +6,8 @@
 :host-context([data-wide-web]) .top-slot { min-height: 88px; }
 
 :host-context([data-wide-web]) .grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 12vw, 165px), 1fr));
-  gap: 18px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(118px, 10vw, 150px), 1fr));
+  gap: 22px 18px;
 }
 
 :host-context([data-wide-web]) .page > .card {

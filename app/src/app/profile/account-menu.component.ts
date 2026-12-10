@@ -26,14 +26,13 @@ export const ACCOUNT_MENU_COPY = {
   profile: COPY.nav.profile,
   stats: translate('Reading stats', 'إحصاءات القراءة'),
   badges: translate('Badges', 'الأوسمة'),
-  settings: translate('Settings', 'الإعدادات'),
   privacy: COPY.welcome.privacy,
   signOut: translate('Sign out', 'تسجيل الخروج'),
 } as const;
 
 /**
  * The wide web header's avatar and its menu: the only way to Profile on wide screens, with the account places
- * (Reading stats, Badges, Settings, Privacy and Sign out). Keyboard: arrows move, Escape closes and returns focus.
+ * (Reading stats, Badges, Privacy and Sign out; Settings is in the sidebar). Keyboard: arrows move, Escape closes and returns focus.
  */
 @Component({
   selector: 'iqra-account-menu',
@@ -101,8 +100,7 @@ export class AccountMenuComponent {
     { id: 'profile', label: this.c.profile, icon: 'user', path: '/profile' },
     { id: 'stats', label: this.c.stats, icon: 'stats', path: '/profile/stats' },
     { id: 'badges', label: this.c.badges, icon: 'checkCircle', path: '/profile/badges' },
-    { id: 'settings', label: this.c.settings, icon: 'gear', path: '/settings', divider: true },
-    { id: 'privacy', label: this.c.privacy, icon: 'lock', path: '/settings/privacy' },
+    { id: 'privacy', label: this.c.privacy, icon: 'lock', path: '/settings/privacy', divider: true },
     { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' }, divider: true, danger: true },
   ];
 
@@ -117,7 +115,7 @@ export class AccountMenuComponent {
     { initialValue: this.router.url },
   );
   /** Profile, Badges and Settings have no sidebar entry, so the avatar marks them instead. */
-  protected readonly inAccount = computed(() => /^\/(?:profile(?:\/badges)?|settings)(?:[/?#]|$)/.test(this.url()));
+  protected readonly inAccount = computed(() => /^\/(?:profile(?:\/badges)?|settings\/privacy)(?:[/?#]|$)/.test(this.url()));
 
   protected toggle(): void {
     if (this.open()) this.close(false);

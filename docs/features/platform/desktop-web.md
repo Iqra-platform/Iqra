@@ -1,10 +1,10 @@
 # Desktop web layout
 
-**Status:** Live (v4 in development, [#111](https://github.com/Iqra-platform/Iqra/issues/111)) · **Mega feature:** [Platform](README.md) · **Last reviewed:** 2026-12-09
+**Status:** Live (v4, [#111](https://github.com/Iqra-platform/Iqra/issues/111); owner feedback round [#117](https://github.com/Iqra-platform/Iqra/issues/117) in development) · **Mega feature:** [Platform](README.md) · **Last reviewed:** 2026-12-11
 
 ## Summary
 
-Browser windows at least 1024 CSS px wide get a desktop presentation of the same routes, data and copy. A sidebar holds the reading places, and the header avatar holds the account. Each page uses the extra width without dropping anything the phone shows. Android and narrower windows keep the phone layout.
+Browser windows at least 1024 CSS px wide get a desktop presentation of the same routes, data and copy. A sidebar holds the reading places and Settings, and the header avatar holds the account. Each page uses the extra width without dropping anything the phone shows. Android and narrower windows keep the phone layout.
 
 ## Scope
 
@@ -26,11 +26,12 @@ ViewportLayout.wideWeb (matchMedia ≥ 1024 px, never on native)
      and wide-only markup where the structure differs (@if (wide()))
 ```
 
-- **Shell.** The sidebar shows Library, Notes, Review, Community, a divider and Stats, then the app version. The header avatar opens a menu: Profile, Reading stats, Badges, Settings, Privacy and Sign out. Sign out opens the existing confirmation in Settings (`/settings?section=account&signout=1`), so the device-wipe choice stays in one place.
-- **Library.** A Resume hero (cover, chapter, page N of M, %, Resume, Details, and when and on which device it was last read) sits beside an "Also reading" list of the other recent books (up to four). The To read / Reading / Finished tabs hug their content, and each count is a pill inside its tab.
-- **Notes.** One 38 px toolbar row: Search, the Type control, a gap, then Sort (Newest, Oldest, Recently edited, Book title). A facet column lists Books (single choice, with counts) and Tags. Cards stay grouped by book, and swipe actions become hover actions (Add to Review, Open in book, Edit), with ⋯ for the rest.
-- **Review.** A Today panel shows the due count, overdue and due-now counts, "about N min" (20 s a card), a 7-day forecast (today includes overdue cards) and Practice. The Practice button is a "Practice" label plus a "<bdi>N</bdi> due" pill that never wraps, with the full sentence as its accessible name. Below it, one compact table row per card is grouped Overdue, Due now and Later. Later starts collapsed, and rows show 50 at a time.
+- **Shell.** The sidebar shows Library, Notes, Review, Community, a divider and Stats; Settings (gear) is pinned at the bottom, above the app version. The header avatar opens a menu: Profile, Reading stats, Badges, Privacy and Sign out. Settings moved out of the menu so it appears once, in the place desktop apps usually keep it; Privacy stays in the menu because it is rarely opened and belongs with the account. Sign out opens the existing confirmation in Settings (`/settings?section=account&signout=1`), so the device-wipe choice stays in one place.
+- **Library.** A compact Resume hero (cover, chapter, page N of M, %, Resume, Details, and when and on which device it was last read) sits beside a "Recently read" list of the other recent books (up to four). The To read / Reading / Finished tabs hug their content, and each count is a pill inside its tab. In the grid the cover fills the card's width, and each book's ⋯ details button shows on hover or keyboard focus (always on touch screens).
+- **Notes.** One 38 px toolbar row: Search, the Type control, a gap, then Sort (Newest, Oldest, Recently edited, Book title). A facet column lists Books (several can be picked; picked rows are highlighted, the heading shows how many are picked and a Clear action) and Tags. Cards stay grouped by book, and swipe actions become hover actions on the note itself (Add to Review, Open in book, Edit, Copy, Delete), with no ⋯ menu. Each passage and note shows at most two full lines, with Show more / Show less only when it overflows.
+- **Review.** A Today panel shows the due count, overdue and due-now counts, "about N min" (20 s a card), a 7-day forecast (today includes overdue cards) and Practice. The Practice button is a "Practice" label plus a "<bdi>N</bdi> due" pill that never wraps, with the full sentence as its accessible name. Below it, one compact table row per card is grouped Overdue, Due now and Later; each group starts with its own heading (a coloured mark, larger type) after a band of page colour, so groups read as sections, not rows. Later starts collapsed, and rows show 50 at a time.
 - **Stats.** One column: Overview, Goals, Reading activity, Breakdown. Each goal card shows a progress ring, the goal as a sentence, its scope and current value, a pace chip (to go today, On track, Behind with the daily amount needed, or Goal reached), when the period ends, and the last 7 finished periods as hit or miss squares. Periods before the goal was set are empty.
+- **Breakdown (all layouts).** A Book / Category / Genre switch groups the pie. Genre is the book's optional subject from the fixed list (`books/subject/subjects.ts`); books without one show as "No genre". Opening the "Other" legend row lists the groups inside it with their share. Every legend row follows the UI direction, with each label isolated in `<bdi>`, so mixed Arabic and English titles line up.
 - **Goal editor.** One calm sheet with a live sentence preview, a choice of what to track (Time, Pages, Books) and how often, a stepper with three quick targets, a suggestion from the last four periods, and which books it covers. The rules are unchanged: books can't be daily, and time or pages can't be yearly.
 
 ## Rules and edge cases
@@ -42,11 +43,13 @@ ViewportLayout.wideWeb (matchMedia ≥ 1024 px, never on native)
 
 ## Scenarios (acceptance)
 
-- Given a wide window, when the avatar menu opens, then it lists the six account items, the arrow keys move focus, and Escape closes it and returns focus to the avatar.
+- Given a wide window, the sidebar ends with Settings pinned at the bottom, and when the avatar menu opens, then it lists the five account items, the arrow keys move focus, and Escape closes it and returns focus to the avatar.
 - Given a book read on this device, when the Library opens wide, then the hero shows its page of the total and "on this device", and Resume opens the reader.
 - Given any Library tab, its count lies inside its own highlight.
 - Given 1023 px, the phone tab bar with Profile comes back and the avatar menu is gone.
 - Given a wide Stats page, Overview is above Goals, which is above Reading activity.
+- Given a breakdown with more than four groups, when Other is opened, then it lists the remaining books (or categories or genres) with their share.
+- Given Notes on a wide window, when two books are picked in the Books filter, then only their notes show, the heading says "2 selected", and Clear shows all books again.
 
 ## Code and tests
 
@@ -54,7 +57,8 @@ ViewportLayout.wideWeb (matchMedia ≥ 1024 px, never on native)
 - Library: `pages/library/resume-hero.component.ts` (`resumeFacts`, spec beside it), `top.component.ts`, `library.desktop.css`.
 - Notes: `notes/notes.page.ts`, `notes/notes.desktop.css`.
 - Review: `review/review-view.ts` (`dueForecast`, `minutesFor`, `dueDayOffset`, `pageGroups`), `review/review.page.ts`, `review/review.desktop.css`.
-- Stats: `stats/goal-insight.ts` (spec beside it), `stats/stats.page.ts`, `stats/goal-editor.sheet.ts`, `stats/stats.desktop.css`.
+- Stats: `stats/goal-insight.ts` (spec beside it), `stats/stats.page.ts`, `stats/goal-editor.sheet.ts`, `stats/stats.desktop.css`, `stats/distribution.ts` (genre split, Other members) and `stats/donut.component.ts` (specs beside them).
+- Shared: `ui/expandable-text.component.ts` (`clampLines`, spec beside it); `settings/clear-device.ts` (a blocked delete waits briefly for this page's own connection).
 - Browser: [navigation.spec.ts](../../../app/e2e/navigation.spec.ts) covers wide and narrow; `e2e/shell.ts` opens Profile on either layout.
 - Mockups: [web-desktop-v4](../../design/mockups/web-desktop-v4/README.md) (option A approved).
 

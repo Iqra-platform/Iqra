@@ -40,7 +40,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
 /**
  * The wide Library's Continue reading: the last book read as a hero (cover, chapter, page, %, Resume and Details,
- * and when and where it was last read), then the other recent books as an "Also reading" list. Phone keeps its row.
+ * and when and where it was last read), then the other recent books as a "Recently read" list. Phone keeps its row.
  */
 @Component({
   selector: 'iqra-resume-hero',
@@ -101,22 +101,22 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     }
   `,
   styles: `
-    :host { display: block; margin-bottom: 22px; }
-    .resume { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); gap: 16px; align-items: stretch; }
-    .hero, .also { padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-    .hero { display: grid; grid-template-columns: clamp(110px, 11vw, 160px) minmax(0, 1fr); gap: 22px; align-items: start; }
+    :host { display: block; margin-bottom: 18px; }
+    .resume { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+    .hero, .also { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .hero { display: grid; grid-template-columns: clamp(76px, 7vw, 100px) minmax(0, 1fr); gap: 18px; align-items: center; }
     .hero-cover { padding: 0; border: 0; background: none; cursor: pointer; }
-    .eyebrow { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-    .hero-title { margin: 0; font: 600 clamp(22px, 1.8vw, 28px)/1.2 var(--serif, inherit); overflow-wrap: anywhere; }
-    .hero-author { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-    .where { display: flex; align-items: baseline; gap: 12px; margin: 16px 0 8px; font-size: 14px; }
+    .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .hero-title { margin: 0; font: 600 clamp(19px, 1.5vw, 23px)/1.25 var(--serif, inherit); overflow-wrap: anywhere; }
+    .hero-author { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+    .where { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 6px; font-size: 13.5px; }
     .where-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dot { margin-inline: 6px; color: var(--muted); }
     .pct { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
     .bar { display: block; height: 6px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--fg) 10%, transparent); }
     .bar i { display: block; height: 100%; background: var(--accent); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 18px; }
-    .resume-btn, .details-btn { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: var(--radius-control); font: 600 15px var(--ui); white-space: nowrap; cursor: pointer; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; }
+    .resume-btn, .details-btn { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: var(--radius-control); font: 600 14px var(--ui); white-space: nowrap; cursor: pointer; }
     .resume-btn { border: 0; background: var(--accent); color: var(--accent-fg); }
     .details-btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
     .resume-btn:hover { filter: brightness(1.06); }
@@ -127,8 +127,8 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .last { min-width: 0; color: var(--muted); font-size: 13px; }
     .also ul { margin: 0; padding: 0; list-style: none; }
     .also li + li { border-top: 1px solid var(--line); }
-    .row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px 6px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-    .mini { display: block; width: 38px; }
+    .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 7px 4px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+    .mini { display: block; width: 30px; }
     .row-body { display: grid; gap: 3px; min-width: 0; }
     .row-title { overflow: hidden; font-weight: 600; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
     .row-sub { color: var(--muted); font-size: 12.5px; }

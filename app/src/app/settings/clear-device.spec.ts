@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IqraDb } from '../core/db';
 import { newId } from '../core/ids';
-import { clearDevice } from './clear-device';
+import { BLOCKED_GRACE_MS, clearDevice, deleteDatabase } from './clear-device';
 
 describe('clearDevice', () => {
   beforeEach(() => localStorage.clear());
@@ -21,5 +21,35 @@ describe('clearDevice', () => {
     expect(localStorage.getItem('other')).toBe('keep');
     expect(localStorage.getItem('iqra.library')).toBeNull();
     expect(localStorage.getItem('iqra.device.syncOnMobile')).toBeNull();
+  });
+
+  describe('a blocked delete', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** A fake IndexedDB whose delete request the test drives. */
+    function fakeIdb() {
+      const req = {} as IDBOpenDBRequest;
+      return { req, idb: { deleteDatabase: () => req } };
+    }
+
+    it('still succeeds when the connection finishes closing within the grace period', async () => {
+      vi.useFakeTimers();
+      const { req, idb } = fakeIdb();
+      const done = deleteDatabase('x', idb);
+      req.onblocked!({} as IDBVersionChangeEvent);
+      await vi.advanceTimersByTimeAsync(BLOCKED_GRACE_MS - 1);
+      req.onsuccess!({} as Event);
+      await expect(done).resolves.toBeUndefined();
+    });
+
+    it('fails as another tab when it stays blocked', async () => {
+      vi.useFakeTimers();
+      const { req, idb } = fakeIdb();
+      const done = deleteDatabase('x', idb);
+      const failed = expect(done).rejects.toThrow('Another tab is using the database');
+      req.onblocked!({} as IDBVersionChangeEvent);
+      await vi.advanceTimersByTimeAsync(BLOCKED_GRACE_MS);
+      await failed;
+    });
   });
 });

@@ -80,8 +80,11 @@
   border-top: 1px solid var(--line);
 }
 
+/* Settings sits at the bottom of the sidebar, above the version line. */
+:host([data-wide-web]) .tab.pinned { margin-top: auto; }
+
 :host([data-wide-web]) .nav-version {
-  margin: auto 0 0;
+  margin: 0;
   padding: 12px 12px 0;
   color: var(--muted);
   font-size: 12px;

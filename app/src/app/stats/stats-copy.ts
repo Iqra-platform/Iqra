@@ -115,6 +115,12 @@ export const STATS_COPY = {
     book: translate('By book', 'حسب الكتاب'),
     showCategory: translate('Show by category', 'العرض حسب التصنيف'),
     showBook: translate('Show by book', 'العرض حسب الكتاب'),
+    /** The breakdown switch: group the pie by Book, Category or Genre (a book's subject). */
+    groupBy: translate('Group by', 'التجميع حسب'),
+    byBook: translate('Book', 'الكتاب'),
+    byCategory: translate('Category', 'التصنيف'),
+    byGenre: translate('Genre', 'النوع'),
+    noGenre: translate('No genre', 'بلا نوع'),
     other: (n: number) => translate(`Other (${n})`, `أخرى (${n})`),
     measure: translate('Measure', 'القياس'),
   },
