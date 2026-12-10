@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { openProfile } from './shell';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
@@ -185,7 +186,7 @@ test('the Library home and Profile never scroll sideways, at 320, 390 and 1280 p
       const fits = () => page.evaluate(() => document.querySelector('.view')!.scrollWidth <= document.querySelector('.view')!.clientWidth);
       expect(await fits(), `library at ${width}px`).toBe(true);
       await expect(page.getByTestId('welcome-stats')).toBeVisible();
-      await page.getByRole('link', { name: 'Profile' }).click();
+      await openProfile(page);
       await expect(page.getByTestId('profile-name')).toBeVisible();
       expect(await fits(), `profile at ${width}px`).toBe(true);
       await page.getByTestId('open-settings').click();
@@ -246,7 +247,7 @@ test('first-run intro: skippable, shown once, reachable again from Profile', asy
     await expect(page.getByTestId('welcome')).toBeVisible();
     await expect(next).toHaveCount(0);
 
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await openProfile(page);
     await page.getByTestId('open-settings').click();
     await page.locator('[data-settings-link=about]').click();
     await page.getByTestId('show-intro').click();

@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { SyncEngine } from '../sync/sync-engine';
 import { ViewportLayout } from '../core/viewport-layout';
-import { translate } from '../core/app-language';
+import { appLanguage, translate } from '../core/app-language';
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, DestroyRef, Injector } from '@angular/core';
 import { Router } from '@angular/router';
@@ -25,7 +25,7 @@ import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalize
 import { ReviewService } from './review.service';
 import { IconComponent } from '../ui/icon.component';
 import { SwipeActionsDirective } from '../ui/swipe-actions.directive';
-import { groupByDue, markReviewTipSeen, questionOf, reviewTipSeen } from './review-view';
+import { dueDayOffset, dueForecast, groupByDue, markReviewTipSeen, minutesFor, pageGroups, questionOf, reviewTipSeen, type DueBucket } from './review-view';
 import { canSpeak, speak } from './translation';
 
 
@@ -40,15 +40,13 @@ import { canSpeak, speak } from './translation';
       <header class="review-head">
         <div class="title-row">
           <h1>{{ c.title }}</h1>
+          @if (wide() && all().length && !practice()) { <span class="total" data-testid="review-total">{{ v.cardsTotal(all().length) }}</span> }
           @if (all().length && !practice()) {
             <button type="button" class="help" data-testid="review-help" [attr.aria-label]="v.help" (click)="helpOpen.set(true)">
               <f-icon name="help" [size]="22" />
             </button>
           }
         </div>
-        @if (wide() && !practice() && all().length) {
-          <ng-container [ngTemplateOutlet]="practiceAction" />
-        }
       </header>
       @if (items() === undefined) {
         <p class="empty" role="status"></p>
@@ -60,7 +58,43 @@ import { canSpeak, speak } from './translation';
           <p>{{ e.body }}</p>
         </div>
       } @else {
-        @if (!wide()) { <ng-container [ngTemplateOutlet]="practiceAction" /> }
+        @if (wide()) {
+          <section class="today" data-testid="review-today" [attr.aria-label]="v.today">
+            <p class="due-big"><bdi class="due-n" data-testid="due-count">{{ due().length }}</bdi><span>{{ v.dueToday }}</span></p>
+            <div class="today-body">
+              <p class="today-stats">
+                @if (overdueCount(); as n) { <span class="stat-overdue">{{ v.overdueCount(n) }}</span> }
+                <span>{{ v.dueNowCount(due().length - overdueCount()) }}</span>
+                @if (minutes(); as m) { <span data-testid="review-minutes">{{ v.aboutMinutes(m) }}</span> }
+              </p>
+              <ol class="forecast" data-testid="review-forecast" [attr.aria-label]="v.forecastLabel">
+                @for (d of forecast(); track d.start; let first = $first) {
+                  <li [class.first]="first" [attr.aria-label]="v.forecastDay(dayName(d.start, first), d.count)">
+                    <span class="bar-wrap" aria-hidden="true"><i [style.height.%]="barHeight(d.count)" [class.zero]="d.count === 0"></i></span>
+                    <span class="day" aria-hidden="true">{{ dayName(d.start, first) }}</span>
+                  </li>
+                }
+              </ol>
+            </div>
+            <div class="today-action">
+              <button type="button" class="go practice-btn" data-testid="start-practice" [disabled]="rows().length === 0"
+                [attr.aria-label]="due().length > 0 ? v.practiceLabel(due().length) : null" (click)="startPractice()">
+                <i class="play" aria-hidden="true"></i>
+                @if (due().length > 0) {
+                  <span class="practice-text">{{ p.start }}</span>
+                  <span class="due-pill" aria-hidden="true"><bdi>{{ due().length }}</bdi> {{ v.duePill }}</span>
+                } @else {
+                  <span class="practice-text">{{ filtered() ? p.practiceFiltered : p.practiceAll }}</span>
+                }
+              </button>
+              @if (due().length === 0 && rows().length > 0 && !filtered()) {
+                <p class="none">{{ e.practiceNone }}</p>
+              }
+            </div>
+          </section>
+        } @else {
+          <ng-container [ngTemplateOutlet]="practiceAction" />
+        }
         <div class="review-tools">
           <div class="tool-row">
             <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
@@ -76,6 +110,47 @@ import { canSpeak, speak } from './translation';
         @if (rows().length === 0) {
           <p class="empty small">{{ l.noMatches }}</p>
         }
+        @if (wide()) {
+          @if (rows().length > 0) {
+          <table class="rows" data-testid="review-rows">
+            <thead>
+              <tr><th scope="col" class="c-ico"><span class="sr">{{ v.columns.kind }}</span></th><th scope="col">{{ v.columns.card }}</th><th scope="col">{{ v.columns.answer }}</th><th scope="col">{{ v.columns.source }}</th><th scope="col">{{ v.columns.due }}</th><th scope="col" class="c-act"><span class="sr">{{ v.more }}</span></th></tr>
+            </thead>
+            @for (g of paged().groups; track g.bucket) {
+              <tbody [attr.data-bucket]="g.bucket">
+                <tr class="group-row"><th colspan="6" scope="rowgroup" data-testid="review-group" [attr.data-bucket]="g.bucket">
+                  <span class="group-label" [class.overdue]="g.bucket === 'overdue'">{{ v.dueGroups[g.bucket](g.total) }}</span>
+                  @if (g.bucket === 'later') {
+                    <button type="button" class="group-toggle" data-testid="toggle-later" [attr.aria-expanded]="!g.collapsed" (click)="toggleGroup('later')">{{ g.collapsed ? v.showGroup(g.total) : v.hideGroup }}</button>
+                  }
+                </th></tr>
+                @for (r of g.items; track r.id) {
+                  <tr class="row" data-testid="review-item">
+                    <td class="c-ico"><span class="ico" aria-hidden="true" [innerHTML]="rowIcon(r)"></span></td>
+                    <td class="c-card">
+                      @if (r.area) { <iqra-review-area class="row-area" [item]="r" /> }
+                      @else { <span class="clip card-text" dir="auto" [class.ar]="r.sourceLang === 'ar'">{{ cardText(r) }}</span> }
+                    </td>
+                    <td class="c-ans"><span class="clip" dir="auto">{{ answerText(r) }}</span></td>
+                    <td class="c-src"><span class="clip">{{ titleOf(r.bookId) }} · {{ l.page(r.page) }}</span></td>
+                    <td class="c-due" [class.overdue]="g.bucket === 'overdue'">{{ dueText(r) }}</td>
+                    <td class="c-act">
+                      <button type="button" class="icon-btn" [attr.aria-label]="l.edit" (click)="edit(r)"><f-icon name="edit" [size]="18" /></button>
+                      <button type="button" class="icon-btn" data-testid="review-more" [attr.aria-label]="v.more" (click)="menuItem.set(r)"><f-icon name="more" [size]="20" /></button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
+          @if (paged().hidden > 0) {
+            <div class="more-row">
+              <button type="button" class="show-more" data-testid="review-show-more" (click)="limit.set(limit() + 50)">{{ v.showMore(paged().hidden) }}</button>
+              <span class="page-note">{{ v.pageNote }}</span>
+            </div>
+          }
+          }
+        } @else {
         <ul class="list">
           @for (g of dueGroups(); track g.bucket) {
             <li class="review-group" data-testid="review-group" [attr.data-bucket]="g.bucket">{{ v.dueGroups[g.bucket](g.items.length) }}</li>
@@ -84,6 +159,7 @@ import { canSpeak, speak } from './translation';
             }
           }
         </ul>
+        }
       }
       <ng-template #cardTpl let-r>
         <li class="swipe" data-testid="review-item" [iqraSwipeActions]="!wide()" (swiped)="$event === 'start' && remove(r)">
@@ -327,6 +403,26 @@ export class ReviewPage {
   /** Deleting moves the card toward the start of the line: right in Arabic, left in English. */
   protected readonly deleteSide = (): 'left' | 'right' => (getComputedStyle(document.documentElement).direction === 'rtl' ? 'right' : 'left');
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
+  /** Wide Today panel: overdue cards, the 7-day forecast and an estimate of the time they take. */
+  protected readonly overdueCount = computed(() => {
+    const today = new Date(this.clock.now()).setHours(0, 0, 0, 0);
+    return this.due().filter((r) => r.srs.due < today).length;
+  });
+  protected readonly forecast = computed(() => dueForecast(this.rows(), this.clock.now()));
+  protected readonly minutes = computed(() => minutesFor(this.due().length));
+  /** Wide rows: Later starts collapsed, and rows are shown 50 at a time. */
+  protected readonly collapsed = signal<ReadonlySet<DueBucket>>(new Set<DueBucket>(['later']));
+  protected readonly limit = signal(50);
+  protected readonly paged = computed(() => pageGroups(this.dueGroups(), this.limit(), this.collapsed()));
+  private readonly weekday = new Intl.DateTimeFormat(appLanguage, { weekday: 'short' });
+  private readonly relDay = new Intl.RelativeTimeFormat(appLanguage, { numeric: 'auto' });
+  private readonly rowIcons = {
+    area: this.sanitizer.bypassSecurityTrustHtml(icon('areaSelect', 18)),
+    note: this.sanitizer.bypassSecurityTrustHtml(icon('note', 18)),
+    highlight: this.sanitizer.bypassSecurityTrustHtml(icon('highlighter', 18)),
+    word: this.sanitizer.bypassSecurityTrustHtml(icon('translate', 18)),
+    sentence: this.sanitizer.bypassSecurityTrustHtml(icon('reflow', 18)),
+  };
   /** Books that have saved items, for the filter. */
   protected readonly books = computed(() => {
     const ids = new Set(this.all().map((r) => r.bookId));
@@ -350,6 +446,13 @@ export class ReviewPage {
 
   constructor() {
     featureUsed('review', 'open');
+    // A new filter starts the wide rows from the top again.
+    effect(() => {
+      this.chips();
+      this.bookIds();
+      this.tags();
+      untracked(() => this.limit.set(50));
+    });
     // The tips open by themselves once, the first time there are cards.
     effect(() => {
       if (this.all().length > 0 && !this.practice() && !untracked(() => this.helpOpen()) && !reviewTipSeen()) this.helpOpen.set(true);
@@ -376,6 +479,42 @@ export class ReviewPage {
 
   protected dueIn(r: ReviewItem): number {
     return daysUntilDue(r, this.clock.now());
+  }
+
+  protected dayName(start: number, first: boolean): string {
+    return first ? this.v.today : this.weekday.format(start);
+  }
+
+  protected barHeight(count: number): number {
+    const max = Math.max(1, ...this.forecast().map((d) => d.count));
+    return count === 0 ? 0 : Math.max(8, (count / max) * 100);
+  }
+
+  protected toggleGroup(bucket: DueBucket): void {
+    this.collapsed.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(bucket)) next.add(bucket);
+      return next;
+    });
+  }
+
+  protected rowIcon(r: ReviewItem) {
+    return r.area ? this.rowIcons.area : this.rowIcons[chipOf(r)];
+  }
+
+  /** The front of a wide row: the question, else the saved text, else the note. */
+  protected cardText(r: ReviewItem): string {
+    return this.whole(r) ? (questionOf(r) || this.displayText(r.text) || r.note || '') : this.displayText(r.text);
+  }
+
+  /** The back of a wide row: the translation, or for a highlight with a question its text, else its note. */
+  protected answerText(r: ReviewItem): string {
+    if (!this.whole(r)) return r.translation;
+    return questionOf(r) ? this.displayText(r.text) : (r.text ? (r.note ?? '') : '');
+  }
+
+  protected dueText(r: ReviewItem): string {
+    return this.relDay.format(dueDayOffset(r.srs.due, this.clock.now()), 'day');
   }
 
   protected toggleChip(k: ReviewChip): void {

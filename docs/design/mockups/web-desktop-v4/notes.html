@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Iqra v4 · Notes</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+/* One toolbar: every control is 38 px tall, on one baseline, in a fixed order: find → narrow → arrange. */
+.tb { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-block: 1px solid var(--line); margin-bottom: 18px; }
+.tb .field { flex: 0 1 320px; min-width: 200px; }
+.tb .seg { margin-inline-start: 4px; }
+.tb .sp { flex: 1; }
+.tb .vr { width: 1px; height: 24px; background: var(--line); margin: 0 2px; }
+.ncard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 12px; position: relative; }
+.ncard + .ncard { margin-top: 10px; }
+.ncard .quote { margin: 0; }
+.ncard .foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ncard .acts { margin-inline-start: auto; display: flex; gap: 2px; }
+.ncard .acts button { height: 30px; padding: 0 9px; border: 0; background: none; border-radius: 8px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; }
+.ncard .acts button svg { width: 16px; height: 16px; }
+.ncard .acts button:hover, .ncard.hover .acts button.h { background: var(--surface-2); color: var(--fg); }
+.ncard.hover { border-color: #CFC8B5; box-shadow: 0 2px 10px rgba(48,53,43,.07); }
+.ncard .acts.faint button:not(.h) { opacity: 0; }
+.ncard.hover .acts.faint button { opacity: 1; }
+.inrev { color: var(--accent); display: inline-flex; }
+.inrev svg { width: 15px; height: 15px; }
+.ghead { display: flex; align-items: center; gap: 12px; margin: 22px 0 10px; }
+.ghead:first-child { margin-top: 0; }
+.ghead .cover { width: 30px; padding: 0; font-size: 0; }
+.ghead b { font: 600 16px var(--book); }
+.ghead small { color: var(--muted); }
+.ghead .chev { margin-inline-start: auto; width: 20px; color: var(--muted); }
+/* A */
+.a-wrap { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; }
+.facets { display: grid; gap: 18px; align-content: start; }
+.facet ul { list-style: none; margin: 0; padding: 0; }
+.facet li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 9px; font-size: 13px; }
+.facet li.on { background: var(--accent-soft); font-weight: 600; }
+.facet li .cover { padding: 0; font-size: 0; width: 24px; }
+.facet li span:not(.ct) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.facet .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.col { max-width: 780px; }
+/* B */
+.b-wrap { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 780px; margin: -26px 0 -40px -40px; }
+.books { border-inline-end: 1px solid var(--line); padding: 22px 14px; background: var(--surface); }
+.books h1 { margin: 0 6px 12px; font: 600 26px var(--book); }
+.books .field { margin: 0 4px 14px; }
+.books ul { list-style: none; margin: 0; padding: 0; }
+.books li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 9px 8px; border-radius: 10px; }
+.books li.on { background: var(--accent-soft); }
+.books li .cover { padding: 0; font-size: 0; }
+.books li b { display: block; font-size: 13.5px; }
+.books li small { color: var(--muted); font-size: 12px; }
+.nb { padding: 24px 40px; }
+.nb-head { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 18px; align-items: end; margin-bottom: 16px; }
+.nb-head h2 { margin: 0; font: 600 26px/1.2 var(--book); }
+.chap { margin: 22px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.chap::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* C */
+.c-wrap { display: grid; grid-template-columns: 420px minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; height: 660px; }
+.clist { border-inline-end: 1px solid var(--line); overflow: hidden; }
+.clist .gh { padding: 10px 16px 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; gap: 8px; align-items: center; background: var(--bg); border-bottom: 1px solid var(--line); }
+.clist .gh .cover { width: 18px; padding: 0; font-size: 0; }
+.crow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.crow svg { width: 16px; height: 16px; color: var(--muted); margin-top: 2px; }
+.crow p { margin: 0; font: 14px/1.45 var(--book); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.crow small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.crow.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.cdetail { padding: 26px 36px; }
+.cdetail .src { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.cdetail .src .cover { width: 44px; padding: 0; font-size: 0; }
+.cdetail .quote { font-size: 19px; line-height: 1.65; max-width: 62ch; }
+.cdetail .actbar { display: flex; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+</style></head>
+<body><div class="doc">
+<header>
+  <h1>Notes — desktop options</h1>
+  <p class="lede">Phone reference: search; type chips with counts (All / Highlights / Notes / Summaries / Bookmarks); a Books &amp; tags picker; <b>notes grouped by book</b> under collapsible headers with the cover and count; each card shows the highlight in its colour, your note, page or chapter, time, tags and an “in Review” mark, with a ⋯ menu (Open in book, Edit, Add to Review, Copy, Delete) and swipe actions; Imported reading data at the end. Today’s desktop swaps the grouped cards for a title-only list + detail and wraps search, chips and the picker into one flex row with mixed heights, so it reads as stuck together.</p>
+  <p class="lede"><b>Toolbar rule used in every option:</b> one row, one height (38 px), fixed order <i>find → narrow → arrange</i>: Search · Type segmented control · (gap) · Books · Tags · Sort. Swipe actions become hover actions on desktop; the ⋯ menu keeps the rest.</p>
+  <nav class="toc"><a href="#a">A · Grouped column + facets</a><a href="#b">B · Book notebook</a><a href="#c">C · Aligned list + detail</a></nav>
+</header>
+
+<div class="option" id="a"><h2>A · Grouped cards with a facet sidebar <small>Recommended</small></h2>
+<p class="why"><b>Why:</b> Closest in spirit to the phone — the same grouped-by-book cards, readable at a 780 px measure — while the desktop’s width goes to a persistent facet column (Books with counts, Tags) instead of a picker sheet, as in Readwise’s highlights view and most e-mail/filter UIs: filters are visible, reversible and countable. Hover reveals the swipe actions (Add to Review, Open, Edit) right on the card, so there’s no detail pane to keep in sync.</p>
+<section class="frame tall" data-active="notes"><main>
+  <div class="page-h"><h1>Notes</h1><span class="sub">86 items in 6 books</span><div class="end"><button class="icon-btn" aria-label="Help" data-i="help"></button></div></div>
+  <div class="tb">
+    <label class="field" data-i="search">Search notes<kbd>/</kbd></label>
+    <div class="seg"><button aria-selected="true">All <span class="ct">86</span></button><button>Highlights <span class="ct">52</span></button><button>Notes <span class="ct">21</span></button><button>Summaries <span class="ct">6</span></button><button>Bookmarks <span class="ct">7</span></button></div>
+    <span class="sp"></span>
+    <button class="select"><span class="lbl">Sort:</span> Newest<span class="caret"></span></button>
+  </div>
+  <div class="a-wrap">
+    <aside class="facets">
+      <div class="facet"><div class="label">Books</div><ul>
+        <li class="on"><span class="ct" style="width:24px;background:none">◎</span><span>All books</span><span class="ct">86</span></li>
+        <li><div data-cover="0"></div><span>The Salt Orchard</span><span class="ct">24</span></li>
+        <li><div data-cover="1"></div><span>A Grammar of Rivers</span><span class="ct">19</span></li>
+        <li><div data-cover="2"></div><span>Lanterns of Qadis</span><span class="ct">15</span></li>
+        <li><div data-cover="3"></div><span>Notes on Patience</span><span class="ct">14</span></li>
+        <li><div data-cover="5"></div><span>Small Hours</span><span class="ct">9</span></li>
+        <li><div data-cover="4"></div><span>The Paper Lighthouse</span><span class="ct">5</span></li>
+      </ul></div>
+      <div class="facet"><div class="label">Tags</div><div class="tags"><span class="chip">vocabulary</span><span class="chip">to quote</span><span class="chip">ideas</span><span class="chip">grammar</span><span class="chip">questions</span></div></div>
+      <div class="facet"><div class="label">Subjects</div><div class="tags"><span class="chip">Philosophy</span><span class="chip">Language</span><span class="chip">History</span></div></div>
+    </aside>
+    <div class="col">
+      <div class="ghead"><div data-cover="0"></div><div><b>The Salt Orchard</b><br><small>Mira Haddad · 24 items</small></div><span class="chev" data-i="chevD"></span></div>
+      <article class="ncard hover">
+        <p class="quote"><span class="hl y">The orchard kept its own calendar, and we learned to read it the way one learns a face.</span></p>
+        <div class="mynote">Compare with the river chapter in Ellery — both treat landscape as a text.</div>
+        <div class="foot"><span class="annot"><span data-i="highlight"></span>Ch. 4 · p. 129 · 2 h ago <span class="tag">to quote</span><span class="inrev" title="In Review" data-i="review"></span></span>
+          <span class="acts faint"><button class="h" data-i="review">Add to Review</button><button data-i="open">Open in book</button><button data-i="edit">Edit</button><button aria-label="More" data-i="more"></button></span></div>
+      </article>
+      <article class="ncard">
+        <p class="quote"><span class="hl g">Patience is not waiting; it is a way of paying attention while you wait.</span></p>
+        <div class="foot"><span class="annot"><span data-i="highlight"></span>Ch. 4 · p. 121 · yesterday <span class="tag">ideas</span></span><span class="acts faint"><button data-i="more"></button></span></div>
+      </article>
+      <article class="ncard">
+        <div style="font-size:14.5px">Chapter 3 summary: the family’s move north is framed as a loss of vocabulary — names of trees they no longer need.</div>
+        <div class="foot"><span class="annot"><span data-i="summary"></span>Summary · Ch. 3 · 3 days ago</span><span class="acts faint"><button data-i="more"></button></span></div>
+      </article>
+      <div class="ghead"><div data-cover="1"></div><div><b>A Grammar of Rivers</b><br><small>Tomas Ellery · 19 items</small></div><span class="chev" data-i="chevD"></span></div>
+      <article class="ncard">
+        <p class="quote"><span class="hl b">A delta is a sentence that cannot decide on its ending.</span></p>
+        <div class="foot"><span class="annot"><span data-i="highlight"></span>p. 211 · yesterday <span class="tag">to quote</span></span><span class="acts faint"><button data-i="more"></button></span></div>
+      </article>
+      <article class="ncard">
+        <div class="annot" style="font-size:14px;color:var(--fg)"><span data-i="bookmark"></span>p. 198 · “Confluence” — come back to the map on this page</div>
+      </article>
+    </div>
+  </div>
+</main></section></div>
+
+<div class="option" id="b"><h2>B · Book notebook (books on the left, one book’s notes on the right)</h2>
+<p class="why"><b>Why:</b> Mirrors how people actually revisit notes — one book at a time — and matches Kindle’s Notebook and Apple Books’ “Notes” view. Notes appear in reading order under chapter dividers, which makes a book’s notes read like a summary. The phone’s grouping becomes navigation rather than headers. Cross-book search still works: typing in the left search switches the right pane to results from all books.</p>
+<section class="frame tall" data-active="notes"><main>
+  <div class="b-wrap">
+    <aside class="books">
+      <h1>Notes</h1>
+      <label class="field" data-i="search">Search all notes</label>
+      <ul>
+        <li><span class="cover" style="background:var(--surface-2);box-shadow:none;color:var(--muted);font:600 11px var(--ui);display:grid;place-items:center;padding:0">All</span><div><b>All books</b><small>86 items</small></div></li>
+        <li class="on"><div data-cover="0"></div><div><b>The Salt Orchard</b><small>24 · added 2 h ago</small></div></li>
+        <li><div data-cover="1"></div><div><b>A Grammar of Rivers</b><small>19 · yesterday</small></div></li>
+        <li><div data-cover="2"></div><div><b>Lanterns of Qadis</b><small>15 · 3 days ago</small></div></li>
+        <li><div data-cover="3"></div><div><b>Notes on Patience</b><small>14 · last week</small></div></li>
+        <li><div data-cover="5"></div><div><b>Small Hours</b><small>9 · last month</small></div></li>
+        <li><div data-cover="4"></div><div><b>The Paper Lighthouse</b><small>5 · last month</small></div></li>
+      </ul>
+      <div class="label" style="margin:18px 8px 8px">Tags</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 6px"><span class="chip">vocabulary</span><span class="chip">to quote</span><span class="chip">ideas</span></div>
+    </aside>
+    <div class="nb">
+      <div class="nb-head"><div data-cover="0"></div><div><div class="muted">Mira Haddad</div><h2>The Salt Orchard</h2><div class="muted" style="font-size:13px">14 highlights · 6 notes · 2 summaries · 2 bookmarks</div></div>
+        <div class="row"><button class="btn" data-i="open">Open book</button><button class="icon-btn" aria-label="More" data-i="more"></button></div></div>
+      <div class="tb" style="margin-bottom:6px">
+        <div class="seg" style="margin:0"><button aria-selected="true">All <span class="ct">24</span></button><button>Highlights <span class="ct">14</span></button><button>Notes <span class="ct">6</span></button><button>Summaries <span class="ct">2</span></button><button>Bookmarks <span class="ct">2</span></button></div>
+        <span class="sp"></span><button class="select">Tags<span class="caret"></span></button><button class="select"><span class="lbl">Order:</span> Page<span class="caret"></span></button>
+      </div>
+      <div class="chap">Chapter 3 · Leaving the coast</div>
+      <article class="ncard"><div style="font-size:14.5px">Summary: the family’s move north is framed as a loss of vocabulary — names of trees they no longer need.</div><div class="foot"><span class="annot"><span data-i="summary"></span>Summary · 3 days ago</span><span class="acts"><button data-i="more"></button></span></div></article>
+      <article class="ncard"><p class="quote"><span class="hl p">We carried the seeds in our coat linings, as if warmth were a kind of promise.</span></p><div class="foot"><span class="annot"><span data-i="highlight"></span>p. 98 · 4 days ago</span><span class="acts"><button data-i="more"></button></span></div></article>
+      <div class="chap">Chapter 4 · The dry season</div>
+      <article class="ncard"><p class="quote"><span class="hl g">Patience is not waiting; it is a way of paying attention while you wait.</span></p><div class="foot"><span class="annot"><span data-i="highlight"></span>p. 121 · yesterday <span class="tag">ideas</span></span><span class="acts"><button data-i="more"></button></span></div></article>
+      <article class="ncard hover"><p class="quote"><span class="hl y">The orchard kept its own calendar, and we learned to read it the way one learns a face.</span></p><div class="mynote">Compare with the river chapter in Ellery — both treat landscape as a text.</div>
+        <div class="foot"><span class="annot"><span data-i="highlight"></span>p. 129 · 2 h ago <span class="tag">to quote</span><span class="inrev" data-i="review"></span></span><span class="acts"><button class="h" data-i="review">In Review</button><button data-i="open">Open</button><button data-i="edit">Edit</button><button data-i="more"></button></span></div></article>
+    </div>
+  </div>
+</main></section></div>
+
+<div class="option" id="c"><h2>C · List + detail, rebuilt around one aligned toolbar</h2>
+<p class="why"><b>Why:</b> Keeps today’s list–detail model (Apple Notes, Mail, Readwise Reader’s notebook) for keyboard-heavy users: ↑/↓ moves through notes, Enter opens in the book. Fixes what made it feel unlike the phone: list rows now show the highlight text and colour under sticky book group headers, and the detail shows the full card with every phone action as labelled buttons. Lowest change from current code.</p>
+<section class="frame" data-active="notes"><main>
+  <div class="page-h"><h1>Notes</h1><div class="end"><button class="icon-btn" aria-label="Help" data-i="help"></button></div></div>
+  <div class="tb">
+    <label class="field" data-i="search">Search notes<kbd>/</kbd></label>
+    <div class="seg"><button>All <span class="ct">86</span></button><button aria-selected="true">Highlights <span class="ct">52</span></button><button>Notes <span class="ct">21</span></button><button>Summaries <span class="ct">6</span></button><button>Bookmarks <span class="ct">7</span></button></div>
+    <span class="sp"></span>
+    <button class="select active">2 books<span class="caret"></span></button><button class="select">Tags<span class="caret"></span></button><span class="vr"></span><button class="select"><span class="lbl">Sort:</span> Newest<span class="caret"></span></button>
+  </div>
+  <div class="c-wrap">
+    <div class="clist">
+      <div class="gh"><div data-cover="0"></div>The Salt Orchard · 14</div>
+      <div class="crow on"><span data-i="highlight"></span><p><span class="hl y">The orchard kept its own calendar, and we learned to read it the way one learns a face.</span></p><small>p. 129</small></div>
+      <div class="crow"><span data-i="highlight"></span><p><span class="hl g">Patience is not waiting; it is a way of paying attention while you wait.</span></p><small>p. 121</small></div>
+      <div class="crow"><span data-i="highlight"></span><p><span class="hl p">We carried the seeds in our coat linings, as if warmth were a kind of promise.</span></p><small>p. 98</small></div>
+      <div class="gh"><div data-cover="1"></div>A Grammar of Rivers · 11</div>
+      <div class="crow"><span data-i="highlight"></span><p><span class="hl b">A delta is a sentence that cannot decide on its ending.</span></p><small>p. 211</small></div>
+      <div class="crow"><span data-i="highlight"></span><p><span class="hl y">Every bank remembers the flood differently.</span></p><small>p. 176</small></div>
+      <div class="crow"><span data-i="highlight"></span><p><span class="hl y">Silt is patience made visible.</span></p><small>p. 140</small></div>
+    </div>
+    <div class="cdetail">
+      <div class="src"><div data-cover="0"></div><div><b style="font:600 17px var(--book)">The Salt Orchard</b><div class="muted" style="font-size:13px">Highlight · Ch. 4 “The dry season” · p. 129 · today 18:40</div></div></div>
+      <p class="quote"><span class="hl y">The orchard kept its own calendar, and we learned to read it the way one learns a face.</span></p>
+      <div class="mynote" style="max-width:62ch">Compare with the river chapter in Ellery — both treat landscape as a text.</div>
+      <div style="margin-top:12px;display:flex;gap:6px"><span class="tag">to quote</span><span class="tag" style="color:var(--accent);background:var(--accent-soft)">In Review · due in 3 days</span></div>
+      <div class="actbar"><button class="btn primary" data-i="open">Open in book</button><button class="btn" data-i="edit">Edit note</button><button class="btn" data-i="copy">Copy</button><button class="btn" disabled data-i="review" style="opacity:.6">In Review</button><span style="flex:1"></span><button class="btn ghost" style="color:var(--danger)" data-i="trash">Delete</button></div>
+      <p class="muted" style="font-size:12px;margin-top:14px">↑ ↓ next/previous · Enter open in book · E edit · R add to Review</p>
+    </div>
+  </div>
+</main></section></div>
+</div>
+<script src="books.js"></script><script src="mock.js"></script>
+</body></html>

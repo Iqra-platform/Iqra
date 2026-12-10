@@ -45,6 +45,7 @@ export const STATS_COPY = {
     year: translate('the year before', 'العام السابق'),
   },
   activityTitle: translate('Reading activity', 'نشاط القراءة'),
+  breakdownTitle: translate('Breakdown', 'التوزيع'),
   period: {
     label: translate('Period', 'الفترة'),
     week: translate('Week', 'أسبوع'),
@@ -164,6 +165,18 @@ export const STATS_COPY = {
     delete: translate('Delete', 'حذف'),
     deleted: translate('Goal deleted', 'حُذف الهدف'),
     saveFailed: translate('Couldn’t save that. Try again.', 'تعذّر الحفظ. حاول مرة أخرى.'),
+    track: translate('What to track', 'ماذا تتابع'),
+    timeShort: translate('Time', 'الوقت'),
+    pagesShort: translate('Pages', 'الصفحات'),
+    booksShort: translate('Books', 'الكتب'),
+    which: translate('Which books', 'أي الكتب'),
+    less: translate('Less', 'أقل'),
+    more: translate('More', 'أكثر'),
+    quickLabel: translate('Quick targets', 'أهداف سريعة'),
+    suggest: (amount: string) => translate(`Based on your recent reading, try ${amount}`, `بناءً على قراءتك الأخيرة، جرّب ${amount}`),
+    valueOf: (value: string, target: string) => translate(`${value} of ${target}`, `${value} من ${target}`),
+    historyLabel: (hit: number, of: number) =>
+      of === 0 ? translate('No finished periods yet', 'لا توجد فترات مكتملة بعد') : translate(`Reached ${hit} of the last ${of}`, `تحقق ${hit} من آخر ${of}`),
   },
   noData: translate('No reading recorded yet.', 'لا توجد قراءة مسجّلة بعد.'),
   book: {

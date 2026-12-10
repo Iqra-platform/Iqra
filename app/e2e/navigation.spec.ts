@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { openProfile } from './shell';
 import { join } from 'node:path';
 
 const OUTLINE = join(__dirname, 'fixtures', 'outline.pdf');
@@ -60,7 +61,7 @@ test.describe('back navigation', () => {
     await openBook(page);
     await page.getByRole('link', { name: 'Back to library' }).click();
     await libraryShown(page);
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await openProfile(page);
     await expect(page.getByTestId('profile-name')).toBeVisible();
     await page.goBack();
     await libraryShown(page);
@@ -68,7 +69,7 @@ test.describe('back navigation', () => {
   });
 
   test("Manage downloads' back arrow returns to Settings", async () => {
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await openProfile(page);
     await page.getByTestId('open-settings').click();
     await page.locator('[data-settings-link=storage]').click();
     await page.getByTestId('manage-downloads').click();
@@ -141,25 +142,49 @@ test.describe('session lapse', () => {
   });
 });
 
-test('wide web navigation mirrors in RTL and resizing preserves the Library filter', async ({ page }) => {
+test('wide web: reading places in the sidebar, the account in the avatar menu, RTL mirrors and resizing keeps the Library filter', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/library');
   const root = page.locator('app-root');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  const profile = page.getByRole('button', { name: 'Profile', exact: true });
+  const account = page.getByTestId('account-menu');
+  const menu = page.getByRole('menu', { name: 'Account menu' });
   await expect(root).toHaveAttribute('data-wide-web', '');
-  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Profile', 'Stats', 'Settings', 'Privacy']);
-  await nav.getByRole('link', { name: 'Privacy' }).click();
+  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Stats']);
+
+  await account.click();
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Reading stats', 'Badges', 'Settings', 'Privacy', 'Sign out']);
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Reading stats' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(account).toBeFocused();
+
+  await account.click();
+  await menu.getByRole('menuitem', { name: 'Privacy' }).click();
   await expect(page.getByRole('switch', { name: 'Share usage analytics' })).toBeVisible();
-  await profile.click();
+  await account.click();
+  await menu.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByTestId('confirm-sign-out')).toBeVisible();
+  await page.getByTestId('cancel-sign-out').click();
+  await expect(page.getByTestId('confirm-sign-out')).toBeHidden();
+  await expect(page).not.toHaveURL(/signout/);
+
+  await openProfile(page);
   await expect(page).toHaveURL(/\/profile$/);
   const summary = page.getByTestId('profile-summary');
   const overview = summary.getByRole('heading', { name: 'Overview' });
   const goals = summary.getByRole('heading', { name: 'Goals' });
   await expect(goals).toBeVisible();
   expect((await goals.boundingBox())!.y).toBeGreaterThan((await overview.boundingBox())!.y);
-  await summary.getByRole('link', { name: 'Stats', exact: true }).click();
+  await nav.getByRole('link', { name: 'Stats' }).click();
   await expect(page).toHaveURL(/\/profile\/stats$/);
+  // One column: Overview, then Goals, then Reading activity.
+  const tops = await Promise.all(['overview-card', 'goals-card', 'period-card'].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
+  expect(tops[0]).toBeLessThan(tops[1]);
+  expect(tops[1]).toBeLessThan(tops[2]);
+  await expect(page.getByTestId('stats-back')).toBeHidden();
   await nav.getByRole('link', { name: 'Library' }).click();
   const all = page.getByRole('tab', { name: /^All/ });
   await all.click();
@@ -170,9 +195,52 @@ test('wide web navigation mirrors in RTL and resizing preserves the Library filt
   expect(desktopNav!.x).toBeGreaterThan(content!.x);
 
   await page.setViewportSize({ width: 1023, height: 800 });
-  await expect(profile).toHaveCount(0);
+  await expect(account).toHaveCount(0);
   await expect(all).toHaveAttribute('aria-selected', 'true');
   await expect(nav).toBeVisible();
+  await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Profile']);
+});
+
+test.describe('wide and narrow Library and Review', () => {
+  for (const width of [1280, 390]) {
+    test(`at ${width} px the last book read resumes from its page, the tabs hold their counts and Review leads with today`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      try {
+        const page = await openLibrary(context);
+        await openBook(page);
+        await page.getByRole('link', { name: 'Back to library' }).click();
+        await libraryShown(page);
+        const wide = width >= 1024;
+        await expect(page.getByTestId('resume-hero')).toHaveCount(wide ? 1 : 0);
+        await expect(page.locator('iqra-recent-card')).toHaveCount(wide ? 0 : 1);
+        if (wide) {
+          const hero = page.getByTestId('resume-hero');
+          await expect(hero).toContainText(TITLE);
+          await expect(hero.getByTestId('recent-progress-page')).toHaveText('p. 1 of 12');
+          await expect(hero.getByTestId('recent-progress')).toHaveText(/\d+%/);
+          await expect(hero.getByTestId('resume-last')).toContainText('on this device');
+          // Every tab's count sits inside its own highlight.
+          for (const tab of await page.getByRole('tab').all()) {
+            const box = (await tab.boundingBox())!;
+            const count = (await tab.locator('.ct').boundingBox())!;
+            expect(count.x).toBeGreaterThanOrEqual(box.x);
+            expect(count.x + count.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+          }
+          await hero.getByTestId('recent-resume').click();
+          await expect(page.locator('.r-top .pg')).toContainText('p. 1 / 12');
+          await page.getByRole('link', { name: 'Back to library' }).click();
+          await libraryShown(page);
+        } else {
+          await expect(page.getByTestId('recent-resume')).toBeVisible();
+        }
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Review' }).click();
+        await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
+        await expect(page.getByTestId('review-today')).toHaveCount(0); // nothing saved yet: the empty state
+      } finally {
+        await context.close();
+      }
+    });
+  }
 });
 
 test.describe('wide Arabic Profile', () => {

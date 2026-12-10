@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Iqra v4 · App shell</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 22px 20px; margin-top: 18px; }
+.bk { display: grid; gap: 3px; position: relative; }
+.bk .cover { margin-bottom: 6px; }
+.bk b { font-size: 13.5px; } .bk span { color: var(--muted); font-size: 12px; }
+.bk .st { position: absolute; top: 8px; right: 8px; background: rgba(253,251,246,.94); color: var(--fg); font-weight: 600; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
+.bk .st.done { background: var(--accent); color: #fff; }
+.greet h1 { margin: 0; font: 600 30px var(--book); } .greet p { margin: 4px 0 0; color: var(--muted); }
+</style></head>
+<body><div class="doc">
+<header>
+  <h1>App shell — header, navigation, profile</h1>
+  <p class="lede">Complaint: Profile appears twice (sidebar “Account › Profile” and the header avatar). Today’s sidebar also mixes destinations (Library, Notes, Review, Community) with account pages (Profile, Stats, Settings, Privacy). In every option the <b>header avatar is the only way to Profile</b>, and account pages leave the main nav. Phone parity is kept: the phone’s 5 tabs are Library · Notes · Review · Community · Profile, and Settings opens from Profile.</p>
+  <nav class="toc"><a href="#a">A · Sidebar + avatar menu</a><a href="#b">B · Icon rail</a><a href="#c">C · Top navigation</a></nav>
+</header>
+
+<div class="option" id="a"><h2>A · Sidebar for reading, avatar menu for the account <small>Recommended</small></h2>
+<p class="why"><b>Why:</b> The convention in Notion, Linear, Slack, GitHub and Google apps: the sidebar holds <i>places you work</i>, the avatar in the top-right holds <i>you</i> (Profile, Stats, Badges, Settings, Privacy, Sign out). It removes the duplicate Profile, keeps the Review due badge visible in the nav, and shows sync status next to the avatar where people look for account state. Stats stays one click away in the sidebar because it’s used often; it is also in the menu.</p>
+<section class="frame auto" style="min-height:640px" data-active="library" data-menu="open"><main>
+  <div class="greet"><h1>Good evening, Noor</h1><p>24 min read today · 3-day streak</p></div>
+  <div class="grid" data-grid="0-7"></div>
+</main></section></div>
+
+<div class="option" id="b"><h2>B · Slim icon rail</h2>
+<p class="why"><b>Why:</b> An 84 px labelled rail (Material 3 navigation rail; Google Drive, Apple Books on iPad) is the phone’s bottom tab bar turned on its side, so the mental model carries over directly, and it returns ~130 px to content — useful for the library grid and the Notes and Review list–detail views. The avatar opens Profile directly; a gear in the header opens Settings (Privacy lives inside Settings, as on the phone).</p>
+<section class="frame auto" style="min-height:640px" data-shell="B" data-active="library"><main>
+  <div class="greet"><h1>Good evening, Noor</h1><p>24 min read today · 3-day streak</p></div>
+  <div class="grid" data-grid="0-8"></div>
+</main></section></div>
+
+<div class="option" id="c"><h2>C · Top navigation, centred content</h2>
+<p class="why"><b>Why:</b> Goodreads, StoryGraph and Kindle’s web library use a top bar with a centred content column. With only five destinations a sidebar is mostly empty; a top bar frees the full width for content and makes the web app feel like a reading site rather than a tool. Trade-off: less room for nav badges and future sections, and list–detail pages lose a little height.</p>
+<section class="frame auto" style="min-height:640px" data-shell="C" data-active="library"><main class="center">
+  <div class="greet"><h1>Good evening, Noor</h1><p>24 min read today · 3-day streak</p></div>
+  <div class="grid" data-grid="0-8"></div>
+</main></section></div>
+</div>
+<script src="books.js"></script><script src="mock.js"></script>
+</body></html>

@@ -31,7 +31,7 @@ import { IconComponent } from '../ui/icon.component';
 import { SheetComponent } from '../ui/sheet.component';
 import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
 import { ReviewService } from '../review/review.service';
-import { groupNotesByBook, markNotesTipSeen, notesTipSeen, sortNotes } from './notes-view';
+import { groupNotesByBook, markNotesTipSeen, notesTipSeen, sortNotes, type NotesSort } from './notes-view';
 import { relativeTime } from './relative-time';
 
 type Filter = Exclude<keyof typeof NOTES_COPY.filters, 'all'>;
@@ -82,6 +82,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
     <section class="page">
       <div class="title-row">
         <h1>{{ title }}</h1>
+        @if (wide() && total() > 0) { <span class="total" data-testid="notes-total">{{ nc.itemsInBooks(total(), bookCount()) }}</span> }
         @if (total() > 0) {
           <button type="button" class="help" data-testid="notes-help" [attr.aria-label]="nc.help" (click)="helpOpen.set(true)">
             <f-icon name="help" [size]="22" />
@@ -99,6 +100,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         <div class="workbar">
         <div class="search-row">
           <label class="search">
+            @if (wide()) { <f-icon class="search-ico" name="search" [size]="18" /> }
             <input type="search" [attr.dir]="query() ? 'auto' : null" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
           </label>
         </div>
@@ -108,13 +110,22 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }} <span class="count">{{ counts()[f] }}</span></button>
           }
         </div>
+        @if (wide()) {
+          <label class="sort">
+            <span>{{ nc.sortLabel }}</span>
+            <select data-testid="notes-sort" [value]="sort()" (change)="setSort($event)">
+              @for (o of sorts; track o) { <option [value]="o" [selected]="sort() === o">{{ nc.sorts[o] }}</option> }
+            </select>
+          </label>
+        } @else {
         <iqra-book-picker [books]="allBooks()" [categories]="categories()" [multiple]="true"
           [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
+        }
         </div>
         @if (rows().length === 0 && importedRows().length === 0) {
           <p class="empty">{{ copy.hubNoResults }}</p>
         }
-        <ng-template #noteContent let-r let-detail="detail">
+        <ng-template #noteContent let-r>
               @if (r.area; as area) {
                 <iqra-review-area class="area" [item]="area" />
               }
@@ -127,9 +138,6 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               <div class="foot">
                 <span class="meta">
                   <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
-                  @if (detail) {
-                    <span class="book" dir="auto">{{ r.book.title }}</span><span class="sep" aria-hidden="true">·</span>
-                  }
                   @if (r.where) { <span class="num" dir="auto">{{ r.where }}</span><span class="sep" aria-hidden="true">·</span> }
                   <time class="when" [attr.datetime]="r.addedIso" [title]="r.addedFull">{{ r.added }}</time>
                   @for (t of r.a.tags; track t) {
@@ -139,58 +147,56 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
                     <span class="in-review" [title]="copy.inReview" [attr.aria-label]="copy.inReview" data-testid="in-review"><f-icon name="cards" [size]="15" /></span>
                   }
                 </span>
-                @if (!detail) {
-                  <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
-                    <f-icon name="more" [size]="22" />
-                  </button>
+                @if (wide()) {
+                  <span class="hover-actions" data-testid="note-actions">
+                    @if (canReview(r)) {
+                      <button type="button" class="hact" [disabled]="inReview().has(r.a.id)" (click)="addToReview(r)"><f-icon name="cards" [size]="16" />{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</button>
+                    }
+                    @if (r.a.type !== 'summary') {
+                      <button type="button" class="hact" (click)="open(r.book, r.a)"><f-icon name="external" [size]="16" />{{ nc.openInBook }}</button>
+                    }
+                    <button type="button" class="hact" (click)="textTarget.set(r.a)"><f-icon name="edit" [size]="16" />{{ nc.edit }}</button>
+                  </span>
                 }
+                <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
+                  <f-icon name="more" [size]="22" />
+                </button>
               </div>
-              @if (detail) {
-                <div class="actions">
-                  <button type="button" class="act edit" (click)="textTarget.set(r.a)">{{ nc.edit }}</button>
-                  @if (r.a.type !== 'summary') {
-                    <button type="button" class="act open" (click)="open(r.book, r.a)">{{ nc.openInBook }}</button>
-                  }
-                  @if (canReview(r)) {
-                    <button type="button" class="act review" [disabled]="inReview().has(r.a.id)" (click)="addToReview(r)">{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</button>
-                  }
-                  <button type="button" class="act del" (click)="remove(r.a)">{{ copy.delete }}</button>
-                </div>
-              }
         </ng-template>
         <ng-template #swipeCard let-r>
           <li class="swipe" [class.reviewable]="canReview(r) && !inReview().has(r.a.id)" [iqraSwipeActions]="!wide()" (swiped)="onSwipe(r, $event)" [attr.data-id]="r.a.id">
             <span class="under to-review" aria-hidden="true"><f-icon name="cards" [size]="20" />{{ copy.addToReview }}</span>
             <span class="under to-delete" aria-hidden="true"><f-icon name="trash" [size]="20" />{{ copy.delete }}</span>
             <article class="card" iqraExpandableCard [attr.data-type]="r.a.type">
-              <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: r, detail: false }" />
+              <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: r }" />
             </article>
           </li>
         </ng-template>
-        @if (wide() && selectedRow(); as current) {
-          <div class="notes-desktop">
-            <ul class="note-list">
-              @for (g of listGroups(); track g.key) {
-                @if (g.title) { <li class="list-head" dir="auto">{{ g.title }}</li> }
-                @for (r of g.items; track r.a.id) {
-                <li>
-                  <button type="button" class="note-row" [attr.aria-pressed]="r.a.id === current.a.id"
-                    (click)="selectedId.set(r.a.id)">
-                    <span class="ico" aria-hidden="true" [innerHTML]="r.icon"></span>
-                    <strong dir="auto">{{ r.quote || r.text || copy.area }}</strong>
-                    <span class="when" dir="auto">{{ r.where || r.added }}</span>
-                  </button>
-                </li>
-                }
+        <div class="notes-body" [class.with-facets]="wide()">
+        @if (wide()) {
+          <aside class="facets" data-testid="notes-facets" [attr.aria-label]="nc.filtersLabel">
+            <h2 class="facet-h">{{ nc.books }}</h2>
+            <ul class="facet-books">
+              <li><button type="button" class="facet-book" [attr.aria-pressed]="bookIds().length === 0" (click)="bookIds.set([])">
+                <span class="facet-all" aria-hidden="true"><f-icon name="library" [size]="16" /></span><span class="facet-name">{{ nc.allBooks }}</span><span class="facet-n">{{ facetTotal() }}</span>
+              </button></li>
+              @for (f of bookFacets(); track f.book.id) {
+                <li><button type="button" class="facet-book" [attr.aria-pressed]="bookIds().includes(f.book.id)" (click)="pickBook(f.book.id)">
+                  <iqra-book-cover class="facet-cover" [book]="f.book" /><bdi class="facet-name">{{ f.book.title }}</bdi><span class="facet-n">{{ f.count }}</span>
+                </button></li>
               }
             </ul>
-            @for (row of [current]; track row.a.id) {
-              <article class="card detail" iqraExpandableCard [attr.data-type]="row.a.type">
-                <ng-container [ngTemplateOutlet]="noteContent" [ngTemplateOutletContext]="{ $implicit: row, detail: true }" />
-              </article>
+            @if (filterTags().length) {
+              <h2 class="facet-h">{{ nc.tagsLabel }}</h2>
+              <div class="facet-tags">
+                @for (t of filterTags(); track t) {
+                  <button type="button" class="facet-tag" dir="auto" [attr.aria-pressed]="tags().includes(t)" (click)="toggleTag(t)">{{ t }}</button>
+                }
+              </div>
             }
-          </div>
-        } @else {
+          </aside>
+        }
+        <div class="notes-main">
           @for (g of groups(); track g.book.id) {
             <section class="group" [attr.data-book]="g.book.id">
               <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.book.id)" (click)="toggleGroup(g.book.id)">
@@ -210,7 +216,8 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               }
             </section>
           }
-        }
+        </div>
+        </div>
         @if (importedRows().length) {
           <h2 class="imports-title">{{ translate('Imported reading data', 'بيانات القراءة المستوردة') }}</h2>
           <ul class="list" data-testid="unlinked-imports">
@@ -367,10 +374,9 @@ export class NotesPage {
   protected readonly copy = COPY.annotations;
   protected readonly nc = NOTES_COPY;
   protected readonly wide = inject(ViewportLayout).wideWeb;
-  protected readonly selectedId = signal<string | null>(null);
-  protected readonly selectedRow = computed(() =>
-    this.rows().find((row) => row.a.id === this.selectedId()) ?? this.rows()[0],
-  );
+  /** Wide only: the order of the book groups. Phones keep newest first. */
+  protected readonly sort = signal<NotesSort>('newest');
+  protected readonly sorts: readonly NotesSort[] = ['newest', 'oldest', 'edited', 'book'];
   protected readonly title = COPY.placeholder.notesTitle;
   protected readonly filters = FILTERS;
   protected readonly importSources = readingImportSources;
@@ -482,9 +488,20 @@ export class NotesPage {
   private readonly reviews = inject(ReviewService);
   protected readonly inReview = this.reviews.annotationIds();
   /** One section per book, the book with the newest note first. */
-  protected readonly groups = computed(() => groupNotesByBook(this.rows(), 'newest'));
-  /** The desktop list: a headed run of rows per book. */
-  protected readonly listGroups = computed(() => this.groups().map((g) => ({ key: g.book.id, title: g.book.title, items: g.items })));
+  protected readonly groups = computed(() => groupNotesByBook(this.rows(), this.wide() ? this.sort() : 'newest'));
+  /** Wide facet column: each book with notes that match the search, tags and type, with its count. */
+  private readonly facetRows = computed(() => {
+    const types = this.types();
+    return searchNotes(this.anns() ?? [], this.bookRecs() ?? [], { query: this.query(), types: [], tags: this.tags(), includeBookmarks: true })
+      .map((g) => ({ book: g.book, count: g.items.filter((a) => types.length === 0 || types.includes(TYPE_PRESETS[a.type])).length }))
+      .filter((f) => f.count > 0);
+  });
+  protected readonly bookFacets = computed(() => [...this.facetRows()].sort((x, y) => y.count - x.count || x.book.title.localeCompare(y.book.title)));
+  protected readonly facetTotal = computed(() => this.facetRows().reduce((n, f) => n + f.count, 0));
+  protected readonly bookCount = computed(() => {
+    const live = new Set((this.bookRecs() ?? []).map((b) => b.id));
+    return new Set((this.anns() ?? []).map((a) => a.bookId).filter((id) => live.has(id))).size;
+  });
   private readonly rtl = () => typeof document !== 'undefined' && getComputedStyle(document.documentElement).direction === 'rtl';
   /** Swiping toward the line's end adds to Review; toward its start deletes. These name the physical side. */
   protected readonly reviewSide = (): 'left' | 'right' => (this.rtl() ? 'left' : 'right');
@@ -495,7 +512,6 @@ export class NotesPage {
       const id = this.noteParam();
       if (!id || id === this.focusedNote || !this.rows().some((r) => r.a.id === id)) return;
       this.focusedNote = id;
-      this.selectedId.set(id);
       setTimeout(() => {
         const el = document.querySelector<HTMLElement>(`iqra-notes-page li.swipe[data-id="${CSS.escape(id)}"]`);
         if (!el) return;
@@ -561,6 +577,19 @@ export class NotesPage {
 
   protected onInput(e: Event): void {
     this.query.set((e.target as HTMLInputElement).value);
+  }
+
+  /** Wide facets pick one book at a time; picking it again shows all books. */
+  protected pickBook(id: string): void {
+    this.bookIds.set(this.bookIds().length === 1 && this.bookIds()[0] === id ? [] : [id]);
+  }
+
+  protected toggleTag(tag: string): void {
+    this.tags.update((t) => (t.includes(tag) ? t.filter((x) => x !== tag) : [...t, tag]));
+  }
+
+  protected setSort(e: Event): void {
+    this.sort.set((e.target as HTMLSelectElement).value as NotesSort);
   }
 
   protected toggleType(f: Filter): void {

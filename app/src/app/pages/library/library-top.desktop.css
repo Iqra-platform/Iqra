@@ -11,20 +11,3 @@
   font-size: clamp(28px, 2.4vw, 36px);
   line-height: 1.3;
 }
-
-:host-context([data-wide-web]) .recent {
-  padding: 10px 16px;
-  margin-bottom: 10px;
-  background: var(--surface-2);
-}
-
-:host-context([data-wide-web]) .recent-row {
-  gap: 12px;
-  padding-inline: 16px;
-  margin-inline: -16px;
-}
-
-:host-context([data-wide-web]) .recent-row li,
-:host-context([data-wide-web]) .recent-row li.featured {
-  width: calc((100% - 48px) / 5);
-}

@@ -4,7 +4,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { AuthApi } from './auth/auth.service';
 import { ViewportLayout } from './core/viewport-layout';
 import { BookDetailsSheetComponent } from './books/details/book-details.sheet';
 import { SubjectPromptSheet } from './books/subject/subject-prompt.sheet';
@@ -13,7 +12,8 @@ import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
 import { loadNotesPage, loadReviewPage } from './app.routes';
-import { ANDROID_RELEASE } from './core/app-version';
+import { ANDROID_RELEASE, APP_VERSION } from './core/app-version';
+import { AccountMenuComponent } from './profile/account-menu.component';
 import { translate } from './core/app-language';
 import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
@@ -31,7 +31,8 @@ interface Tab {
   path: string;
   label: string;
   icon: IconName;
-  group?: string;
+  /** Drawn after a divider in the wide sidebar. */
+  divider?: boolean;
 }
 
 // Welcome and the reader are full-screen: no tab bar there.
@@ -49,6 +50,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     BookDetailsSheetComponent,
     SubjectPromptSheet,
     BadgeCelebrationComponent,
+    AccountMenuComponent,
     DebugPanelComponent,
   ],
   selector: 'app-root',
@@ -60,8 +62,6 @@ export class App {
   protected readonly translate = translate;
   private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router);
-  protected readonly profile = inject(AuthApi).profile;
-  protected readonly profileLabel = COPY.nav.profile;
   private readonly desktopFits = inject(ViewportLayout).wideWeb;
   private readonly history = inject(NavHistory);
   private readonly sheets = inject(SheetStack);
@@ -70,6 +70,7 @@ export class App {
   /** Items due now, shown as a badge on the Review tab. */
   protected readonly updates = inject(UpdateNotice);
   protected readonly androidRelease = ANDROID_RELEASE;
+  protected readonly version = APP_VERSION;
   protected readonly due = inject(ReviewService).dueCount();
   /** Dev builds only: shake, `?debug=1` or seven taps on the version open the debug screen. */
   protected readonly debug = inject(DebugTrigger);
@@ -106,13 +107,10 @@ export class App {
     { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
 
+  /** Wide screens list the reading places only; the header avatar menu holds Profile and the account pages. */
   protected readonly desktopTabs: readonly Tab[] = [
-    { ...this.tabs[0], group: translate('Reading', 'القراءة') },
-    this.tabs[1], this.tabs[2], this.tabs[3],
-    { ...this.tabs[4], group: translate('Account', 'الحساب') },
-    { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats' },
-    { path: '/settings', label: translate('Settings', 'الإعدادات'), icon: 'gear' },
-    { path: '/settings/privacy', label: COPY.welcome.privacy, icon: 'lock' },
+    this.tabs[0], this.tabs[1], this.tabs[2], this.tabs[3],
+    { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats', divider: true },
   ];
   protected readonly visibleTabs = computed(() => this.wideWeb() ? this.desktopTabs : this.tabs);
   protected readonly exactProfile = { exact: true };
@@ -128,8 +126,6 @@ export class App {
 
   protected readonly showTabs = computed(() => !TABLESS_ROUTE.test(this.url()));
   protected readonly wideWeb = computed(() => this.showTabs() && this.desktopFits());
-
-  protected readonly inPrivacy = computed(() => /^\/settings\/privacy(?:[/?#]|$)/.test(this.url()));
 
   /** Settings opens from Profile, so the Profile tab stays lit there. */
   protected readonly inSettings = computed(() => /^\/(?:settings|privacy)(?:[/?#]|$)/.test(this.url()));

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Iqra v4 · Stats, Goals, Profile</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.sec { padding: 18px 20px; }
+.sec-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.sec-h h2 { margin: 0; font: 600 18px var(--book); }
+.sec-h .end { margin-inline-start: auto; display: flex; gap: 8px; align-items: center; }
+.filters { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.tile { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; display: grid; gap: 3px; }
+.tile .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tile .v { font: 600 24px/1.15 var(--book); }
+.tile .d { font-size: 12px; color: var(--muted); }
+.tile .bar { margin-top: 6px; }
+.tile.streak .v::before { content: "🔥"; font-size: 17px; margin-inline-end: 4px; }
+.note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+/* goal cards */
+.goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.goal { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 4px 14px; background: var(--surface); position: relative; }
+.ring { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; grid-row: 1 / 3; }
+.ring span { width: 46px; height: 46px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font: 600 13px var(--ui); }
+.goal h3 { margin: 0; font: 600 15px/1.3 var(--ui); }
+.goal .sc { font-size: 12px; color: var(--muted); }
+.goal .st { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.pace { border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; }
+.pace.ok { background: #DDEFE2; color: #23704A; } .pace.warn { background: #F7E9CB; color: #8A5E12; } .pace.done { background: var(--accent); color: #fff; }
+.hist { margin-inline-start: auto; display: flex; gap: 3px; }
+.hist i { width: 8px; height: 8px; border-radius: 2px; background: rgba(48,53,43,.12); }
+.hist i.m { background: var(--accent); }
+.goal .ed { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+.goal .ed svg { width: 16px; height: 16px; }
+.goal.add { place-content: center; grid-template-columns: 1fr; text-align: center; border-style: dashed; color: var(--muted); }
+.goal.add b { color: var(--accent); font-size: 14px; }
+.sugg { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+/* activity */
+.act-ctl { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+.act-ctl .per { font-weight: 600; }
+.totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px; align-items: end; height: 170px; padding: 0 6px; border-bottom: 1px solid var(--line); position: relative; }
+.chart .c { border-radius: 6px 6px 0 0; background: var(--accent); opacity: .85; position: relative; }
+.chart .c.t { opacity: 1; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.chart .goal-line { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ochre); }
+.chart .goal-line span { position: absolute; right: 0; top: -18px; font-size: 11px; color: var(--ochre); font-weight: 600; }
+.xl { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px; padding: 6px 6px 0; font-size: 11.5px; color: var(--muted); text-align: center; }
+.donut-w { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center; }
+.donut { width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(#596B48 0 38%, #B98A3E 38% 62%, #5B6E86 62% 81%, #84506A 81% 93%, #A9B78F 93% 100%); display: grid; place-items: center; }
+.donut span { width: 96px; height: 96px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; text-align: center; font: 600 18px/1.1 var(--book); }
+.donut small { display: block; font: 11px var(--ui); color: var(--muted); }
+.lg { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; }
+.lg li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 9px; align-items: center; }
+.lg i { width: 10px; height: 10px; border-radius: 3px; }
+/* layouts */
+.stack { max-width: 1000px; display: grid; gap: 16px; }
+.g12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.s8 { grid-column: span 8; } .s4 { grid-column: span 4; } .s12 { grid-column: span 12; } .s7 { grid-column: span 7; } .s5 { grid-column: span 5; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.tabs a { padding: 10px 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a.on { color: var(--fg); border-color: var(--accent); }
+/* goal detail (C) */
+.gd { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; }
+.glist { padding: 8px; }
+.gli { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border-radius: 10px; }
+.gli.on { background: var(--accent-soft); }
+.gli .ring { width: 40px; height: 40px; grid-row: auto; } .gli .ring span { width: 31px; height: 31px; font-size: 10.5px; }
+.gli b { font-size: 13.5px; display: block; } .gli small { font-size: 12px; color: var(--muted); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal div { aspect-ratio: 1.6; border-radius: 8px; background: var(--surface-2); display: grid; place-items: center; font-size: 11.5px; color: var(--muted); }
+.cal div.m { background: var(--accent); color: #fff; } .cal div.p { background: var(--accent-soft); color: var(--accent); } .cal div.t { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* editor */
+.dim { position: absolute; inset: 0; background: rgba(30,32,26,.38); z-index: 40; display: grid; place-items: center; }
+.dlg { width: 600px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 24px 26px; }
+.dlg h2 { margin: 0 0 4px; font: 600 22px var(--book); }
+.sentence { font: 500 20px/2.1 var(--ui); margin: 18px 0 8px; }
+.tok { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; vertical-align: middle; }
+.tok input { width: 46px; border: 0; background: none; font: 600 20px var(--ui); color: var(--fg); text-align: center; }
+.dlg .fl { font-size: 12px; font-weight: 600; color: var(--muted); margin: 16px 0 8px; }
+.hint { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #F1ECDD; font-size: 13px; margin-top: 14px; }
+.hint svg { width: 18px; height: 18px; color: var(--ochre); flex: none; }
+.dlg .ft { display: flex; gap: 8px; margin-top: 22px; }
+/* profile */
+.ph { display: flex; align-items: center; gap: 18px; padding: 20px 22px; }
+.ph .big { width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font: 600 30px var(--ui); }
+.ph h1 { margin: 0; font: 600 26px var(--book); }
+.badges { display: flex; gap: 14px; align-items: center; }
+.bd { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; box-shadow: inset 0 0 0 3px rgba(255,255,255,.35); }
+</style></head>
+<body><div class="doc">
+<header>
+  <h1>Stats, Goals &amp; Profile — desktop options</h1>
+  <p class="lede">Phone reference (Stats): filters (subject, books); <b>Goals</b> (each goal’s sentence, scope and a bar; tap to edit; Add goal); <b>Overview</b> (Today · time, Today · pages against goals, this week, current and longest streak); <b>Activity</b> (Week / Month / Year / All, previous/next/Today, Pages · Time · Books totals with change vs last period, day-by-day bars or heatmap with a day detail); <b>Breakdown</b> donut by subject or book, by time or pages. Profile shows the Overview and next goal, then Badges. Today’s desktop puts Activity on the left and Goals above Overview on the right, so the first thing read is a chart, not “how am I doing today”.</p>
+  <p class="lede"><b>Goal cards, used in every option:</b> a ring with % done, the goal as a sentence, scope, <i>where you are</i> (“24 of 30 min today”), a <b>pace</b> chip (On track / 6 min to go / Behind: 1 book in 12 days / Done), when the period ends, and the last 7 periods as hit/miss squares (GitHub-style). Hover shows Edit. Empty state offers one-click templates based on recent reading.</p>
+  <nav class="toc"><a href="#a">A · Vertical stack</a><a href="#b">B · 12-column dashboard</a><a href="#c">C · Tabs + goal detail</a><a href="#editor">Goal editor</a><a href="#profile">Profile</a></nav>
+</header>
+
+<div class="option" id="a"><h2>A · One column, Overview → Goals → Activity → Breakdown <small>Recommended</small></h2>
+<p class="why"><b>Why:</b> Order follows the questions a reader asks: <i>How am I doing today? Am I on track? What’s my trend? Where does my time go?</i> A single 1000 px column scans top-down with no ambiguity about reading order (Apple Health summary, Strava’s training log, StoryGraph’s stats page all stack). Goals get a full row, so three goal cards sit side by side with room for pace and history. Same order as the phone, so nothing has to be relearned.</p>
+<section class="frame auto" data-active="stats"><main>
+  <div class="page-h"><h1>Reading stats</h1><div class="end"><button class="select">All subjects<span class="caret"></span></button><button class="select">All books<span class="caret"></span></button></div></div>
+  <div class="stack">
+    <section class="card sec"><div class="sec-h"><h2>Overview</h2><span class="muted">Wednesday, 9 December</span></div>
+      <div class="tiles">
+        <div class="tile"><span class="k">Today · time</span><span class="v">24 min</span><span class="d">of 30 min goal</span><div class="bar"><i style="width:80%"></i></div></div>
+        <div class="tile"><span class="k">Today · pages</span><span class="v">18</span><span class="d">no page goal</span></div>
+        <div class="tile streak"><span class="k">Current streak</span><span class="v">3 days</span><span class="d">read today ✓</span></div>
+        <div class="tile"><span class="k">Longest streak</span><span class="v">21 days</span><span class="d">Mar 2–22</span></div>
+      </div>
+      <p class="note">A day counts toward the streak after 1 minute of reading.</p></section>
+    <section class="card sec"><div class="sec-h"><h2>Goals</h2><div class="end"><button class="btn" data-i="plus">Add goal</button></div></div>
+      <div class="goals">
+        <article class="goal"><div class="ring" style="background:conic-gradient(var(--accent) 80%, rgba(48,53,43,.1) 0)"><span>80%</span></div><h3>Read 30 minutes every day</h3><span class="sc">All books · 24 of 30 min today</span><span class="ed" data-i="edit"></span>
+          <div class="st"><span class="pace warn">6 min to go</span><span class="muted">Resets at midnight</span><span class="hist"><i class="m"></i><i class="m"></i><i></i><i class="m"></i><i class="m"></i><i class="m"></i><i></i></span></div></article>
+        <article class="goal"><div class="ring" style="background:conic-gradient(var(--accent) 50%, rgba(48,53,43,.1) 0)"><span>1/2</span></div><h3>Finish 2 books every month</h3><span class="sc">All books · 1 finished</span>
+          <div class="st"><span class="pace ok">On track</span><span class="muted">22 days left</span><span class="hist"><i class="m"></i><i></i><i class="m"></i><i class="m"></i><i></i><i class="m"></i><i class="m"></i></span></div></article>
+        <article class="goal"><div class="ring" style="background:conic-gradient(var(--ochre) 34%, rgba(48,53,43,.1) 0)"><span>34%</span></div><h3>Read 300 pages of Language every week</h3><span class="sc">Language · 102 of 300 pages</span>
+          <div class="st"><span class="pace warn">Behind · 50 pages/day needed</span><span class="hist"><i class="m"></i><i class="m"></i><i class="m"></i><i></i><i></i><i class="m"></i><i></i></span></div></article>
+      </div></section>
+    <section class="card sec"><div class="sec-h"><h2>Activity</h2><div class="end"><div class="seg"><button aria-selected="true">Week</button><button>Month</button><button>Year</button><button>All</button></div></div></div>
+      <div class="act-ctl"><button class="icon-btn" data-i="chevL"></button><span class="per">This week · 7–13 Dec</span><button class="icon-btn" data-i="chevR" style="opacity:.4"></button></div>
+      <div class="totals"><div class="tile"><span class="k">Pages</span><span class="v">164</span><span class="d">+38 vs last week</span></div><div class="tile"><span class="k">Time</span><span class="v">2 h 41 min</span><span class="d">+22 min vs last week</span></div><div class="tile"><span class="k">Books</span><span class="v">4</span><span class="d">1 finished</span></div></div>
+      <div class="chart"><div class="goal-line" style="bottom:52%"><span>Goal 30 min</span></div><div class="c" style="height:62%"></div><div class="c" style="height:40%"></div><div class="c" style="height:84%"></div><div class="c t" style="height:42%"></div><div></div><div></div><div></div></div>
+      <div class="xl"><span>Mon</span><span>Tue</span><span>Wed</span><span>Today</span><span>Fri</span><span>Sat</span><span>Sun</span></div></section>
+    <section class="card sec"><div class="sec-h"><h2>Breakdown</h2><div class="end"><button class="select">By subject ⇄</button><div class="seg"><button aria-selected="true">Time</button><button>Pages</button></div></div></div>
+      <div class="donut-w"><div class="donut"><span>2 h 41<small>this week</small></span></div><ul class="lg"><li><i style="background:#596B48"></i>Language<span class="muted">1 h 01 · 38%</span></li><li><i style="background:#B98A3E"></i>Philosophy<span class="muted">39 min · 24%</span></li><li><i style="background:#5B6E86"></i>History<span class="muted">31 min · 19%</span></li><li><i style="background:#84506A"></i>Fiction<span class="muted">19 min · 12%</span></li><li><i style="background:#A9B78F"></i>Other<span class="muted">11 min · 7%</span></li></ul></div></section>
+  </div>
+</main></section></div>
+
+<div class="option" id="b"><h2>B · 12-column dashboard</h2>
+<p class="why"><b>Why:</b> Uses the full width like analytics dashboards (Linear Insights, Google Fit web): Overview top-left (the most-read position in an F-pattern), a streak card beside it, Goals across the full width, then the chart and its breakdown side by side so the two time-based views share a row. Fits everything above the fold at 1440 × 900, at the cost of a less obvious reading order than A.</p>
+<section class="frame" data-active="stats"><main>
+  <div class="page-h"><h1>Reading stats</h1><div class="end"><button class="select">All subjects<span class="caret"></span></button><button class="select">All books<span class="caret"></span></button></div></div>
+  <div class="g12">
+    <section class="card sec s8"><div class="sec-h"><h2>Overview</h2><span class="muted">Today</span></div>
+      <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div class="tile"><span class="k">Today · time</span><span class="v">24 min</span><span class="d">of 30 min goal</span><div class="bar"><i style="width:80%"></i></div></div><div class="tile"><span class="k">Today · pages</span><span class="v">18</span><span class="d">no page goal</span></div><div class="tile"><span class="k">This week</span><span class="v">2 h 41</span><span class="d">+22 min vs last</span></div></div></section>
+    <section class="card sec s4"><div class="sec-h"><h2>Streak</h2></div><div style="font:600 34px var(--book)">🔥 3 days</div><div class="muted" style="font-size:12.5px;margin-top:4px">Longest 21 days · read today ✓</div>
+      <div class="hist" style="margin:12px 0 0;gap:5px"><i class="m" style="width:14px;height:14px"></i><i class="m" style="width:14px;height:14px"></i><i class="m" style="width:14px;height:14px"></i><i style="width:14px;height:14px"></i><i class="m" style="width:14px;height:14px"></i><i class="m" style="width:14px;height:14px"></i><i class="m" style="width:14px;height:14px"></i></div></section>
+    <section class="card sec s12"><div class="sec-h"><h2>Goals</h2><span class="muted">2 of 3 on track</span><div class="end"><button class="btn" data-i="plus">Add goal</button></div></div>
+      <div class="goals" style="grid-template-columns:repeat(4,1fr)">
+        <article class="goal"><div class="ring" style="background:conic-gradient(var(--accent) 80%, rgba(48,53,43,.1) 0)"><span>80%</span></div><h3>30 min every day</h3><span class="sc">24 of 30 min</span><div class="st"><span class="pace warn">6 min to go</span></div></article>
+        <article class="goal"><div class="ring" style="background:conic-gradient(var(--accent) 50%, rgba(48,53,43,.1) 0)"><span>1/2</span></div><h3>2 books every month</h3><span class="sc">22 days left</span><div class="st"><span class="pace ok">On track</span></div></article>
+        <article class="goal"><div class="ring" style="background:conic-gradient(var(--ochre) 34%, rgba(48,53,43,.1) 0)"><span>34%</span></div><h3>300 pages / week · Language</h3><span class="sc">102 of 300</span><div class="st"><span class="pace warn">Behind</span></div></article>
+        <article class="goal add"><b>+ New goal</b><div class="sugg"><span class="chip">20 pages a day</span><span class="chip">12 books a year</span></div></article>
+      </div></section>
+    <section class="card sec s8"><div class="sec-h"><h2>Activity</h2><div class="end"><button class="icon-btn" data-i="chevL"></button><span class="per" style="font-weight:600">7–13 Dec</span><div class="seg"><button aria-selected="true">Week</button><button>Month</button><button>Year</button><button>All</button></div></div></div>
+      <div class="chart" style="height:150px"><div class="goal-line" style="bottom:52%"><span>Goal</span></div><div class="c" style="height:62%"></div><div class="c" style="height:40%"></div><div class="c" style="height:84%"></div><div class="c t" style="height:42%"></div><div></div><div></div><div></div></div>
+      <div class="xl"><span>Mon</span><span>Tue</span><span>Wed</span><span>Today</span><span>Fri</span><span>Sat</span><span>Sun</span></div></section>
+    <section class="card sec s4"><div class="sec-h"><h2>Breakdown</h2><div class="end"><div class="seg"><button aria-selected="true">Time</button><button>Pages</button></div></div></div>
+      <div style="display:grid;justify-items:center;gap:12px"><div class="donut"><span>2 h 41<small>by subject</small></span></div></div></section>
+  </div>
+</main></section></div>
+
+<div class="option" id="c"><h2>C · Tabs, with a goal detail view</h2>
+<p class="why"><b>Why:</b> Splits the page into Overview / Goals / Activity tabs (Fitbit web, Garmin Connect), so each gets the full canvas. Goals become a real feature: a list on the left and, for the selected goal, a calendar of hit/miss days, best run, average, and pace advice. The richest goal experience, but it hides Activity one click away and diverges most from the phone.</p>
+<section class="frame" data-active="stats"><main>
+  <div class="page-h"><h1>Reading stats</h1></div>
+  <nav class="tabs"><a>Overview</a><a class="on">Goals · 3</a><a>Activity</a><a>Breakdown</a></nav>
+  <div class="gd">
+    <section class="card glist">
+      <div class="gli on"><div class="ring" style="background:conic-gradient(var(--accent) 80%, rgba(48,53,43,.1) 0)"><span>80%</span></div><div><b>Read 30 min every day</b><small>All books · 6 min to go</small></div><span class="pace warn">Today</span></div>
+      <div class="gli"><div class="ring" style="background:conic-gradient(var(--accent) 50%, rgba(48,53,43,.1) 0)"><span>1/2</span></div><div><b>Finish 2 books every month</b><small>On track · 22 days left</small></div><span class="pace ok">OK</span></div>
+      <div class="gli"><div class="ring" style="background:conic-gradient(var(--ochre) 34%, rgba(48,53,43,.1) 0)"><span>34%</span></div><div><b>300 pages of Language / week</b><small>Behind · ends Sunday</small></div><span class="pace warn">Behind</span></div>
+      <div style="padding:10px"><button class="btn" style="width:100%;justify-content:center" data-i="plus">Add goal</button></div>
+    </section>
+    <section class="card sec">
+      <div class="sec-h"><div class="ring" style="width:64px;height:64px;background:conic-gradient(var(--accent) 80%, rgba(48,53,43,.1) 0)"><span style="width:50px;height:50px">80%</span></div><div><h2>Read 30 minutes every day</h2><div class="muted">All books · 24 of 30 min today · resets at midnight</div></div><div class="end"><button class="btn" data-i="edit">Edit</button><button class="icon-btn" data-i="more"></button></div></div>
+      <div class="tiles" style="margin-bottom:16px"><div class="tile"><span class="k">This month</span><span class="v">6 of 9 days</span></div><div class="tile"><span class="k">Best run</span><span class="v">12 days</span></div><div class="tile"><span class="k">Daily average</span><span class="v">27 min</span></div><div class="tile"><span class="k">Since</span><span class="v">Oct 3</span></div></div>
+      <div class="label">December</div>
+      <div class="cal"><div class="m">1</div><div class="m">2</div><div class="p">3</div><div class="m">4</div><div class="m">5</div><div class="m">6</div><div class="p">7</div><div class="m">8</div><div class="p t">9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div></div>
+      <div class="hint"><span data-i="target"></span>Reading 6 more minutes today keeps your streak toward this goal. Most of your goal days start before 9 pm.</div>
+    </section>
+  </div>
+</main></section></div>
+
+<div class="option" id="editor"><h2>Goal editor (any option)</h2>
+<p class="why"><b>Why:</b> Today the editor is a stack of segmented controls and a number field. A sentence builder (as in Duolingo’s goal picker and Apple Fitness’s move goal) shows the goal exactly as it will read on the card while you set it, keeps the existing rules (books can’t be daily; time/pages can’t be yearly — those options are disabled, not hidden) and suggests a target from your last 30 days. Opens as a centred dialog on desktop instead of a bottom sheet.</p>
+<section class="frame" data-active="stats"><main>
+  <div class="page-h"><h1>Reading stats</h1></div>
+  <div class="dim"><div class="dlg" role="dialog">
+    <h2>New goal</h2><div class="muted">Pick what to measure, how much, and how often.</div>
+    <div class="sentence">Read <span class="tok"><input value="30"></span> <span class="tok">minutes<span class="caret"></span></span> every <span class="tok">day<span class="caret"></span></span><br>in <span class="tok">all books<span class="caret"></span></span></div>
+    <div class="fl">MEASURE</div><div class="seg"><button aria-selected="true" data-i="clock">Time</button><button data-i="page">Pages</button><button data-i="book">Books</button></div>
+    <div class="fl">HOW OFTEN</div><div class="seg"><button aria-selected="true">Day</button><button>Week</button><button>Month</button><button disabled style="opacity:.45" title="Time goals can’t be yearly">Year</button></div>
+    <div class="fl">QUICK TARGETS</div><div class="row"><span class="chip">15 min</span><span class="chip on">30 min</span><span class="chip">45 min</span><span class="chip">1 h</span></div>
+    <div class="hint"><span data-i="target"></span>You read about 27 minutes a day over the last 30 days — 30 min is a stretch you’ve hit on 14 of those days.</div>
+    <div class="ft"><span style="flex:1"></span><button class="btn">Cancel</button><button class="btn primary">Add goal</button></div>
+  </div></div>
+</main></section></div>
+
+<div class="option" id="profile"><h2>Profile page (reached from the header avatar)</h2>
+<p class="why"><b>Why:</b> Profile becomes a personal summary page: identity and sync on top, then <b>Overview top-left</b> and the next goal beside it (the phone’s Profile summary, unchanged in content), badges as a visible shelf instead of a link row, and one “See all stats” link. Settings and Privacy move to the avatar menu, so the sidebar no longer duplicates Profile.</p>
+<section class="frame auto" style="min-height:760px" data-active="none"><main>
+  <section class="card ph"><span class="big">N</span><div><h1>Noor Rahman</h1><div class="muted">noor@example.com · Synced with Google Drive 2 min ago</div></div><div style="margin-inline-start:auto" class="row"><button class="btn" data-i="gear">Settings</button></div></section>
+  <div class="g12" style="margin-top:16px">
+    <section class="card sec s7"><div class="sec-h"><h2>Overview</h2><div class="end"><a class="btn ghost">See all stats →</a></div></div>
+      <div class="tiles" style="grid-template-columns:repeat(2,1fr)"><div class="tile"><span class="k">Today · time</span><span class="v">24 min</span><span class="d">of 30 min goal</span><div class="bar"><i style="width:80%"></i></div></div><div class="tile"><span class="k">This week</span><span class="v">2 h 41</span><span class="d">164 pages</span></div><div class="tile streak"><span class="k">Current streak</span><span class="v">3 days</span></div><div class="tile"><span class="k">Longest streak</span><span class="v">21 days</span></div></div></section>
+    <section class="card sec s5"><div class="sec-h"><h2>Next goal</h2><div class="end"><a class="btn ghost">Goals</a></div></div>
+      <article class="goal" style="border:0;padding:0"><div class="ring" style="background:conic-gradient(var(--accent) 80%, rgba(48,53,43,.1) 0)"><span>80%</span></div><h3>Read 30 minutes every day</h3><span class="sc">All books · 24 of 30 min today</span><div class="st"><span class="pace warn">6 min to go</span><span class="muted">Resets at midnight</span><span class="hist"><i class="m"></i><i class="m"></i><i></i><i class="m"></i><i class="m"></i><i class="m"></i><i></i></span></div></article>
+      <div class="muted" style="font-size:12.5px;margin-top:12px">+ 2 more goals · 1 on track, 1 behind</div></section>
+    <section class="card sec s12"><div class="sec-h"><h2>Badges</h2><span class="muted">7 of 24 earned</span><div class="end"><a class="btn ghost">All badges →</a></div></div>
+      <div class="badges"><span class="bd" style="background:#B98A3E">7</span><span class="bd" style="background:#596B48">📖</span><span class="bd" style="background:#5B6E86">✎</span><span class="bd" style="background:#84506A">★</span><span class="bd" style="background:#2F6461">21</span><span class="muted" style="font-size:13px;margin-inline-start:8px">Next: <b style="color:var(--fg)">Steady reader</b> — 7-day streak (4 to go)</span></div></section>
+  </div>
+</main></section></div>
+</div>
+<script src="books.js"></script><script src="mock.js"></script>
+</body></html>

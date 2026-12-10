@@ -1,4 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { appLanguage, translate } from '../core/app-language';
+import { ViewportLayout } from '../core/viewport-layout';
+import { amountText, goalHistory, goalPace, goalSentence, periodEndText } from './goal-insight';
 import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -58,7 +61,7 @@ const LOAD_TIMEOUT_MS = 8000;
  */
 @Component({
   selector: 'iqra-stats-page',
-  imports: [BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
+  imports: [NgTemplateOutlet, BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page" [attr.data-ready]="ready() ? '' : null">
@@ -95,6 +98,31 @@ const LOAD_TIMEOUT_MS = 8000;
           @if (goalRows().length === 0) {
             <p class="empty">{{ l.noGoals }}</p>
           }
+          @if (wide()) {
+          <ul class="goal-cards" data-testid="goal-cards">
+            @for (g of goalRows(); track g.goal.id) {
+              <li class="goal-card" [attr.data-pace]="g.pace.kind">
+                <button type="button" class="gc-open" (click)="editing.set(g.goal); editorOpen.set(true)" [attr.aria-label]="goalCopy.editTitle + ': ' + g.sentence">
+                  <span class="ring" role="img" [attr.aria-label]="g.pct + '%'">
+                    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19" /><circle class="ring-fg" cx="22" cy="22" r="19" pathLength="100" [attr.stroke-dasharray]="g.pct + ' 100'" /></svg>
+                    <bdi class="ring-text">{{ g.ringText }}</bdi>
+                  </span>
+                  <span class="gc-text">
+                    <span class="gc-sentence" dir="auto">{{ g.sentence }}</span>
+                    <span class="gc-sub" dir="auto">{{ g.scopeName }} · {{ g.valueText }}</span>
+                  </span>
+                </button>
+                <div class="gc-foot">
+                  <span class="pace" [attr.data-kind]="g.pace.kind">{{ g.pace.text }}</span>
+                  <span class="gc-end">{{ g.end }}</span>
+                  <span class="history" role="img" [attr.aria-label]="g.historyLabel">
+                    @for (h of g.history; track $index) { <i [attr.data-mark]="h"></i> }
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+          } @else {
           <ul class="goals">
             @for (g of goalRows(); track g.goal.id) {
               <li class="goal">
@@ -108,7 +136,8 @@ const LOAD_TIMEOUT_MS = 8000;
               </li>
             }
           </ul>
-          <button type="button" class="add" (click)="editing.set(null); editorOpen.set(true)">{{ goalCopy.add }}</button>
+          }
+          <button type="button" class="add" data-testid="add-goal" (click)="editing.set(null); editorOpen.set(true)">{{ goalCopy.add }}</button>
         </section>
 
         <section class="card" data-testid="overview-card">
@@ -243,6 +272,17 @@ const LOAD_TIMEOUT_MS = 8000;
           }
         </div>
         }
+        @if (!wide()) { <ng-container [ngTemplateOutlet]="breakdownTpl" /> }
+        </section>
+        @if (wide() && !periodEmpty() && slices().length > 0) {
+          <section class="card breakdown-card" data-testid="breakdown-card">
+            <h2>{{ l.breakdownTitle }}</h2>
+            <ng-container [ngTemplateOutlet]="breakdownTpl" />
+          </section>
+        }
+        </div>
+      }
+      <ng-template #breakdownTpl>
         @if (!periodEmpty() && slices().length > 0) {
           <div class="period-chart" data-testid="distribution">
             <h3>
@@ -266,10 +306,8 @@ const LOAD_TIMEOUT_MS = 8000;
             <iqra-donut [slices]="slices()" />
           </div>
         }
-        </section>
-        </div>
-      }
-      <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" (closed)="editorOpen.set(false)" />
+      </ng-template>
+      <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" [sessions]="sessionsRec() ?? []" [books]="books()" [weekStartsOn]="weekStartsOn()" (closed)="editorOpen.set(false)" />
     </section>
   `,
   styleUrl: './stats.desktop.css',
@@ -355,7 +393,7 @@ export class StatsPage {
   private readonly sessionsQuery = this.repo.liveResult(() => this.db.sessions.filter((s) => !s.deleted).toArray());
   private readonly booksQuery = this.repo.liveResult(() => this.db.books.filter((b) => !b.deleted).toArray());
   private readonly categoriesQuery = this.repo.liveResult(() => this.db.categories.filter((c) => !c.deleted).sortBy('order'));
-  private readonly sessionsRec = this.sessionsQuery.value;
+  protected readonly sessionsRec = this.sessionsQuery.value;
   private readonly booksRec = this.booksQuery.value;
   private readonly categoriesRec = this.categoriesQuery.value;
 
@@ -420,6 +458,8 @@ export class StatsPage {
 
   /** Refreshed every minute and when the app comes back to the front, so a screen left open follows midnight and the week rollover. */
   private readonly now = signal(this.clock.now());
+  /** Wide web: one column (Overview, Goals, Activity, Breakdown) with richer goal cards. */
+  protected readonly wide = inject(ViewportLayout).wideWeb;
   protected readonly weekStartsOn = computed(() => this.settings.settings().weekStartsOn);
 
   // ---- which period is shown ----
@@ -550,7 +590,23 @@ export class StatsPage {
       const range = goalRange(goalPeriod(goal), this.now(), this.weekStartsOn());
       const value = gone ? 0 : goalProgress(goal, this.sessions(), books, range).value;
       const fraction = gone || goal.target <= 0 ? 0 : Math.min(1, value / goal.target);
-      return { goal, ...goalText(goal, value, categories), pct: Math.round(fraction * 100) };
+      const names = new Map(categories.map((c) => [c.id, c.name]));
+      const scopeName = goal.categoryId === null ? L.allBooks : gone ? L.categoryGone : names.get(goal.categoryId)!;
+      const period = goalPeriod(goal);
+      const history = gone ? [] : goalHistory(goal, this.sessions(), books, this.now(), this.weekStartsOn()).map((h) => h.mark);
+      return {
+        goal,
+        ...goalText(goal, value, categories),
+        pct: Math.round(fraction * 100),
+        sentence: goalSentence(goal.measure, goal.target, period, goal.categoryId === null ? null : scopeName),
+        scopeName,
+        valueText: L.goals.valueOf(amountText(goal.measure, value), amountText(goal.measure, goal.target)),
+        ringText: goal.measure === 'books' ? `${Math.floor(value)}/${goal.target}` : `${Math.round(fraction * 100)}%`,
+        pace: goalPace(goal, value, range, this.now()),
+        end: periodEndText(period, range, this.now()),
+        history,
+        historyLabel: L.goals.historyLabel(history.filter((m) => m === 'hit').length, history.filter((m) => m !== 'none').length),
+      };
     });
   });
 
