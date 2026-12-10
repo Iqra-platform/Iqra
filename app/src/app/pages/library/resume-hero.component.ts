@@ -40,7 +40,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
 /**
  * The wide Library's Continue reading: the last book read as a hero (cover, chapter, page, %, Resume and Details,
- * and when and where it was last read), then the other recent books as a "Recently read" list. Phone keeps its row.
+ * and when and where it was last read), then the other recent books (up to ten) as a scrolling "Recently read" list. Phone keeps its row.
  */
 @Component({
   selector: 'iqra-resume-hero',
@@ -80,7 +80,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
         @if (others().length > 0) {
           <section class="also" aria-labelledby="also-h" data-testid="also-reading">
             <h2 id="also-h" class="eyebrow">{{ copy.alsoReading }}</h2>
-            <ul>
+            <ul class="also-list" tabindex="0" aria-labelledby="also-h">
               @for (o of others(); track o.view.book.id) {
                 <li>
                   <button type="button" class="row" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
@@ -102,9 +102,9 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
   `,
   styles: `
     :host { display: block; margin-bottom: 18px; }
-    .resume { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+    .resume { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
     .hero, .also { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-    .hero { display: grid; grid-template-columns: clamp(76px, 7vw, 100px) minmax(0, 1fr); gap: 18px; align-items: center; }
+    .hero { display: grid; grid-template-columns: clamp(84px, 7.5vw, 108px) minmax(0, 1fr); gap: 20px; align-items: center; }
     .hero-cover { padding: 0; border: 0; background: none; cursor: pointer; }
     .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
     .hero-title { margin: 0; font: 600 clamp(19px, 1.5vw, 23px)/1.25 var(--serif, inherit); overflow-wrap: anywhere; }
@@ -126,6 +126,10 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .play { width: 0; height: 0; border-block: 5px solid transparent; border-left: 8px solid currentColor; }
     .last { min-width: 0; color: var(--muted); font-size: 13px; }
     .also ul { margin: 0; padding: 0; list-style: none; }
+    /* About four and a half rows show; the rest scroll, with a thin bar and gentle snapping. */
+    .also-list { max-height: 270px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: var(--radius-control); }
+    .also-list li { scroll-snap-align: start; }
+    .also-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .also li + li { border-top: 1px solid var(--line); }
     .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 7px 4px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
     .mini { display: block; width: 30px; }
@@ -134,11 +138,11 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .row-sub { color: var(--muted); font-size: 12.5px; }
     .row .bar { height: 3px; margin-top: 3px; }
     .row-pct { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-    @media (max-width: 1180px) { .resume { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 1100px) { .resume { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class ResumeHeroComponent {
-  /** The recently read books, newest first (up to five). */
+  /** The recently read books, newest first (up to eleven on wide web). */
   readonly recent = input.required<BookView[]>();
 
   protected readonly copy = TOP_COPY;

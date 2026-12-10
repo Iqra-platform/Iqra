@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In Stats, the breakdown switch moves from By book to By category to By genre with each press. Tap Other to see its books as their own slices, and Group small ones to fold them again. The slices use clearer, more distinct colors in light and dark themes. On the desktop web layout, Continue reading and Recently read are the same width, and Recently read scrolls through up to ten recent books. Profile shows your earned badges and the latest ones, with a link to All badges.
+
 - See your reading broken down by book, category or genre in Stats, and open "Other" to see what it holds. Mixed Arabic and English titles now line up in the legend. On the desktop web layout, Settings sits at the bottom of the sidebar and leaves the avatar menu. The Library's Continue reading is more compact, its list is now "Recently read", and book covers fill their cards, with each book's ⋯ button appearing when you point at it. In Notes, pick several books at once, with a count and Clear. Each note shows two lines with Show more when it's longer, and Delete, Copy and the other actions appear on the note itself. Review's Overdue, Due now and Later headings now stand apart as sections.
 
 - Swipe a message at the bottom of the screen, such as one with Undo, left or right to close it.
