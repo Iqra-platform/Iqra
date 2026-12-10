@@ -2,8 +2,9 @@ import { DEBUG_TOOLS } from './debug-flag';
 
 /**
  * A small diagnostics log for Dev builds, shown on the debug screen and copied as text by the tester.
- * Entries carry counts, ids, states and error messages only: never tokens, emails, book titles or note text.
- * It survives a reload (localStorage), because the problems it is meant to explain often need one.
+ * Besides sync and auth steps it records every console error and warning, failed network requests, taps on buttons
+ * and links, page changes and toasts, so any flow can be traced. It never records tokens, request headers or query
+ * strings. It survives a reload (localStorage), because the problems it is meant to explain often need one.
  */
 export interface DiagEntry {
   at: number;
@@ -88,7 +89,46 @@ export function formatDiag(list: readonly DiagEntry[]): string {
 
 let captureInstalled = false;
 
-/** Records uncaught errors and rejected promises. Dev builds only; installed once. */
+/** A short text for one console argument. */
+export function argText(arg: unknown): string {
+  if (arg instanceof Error) return errorText(arg);
+  if (typeof arg === 'string') return arg.slice(0, 300);
+  if (arg === null || typeof arg !== 'object') return String(arg);
+  try {
+    return JSON.stringify(arg).slice(0, 300);
+  } catch {
+    return Object.prototype.toString.call(arg);
+  }
+}
+
+/** A request's method, host and path, without the query string (which can carry a token). */
+export function requestText(input: RequestInfo | URL, init?: RequestInit): string {
+  const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
+  try {
+    const url = new URL(raw, globalThis.location?.href);
+    return `${method} ${url.host}${url.pathname}`.slice(0, 200);
+  } catch {
+    return `${method} ${raw.split('?')[0]}`.slice(0, 200);
+  }
+}
+
+/** The label of the control a tap landed on: its test id, its accessible name, or its text. */
+export function tapTarget(target: EventTarget | null): string | null {
+  const el = (target as Element | null)?.closest?.('button, a, [role="button"], [role="tab"], [role="menuitem"], input, select, label');
+  if (!el) return null;
+  const name =
+    el.getAttribute('data-testid') ??
+    el.getAttribute('aria-label') ??
+    el.getAttribute('title') ??
+    (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return `${el.tagName.toLowerCase()} "${name.slice(0, 60)}"`;
+}
+
+/**
+ * Records uncaught errors, rejected promises, console errors and warnings, failed requests, taps and connectivity.
+ * Dev builds only; installed once.
+ */
 export function installDiagCapture(win: Window = window): void {
   if (!DEBUG_TOOLS || captureInstalled) return;
   captureInstalled = true;
@@ -97,5 +137,43 @@ export function installDiagCapture(win: Window = window): void {
   win.addEventListener('online', () => diag('net', 'online'));
   win.addEventListener('offline', () => diag('net', 'offline'));
   win.document?.addEventListener('visibilitychange', () => diag('page', win.document.visibilityState));
+  win.document?.addEventListener(
+    'click',
+    (event) => {
+      const target = tapTarget(event.target);
+      if (target) diag('tap', target);
+    },
+    { capture: true, passive: true },
+  );
+  captureConsole((win as Window & { console: Console }).console ?? console);
+  captureFetch(win);
   diag('page', 'loaded', { ua: navigator.userAgent.slice(0, 160), online: navigator.onLine });
+}
+
+/** Copies console errors and warnings into the log; they still reach the console. */
+export function captureConsole(target: Console): void {
+  for (const level of ['error', 'warn'] as const) {
+    const original = target[level].bind(target);
+    target[level] = (...args: unknown[]) => {
+      diag(`console.${level}`, args.map(argText).join(' ').slice(0, 600));
+      original(...args);
+    };
+  }
+}
+
+/** Logs requests that fail or answer with an error status. */
+export function captureFetch(win: Pick<Window, 'fetch'>): void {
+  const original = win.fetch?.bind(win);
+  if (!original) return;
+  win.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const started = Date.now();
+    try {
+      const response = await original(input, init);
+      if (!response.ok) diag('http', `${requestText(input, init)} → ${response.status}`, { ms: Date.now() - started });
+      return response;
+    } catch (error) {
+      diag('http', `${requestText(input, init)} failed`, { error: errorText(error), ms: Date.now() - started });
+      throw error;
+    }
+  };
 }
