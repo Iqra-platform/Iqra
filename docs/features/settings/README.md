@@ -23,4 +23,4 @@ The settings index with search, each settings section, reading and review remind
 
 ## Open questions
 
-- Calendar calls move behind the Gateway: [decision G5](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+- Calendar calls move behind the Gateway: [decision G5, approved](../../system/target-architecture.md#decisions).

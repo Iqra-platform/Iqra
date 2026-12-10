@@ -11,8 +11,9 @@ Who the reader is, how they sign in, how each device stays signed in, and what h
 | Sub-feature | Status | Page | Code | Tests |
 | --- | --- | --- | --- | --- |
 | Google sign-in today (web GIS tokens, Android native) | Live | [App architecture](../../system/app-architecture.md) | `auth/auth.service.ts`, `auth/native-auth.service.ts`, `auth/scope-grant.ts` | `auth/*.spec.ts` |
-| Sign-in through the Gateway and Iqra sessions | Proposed | [Sign-in and sessions](sign-in-and-sessions.md) | — | — |
-| Account lifecycle: first sign-in, devices, sign-out, re-consent, deletion | Proposed | [Account lifecycle](account-lifecycle.md) | — | — |
+| Sign-in through the Gateway and Iqra sessions | Approved | [Sign-in and sessions](sign-in-and-sessions.md) | — | — |
+| Account lifecycle: first sign-in, devices, sign-out, re-consent, deletion | Approved | [Account lifecycle](account-lifecycle.md) | — | — |
+| Data retention and deletion policy | Approved | [Data retention](data-retention.md) | — | — |
 | Clear this device on sign-out | Live | [Settings](../settings/README.md) | `settings/account.section.ts`, `settings/clear-device.ts` | `account.section.spec.ts` |
 
 ## Data owned
@@ -26,4 +27,4 @@ Today: the Google access token in memory and the signed-in profile on the device
 
 ## Open questions
 
-[G2 domain, G3 web session storage, G7 account deletion](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+G2 domain, G3 web session storage and G7 account deletion are approved ([decisions](../../system/target-architecture.md#decisions)); retention is in [data retention](data-retention.md).

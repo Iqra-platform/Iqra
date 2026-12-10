@@ -1,6 +1,6 @@
-# Gateway state store: Durable Objects vs PostgreSQL vs PostgreSQL + Redis
+# ADR — Gateway state store: Durable Objects vs PostgreSQL vs PostgreSQL + Redis
 
-**Status:** Proposed. This is an analysis for the owner's decision. It does not change the accepted [Drive Gateway ADR](adr-drive-gateway.md) until the owner approves an option. · **Date:** 10 December 2026
+**Status:** Accepted: Hybrid A (thin Durable Object ledger + PostgreSQL) by the owner on 10 December 2026, with the [reliability amendments](#decision) below. It amends the storage details of the [Drive Gateway ADR](adr-drive-gateway.md). · **Date:** 10 December 2026
 
 ## Question
 
@@ -209,8 +209,43 @@ The remaining writes are mostly real state changes: a shard commit or a token ro
    - **Hybrid A (recommended):** thin DO ledger (hot state only: `budget`, `sessions`, `shards`, `outbox`) plus Postgres for everything cold and for reporting. It keeps the $0 floor and the latency, and the ledger has 4 small tables.
    - **Hybrid B:** Option 1 with the Rate Limiting binding for bursts. It's the cheapest at 1M+ and the simplest to report on, but costs about $20 a month from day one and puts a region round trip on every request.
 
-## Decision needed
+## Decision
 
-1. Choose Option 3 with the thin ledger (recommended), Option 1 / Hybrid B, or Option 2.
-2. If Option 3: approve the 11 changes in [Write amplification](#the-thin-ledger-about-67-writes-per-active-reader-per-day-40-per-mau-per-month). The ledger, limits and API pages will then be updated to match.
-3. In either case, the PoC measures the real request mix, the DO active time and the Postgres statements per CU. The figures here are then replaced with measurements.
+**Chosen: Hybrid A**, a thin Durable Object ledger for hot per-reader state, with PostgreSQL for everything cold, reporting and analytics. The owner set two more requirements:
+
+- accuracy of financial limits, security and data integrity come before row writes;
+- the Gateway stays portable to PostgreSQL-only or PostgreSQL + Redis.
+
+### Reliability amendments to the thin ledger
+
+| # (above) | Original proposal | Amended rule | Extra writes |
+| --- | --- | --- | --- |
+| 2 | Minute windows and request counts in memory | Only requests that cost no Drive quota (checks, `/me`) are counted in memory. Every Drive-costing operation, including its per-minute window, is counted durably | 0: same row update |
+| 3 | Reserve in memory, commit once | **Durable reserve before the Drive call.** An adjusting commit only if less was used. A crash can only over-count | +1 per Drive-costing operation |
+| 6 | Lease in memory | The lease stays in memory, but integrity no longer depends on it: **copy-on-write shard files + compare-and-swap on `rev`**. A slow or dead writer cannot overwrite a committed shard ([write protocol](../../features/drive-gateway/sync-api.md#write-protocol)) | 0 ledger writes; +1 Drive delete per shard write |
+| 8 | Alarms only for outbox and month end | **One alarm always pending while there is work** (outbox, unreported day, expiries, idle grant), so reports and messages are delivered even if the reader never returns | +2 per active day |
+| 9 | 60-minute access token | Kept. Revocation stays immediate because every request checks the session in the ledger | — |
+| 10 | Cold data to Postgres | Kept. Monthly totals are built in Postgres from daily reports; the ledger keeps 40 days | — |
+| 11 | Governor in memory | The governor **persists its totals every 5 s**, and a restarted shard answers `defer` until its minute ends | +8M writes a month in total |
+
+### Revised cost (same assumptions as above)
+
+About **11 writes per active reader per day** (64 per MAU per month), up from 6.7.
+
+| MAU | Cloudflare (Workers + DO + Queue) | Control plane | Total per month |
+| --- | --- | --- | --- |
+| 10K | $0 (Workers Free) | $0 (Neon Free) | **$0** |
+| 100K | ≈ $7 | $0 | **≈ $7** |
+| 1M | ≈ $88 ($34 Workers + $47 DO + $7 Queue) | ≈ $20 | **≈ $110** |
+| 10M | ≈ $1,290 ($325 Workers + $890 DO + $72 Queue) | ≈ $70 (Neon with analytics, Cloud Run) | **≈ $1,360**, about $0.00014 per MAU |
+
+At 10M MAU, the DO part breaks down as $173 requests, $49 duration, $594 row writes ((640M + 8M − 50M) × $1/M) and $63 storage. The proof of concept replaces these planning figures with measurements and updates the [cost model](../cost-model-and-billing-protection.md) (task E8.3).
+
+### Portability
+
+The rules live behind a [state store contract](../../features/drive-gateway/state-store-contract.md): ports, versioned commands and messages, a shared contract test suite, and a versioned export format. Only the Durable Object adapter is built now.
+
+### Rejected
+
+- **Option 1 / Hybrid B** (Postgres on the request path): spend from day one and a cross-region round trip per request. It remains the documented fallback, reachable through the contract.
+- **Option 2** (+ Redis): a second consistency domain and vendor without a throughput need.

@@ -10,7 +10,7 @@ What every screen relies on: remote configuration and kill switches, navigation 
 
 | Sub-feature | Status | Page | Code | Tests |
 | --- | --- | --- | --- | --- |
-| Remote configuration and kill switches | Live (web) · Android pending [G6](../../system/target-architecture.md#decisions-waiting-for-the-owner) | [Remote config](remote-config.md) | `core/remote-config.ts`, `public/config/v1.json` | `remote-config.spec.ts` |
+| Remote configuration and kill switches | Live (web) · Android approved, not built [G6](../../system/target-architecture.md#decisions) | [Remote config](remote-config.md) | `core/remote-config.ts`, `public/config/v1.json` | `remote-config.spec.ts` |
 | Navigation: five tabs, Android Back fallbacks | Live | Page pending | `app.ts`, `ui/back-fallback.ts`, `app.routes.ts` | [navigation.spec.ts](../../../app/src/app/../../e2e/navigation.spec.ts) |
 | Sheets and the sheet stack | Live | [App architecture](../../system/app-architecture.md) | `ui/sheet.component.ts`, `ui/sheet-stack.service.ts` | `ui/*.spec.ts` |
 | Desktop web layout (≥ 1024 px) | Live | Page pending | `app.desktop.css`, `core/viewport-layout.ts` | navigation tests |
