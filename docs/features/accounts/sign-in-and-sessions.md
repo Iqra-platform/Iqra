@@ -1,10 +1,10 @@
 # Sign-in through the Gateway and Iqra sessions
 
-**Status:** Proposed · **Mega feature:** [Accounts](README.md) · **Last reviewed:** 9 December 2026
+**Status:** Approved design (G2, G3 approved 10 December 2026); not built · **Mega feature:** [Accounts](README.md) · **Last reviewed:** 10 December 2026
 
 ## Summary
 
-The app gets a Google **authorization code**, never a Google token. The Gateway exchanges it with the client secret, keeps the refresh token encrypted in the reader ledger, and gives the device an **Iqra session**: a 15-minute access JWT and a rotating refresh token bound to that install.
+The app gets a Google **authorization code**, never a Google token. The Gateway exchanges it with the client secret, keeps the refresh token encrypted in the reader ledger, and gives the device an **Iqra session**: a 60-minute access JWT and a rotating refresh token bound to that install.
 
 ## Scope
 
@@ -14,9 +14,9 @@ In: web and Android sign-in, session refresh, sign-out of one device or all, add
 
 | Item | Where | Fields |
 | --- | --- | --- |
-| Access JWT | Device memory only | `sub` account ID, `rk` ledger routing key, `sid` session ID, `iid` install ID, `plan`, `iat`, `exp` (15 min), `kid`. Signed with Ed25519; private key in a Worker secret, rotated by `kid` |
-| Refresh token | Web: `HttpOnly; Secure; SameSite=Strict` cookie on `api.<domain>` (needs G2) or IndexedDB (fallback). Android: Android Keystore-backed secure storage | Opaque: `<rk>.<sid>.<256-bit random>`. The prefix routes to the ledger without a lookup |
-| Session row | Ledger `sessions` | See [reader ledger › sessions](../drive-gateway/reader-ledger.md#sessions-one-row-per-signed-in-device) |
+| Access JWT | Device memory only | `sub` account ID, `rk` ledger routing key, `sid` session ID, `iid` install ID, `plan`, `iat`, `exp` (60 min), `kid`. Signed with Ed25519; private key in a Worker secret, rotated by `kid` |
+| Refresh token | Web: cookie `__Host-iqra_rt` on `api.<domain>`, `HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=5184000` ([web session security](#web-session-security)). Android: Android Keystore-backed secure storage | Opaque: `<rk>.<sid>.<256-bit random>`. The prefix routes to the ledger without a lookup |
+| Session row | Ledger `sessions` | See [reader ledger › sessions](../drive-gateway/reader-ledger.md#schema) |
 | Google grant | Ledger `google_grant` | Refresh token encrypted with AES-GCM (key in a Worker secret, versioned), granted scopes, cached access token and expiry, `state` (`ok`, `invalid`) |
 
 `installId` is the app's existing `DEVICE_ID`.
@@ -45,13 +45,13 @@ sequenceDiagram
     Worker->>Ledger: open ledger for rk(sub)
     Ledger->>Ledger: save encrypted refresh token, create session
     Ledger-->>Worker: accountId, session
-    Worker-->>App: Iqra access JWT (15 min) + Iqra refresh token
+    Worker-->>App: Iqra access JWT (60 min) + Iqra refresh token
     Note over App: The app never sees a Google token
 ```
 
 **Android sign-in** is the same, except that the first two steps use Google's native authorization, which returns a `serverAuthCode`. The PoC checks that no Google access token reaches the phone this way; if one does, Android uses a Custom Tab with the web client instead.
 
-**Refresh** (about every 14 minutes while the app is in use)
+**Refresh** (about every 55 minutes while the app is in use)
 
 ```mermaid
 sequenceDiagram
@@ -70,10 +70,27 @@ sequenceDiagram
     end
 ```
 
+## Web session security
+
+G3 is approved: the refresh token lives in an `HttpOnly` cookie, never in JavaScript.
+
+| Control | Rule |
+| --- | --- |
+| Cookie | `__Host-iqra_rt`, set only by `api.<domain>`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, no `Domain`. `app.` and `api.` are the same site, so it travels on the app's own calls |
+| Access JWT | Kept in memory only; lost on reload, then obtained again through `POST /auth/refresh` |
+| CORS | `Access-Control-Allow-Origin` is exactly `https://app.<domain>` (plus the Dev and preview origins listed in config), with `Allow-Credentials: true`. No wildcard |
+| CSRF | Every cookie-authenticated endpoint (`/auth/refresh`, `/auth/signout`, `/auth/signout-all`) requires both an `Origin` header in the allowlist and the custom header `X-Iqra-Csrf: 1`. The custom header forces a CORS preflight, so another site's form cannot send it. Otherwise `403 csrf_failed` |
+| Other endpoints | Use `Authorization: Bearer`, never the cookie, so they are not exposed to CSRF |
+| Sign-out | Clears the cookie (`Max-Age=0`) and revokes the session |
+| Android | Same endpoints with the refresh token in the body (`{refreshToken}`); no cookie, no CSRF header needed |
+
 ## Rules and edge cases
+
+- **Immediate revocation despite a 60-minute JWT:** every Gateway request reaches the reader's ledger, which checks that the `sid` is live and the account state allows the request. Sign-out, device removal, a block or token reuse therefore takes effect on the next request, not when the JWT expires.
 
 - **Offline:** an expired JWT does not stop local use. The app refreshes when back online and syncs afterwards.
 - **Token reuse:** presenting the previous, already-rotated refresh token revokes that session (theft signal). An event is logged.
+- **Refresh race:** two refreshes from the same install within 10 seconds of a rotation (for example, two tabs) get the already-rotated pair instead of a reuse verdict. The pair is held in the ledger's memory only, for 10 seconds. From another install it is reuse.
 - **Device limit:** 5 active sessions. A sixth sign-in signs out the least recently used session and tells the reader which device was signed out. Free and subscriber plans share this limit.
 - **Idle expiry:** a session unused for 60 days expires. No absolute limit while in use.
 - **Google grant invalid** (`invalid_grant`: the reader removed Iqra in their Google account, or the token expired unused): the ledger marks the grant `invalid`; Drive calls answer `401 reauth_required`; the app asks the reader to continue with Google again and keeps all local data.
@@ -90,10 +107,12 @@ sequenceDiagram
 4. Given six devices, when the sixth signs in, then the least recently used device is signed out and its next request returns `401 session_revoked`.
 5. Given the reader removed Iqra from their Google account, when the app next syncs, then it shows *Continue with Google* and loses no local data.
 6. Given a suspended reader, when they sign in, then the app opens, shows the suspension message, and local reading works.
+7. Given a page on another site that posts to `/auth/refresh` with the reader's cookie, then the Gateway answers `403 csrf_failed` and issues no token.
+8. Given a signed-out device whose JWT has 50 minutes left, when it calls `/sync/state`, then it gets `401 session_revoked`.
 
 ## Configuration
 
-Server: `session.accessTtlSec` 900, `session.idleDays` 60, `session.maxDevices` 5, `scopes.signIn`, `scopes.calendar`. Per-reader overrides allowed for `session.maxDevices`.
+Server: `session.accessTtlSec` 3600, `cors.appOrigins`, `session.idleDays` 60, `session.maxDevices` 5, `scopes.signIn`, `scopes.calendar`. Per-reader overrides allowed for `session.maxDevices`.
 
 ## Code and tests
 
@@ -101,4 +120,4 @@ To be written in [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (
 
 ## Decisions and open questions
 
-- [G2 domain](../../system/target-architecture.md#decisions-waiting-for-the-owner) and [G3 web refresh-token storage](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+- G2 (buy a domain) and G3 (cookie with CSRF protection) are approved ([decisions](../../system/target-architecture.md#decisions)).

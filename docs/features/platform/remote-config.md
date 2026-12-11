@@ -1,6 +1,6 @@
 # Remote configuration across platforms
 
-**Status:** Live on web (1.11.5-dev, 9 December 2026). Android does not fetch it yet: see [delivery today](#delivery-today) and [decision G6](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+**Status:** Live on web (1.11.5-dev, 9 December 2026). Android does not fetch it yet: see [delivery today](#delivery-today). [G6](../../system/target-architecture.md#decisions) (production web Worker with CORS) is approved and scheduled as task E5.1 in the [plan](../../plans/backend/epics/E5-app.md).
 **Mega feature:** [Platform](README.md) · **Code:** `app/src/app/core/remote-config.ts`, `app/public/config/v1.json`, `app/public/_headers` · **Tests:** `core/remote-config.spec.ts`
 
 ## Requirements

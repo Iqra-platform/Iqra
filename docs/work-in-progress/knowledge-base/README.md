@@ -2,7 +2,7 @@
 
 - **Assignee:** Claude Code
 - **Branch:** `claude/knowledge-base`
-- **Status:** structure in place; backend design pages Proposed, waiting for owner approval (decisions G1–G8 in [target architecture](../../system/target-architecture.md#decisions-waiting-for-the-owner)).
+- **Status:** structure in place. Backend design approved on 10 December 2026 (Hybrid A, G1–G3 and G5–G8; G4 pending). The [backend master plan](../../plans/backend/README.md) is waiting for owner approval.
 - **Backend repository:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend), private, README and agent instructions only. No implementation before approval.
 
 ## Next
