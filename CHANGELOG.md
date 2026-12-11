@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.12.0 (2026-12-11)
+
 - Notes and Where to find books use matching dropdown controls. In Settings, English and Arabic language labels line up beside their icons.
 
 - In Stats, the breakdown switch moves from By book to By category to By genre with each press. Tap Other to see its books as their own slices, and Group small ones to fold them again. The slices use clearer, more distinct colors in light and dark themes. On the desktop web layout, Recently read scrolls through up to ten recent books. Profile shows your earned badges, with a link to All badges.
