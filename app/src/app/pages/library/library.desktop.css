@@ -6,8 +6,8 @@
 :host-context([data-wide-web]) .top-slot { min-height: 88px; }
 
 :host-context([data-wide-web]) .grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 12vw, 165px), 1fr));
-  gap: 18px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(118px, 10vw, 150px), 1fr));
+  gap: 22px 18px;
 }
 
 :host-context([data-wide-web]) .page > .card {
@@ -23,9 +23,16 @@
   display: flex; flex-wrap: wrap; align-items: center;
   gap: 8px; padding-block: 8px; border-block: 1px solid var(--line);
 }
-:host-context([data-wide-web]) .library-controls .seg { background: none; width: fit-content; padding: 0; margin: 0; order: -1; }
-:host-context([data-wide-web]) .library-controls .seg-tab { min-height: 34px; padding: 6px 8px; }
-:host-context([data-wide-web]) .library-controls .seg-tab[aria-selected=true] { background: var(--accent-soft); box-shadow: none; }
+:host-context([data-wide-web]) .library-controls .seg { width: fit-content; padding: 3px; margin: 0; order: -1; }
+/* Tabs hug their label and count, so the selected background always covers both (the phone shares one width). */
+:host-context([data-wide-web]) .library-controls .seg-tab {
+  display: inline-flex; flex: none; align-items: center; gap: 6px;
+  min-height: 34px; padding: 0 12px; white-space: nowrap;
+}
+:host-context([data-wide-web]) .library-controls .seg-tab .ct {
+  margin: 0; min-width: 20px; padding: 1px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent); line-height: 16px; text-align: center;
+}
 :host-context([data-wide-web]) .library-controls .search { margin: 0; margin-inline-start: auto; width: min(210px, 100%); }
 :host-context([data-wide-web]) .library-controls .search input { padding-block: 8px; }
 :host-context([data-wide-web]) .library-controls .tools { margin: 0; }

@@ -3,7 +3,8 @@ import type { Range } from './aggregate';
 import { primaryCategory, type HeatMeasure } from './heatmap';
 import { dayKey } from './week';
 
-export type SplitBy = 'category' | 'book';
+/** Genre uses each book's optional subject (books/subject/subjects.ts); books without one group as null. */
+export type SplitBy = 'category' | 'book' | 'genre';
 
 /** Sessions that count in `range`: live, finite numbers, started inside it. */
 function inRange(sessions: readonly ReadingSession[], range: Range): ReadingSession[] {
@@ -34,7 +35,7 @@ export function periodBooks(sessions: readonly ReadingSession[], books: readonly
 }
 
 export interface Slice {
-  /** A category id, a book id, null for uncategorized, or 'other' for the remainder. */
+  /** A category id, a book id, a subject id, null for uncategorized or no subject, or 'other' for the remainder. */
   key: ID | null | 'other';
   /** Unique pages or milliseconds. */
   value: number;
@@ -80,9 +81,10 @@ export function categoriesRead(
 }
 
 /**
- * How the reading in `range` splits by category or by book, largest first. Pages are unique (book, page, day), as in
+ * How the reading in `range` splits by category, book or genre (subject), largest first. Pages are unique (book, page, day), as in
  * the totals; time is active milliseconds. A book counts under its first live category; `forcedCategory` (an active
- * category filter) puts every book under that one. More than MAX_SLICES groups become the top ones plus "Other".
+ * category filter) puts every book under that one. More than `maxSlices` groups become the top ones plus "Other";
+ * pass Infinity to show every group as its own slice.
  */
 export function distribution(
   sessions: readonly ReadingSession[],
@@ -92,6 +94,7 @@ export function distribution(
   measure: HeatMeasure,
   by: SplitBy,
   forcedCategory?: ID,
+  maxSlices = MAX_SLICES,
 ): Slice[] {
   const byId = new Map(books.map((b) => [b.id, b]));
   const order = new Map(categories.map((c) => [c.id, c.order]));
@@ -99,7 +102,7 @@ export function distribution(
   for (const s of inRange(sessions, range)) {
     const book = byId.get(s.bookId);
     if (!book) continue;
-    const key = by === 'book' ? s.bookId : (forcedCategory ?? primaryCategory(book, categories));
+    const key = by === 'book' ? s.bookId : by === 'genre' ? (book.subject ?? null) : (forcedCategory ?? primaryCategory(book, categories));
     let g = groups.get(key);
     if (!g) groups.set(key, (g = { ms: 0, pages: new Set() }));
     g.ms += s.activeMs;
@@ -111,7 +114,7 @@ export function distribution(
     .map(([key, g]) => ({ key, value: measure === 'pages' ? g.pages.size : g.ms }))
     .filter((g) => g.value > 0)
     .sort((a, b) => b.value - a.value || (by === 'category' ? rank(a.key) - rank(b.key) : 0) || String(a.key).localeCompare(String(b.key)));
-  const head = sorted.length > MAX_SLICES ? sorted.slice(0, MAX_SLICES - 1) : sorted;
+  const head = sorted.length > maxSlices ? sorted.slice(0, maxSlices - 1) : sorted;
   const rest = sorted.slice(head.length);
   const slices: Omit<Slice, 'pct'>[] = head.map((g) => ({ ...g, count: 1 }));
   if (rest.length > 0) slices.push({ key: 'other', value: rest.reduce((a, g) => a + g.value, 0), count: rest.length });

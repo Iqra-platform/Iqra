@@ -37,7 +37,8 @@ import { SyncEngine } from './sync-engine';
     button.status { cursor: pointer; }
     button.status:disabled { cursor: default; opacity: 0.6; }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
-    [data-status='saving'] .dot { background: var(--accent); }
+    [data-status='saving'] .dot, [data-status='pending'] .dot { background: var(--accent); }
+    [data-status='held'] .dot { background: var(--warn); }
     [data-status='synced'] .dot { background: var(--ok); }
     [data-status='paused'] .dot { background: var(--warn); }
     [data-status='error'] .dot { background: var(--danger); }

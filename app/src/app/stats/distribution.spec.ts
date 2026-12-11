@@ -92,6 +92,29 @@ describe('distribution', () => {
     ]);
   });
 
+  it('shows every group as its own slice when Other is opened', () => {
+    const slices = distribution(sessions, books, cats, NOV, 'time', 'book', undefined, Number.POSITIVE_INFINITY);
+    expect(slices.map((s) => [s.key, s.value / MIN])).toEqual([
+      ['f1', 45],
+      ['h', 30],
+      ['n', 20],
+      ['f2', 10],
+      ['p', 5],
+      ['s', 5],
+    ]);
+    expect(slices.reduce((a, s) => a + s.pct, 0)).toBe(100);
+  });
+
+  it('splits by genre from each book subject, with no subject under null', () => {
+    const withSubjects = books.map((b) => (b.id === 'f1' || b.id === 'h' ? { ...b, subject: 'history' as const } : b.id === 'n' ? { ...b, subject: 'literature' as const } : b));
+    const slices = distribution(sessions, withSubjects, cats, NOV, 'pages', 'genre');
+    expect(slices.map((s) => [s.key, s.value])).toEqual([
+      ['history', 7],
+      [null, 4],
+      ['literature', 2],
+    ]);
+  });
+
   it('puts every book under a forced category, and uncategorized under null', () => {
     expect(distribution(sessions, books, cats, NOV, 'pages', 'category', 'history').map((s) => s.key)).toEqual(['history']);
     const only = distribution([session({ id: 'x', bookId: 'u', startedAt: day, pagesRead: [1] })], books, cats, NOV, 'pages', 'category');

@@ -1,3 +1,4 @@
+import { diag, errorText } from '../debug/diag-log';
 import { Injectable, OnDestroy, Signal, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { CLOCK } from '../core/clock';
@@ -271,7 +272,8 @@ export class GisAuthService extends AuthApi implements OnDestroy {
       }
       this.commit(grant);
       return true;
-    } catch {
+    } catch (error) {
+      diag('auth', 'silent renewal failed', { error: errorText(error), current: generation === this.generation, online: navigator.onLine });
       if (generation === this.generation) this.silentFailed();
       return false;
     }
@@ -317,6 +319,7 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   }
 
   signOut(): void {
+    diag('auth', 'signed out');
     this.generation++;
     const pending = this.pending;
     this.pending = null;
@@ -333,6 +336,7 @@ export class GisAuthService extends AuthApi implements OnDestroy {
 
   /** Google rejected the token: drop it and try one silent renewal; the state turns expired only if that fails. */
   markExpired(rejected?: string | null): void {
+    diag('auth', 'token rejected by Google', { stale: !!rejected && this.accessToken !== null && rejected !== this.accessToken });
     // A 401 for a token that has since been replaced (a renewal landed meanwhile) says nothing about the current one.
     if (rejected && this.accessToken !== null && rejected !== this.accessToken) return;
     this.accessToken = null;
@@ -343,6 +347,7 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   }
 
   private expire(): void {
+    diag('auth', 'expired: reconnect needed', { hadProfile: !!this.profileSignal() });
     clearTimeout(this.renewTimer);
     this.accessToken = null;
     this.expiresAt = 0;
@@ -353,6 +358,7 @@ export class GisAuthService extends AuthApi implements OnDestroy {
   }
 
   private commit(grant: Grant): void {
+    diag('auth', 'token received', { minutes: Math.round((grant.expiresAt - this.clock.now()) / 60_000) });
     this.accessToken = grant.token;
     this.expiresAt = grant.expiresAt;
     this.stateSignal.set('signed-in');

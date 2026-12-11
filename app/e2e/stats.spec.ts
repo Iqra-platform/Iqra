@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { openProfile } from './shell';
 import { join } from 'node:path';
 import { showToolbar } from './toolbar';
 
@@ -186,24 +187,33 @@ test.describe('progress and stats', () => {
   });
 
   test('stats tab: add a weekly pages goal, it shows progress after reading', async () => {
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await openProfile(page);
     await page.getByTestId('all-stats').click();
     await expect(page.getByText('Set a goal to see your progress here.')).toBeVisible();
     await page.getByRole('button', { name: 'Add goal', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Pages read', exact: true }).click();
+    // Wide screens use the calm editor: a live sentence, short measure names and a stepper.
+    await expect(dialog.getByTestId('goal-editor-wide')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Pages', exact: true }).click();
     await dialog.getByLabel('Pages per week').fill('10');
+    await expect(dialog.getByTestId('goal-preview')).toHaveText('Read 10 pages every week');
+    await dialog.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(dialog.getByLabel('Pages per week')).toHaveValue('15');
+    await dialog.getByRole('button', { name: 'Less', exact: true }).click();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('.goal')).toHaveCount(1);
+    const goal = page.locator('.goal-card');
+    await expect(goal).toHaveCount(1);
+    await expect(goal.locator('.gc-sentence')).toHaveText('Read 10 pages every week');
+    await expect(goal.locator('.history i')).toHaveCount(7);
 
     await page.getByRole('link', { name: 'Library' }).click();
     await openBook(page);
     await page.waitForTimeout(READ_MS);
     await backToLibrary(page);
     await expect.poll(async () => (await table<SessionRec>(page, 'sessions')).length).toBe(1);
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await openProfile(page);
     await page.getByTestId('all-stats').click();
-    await expect(page.locator('.goal .gl')).toContainText('1 of 10');
+    await expect(page.locator('.goal-card .gc-sub')).toContainText('1 page of 10 pages');
     await expect(page.locator('.tile[data-total="pages"] .v')).toHaveText('1');
   });
 });
@@ -257,7 +267,7 @@ test.describe('stats heat map', () => {
     const [rec] = await table<Record<string, unknown>>(page, 'books');
     await putRaw(page, 'books', [{ ...rec, categoryIds: ['cat-e2e'], status: 'reading' }]);
     await page.reload();
-    await page.getByRole('link', { name: 'Profile' }).click();
+    await openProfile(page);
     await page.getByTestId('all-stats').click();
     await expect(page.locator('[data-ready]')).toBeVisible();
   });
@@ -307,9 +317,18 @@ test.describe('stats heat map', () => {
     // One category read: opens by book.
     await expect(toggle).toHaveAttribute('data-split', 'book');
     await expect(page.locator('iqra-donut li')).toHaveText([/Outline Book\s*100%/]);
+    await expect(toggle).toHaveText(/By book/);
     await toggle.click();
     await expect(toggle).toHaveAttribute('data-split', 'category');
     await expect(page.locator('iqra-donut li')).toHaveText([/Fiqh\s*100%/]);
+    // Genre is the book's subject; this book has none. The switch then comes back round to book.
+    await toggle.click();
+    await expect(toggle).toHaveText(/By genre/);
+    await expect(page.locator('iqra-donut li')).toHaveText([/No genre\s*100%/]);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('data-split', 'book');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('data-split', 'category');
 
     await page.getByRole('button', { name: 'All time', exact: true }).click();
     await expect(page.getByTestId('period-label')).toContainText('Since');
@@ -401,7 +420,7 @@ test.describe('goals by period', () => {
     const context = await browser.newContext({ viewport: { width: 360, height: 760 } });
     try {
       const page = await openDevice(context);
-      await page.getByRole('link', { name: 'Profile' }).click();
+      await openProfile(page);
       await page.getByTestId('all-stats').click();
       await page.getByRole('button', { name: 'Add goal', exact: true }).click();
       const dialog = page.getByRole('dialog');
@@ -431,7 +450,7 @@ test.describe('goals by period', () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
     try {
       const page = await openDevice(context);
-      await page.getByRole('link', { name: 'Profile' }).click();
+      await openProfile(page);
       await page.getByTestId('all-stats').click();
       await expect(page.locator('.goal')).toHaveCount(0);
       await expect(page.getByTestId('overview').getByText('No daily goal set').first()).toBeVisible();

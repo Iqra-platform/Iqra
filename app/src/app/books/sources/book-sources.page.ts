@@ -27,9 +27,9 @@ import { BOOK_SOURCES, filterSources, type BookSource, type PriceFilter, type So
         </div>
         <label class="lang">
           <span class="sr">{{ t('Book language', 'لغة الكتب') }}</span>
-          <select data-testid="sources-language" [value]="language()" (change)="setLanguage($event)">
-            <option value="ar">عربي</option>
-            <option value="en">English</option>
+          <select class="app-select" data-testid="sources-language" [value]="language()" (change)="setLanguage($event)">
+            <option value="ar" lang="ar">عربي</option>
+            <option value="en" lang="en">English</option>
           </select>
         </label>
       </div>
@@ -83,16 +83,13 @@ import { BOOK_SOURCES, filterSources, type BookSource, type PriceFilter, type So
     }
     .seg button[aria-checked='true'] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
     .lang { margin-inline-start: auto; }
-    .lang select {
-      min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control);
-      background: var(--surface); color: var(--fg); font: 600 13px var(--ui);
-    }
+    .lang .app-select { min-inline-size: 7rem; }
     .list:empty { display: none; }
     .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
     li + li { border-top: 1px solid var(--line); }
     .src { display: flex; align-items: flex-start; gap: 12px; padding: 14px; color: inherit; text-decoration: none; }
     .src:hover { background: var(--surface-2); }
-    .src:focus-visible, .seg button:focus-visible, .lang select:focus-visible, .back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .src:focus-visible, .seg button:focus-visible, .back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .mono { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; color: #fff; font: 700 17px var(--ui); }
     .body { flex: 1; min-width: 0; display: grid; gap: 3px; }
     .name { font-size: 15px; font-weight: 600; }

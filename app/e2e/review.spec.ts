@@ -77,7 +77,7 @@ test.describe('review', () => {
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav.getByTestId('due-badge')).toHaveText('1');
     const tabs = await nav.getByRole('link').allTextContents();
-    expect(tabs.map((t) => t.replace(/\d+$/, '').trim())).toEqual(['Library', 'Notes', 'Review', 'Community', 'Profile', 'Stats', 'Settings', 'Privacy']);
+    expect(tabs.map((t) => t.replace(/\d+$/, '').trim())).toEqual(['Library', 'Notes', 'Review', 'Community', 'Stats', 'Settings']);
     await nav.getByRole('link', { name: /Review/ }).click();
 
     await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();

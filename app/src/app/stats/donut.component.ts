@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { STATS_COPY } from './stats-copy';
 
 export interface DonutSlice {
   /** Stable key for tracking. */
@@ -8,6 +9,8 @@ export interface DonutSlice {
   pct: number;
   /** Any CSS colour, usually a token. */
   color: string;
+  /** For "Other": how many groups it holds. Its row then opens them into slices of their own. */
+  count?: number;
 }
 
 const R = 40;
@@ -16,6 +19,9 @@ const C = 2 * Math.PI * R;
 /**
  * A small SVG donut with its legend. The legend carries the numbers for screen readers, so the ring is decorative.
  * Slices run clockwise from the top; in RTL the ring is mirrored so it reads from the start edge.
+ * Every legend row follows the UI direction; each label is isolated in a <bdi>, so Arabic and English titles mix
+ * without one row aligning to the other side. Tapping "Other" asks the page to show its groups as slices of their
+ * own; "Group small ones" then folds them back.
  */
 @Component({
   selector: 'iqra-donut',
@@ -31,13 +37,25 @@ const C = 2 * Math.PI * R;
       <ul class="leg">
         @for (s of slices(); track s.key) {
           <li>
-            <span class="dot" [style.background]="s.color"></span>
-            <span class="n" dir="auto" [attr.title]="s.label">{{ s.label }}</span>
-            <span class="p">{{ s.pct }}%</span>
+            @if (s.key === 'other' && s.count) {
+              <button type="button" class="row" data-testid="donut-other" [attr.aria-label]="copy.showOther(s.count)" (click)="expand.emit()">
+                <span class="dot" [style.background]="s.color"></span>
+                <span class="n" [attr.title]="s.label"><bdi>{{ s.label }}</bdi></span>
+                <span class="chev" aria-hidden="true"></span>
+                <span class="p">{{ s.pct }}%</span>
+              </button>
+            } @else {
+              <span class="dot" [style.background]="s.color"></span>
+              <span class="n" [attr.title]="s.label"><bdi>{{ s.label }}</bdi></span>
+              <span class="p">{{ s.pct }}%</span>
+            }
           </li>
         }
       </ul>
     </div>
+    @if (expanded()) {
+      <button type="button" class="group-small" data-testid="donut-group" (click)="collapse.emit()">{{ copy.groupSmall }}</button>
+    }
   `,
   styles: `
     :host { display: block; }
@@ -47,9 +65,16 @@ const C = 2 * Math.PI * R;
     .track { fill: none; stroke: var(--surface-2); stroke-width: 18; }
     .arc { fill: none; stroke-width: 18; }
     .leg { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 8px; font-size: 14px; }
-    .leg li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .leg li, .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .row { width: 100%; padding: 3px 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+    .row:hover { background: var(--surface-2); }
+    .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .chev { flex: none; width: 7px; height: 7px; margin-inline-end: 2px; border-bottom: 1.5px solid var(--muted); border-right: 1.5px solid var(--muted); transform: rotate(45deg); }
+    .group-small { display: block; margin: 12px 0 0; margin-inline-start: auto; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--accent); font: 600 12.5px var(--ui); cursor: pointer; }
+    .group-small:hover { background: var(--surface-2); }
+    .group-small:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-    .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .n { flex: 1; min-width: 0; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .p { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
   `,
 })
@@ -57,6 +82,11 @@ export class DonutComponent {
   readonly slices = input<DonutSlice[]>([]);
 
   protected readonly r = R;
+  /** True while "Other" is opened into its own slices: shows the action that groups them again. */
+  readonly expanded = input(false);
+  readonly expand = output<void>();
+  readonly collapse = output<void>();
+  protected readonly copy = STATS_COPY.split;
 
   protected readonly arcs = computed(() => {
     let start = 0;

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Iqra v4 · Review</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.tb { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-block: 1px solid var(--line); margin-bottom: 14px; }
+.tb .field { flex: 0 1 280px; }
+.tb .sp { flex: 1; }
+.practice { height: 46px; padding: 0 8px 0 18px; border-radius: var(--radius-control); border: 0; background: var(--accent); color: #fff; font: 600 15px var(--ui); display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; }
+.practice .pill { background: rgba(255,255,255,.2); border-radius: 9px; padding: 5px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.practice svg { width: 16px; height: 16px; }
+/* A */
+.today { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: 18px 22px; margin-bottom: 18px; }
+.today .num { font: 600 44px/1 var(--book); }
+.today .num small { font: 500 14px var(--ui); color: var(--muted); display: block; margin-top: 4px; }
+.split { display: flex; gap: 18px; font-size: 13px; color: var(--muted); }
+.split b { color: var(--fg); }
+.fc { display: flex; align-items: flex-end; gap: 6px; height: 44px; margin-top: 10px; }
+.fc div { width: 26px; border-radius: 4px 4px 0 0; background: var(--accent-soft); position: relative; }
+.fc div.now { background: var(--accent); }
+.fc-l { display: flex; gap: 6px; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.fc-l span { width: 26px; text-align: center; }
+.tbl { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.grp { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: var(--bg); font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.grp.over { color: var(--danger); }
+.r { display: grid; grid-template-columns: 22px minmax(0, 1.25fr) minmax(0, 1fr) 190px 96px 64px; gap: 14px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.r svg { width: 17px; height: 17px; color: var(--muted); }
+.r .front { font: 600 15px var(--book); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r .front.q { font: 15px var(--book); }
+.r .back { text-align: left; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r .src { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r .due { font-size: 12.5px; }
+.r .due.o { color: var(--danger); font-weight: 600; }
+.r .due.n { color: var(--accent); font-weight: 600; }
+.r .ra { display: flex; justify-content: flex-end; gap: 2px; color: var(--muted); }
+.r .ra span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
+.r.hover { background: var(--surface-2); }
+.more-row { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; }
+.th { display: grid; grid-template-columns: 22px minmax(0, 1.25fr) minmax(0, 1fr) 190px 96px 64px; gap: 14px; padding: 8px 16px; font-size: 11.5px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+/* B */
+.b-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 18px; }
+.b-wrap .r { grid-template-columns: 22px minmax(0, 1fr) minmax(0, .8fr) 84px; }
+.b-wrap .r.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.prev { padding: 22px; display: grid; gap: 14px; align-content: start; }
+.face { border-radius: 14px; border: 1px solid var(--line); padding: 26px 20px; text-align: center; background: var(--bg); }
+.face .w { font: 600 30px var(--book); }
+.face .t { font-size: 20px; margin-top: 8px; color: var(--muted); }
+.ctx { font: 14.5px/1.55 var(--book); color: var(--fg); padding: 10px 14px; border-inline-start: 3px solid var(--hl-yellow); background: var(--surface-2); border-radius: 0 10px 10px 0; }
+.sched { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sched div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+.sched b { display: block; font-size: 15px; color: var(--fg); }
+.pager { display: flex; align-items: center; gap: 6px; justify-content: flex-end; padding: 10px 16px; font-size: 13px; color: var(--muted); }
+.pager .pg { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.pager .pg.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* C */
+.decks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.deck { padding: 16px; display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 14px; }
+.deck .cover { padding: 0; font-size: 0; }
+.deck h3 { margin: 0; font: 600 16px/1.25 var(--book); }
+.deck .stats { display: flex; gap: 12px; font-size: 12.5px; color: var(--muted); margin: 6px 0 10px; }
+.deck .stats b { color: var(--fg); }
+.deck .stats .d { color: var(--accent); }
+.deck .foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.mastery { display: flex; height: 6px; border-radius: 6px; overflow: hidden; background: rgba(48,53,43,.1); }
+.mastery i:nth-child(1) { background: var(--accent); } .mastery i:nth-child(2) { background: #A9B78F; } .mastery i:nth-child(3) { background: #D9B06A; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-inline-end: 5px; }
+.bug { margin: 0 8px 12px; padding: 12px 14px; border-radius: 12px; background: #FFF4CC; border: 1px solid #E6CF7A; max-width: 110ch; font-size: 13.5px; color: #4a3b10; }
+</style></head>
+<body><div class="doc">
+<header>
+  <h1>Review — desktop options</h1>
+  <p class="lede">Phone reference: <b>Practice</b> button (“Practice · N due today”, or “Practice all / Practice filtered cards” when nothing is due), help; Books &amp; tags picker; kind chips (All / Words / Sentences / Notes / Highlights with counts); cards grouped <b>Overdue · Due now · Later</b>, each with the word + translation (or the quote and its question), context, note, book · page, tags, Listen, ⋯ (Edit, Open in book, Delete) and swipe-to-delete. Today’s desktop puts every card in a 320 px masonry grid, so ~9 full cards fill a screen and the due/later structure is lost.</p>
+  <p class="lede"><b>Density decision:</b> show cards as one-line rows (≈ 14–18 per screen), keep the phone’s Overdue / Due now / Later groups, collapse <i>Later</i> behind “Show N later cards”, and page the rest at 50. The full card appears only where it is needed: in a preview pane (B) or in Practice itself.</p>
+  <nav class="toc"><a href="#a">A · Today panel + rows</a><a href="#b">B · Browser + preview</a><a href="#c">C · Decks by book</a></nav>
+</header>
+<div class="bug"><b>“Practice · 9 due today” shown as “0.9”.</b> Not reproducible from the source alone. The label is built in <code>review.page.ts:179</code> as one string, <code>p.start + ' · ' + p.dueBadge(n)</code>, and I rendered the desktop header with that exact CSS (<code>review.desktop.css</code> <code>.practice-row { max-width: 370px; justify-items: end }</code> inside a wrapping, space-between <code>.review-head</code>) at 1024–1440 px: the label came out whole. So nothing in the review CSS by itself clips it to “0.9”. I haven’t inspected the deployed Dev build, because driving a browser against the app needs your OK. <b>To confirm:</b> a screenshot, or permission to inspect the button’s computed width and text on Dev. <b>Fix in every option, whatever the cause:</b> split the label into a fixed verb and a count pill (<code>Practice</code> + <code>9 due</code>), give the button <code>flex: none; white-space: nowrap</code> so it can’t be squeezed, put the full sentence in <code>aria-label</code>, and wrap the number in <code>&lt;bdi&gt;</code> so the digit can’t reorder with neighbouring text in mixed-direction contexts.</div>
+
+<div class="option" id="a"><h2>A · Today panel + compact rows <small>Recommended</small></h2>
+<p class="why"><b>Why:</b> Spaced-repetition dashboards (Anki’s deck overview, Duolingo, the RemNote/Readwise daily review) lead with one number and one button: how much is due, and Start. A small 7-day forecast answers “can I skip today?”. Below, rows keep the phone’s groups and actions but fit ~3× more per screen, and hovering a row reveals Listen/Edit/⋯ (swipe-to-delete becomes the row’s Delete).</p>
+<section class="frame" data-active="review"><main>
+  <div class="page-h"><h1>Review</h1><span class="sub">68 cards</span><div class="end"><button class="icon-btn" aria-label="Help" data-i="help"></button></div></div>
+  <section class="card today">
+    <div class="num">9<small>due today</small></div>
+    <div>
+      <div class="split"><span><b>3</b> overdue</span><span><b>6</b> due now</span><span>about <b>4 min</b></span><span><b>12</b> reviewed this week</span></div>
+      <div class="fc"><div class="now" style="height:100%"></div><div style="height:45%"></div><div style="height:20%"></div><div style="height:65%"></div><div style="height:30%"></div><div style="height:12%"></div><div style="height:50%"></div></div>
+      <div class="fc-l"><span>Today</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span></div>
+    </div>
+    <button class="practice ring-o" aria-label="Practice, 9 cards due today"><span data-i="play"></span>Practice<span class="pill">9 due</span></button>
+  </section>
+  <div class="tb">
+    <label class="field" data-i="search">Search cards</label>
+    <div class="seg"><button aria-selected="true">All <span class="ct">68</span></button><button>Words <span class="ct">31</span></button><button>Sentences <span class="ct">14</span></button><button>Notes <span class="ct">9</span></button><button>Highlights <span class="ct">14</span></button></div>
+    <span class="sp"></span><button class="select">All books<span class="caret"></span></button><button class="select">Tags<span class="caret"></span></button>
+  </div>
+  <div class="tbl">
+    <div class="th"><span></span><span>Card</span><span>Answer</span><span>Source</span><span>Due</span><span></span></div>
+    <div class="grp over">Overdue · 3</div>
+    <div class="r"><span data-i="translate"></span><span class="front">confluence</span><span class="back" dir="auto">ملتقى النهرين</span><span class="src">A Grammar of Rivers · p. 198</span><span class="due o">2 days ago</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="r hover"><span data-i="translate"></span><span class="front">silt</span><span class="back" dir="auto">طمي</span><span class="src">A Grammar of Rivers · p. 140</span><span class="due o">yesterday</span><span class="ra"><span data-i="edit"></span><span data-i="more"></span></span></div>
+    <div class="r"><span data-i="highlight"></span><span class="front q">What does the orchard’s “calendar” stand for?</span><span class="back">The orchard kept its own calendar…</span><span class="src">The Salt Orchard · p. 129</span><span class="due o">yesterday</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="grp">Due now · 6</div>
+    <div class="r"><span data-i="translate"></span><span class="front">patience</span><span class="back" dir="auto">صبر</span><span class="src">Notes on Patience · p. 12</span><span class="due n">today</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="r"><span data-i="translate"></span><span class="front">orchard</span><span class="back" dir="auto">بستان</span><span class="src">The Salt Orchard · p. 7</span><span class="due n">today</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="r"><span data-i="summary"></span><span class="front">A delta is a sentence that cannot decide on its ending.</span><span class="back" dir="auto">الدلتا جملة لا تستطيع أن تحسم نهايتها.</span><span class="src">A Grammar of Rivers · p. 211</span><span class="due n">today</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="r"><span data-i="note"></span><span class="front q">Why are names of trees “lost vocabulary”?</span><span class="back">Note on chapter 3</span><span class="src">The Salt Orchard · p. 88</span><span class="due n">today</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="r"><span data-i="translate"></span><span class="front">lantern</span><span class="back" dir="auto">فانوس</span><span class="src">Lanterns of Qadis · p. 3</span><span class="due n">today</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="r"><span data-i="translate"></span><span class="front">threshold</span><span class="back" dir="auto">عتبة</span><span class="src">Small Hours · p. 54</span><span class="due n">today</span><span class="ra"><span data-i="more"></span></span></div>
+    <div class="grp">Later · 59</div>
+    <div class="more-row"><button class="btn">Show 59 later cards</button><span>Shown 50 at a time</span></div>
+  </div>
+</main></section></div>
+
+<div class="option" id="b"><h2>B · Card browser with preview pane</h2>
+<p class="why"><b>Why:</b> The Anki “Browse” window and Mochi’s library: a dense, sortable list on the left and the selected card rendered exactly as it will appear in Practice on the right, with context, scheduling facts (interval, next due, reviews) and editing in place. Best for people who curate many cards; the list pages at 50 rows so the screen never becomes a wall of cards.</p>
+<section class="frame" data-active="review"><main>
+  <div class="page-h"><h1>Review</h1><div class="end"><button class="practice" aria-label="Practice, 9 cards due today"><span data-i="play"></span>Practice<span class="pill">9 due</span></button></div></div>
+  <div class="tb">
+    <label class="field" data-i="search">Search cards</label>
+    <div class="seg"><button>All <span class="ct">68</span></button><button aria-selected="true">Words <span class="ct">31</span></button><button>Sentences <span class="ct">14</span></button><button>Notes <span class="ct">9</span></button><button>Highlights <span class="ct">14</span></button></div>
+    <span class="sp"></span><button class="select">All books<span class="caret"></span></button><button class="select"><span class="lbl">Sort:</span> Due date<span class="caret"></span></button>
+  </div>
+  <div class="b-wrap">
+    <div class="tbl">
+      <div class="grp over">Overdue · 2</div>
+      <div class="r"><span data-i="translate"></span><span class="front">confluence</span><span class="back" dir="auto">ملتقى النهرين</span><span class="due o">2 d ago</span></div>
+      <div class="r on"><span data-i="translate"></span><span class="front">silt</span><span class="back" dir="auto">طمي</span><span class="due o">yesterday</span></div>
+      <div class="grp">Due now · 4</div>
+      <div class="r"><span data-i="translate"></span><span class="front">patience</span><span class="back" dir="auto">صبر</span><span class="due n">today</span></div>
+      <div class="r"><span data-i="translate"></span><span class="front">orchard</span><span class="back" dir="auto">بستان</span><span class="due n">today</span></div>
+      <div class="r"><span data-i="translate"></span><span class="front">lantern</span><span class="back" dir="auto">فانوس</span><span class="due n">today</span></div>
+      <div class="r"><span data-i="translate"></span><span class="front">threshold</span><span class="back" dir="auto">عتبة</span><span class="due n">today</span></div>
+      <div class="grp">Later · 25</div>
+      <div class="r"><span data-i="translate"></span><span class="front">estuary</span><span class="back" dir="auto">مصبّ</span><span class="due">in 2 days</span></div>
+      <div class="r"><span data-i="translate"></span><span class="front">drought</span><span class="back" dir="auto">جفاف</span><span class="due">in 3 days</span></div>
+      <div class="r"><span data-i="translate"></span><span class="front">ledger</span><span class="back" dir="auto">دفتر حسابات</span><span class="due">in 5 days</span></div>
+      <div class="r"><span data-i="translate"></span><span class="front">harvest</span><span class="back" dir="auto">حصاد</span><span class="due">next week</span></div>
+      <div class="pager"><span>1–31 of 31</span><span class="pg on">1</span></div>
+    </div>
+    <aside class="card prev">
+      <div class="row"><span class="label" style="margin:0">Word · overdue</span><span style="flex:1"></span><button class="icon-btn" aria-label="Listen" data-i="translate"></button><button class="icon-btn" aria-label="More" data-i="more"></button></div>
+      <div class="face"><div class="w">silt</div><div class="t" dir="auto">طمي</div></div>
+      <div class="ctx">“Silt is patience made visible.”</div>
+      <div class="muted" style="font-size:12.5px">A Grammar of Rivers · p. 140 · <span class="tag">vocabulary</span></div>
+      <div class="sched"><div>Next due<b>yesterday</b></div><div>Interval<b>4 days</b></div><div>Reviews<b>5</b></div></div>
+      <div class="row"><button class="btn" data-i="edit">Edit</button><button class="btn" data-i="open">Open in book</button><span style="flex:1"></span><button class="btn ghost" style="color:var(--danger)" data-i="trash">Delete</button></div>
+    </aside>
+  </div>
+</main></section></div>
+
+<div class="option" id="c"><h2>C · Decks by book</h2>
+<p class="why"><b>Why:</b> Anki’s and Quizlet’s home screens organise study by deck; in Iqra a book is the natural deck. Each tile shows due / total and a mastery bar (learned · learning · new), with its own Practice; the top button still practises everything due. Fewest items per screen and the most motivating, but adds a level of navigation before editing a single card (clicking a deck opens option A’s rows filtered to that book).</p>
+<section class="frame" data-active="review"><main>
+  <div class="page-h"><h1>Review</h1><span class="sub">68 cards in 6 books</span><div class="end"><button class="practice" aria-label="Practice all, 9 cards due today"><span data-i="play"></span>Practice all<span class="pill">9 due</span></button></div></div>
+  <div class="tb"><div class="seg"><button aria-selected="true">All <span class="ct">68</span></button><button>Words <span class="ct">31</span></button><button>Sentences <span class="ct">14</span></button><button>Notes <span class="ct">9</span></button><button>Highlights <span class="ct">14</span></button></div><span class="sp"></span>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Learned</span><span><i style="background:#A9B78F"></i>Learning</span><span><i style="background:#D9B06A"></i>New</span></div></div>
+  <div class="decks">
+    <article class="card deck"><div data-cover="1"></div><div><h3>A Grammar of Rivers</h3><div class="stats"><span class="d"><b style="color:inherit">4</b> due</span><span><b>19</b> cards</span></div><div class="mastery"><i style="width:40%"></i><i style="width:35%"></i><i style="width:25%"></i></div></div><div class="foot"><span class="muted" style="font-size:12.5px">confluence, silt, estuary…</span><span style="flex:1"></span><button class="btn primary">Practice 4</button></div></article>
+    <article class="card deck"><div data-cover="0"></div><div><h3>The Salt Orchard</h3><div class="stats"><span class="d"><b style="color:inherit">3</b> due</span><span><b>16</b> cards</span></div><div class="mastery"><i style="width:55%"></i><i style="width:30%"></i><i style="width:15%"></i></div></div><div class="foot"><span class="muted" style="font-size:12.5px">orchard, drought, harvest…</span><span style="flex:1"></span><button class="btn primary">Practice 3</button></div></article>
+    <article class="card deck"><div data-cover="3"></div><div><h3>Notes on Patience</h3><div class="stats"><span class="d"><b style="color:inherit">1</b> due</span><span><b>11</b> cards</span></div><div class="mastery"><i style="width:70%"></i><i style="width:20%"></i><i style="width:10%"></i></div></div><div class="foot"><span class="muted" style="font-size:12.5px">patience, restraint…</span><span style="flex:1"></span><button class="btn primary">Practice 1</button></div></article>
+    <article class="card deck"><div data-cover="2"></div><div><h3>Lanterns of Qadis</h3><div class="stats"><span class="d"><b style="color:inherit">1</b> due</span><span><b>9</b> cards</span></div><div class="mastery"><i style="width:20%"></i><i style="width:30%"></i><i style="width:50%"></i></div></div><div class="foot"><span class="muted" style="font-size:12.5px">lantern, caravan…</span><span style="flex:1"></span><button class="btn primary">Practice 1</button></div></article>
+    <article class="card deck"><div data-cover="5"></div><div><h3>Small Hours</h3><div class="stats"><span>None due</span><span><b>8</b> cards</span></div><div class="mastery"><i style="width:85%"></i><i style="width:15%"></i></div></div><div class="foot"><span class="muted" style="font-size:12.5px">Next card in 2 days</span><span style="flex:1"></span><button class="btn">Practice anyway</button></div></article>
+    <article class="card deck"><div data-cover="4"></div><div><h3>The Paper Lighthouse</h3><div class="stats"><span>None due</span><span><b>5</b> cards</span></div><div class="mastery"><i style="width:10%"></i><i style="width:20%"></i><i style="width:70%"></i></div></div><div class="foot"><span class="muted" style="font-size:12.5px">Next card tomorrow</span><span style="flex:1"></span><button class="btn">Practice anyway</button></div></article>
+  </div>
+</main></section></div>
+</div>
+<script src="books.js"></script><script src="mock.js"></script>
+</body></html>

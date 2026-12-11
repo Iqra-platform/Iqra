@@ -74,6 +74,11 @@ export const COPY = {
   sync: {
     synced: translate('Synced with Google Drive', 'تمت المزامنة مع Google Drive'),
     saving: translate('Saved on this device · syncing', 'محفوظ على هذا الجهاز · جارٍ المزامنة'),
+    pending: translate('Saved on this device · syncs shortly', 'محفوظ على هذا الجهاز · ستتم المزامنة قريبًا'),
+    held: translate(
+      'Sync is paused for maintenance · changes are saved on this device',
+      'المزامنة متوقفة مؤقتًا للصيانة · التغييرات محفوظة على هذا الجهاز',
+    ),
     offline: translate(
       'Offline · changes are saved on this device',
       'دون اتصال · التغييرات محفوظة على هذا الجهاز',
@@ -393,6 +398,7 @@ export const COPY = {
     /** Short tab label: the full Arabic title does not fit five tabs at 320 px. */
     profileTab: translate('Profile', 'الملف'),
     profile: translate('Profile', 'الملف الشخصي'),
+    settings: translate('Settings', 'الإعدادات'),
   },
   placeholder: { notesTitle: translate('Notes', 'الملاحظات') },
   annotations: {

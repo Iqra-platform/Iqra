@@ -1,3 +1,4 @@
+import { diag, errorText } from '../debug/diag-log';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, EMPTY, Observable, Subject, from, timer } from 'rxjs';
@@ -53,6 +54,7 @@ export class Repo {
 
   /** Marks a record deleted. The record stays so the deletion can sync. No-op if it does not exist. */
   async softDelete(table: TableName, id: ID): Promise<void> {
+    diag('repo', `soft delete ${table}`, { id: id.slice(0, 8) });
     await this.modify(table, id, () => ({ deleted: true }), true);
   }
 
@@ -140,6 +142,7 @@ export class Repo {
               error.set(null);
             }),
             catchError((e: unknown) => {
+              diag('db', 'live query failed', { error: errorText(e), failures });
               error.set(e);
               const delay = LIVE_RETRY_MS[failures++];
               if (autoRetry && delay !== undefined) timer(delay).subscribe(() => attempt.next(attempt.value + 1));

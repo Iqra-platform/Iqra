@@ -21,6 +21,7 @@ function fakeEngine() {
     start: vi.fn(),
     resume: vi.fn(async (): Promise<void> => undefined),
     syncNow: vi.fn(async (): Promise<void> => undefined),
+    flushPending: vi.fn(async (): Promise<void> => undefined),
     status: signal<SyncStatus>('synced'),
     lastSyncedAt: signal<number | null>(null),
     lastPassChanged: false,
@@ -104,10 +105,11 @@ describe('SyncScheduler', () => {
       expect(engine.resume).toHaveBeenCalledTimes(1);
     });
 
-    it('does nothing when the tab is hidden', () => {
+    it('hiding the tab only flushes what is waiting; it starts no pass of its own', () => {
       scheduler.start();
       engine.resume.mockClear();
       setVisible(false);
+      expect(engine.flushPending).toHaveBeenCalledTimes(1);
       expect(engine.resume).not.toHaveBeenCalled();
       expect(engine.syncNow).not.toHaveBeenCalled();
     });

@@ -1,15 +1,52 @@
 :host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
-:host-context([data-wide-web]) .workbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
-:host-context([data-wide-web]) .workbar .search { flex: 1 1 175px; margin: 0; max-width: 270px; }
-:host-context([data-wide-web]) .workbar .chips { margin: 0; flex-wrap: wrap; overflow: visible; }
-:host-context([data-wide-web]) .workbar .chip { border-radius: var(--radius-control); }
-.notes-desktop { display: grid; grid-template-columns: minmax(205px, .55fr) minmax(0, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
-.note-list { list-style: none; padding: 8px; margin: 0; max-height: min(60dvh, 550px); overflow: auto; border-inline-end: 1px solid var(--line); }
-.note-list li + li { border-top: 1px solid var(--line); }
-.note-row { display: grid; width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3px 7px; padding: 10px 8px; color: inherit; font: inherit; border: 0; border-radius: 8px; background: none; text-align: start; cursor: pointer; }
-.note-row:hover { background: var(--surface-2); }
-.note-row[aria-pressed=true] { background: var(--accent-soft); }
-.note-row .when { color: var(--muted); font-size: 12px; }
-.notes-desktop .detail { border: 0; background: none; padding: 18px clamp(18px, 3vw, 36px); min-width: 0; align-content: start; }
-.notes-desktop .detail .book { font-size: 17px; }
-.notes-desktop .detail .text { max-width: 70ch; }
+:host-context([data-wide-web]) .title-row { gap: 12px; align-items: baseline; margin-bottom: 16px; }
+:host-context([data-wide-web]) .title-row h1 { font-size: 34px; }
+:host-context([data-wide-web]) .title-row .help { margin-inline-start: auto; align-self: center; border: 1px solid var(--line); background: var(--surface); }
+.total { color: var(--muted); font-size: 15px; }
+
+/* One toolbar row at one height: Search, the Type control, a gap, then Sort. */
+:host-context([data-wide-web]) .workbar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-block: 12px; border-block: 1px solid var(--line); }
+:host-context([data-wide-web]) .workbar .search-row { flex: 0 1 300px; margin: 0; }
+:host-context([data-wide-web]) .workbar .search { position: relative; }
+:host-context([data-wide-web]) .workbar .search-ico { position: absolute; inset-inline-start: 11px; top: 10px; color: var(--muted); pointer-events: none; }
+:host-context([data-wide-web]) .workbar .search input { min-height: 38px; padding-inline-start: 36px; font-size: 14px; }
+:host-context([data-wide-web]) .workbar .chips { flex: none; gap: 2px; margin: 0; padding: 3px; border-radius: var(--radius-control); background: var(--surface-2); overflow: visible; }
+:host-context([data-wide-web]) .workbar .chip { min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-weight: 500; }
+:host-context([data-wide-web]) .workbar .chip.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 12%, transparent); }
+:host-context([data-wide-web]) .workbar .chip .count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 8%, transparent); font-size: 11.5px; line-height: 16px; text-align: center; opacity: 1; }
+.sort { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; color: var(--muted); font-size: 14px; }
+.sort .app-select { --select-height: 38px; }
+
+/* Facet column beside the cards, grouped by book as on the phone. */
+.notes-body.with-facets { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.facets { position: sticky; top: 0; }
+.facet-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.facet-head .facet-h { margin: 0; }
+.facet-sel { color: var(--muted); font-size: 12px; }
+.facet-clear { margin-inline-start: auto; padding: 2px 4px; border: 0; background: none; color: var(--accent); font: 600 12.5px var(--ui); cursor: pointer; }
+.facet-h { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.facet-h:not(:first-child) { margin-top: 22px; }
+.facet-books { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.facet-book { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 14px var(--ui); text-align: start; cursor: pointer; }
+.facet-book:hover { background: var(--surface-2); }
+.facet-book[aria-pressed='true'] { background: var(--accent-soft); font-weight: 600; }
+.facet-all { display: grid; place-items: center; color: var(--muted); }
+.facet-cover { width: 22px; --book-cover-ratio: 5 / 7; }
+.facet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facet-n { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.facet-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.facet-tag { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 13px var(--ui); cursor: pointer; }
+.facet-tag[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.facet-book:focus-visible, .facet-tag:focus-visible, .facet-clear:focus-visible, .hact:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:host-context([data-wide-web]) .group-head .gcover { width: 36px; }
+:host-context([data-wide-web]) .group-text strong { font: 600 17px var(--book); }
+
+/* Swipe actions become hover actions: always reachable by keyboard, shown on hover or focus. */
+.hover-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; opacity: 0; }
+:host-context([data-wide-web]) .card:hover .hover-actions, :host-context([data-wide-web]) .card:focus-within .hover-actions { opacity: 1; }
+.hact { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: none; color: var(--muted); font: 500 13px var(--ui); cursor: pointer; white-space: nowrap; }
+.hact:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
+.hact:disabled { cursor: default; }
+.hact.icon { width: 32px; padding: 0; justify-content: center; }
+.hact.del:hover { background: color-mix(in srgb, var(--danger, #a8483a) 12%, transparent); color: var(--danger, #a8483a); }
+@media (hover: none) { .hover-actions { opacity: 1; } }

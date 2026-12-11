@@ -51,4 +51,16 @@ export const TOP_COPY = {
   continue: translate('Continue reading', 'متابعة القراءة'),
   percentRead: (n: number) => translate(`${n}% read`, `قرأت ${n}٪`),
   openBook: (title: string) => translate(`Open ${title}`, `فتح ${title}`),
+  resume: translate('Resume', 'متابعة'),
+  details: translate('Details', 'التفاصيل'),
+  alsoReading: translate('Recently read', 'قرأتها مؤخرًا'),
+  pageOf: (n: number, total: number) =>
+    total > 0 ? translate(`p. ${n} of ${total}`, `ص. ${n} من ${total}`) : translate(`p. ${n}`, `ص. ${n}`),
+  pageShort: (n: number) => translate(`p. ${n}`, `ص. ${n}`),
+  justNow: translate('just now', 'الآن'),
+  /** `when` is a relative time such as "2 hours ago"; `elsewhere` when the newest position came from another device. */
+  lastRead: (when: string, elsewhere: boolean) =>
+    elsewhere
+      ? translate(`Last read ${when} on another device`, `آخر قراءة ${when} على جهاز آخر`)
+      : translate(`Last read ${when} on this device`, `آخر قراءة ${when} على هذا الجهاز`),
 } as const;

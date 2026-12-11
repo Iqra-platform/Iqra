@@ -471,9 +471,10 @@ test.describe('reader', () => {
       const cdp = await touch.newCDPSession(tp);
       const y = stage.y + stage.height / 2;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 340, y }] });
-      for (let i = 1; i <= 12; i++) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 340 - i * 25, y }] });
-        await tp.waitForTimeout(30);
+      // A steady finger: the page zooms out gently (about half a second), then the rest of the drag curls the sheet.
+      for (let i = 1; i <= 20; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 340 - i * 15, y }] });
+        await tp.waitForTimeout(40);
       }
       await expect(tp.locator('iqra-pager .viewport')).not.toHaveClass(/zoomed/);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

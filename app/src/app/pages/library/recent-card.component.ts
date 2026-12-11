@@ -31,11 +31,7 @@ import { TOP_COPY } from './top-copy';
   styles: `
     :host { display: block; }
     .card { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
-    :host-context([data-wide-web]) .card { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto 3px; gap: 2px 8px; align-items: center; min-height: 52px; }
-        :host-context([data-wide-web]) .t,
-    :host-context([data-wide-web]) .p,
-    :host-context([data-wide-web]) .bar { grid-column: 2; margin: 0; }
-    .cover { position: relative; display: block; }
+        .cover { position: relative; display: block; }
     .go {
       position: absolute; inset-inline: 6px; bottom: 6px; display: flex; align-items: center; justify-content: center; gap: 5px;
       min-height: 28px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 12px; font-weight: 600;
@@ -43,8 +39,6 @@ import { TOP_COPY } from './top-copy';
     }
     /* A play mark points right in both languages, like media controls. */
     .play { width: 0; height: 0; border-block: 4.5px solid transparent; border-left: 7px solid currentColor; }
-    :host-context([data-wide-web]) .go { display: none; }
-    :host-context([data-wide-web]) .cover { grid-column: 1; grid-row: 1 / 4; }
     .t {
       display: block;
       margin-top: 7px;

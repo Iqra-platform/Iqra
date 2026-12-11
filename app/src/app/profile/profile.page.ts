@@ -10,6 +10,14 @@ import { PROFILE_COPY } from './profile-copy';
 import { ProfileSummaryComponent } from './profile-summary.component';
 import { BadgeEmblemComponent } from '../badges/badge-emblem.component';
 import { BadgesService } from '../badges/badges.service';
+import { describeBadge } from '../badges/badge-celebration';
+import { appLanguage } from '../core/app-language';
+import { CLOCK } from '../core/clock';
+import { ViewportLayout } from '../core/viewport-layout';
+import { relativeTime } from '../notes/relative-time';
+
+/** How many of the newest badges the wide badges card tags as Latest. */
+const LATEST = 3;
 
 /** The Profile tab: who is signed in, a gear to Settings, the reading summary and the badges to come. */
 @Component({
@@ -34,6 +42,28 @@ import { BadgesService } from '../badges/badges.service';
 
       <iqra-profile-summary />
 
+      @if (wide()) {
+        <section class="card badges wide-badges" data-testid="badges-card" aria-labelledby="badges-title">
+          <div class="head">
+            <h2 id="badges-title">{{ c.badges }}</h2>
+            <span class="earned-n">{{ earnedText() }}</span>
+            <a class="all" routerLink="/profile/badges" data-testid="open-badges">{{ c.allBadges }}<span class="forward" [innerHTML]="forwardIcon"></span></a>
+          </div>
+          @if (badgeTiles().length) {
+            <ul class="tiles" data-testid="earned-badges">
+              @for (b of badgeTiles(); track b.key) {
+                <li class="tile" [class.latest]="b.latest" [attr.data-latest]="b.latest || null">
+                  <iqra-badge-emblem [level]="b.level" [enamel]="b.enamel" [glyph]="b.glyph" [imageUrl]="b.imageUrl" [size]="56" />
+                  <bdi class="tile-name">{{ b.name }}</bdi>
+                  <span class="tile-when">@if (b.latest) { <span class="tag">{{ c.latestTag }}</span> }{{ b.when }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="body">{{ c.badgesBody }}</p>
+          }
+        </section>
+      } @else {
       <a class="card badges" routerLink="/profile/badges" data-testid="open-badges" aria-labelledby="badges-title">
         <div class="head">
           <h2 id="badges-title">{{ c.badges }}</h2>
@@ -50,6 +80,7 @@ import { BadgesService } from '../badges/badges.service';
         </div>
         <p class="body">{{ c.badgesBody }}</p>
       </a>
+      }
     </section>
   `,
   styleUrl: './profile.desktop.css',
@@ -89,15 +120,36 @@ export class ProfilePage {
   private readonly badges = inject(BadgesService);
   protected readonly earnedText = computed(() => PROFILE_COPY.earned(this.badges.board()?.earned.size ?? 0));
   /** The highest level reached in each track, best first, then earned specials. */
-  protected readonly topBadges = computed(() => {
+  private readonly bestBadges = computed(() => {
     const b = this.badges.board();
     if (!b) return [];
     const tracks = b.tracks.filter((t) => t.result.level > 0).sort((x, y) => y.result.level - x.result.level)
-      .map((t) => ({ key: t.entry.id, level: t.result.level as number | 'special', enamel: t.entry.id as TrackId | 'special', glyph: t.entry.glyph,
-        imageUrl: badgeImage(t.entry.levels[t.result.level - 1]) }));
+      .map((t) => {
+        const level = t.entry.levels[t.result.level - 1];
+        return { key: t.entry.id, id: `${t.entry.id}:${t.result.level}`, level: t.result.level as number | 'special', enamel: t.entry.id as TrackId | 'special', glyph: t.entry.glyph,
+          imageUrl: badgeImage(level), name: describeBadge(`${t.entry.id}:${t.result.level}`)?.name ?? '' };
+      });
     const specials = b.specials.filter((s) => s.result.earnedAt !== undefined)
-      .map((s) => ({ key: s.entry.id, level: 'special' as const, enamel: 'special' as const, glyph: s.entry.glyph, imageUrl: badgeImage(s.entry) }));
-    return [...tracks, ...specials].slice(0, 5);
+      .map((s) => ({ key: s.entry.id, id: `special:${s.entry.id}`, level: 'special' as const, enamel: 'special' as const, glyph: s.entry.glyph, imageUrl: badgeImage(s.entry),
+        name: describeBadge(`special:${s.entry.id}`)?.name ?? '' }));
+    return [...tracks, ...specials];
+  });
+  protected readonly topBadges = computed(() => this.bestBadges().slice(0, 5));
+
+  /**
+   * Wide web: one grid of same-size tiles, one per earned badge (the best level of each track, and specials), newest
+   * first, each with when it was earned; the three newest carry a Latest tag.
+   */
+  protected readonly wide = inject(ViewportLayout).wideWeb;
+  private readonly clock = inject(CLOCK);
+  protected readonly badgeTiles = computed(() => {
+    const earned = this.badges.board()?.earned ?? new Map<string, number>();
+    const now = this.clock.now();
+    return this.bestBadges()
+      .map((b) => ({ ...b, at: earned.get(b.id) ?? 0 }))
+      .sort((x, y) => y.at - x.at)
+      .slice(0, 12)
+      .map((b, i) => ({ ...b, latest: i < LATEST && b.at > 0, when: b.at > 0 ? relativeTime(b.at, now, this.c.justNow, appLanguage) : '' }));
   });
   protected readonly forwardIcon = this.sanitizer.bypassSecurityTrustHtml(icon('chevR', 16));
   protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));

@@ -1,0 +1,53 @@
+# Drive Gateway
+
+**Status:** Approved shape ([ADR](../../system/decisions/adr-drive-gateway.md)); details on these pages are Proposed. Not built. · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`gateway/`) · **Runs on:** Cloudflare Workers + Durable Objects
+
+## Purpose and scope
+
+The only path between Iqra and Google APIs. It holds readers' Google tokens, makes every Drive and Calendar call on their behalf, counts and limits each reader's use, protects the project's Google quotas, and blocks abuse whether or not anyone is watching.
+
+In scope: sign-in code exchange and Iqra sessions, sync reads and writes, book uploads and downloads, Calendar calls, the Drive Picker exception, per-reader budgets, the project governor, server kill switches, internal endpoints for the control plane. Out of scope: plans and payments, the admin UI, analytics.
+
+## Sub-features
+
+| Sub-feature | Status | Page |
+| --- | --- | --- |
+| API contract: endpoints, errors, headers | Proposed | [Gateway API](api.md) |
+| Sign-in exchange and sessions | Proposed | [Sign-in and sessions](../accounts/sign-in-and-sessions.md) |
+| Reader ledger (Durable Object data) | Proposed | [Reader ledger](reader-ledger.md) |
+| Sync API: revision checks, shard reads, compare-and-swap writes | Proposed | [Sync API](sync-api.md) |
+| Book uploads, downloads, covers, Drive Picker | Proposed | [Book transfers](book-transfers.md) |
+| Budgets, governor, protection ladder, kill switches | Approved defaults; mechanics Proposed | [Limits and abuse](limits-and-abuse.md) |
+| Internal endpoints for the control plane | Proposed | [Gateway API › internal](api.md#internal) |
+
+## Code layout (proposed)
+
+```text
+iqra-backend/
+  gateway/                 TypeScript, Wrangler
+    src/worker.ts          routing, JWT check, streaming
+    src/ledger/            ReaderLedger Durable Object (SQLite)
+    src/governor/          Governor Durable Objects (sharded)
+    src/google/            OAuth, Drive v3, Calendar v3 clients
+    src/auth/  src/sync/  src/books/  src/calendar/  src/internal/
+    test/                  Vitest + Miniflare (workerd) tests
+  packages/sync-core/      merge.ts, shards.ts shared with the app (G8)
+  control-plane/           Spring Boot (later)
+```
+
+## Interfaces
+
+- **Called by:** the app (public API with an Iqra session), the control plane (internal API with a service signature), a daily Cron Trigger.
+- **Calls:** Google OAuth, Drive v3, Calendar v3; the control plane's `/internal/*` through the ledger outbox.
+
+## Cross-cutting rules
+
+- No Google token, client secret or refresh token is ever returned to a client, logged, or cached by Cloudflare, except the Picker exception under [G4](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+- Book bytes are streamed, never stored or cached. Responses carrying reader data send `Cache-Control: private, no-store`.
+- Every Drive call is reserved in the ledger before it is made and committed after, so budgets hold against a modified client.
+- Worker CPU stays within the free plan's 10 ms per request: the Gateway streams and checks; it does not parse or merge reader data.
+- Logs carry the account ID and request ID only: no email, file names or content.
+
+## Open questions
+
+G1, G4, G5, G8 in [target architecture](../../system/target-architecture.md#decisions-waiting-for-the-owner).

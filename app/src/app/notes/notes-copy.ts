@@ -1,4 +1,5 @@
 import { translate } from '../core/app-language';
+import { AR, arCount } from '../core/plural';
 
 /** Strings for the Notes hub filters and cards. Lives with the page so the eager copy.ts stays small. */
 export const NOTES_COPY = {
@@ -33,4 +34,23 @@ export const NOTES_COPY = {
   helpSwipe: (side: 'left' | 'right', action: string) =>
     translate(`Swipe ${side}: ${action}`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'}: ${action}`),
   gotIt: translate('Got it', 'فهمت'),
+  /** Wide layout: the header count, facet column and sort. */
+  itemsInBooks: (items: number, books: number) =>
+    translate(
+      `${items === 1 ? '1 item' : `${items} items`} in ${books === 1 ? '1 book' : `${books} books`}`,
+      `${items === 1 ? 'عنصر واحد' : items === 2 ? 'عنصران' : items <= 10 ? `${items} عناصر` : `${items} عنصرًا`} في ${arCount(books, AR.book)}`,
+    ),
+  filtersLabel: translate('Filter notes', 'تصفية الملاحظات'),
+  allBooks: translate('All books', 'جميع الكتب'),
+  /** Wide Books filter: how many are picked, and the action that picks none again. */
+  booksSelected: (n: number) => translate(`${n} selected`, n === 1 ? 'كتاب واحد محدد' : n === 2 ? 'كتابان محددان' : `${arCount(n, AR.book)} محددة`),
+  clearSelection: translate('Clear', 'مسح التحديد'),
+  tagsLabel: translate('Tags', 'الوسوم'),
+  sortLabel: translate('Sort:', 'الترتيب:'),
+  sorts: {
+    newest: translate('Newest', 'الأحدث'),
+    oldest: translate('Oldest', 'الأقدم'),
+    edited: translate('Recently edited', 'المعدّلة مؤخرًا'),
+    book: translate('Book title', 'عنوان الكتاب'),
+  },
 } as const;

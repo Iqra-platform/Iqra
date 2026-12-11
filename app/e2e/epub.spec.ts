@@ -118,6 +118,8 @@ for (const arabic of [false, true]) {
     await expect.poll(scrollX).toBe(nextX);
     await expect(page.getByText('Section 2 of 2')).toBeVisible();
 
+    // The position is saved 800 ms after the last turn; reload only once it is stored.
+    await page.waitForTimeout(1200);
     await page.reload();
     await expect.poll(scrollX).toBe(nextX);
     await page.setViewportSize({ width: 380, height: 760 });

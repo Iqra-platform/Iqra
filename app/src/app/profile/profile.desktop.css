@@ -1,4 +1,15 @@
 :host-context([data-wide-web]) .page { max-width: var(--desktop-page-width); padding: 22px var(--desktop-page-gutter) 36px; }
 
-:host-context([data-wide-web]) .badges .slots { display: none; }
-:host-context([data-wide-web]) .badges { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding-inline: 0; }
+/* Wide badges card: one grid of same-size tiles, newest first, with a link to the full list. */
+.wide-badges { margin-top: 18px; padding: 16px 18px 18px; }
+.wide-badges .head { justify-content: flex-start; margin-bottom: 14px; }
+.earned-n { color: var(--muted); font-size: 13px; }
+.all { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; padding: 4px 8px; border-radius: var(--radius-control); color: var(--accent); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.all:hover { background: var(--surface-2); }
+.all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tile { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 14px 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); text-align: center; }
+.tile.latest { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.tile-name { display: -webkit-box; overflow: hidden; min-height: 2.5em; font-size: 13.5px; font-weight: 600; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tile-when { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; min-height: 1.4em; color: var(--muted); font-size: 12px; }
+.tag { padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 600; }

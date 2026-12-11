@@ -37,6 +37,9 @@
   /* Heat map category hues, picked by category order modulo 8. Uncategorized uses --accent. */
   --cat-1: #3A6FB0; --cat-2: #C25A10; --cat-3: #8A5BB5; --cat-4: #C2467F;
   --cat-5: #A57B08; --cat-6: #3F8A2F; --cat-7: #1F8AA5; --cat-8: #8C6A4F;
+  /* Stats breakdown slices, in order: neighbours differ strongly (CIE ΔE ≥ 39) and each has ≥ 3:1 contrast on the surface. */
+  --chart-1: #2F6FB3; --chart-2: #C8641A; --chart-3: #2E8B47; --chart-4: #C23434; --chart-5: #8A5CB8; --chart-6: #A8860F;
+  --chart-7: #008080; --chart-8: #C2448C; --chart-9: #1E3F73; --chart-10: #6B8E23; --chart-11: #9C6B30; --chart-12: #7A2E4F;
 
   --paper-light: #FEFEFC;
   --ink-light: #1E1F1C;
@@ -75,7 +78,7 @@
     --hl-yellow: rgba(247, 205, 70, .32); --hl-green: rgba(118, 201, 132, .3);
     --hl-blue: rgba(116, 176, 236, .3); --hl-pink: rgba(236, 132, 168, .3);
     --sel: rgba(99, 189, 178, .3);
-    --cat-1: #6FA3E3; --cat-2: #EE9A55; --cat-3: #B995DD; --cat-4: #E57BAA; --cat-5: #E3BC4A; --cat-6: #86C36F; --cat-7: #62C5DB; --cat-8: #BF9C80;
+    --cat-1: #6FA3E3; --cat-2: #EE9A55; --cat-3: #B995DD; --cat-4: #E57BAA; --cat-5: #E3BC4A; --cat-6: #86C36F; --cat-7: #62C5DB; --cat-8: #BF9C80; --chart-1: #6FA8E8; --chart-2: #F2A15E; --chart-3: #6CC184; --chart-4: #E86F6F; --chart-5: #B38DE0; --chart-6: #E6C65A; --chart-7: #40C0C0; --chart-8: #EC8CC4; --chart-9: #4E6FB8; --chart-10: #B5D35E; --chart-11: #D7AC6E; --chart-12: #B0506A;
     color-scheme: dark;
   }
 }
@@ -89,6 +92,6 @@
   --hl-yellow: rgba(247, 205, 70, .32); --hl-green: rgba(118, 201, 132, .3);
   --hl-blue: rgba(116, 176, 236, .3); --hl-pink: rgba(236, 132, 168, .3);
   --sel: rgba(99, 189, 178, .3);
-  --cat-1: #6FA3E3; --cat-2: #EE9A55; --cat-3: #B995DD; --cat-4: #E57BAA; --cat-5: #E3BC4A; --cat-6: #86C36F; --cat-7: #62C5DB; --cat-8: #BF9C80;
+  --cat-1: #6FA3E3; --cat-2: #EE9A55; --cat-3: #B995DD; --cat-4: #E57BAA; --cat-5: #E3BC4A; --cat-6: #86C36F; --cat-7: #62C5DB; --cat-8: #BF9C80; --chart-1: #6FA8E8; --chart-2: #F2A15E; --chart-3: #6CC184; --chart-4: #E86F6F; --chart-5: #B38DE0; --chart-6: #E6C65A; --chart-7: #40C0C0; --chart-8: #EC8CC4; --chart-9: #4E6FB8; --chart-10: #B5D35E; --chart-11: #D7AC6E; --chart-12: #B0506A;
   color-scheme: dark;
 }

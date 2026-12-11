@@ -10,4 +10,8 @@ export const PROFILE_COPY = {
   badges: translate('Badges', 'الأوسمة'),
   badgesBody: translate('Earn badges for what you read, how you study and how you keep going.', 'اكسب أوسمة على ما تقرأ، وكيف تدرس، وكيف تواظب.'),
   earned: (n: number) => translate(`${n} earned`, `${n} مكتسب`),
+  /** Wide web badges card: the earned emblems, the latest few, and the link to the full list. */
+  allBadges: translate('All badges', 'كل الأوسمة'),
+  latestTag: translate('Latest', 'الأحدث'),
+  justNow: translate('just now', 'الآن'),
 };

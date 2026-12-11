@@ -2,7 +2,22 @@
 
 ## Unreleased
 
-- Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out and the same drag curls the sheet.
+## 2.0.0 (2026-12-11)
+
+- Notes and Where to find books use matching dropdown controls. In Settings, English and Arabic language labels line up beside their icons.
+
+- In Stats, the breakdown switch moves from By book to By category to By genre with each press. Tap Other to see its books as their own slices, and Group small ones to fold them again. The slices use clearer, more distinct colors in light and dark themes. On the desktop web layout, Recently read scrolls through up to ten recent books. Profile shows your earned badges, with a link to All badges.
+- On the desktop web layout, Continue reading is taller with a larger cover, and Recently read beside it is exactly the same height. Profile shows your badges as one grid of tiles, newest first, with the latest ones tagged.
+
+- See your reading broken down by book, category or genre in Stats, and open "Other" to see what it holds. Mixed Arabic and English titles now line up in the legend. On the desktop web layout, Settings sits at the bottom of the sidebar and leaves the avatar menu. The Library's Continue reading is more compact, its list is now "Recently read", and book covers fill their cards, with each book's ⋯ button appearing when you point at it. In Notes, pick several books at once, with a count and Clear. Each note shows two lines with Show more when it's longer, and Delete, Copy and the other actions appear on the note itself. Review's Overdue, Due now and Later headings now stand apart as sections.
+
+- Swipe a message at the bottom of the screen, such as one with Undo, left or right to close it.
+
+- The desktop web layout (1024 px and wider) is redesigned. The sidebar keeps your reading places: Library, Notes, Review, Community and Stats. Your avatar in the header opens Profile, Reading stats, Badges, Settings, Privacy and Sign out. The Library leads with the book you're reading: Resume, its chapter and page, how far along you are, and where you last read it, beside the other books you're reading. Its tabs keep each count inside the highlight. Notes has one toolbar with a Sort choice, a column to filter by book and tag, and actions that appear when you point at a card. Review opens with today's cards, an estimate of the time they take, a 7-day forecast and a Practice button, then a compact list with Later folded away. Stats reads top to bottom, Overview first. Each goal shows a ring, the goal as a sentence, whether you're on track and your last seven periods. A calmer goal editor suggests a target from your recent reading. Phones and the Android app are unchanged.
+
+- Sync uploads less often and on the right moments. Each kind of data has its own timing: notes and highlights wait up to 10 minutes while you work, the reading position is sent when you leave the reader, and settings go within seconds. Leaving the app, leaving Review, closing the reader, signing out and Sync now still send everything at once. Sync now has a short cooldown and hourly and daily limits; your changes are always saved on the device first. Timings and emergency switches come from a remote configuration file, so they can change without an app update.
+
+- Turn the page while zoomed in. Pan to the page's side edge, then keep pulling. In swipe mode the next page comes in attached beside it at the same zoom and opens at its top. Going back opens the previous page at its bottom. In realistic mode the page zooms out slowly and gently, then the same drag curls the sheet. The reading settings icon in the reader toolbar is a little smaller.
 
 - Reminders now have two switches, Reading and Review, with no invitation text. Review reminders can go to Google Calendar too, as well as phone notifications on Android. The time shows with its arrow right beside it. The last book in Continue reading shows its percentage and the page it is open at. Review types are ordered All, Notes, Highlights, Words, Sentences. Search fields show their hint on the right in Arabic.
 

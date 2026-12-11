@@ -1,6 +1,6 @@
 import { SETTINGS_COPY } from './settings-copy';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
 import { CLOCK } from '../core/clock';
@@ -331,6 +331,13 @@ describe('fillRemindersOnOpen', () => {
 describe('RemindersSection phone option', () => {
   const g = globalThis as { Capacitor?: unknown };
   let db: IqraDb;
+
+  // Phone reminders load the Capacitor plugin lazily, and loading @capacitor/core replaces globalThis.Capacitor
+  // with the web runtime. Load it once up front, so it cannot swap out a test's Android stub mid-test.
+  beforeAll(async () => {
+    await import('../reminders/local-notifier');
+    delete g.Capacitor;
+  });
 
   beforeEach(() => {
     localStorage.clear();

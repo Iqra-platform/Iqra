@@ -22,6 +22,12 @@ for (const [key, value] of Object.entries(defines)) {
   if (value) args.push('--define', `${key}=${JSON.stringify(value)}`);
 }
 
+// The debug screen ships in Dev builds only: the Android Dev workflow sets IQRA_CHANNEL=dev, and Cloudflare Workers
+// Builds sets WORKERS_CI_BRANCH (anything but `main` is a preview). Every other production build leaves it off.
+const branch = process.env.WORKERS_CI_BRANCH;
+const debugTools = process.env.IQRA_CHANNEL === 'dev' || (!!branch && branch !== 'main');
+args.push('--define', `IQRA_DEBUG_TOOLS=${debugTools}`);
+
 const result = spawnSync(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'build', ...args], {
   stdio: 'inherit',
 });

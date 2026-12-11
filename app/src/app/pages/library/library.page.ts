@@ -58,6 +58,8 @@ import { SortMenuComponent } from './sort-menu.component';
 
 const TABS: readonly LibraryTab[] = ['all', 'reading', 'to-read', 'finished'];
 const RECENT_LIMIT = 5;
+/** Wide web: the hero plus a scrolling "Recently read" list of up to ten more. */
+const WIDE_RECENT_LIMIT = 11;
 
 /** The palette slot (1 to 8) of a category, the same rule Stats uses (its `order` modulo eight), so colours match. */
 const categoryHue = (order: number): number => (((Math.trunc(order) % 8) + 8) % 8) + 1;
@@ -570,7 +572,7 @@ export class LibraryPage {
   /** The bar is for managing categories too, so it stays once any exist; with nothing at all there is nothing to filter. */
   protected readonly showCategoryBar = computed(() => this.books().length > 0 || this.categories().length > 0);
   private readonly result = computed(() => queryLibrary(this.books(), this.effective(), this.ctx()));
-  protected readonly recentViews = computed(() => recentBooks(this.books(), RECENT_LIMIT).map((b) => this.viewOf(b)));
+  protected readonly recentViews = computed(() => recentBooks(this.books(), this.wideWeb() ? WIDE_RECENT_LIMIT : RECENT_LIMIT).map((b) => this.viewOf(b)));
   protected readonly finishedCount = computed(() => this.books().filter((b) => b.status === 'finished').length);
   protected readonly mainViews = computed(() => this.result().main.map((b) => this.viewOf(b)));
   protected readonly pausedViews = computed(() => this.result().paused.map((b) => this.viewOf(b)));

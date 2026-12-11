@@ -13,6 +13,8 @@ import { UploadQueue } from '../books/upload-queue';
 import { DRIVE_ADAPTER, DriveAuthError } from './drive-adapter';
 import { FakeDrive } from './fake-drive';
 import { SyncEngine } from './sync-engine';
+import { devicePrefKey } from '../core/device-prefs';
+import { RemoteConfig } from '../core/remote-config';
 import type { ShardDoc } from './shards';
 
 interface Device {
@@ -96,6 +98,8 @@ describe('SyncEngine', () => {
   let b: Device;
 
   beforeEach(async () => {
+    // Pass budgets and a remote config are kept per device; each test starts from the bundled defaults.
+    for (const key of ['syncAutoPasses', 'remoteConfig']) localStorage.removeItem(devicePrefKey(key));
     drive = new FakeDrive();
     a = makeDevice('iqra-a', 'device-a', drive);
     b = makeDevice('iqra-b', 'device-b', drive);
@@ -551,7 +555,24 @@ describe('SyncEngine', () => {
     expect(a.engine.status()).toBe('synced');
   });
 
-  it('stays saving and syncs again when a change lands during a run', async () => {
+  /** Moves the device's clock and the fake timers together, as time passes in the app. */
+  async function wait(device: Device, ms: number): Promise<void> {
+    device.clock.t += ms;
+    await vi.advanceTimersByTimeAsync(ms);
+  }
+
+  const settingsRec = (theme: Settings['readerTheme']): Omit<Settings, 'updatedAt' | 'deviceId'> => ({
+    id: 'settings',
+    defaultProgressMode: 'last-page',
+    defaultPageMode: 'swipe',
+    defaultView: 'page',
+    readerTheme: theme,
+    weekStartsOn: 6,
+    reminders: {},
+    cardDirection: 'mixed',
+  });
+
+  it('stays pending and syncs again when a change lands during a run', async () => {
     await a.repo.put<Book>('books', bookDraft('b1'));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const write = drive.writeAppDataJson.bind(drive);
@@ -566,49 +587,133 @@ describe('SyncEngine', () => {
     });
 
     await a.engine.syncNow();
-    expect(a.engine.status()).toBe('saving');
+    expect(a.engine.status()).toBe('pending');
 
-    await vi.advanceTimersByTimeAsync(5000);
-    await a.engine.syncNow();
-
-    expect(a.engine.status()).toBe('synced');
+    // b2 is a book added just now: the library's urgent 2 s debounce applies.
+    await wait(a, 3000);
+    await vi.waitFor(() => expect(a.engine.status()).toBe('synced'));
     const remote = await remoteShard(drive, 'library.json');
     expect(remote.tables.books?.map((r) => r.id).sort()).toEqual(['b1', 'b2']);
   });
 
-  it('a settings change starts a pass by itself 5 s later, and only then', async () => {
+  it('a settings change starts a pass by itself after its 5 s debounce, and only then', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const listAppData = vi.spyOn(drive, 'listAppData');
-    await a.repo.put<Settings>('settings', {
-      id: 'settings',
-      defaultProgressMode: 'last-page',
-      defaultPageMode: 'swipe',
-      defaultView: 'page',
-      readerTheme: 'night',
-      weekStartsOn: 6,
-      reminders: {},
-      cardDirection: 'mixed',
-    });
-    await vi.advanceTimersByTimeAsync(4900);
+    await a.repo.put<Settings>('settings', settingsRec('night'));
+    await wait(a, 4900);
     expect(listAppData).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
+    expect(a.engine.status()).toBe('pending');
+    await wait(a, 200);
     await vi.waitFor(() => expect(a.engine.status()).toBe('synced'));
     expect(listAppData).toHaveBeenCalled();
     const remote = await remoteShard(drive, 'library.json');
     expect(remote.tables.settings?.map((r) => r.id)).toEqual(['settings']);
   });
 
-  it('a burst of local changes is one pass: the 5 s timer restarts on each change', async () => {
+  it('a burst of settings changes is one pass: the debounce restarts on each change', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const listAppData = vi.spyOn(drive, 'listAppData');
-    for (const id of ['b1', 'b2', 'b3']) {
-      await a.repo.put<Book>('books', bookDraft(id));
-      await vi.advanceTimersByTimeAsync(3000);
+    for (const theme of ['night', 'paper', 'sepia'] as const) {
+      await a.repo.put<Settings>('settings', settingsRec(theme));
+      await wait(a, 3000);
     }
     expect(listAppData).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(2100);
+    await wait(a, 2100);
     await vi.waitFor(() => expect(a.engine.status()).toBe('synced'));
     expect(listAppData).toHaveBeenCalledTimes(1);
+  });
+
+  it('steady annotating still uploads at the 10-minute max wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const writes = vi.spyOn(drive, 'writeAppDataJson');
+    // A new annotation every minute: the 2-minute debounce alone would never fire.
+    for (let i = 0; i < 9; i++) {
+      await a.repo.put<Annotation>('annotations', { id: `an${i}`, bookId: 'x', type: 'note', body: `n${i}`, tags: [], createdAt: i });
+      await wait(a, 60_000);
+    }
+    expect(writes).not.toHaveBeenCalled();
+    await a.repo.put<Annotation>('annotations', { id: 'an9', bookId: 'x', type: 'note', body: 'n9', tags: [], createdAt: 9 });
+    await wait(a, 61_000);
+    await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
+  });
+
+  it('page turns alone do not sync; the position waits for a flush or its 15-minute max wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const listAppData = vi.spyOn(drive, 'listAppData');
+    for (let page = 1; page <= 10; page++) {
+      await a.repo.put<Position>('positions', { id: 'x:device-a', bookId: 'x', page, offset: 0, view: 'page', zoom: 1 });
+      await wait(a, 45_000);
+    }
+    expect(listAppData).not.toHaveBeenCalled();
+    await a.engine.flushPending();
+    expect(listAppData).toHaveBeenCalledTimes(1);
+    expect((await remoteShard(drive, 'book-x.json')).tables.positions?.[0]?.['page']).toBe(10);
+  });
+
+  it('a poll does not push shards that are not due yet; a flush pushes everything', async () => {
+    const writes = vi.spyOn(drive, 'writeAppDataJson');
+    await a.repo.put<Annotation>('annotations', { id: 'an1', bookId: 'x', type: 'note', body: 'n', tags: [], createdAt: 1 });
+    await a.engine.syncNow({ flush: false });
+    expect(writes).not.toHaveBeenCalled();
+    expect(a.engine.status()).toBe('pending');
+    await a.engine.syncNow({ flush: true });
+    expect(writes).toHaveBeenCalledTimes(1);
+    expect(a.engine.status()).toBe('synced');
+  });
+
+  it('flushPending with nothing waiting makes no Drive request', async () => {
+    const listAppData = vi.spyOn(drive, 'listAppData');
+    await a.engine.flushPending();
+    expect(listAppData).not.toHaveBeenCalled();
+  });
+
+  it('the remote kill switch holds sync while local saving continues, and resumes when lifted', async () => {
+    const config = TestBed.inject(RemoteConfig);
+    config.apply({ schema: 1, version: 'off', values: { 'sync.enabled': false } });
+    const listAppData = vi.spyOn(drive, 'listAppData');
+    await a.repo.put<Book>('books', bookDraft('b1'));
+    await a.engine.syncNow();
+    expect(a.engine.status()).toBe('held');
+    expect(listAppData).not.toHaveBeenCalled();
+    expect(await a.db.books.get('b1')).toBeDefined();
+
+    config.apply({ schema: 1, version: 'on', values: {} });
+    await a.engine.syncNow();
+    expect(a.engine.status()).toBe('synced');
+    expect((await remoteShard(drive, 'library.json')).tables.books?.map((r) => r.id)).toEqual(['b1']);
+  });
+
+  it('automatic passes stop at the hourly budget; a flush still runs', async () => {
+    TestBed.inject(RemoteConfig).apply({ schema: 1, version: 'tight', values: { 'sync.auto.passesPerHour': 5 } });
+    const listAppData = vi.spyOn(drive, 'listAppData');
+    for (let i = 0; i < 7; i++) await a.engine.syncNow({ flush: false });
+    expect(listAppData).toHaveBeenCalledTimes(5);
+    await a.engine.syncNow({ flush: true });
+    expect(listAppData).toHaveBeenCalledTimes(6);
+  });
+
+  it('a simulated 30-minute session with 15 annotations writes 5 shards at most (about 60 before the policy)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const writes = vi.spyOn(drive, 'writeAppDataJson');
+    const listings = vi.spyOn(drive, 'listAppData');
+    // A page turn every 30 s for 30 minutes; three bursts of 5 annotations (minutes 3, 12 and 22). Before the policy,
+    // every page turn after a 5 s pause made a pass: about 60 listings and 60 writes.
+    const bursts = new Set([180, 720, 1320]);
+    for (let second = 0; second < 1800; second += 30) {
+      await a.repo.put<Position>('positions', { id: 'x:device-a', bookId: 'x', page: second / 30 + 1, offset: 0, view: 'page', zoom: 1 });
+      if (bursts.has(second)) {
+        for (let i = 0; i < 5; i++) {
+          await a.repo.put<Annotation>('annotations', { id: `an${second}-${i}`, bookId: 'x', type: 'highlight', tags: [], createdAt: second });
+        }
+      }
+      await wait(a, 30_000);
+    }
+    // Leaving the reader writes the session and flushes.
+    await a.repo.put<ReadingSession>('sessions', { id: 's1', bookId: 'x', startedAt: 1000, endedAt: 1_801_000, activeMs: 1_800_000, pagesRead: [] });
+    await a.engine.syncNow();
+    // One write after each burst's 2-minute debounce, then the book and sessions shards at the flush.
+    expect(writes.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(listings.mock.calls.length).toBeLessThanOrEqual(4);
   });
 
   it('lastPassChanged is true when a pass pushed or pulled, false when nothing moved', async () => {

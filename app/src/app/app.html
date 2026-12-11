@@ -21,14 +21,7 @@
         <img src="icons/icon-192.png" width="32" height="32" alt="" />
         <span>Iqra</span>
       </a>
-      <button type="button" class="desktop-profile" routerLink="/profile" [attr.aria-label]="profileLabel">
-        @if (profile()?.picture; as picture) {
-          <img [src]="picture" referrerpolicy="no-referrer" width="32" height="32" alt="" />
-        } @else {
-          <span class="profile-icon" [innerHTML]="iconMarkup('user')"></span>
-        }
-        <span dir="auto">{{ profile()?.name || profileLabel }}</span>
-      </button>
+      <iqra-account-menu />
     </header>
   }
 
@@ -39,13 +32,13 @@
   @if (showTabs()) {
     <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
       @for (tab of visibleTabs(); track tab.path) {
-        @if (tab.group; as group) { <span class="nav-group">{{ group }}</span> }
-        <a class="tab" [routerLink]="tab.path"
+        @if (tab.divider) { <hr class="nav-divider" aria-hidden="true" /> }
+        <a class="tab" [class.pinned]="tab.pinned" [routerLink]="tab.path"
           [attr.data-tour-target]="tab.path.slice(1)"
           [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
           (pointerdown)="preloadTab(tab.path)"
           (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="wideWeb() && (tab.path === '/profile' || (tab.path === '/settings' && inPrivacy())) ? exactProfile : inclusiveRoute"
+          [routerLinkActiveOptions]="wideWeb() && tab.path === '/profile' ? exactProfile : inclusiveRoute"
           [class.within]="!wideWeb() && tab.path === '/profile' && inSettings()">
           <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
           <span>{{ tab.label }}</span>
@@ -54,6 +47,7 @@
           }
         </a>
       }
+      @if (wideWeb()) { <p class="nav-version">Iqra {{ version }} · web</p> }
     </nav>
   }
 </div>
@@ -66,3 +60,8 @@
   <iqra-badge-celebration />
 }
 <f-toast />
+@if (debug.open()) {
+  @defer {
+    <iqra-debug-panel />
+  }
+}

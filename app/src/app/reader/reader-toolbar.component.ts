@@ -104,6 +104,8 @@ interface Item {
     .tb.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
     .tb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .glyph { display: grid; place-items: center; pointer-events: none; }
+    /* The gear reads heavier than the other glyphs, so it is drawn a little smaller. */
+    .tb[data-tool="settings"] .glyph { scale: 0.85; }
   `,
 })
 export class ReaderToolbarComponent implements OnDestroy {

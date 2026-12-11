@@ -1,12 +1,16 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { appLanguage, translate } from '../core/app-language';
+import { ViewportLayout } from '../core/viewport-layout';
+import { amountText, goalHistory, goalPace, goalSentence, periodEndText } from './goal-insight';
 import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { UNCATEGORIZED } from '../books/library/library-query';
 import { BookDetailsService } from '../books/details/book-details.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
-import type { Goal, ID } from '../core/models';
+import type { BookSubject, Goal, ID } from '../core/models';
+import { subjectLabel } from '../books/subject/subjects';
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
 import { BackLinkDirective } from '../ui/back-link.directive';
@@ -58,7 +62,7 @@ const LOAD_TIMEOUT_MS = 8000;
  */
 @Component({
   selector: 'iqra-stats-page',
-  imports: [BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
+  imports: [NgTemplateOutlet, BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page" [attr.data-ready]="ready() ? '' : null">
@@ -95,6 +99,31 @@ const LOAD_TIMEOUT_MS = 8000;
           @if (goalRows().length === 0) {
             <p class="empty">{{ l.noGoals }}</p>
           }
+          @if (wide()) {
+          <ul class="goal-cards" data-testid="goal-cards">
+            @for (g of goalRows(); track g.goal.id) {
+              <li class="goal-card" [attr.data-pace]="g.pace.kind">
+                <button type="button" class="gc-open" (click)="editing.set(g.goal); editorOpen.set(true)" [attr.aria-label]="goalCopy.editTitle + ': ' + g.sentence">
+                  <span class="ring" role="img" [attr.aria-label]="g.pct + '%'">
+                    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19" /><circle class="ring-fg" cx="22" cy="22" r="19" pathLength="100" [attr.stroke-dasharray]="g.pct + ' 100'" /></svg>
+                    <bdi class="ring-text">{{ g.ringText }}</bdi>
+                  </span>
+                  <span class="gc-text">
+                    <span class="gc-sentence" dir="auto">{{ g.sentence }}</span>
+                    <span class="gc-sub" dir="auto">{{ g.scopeName }} · {{ g.valueText }}</span>
+                  </span>
+                </button>
+                <div class="gc-foot">
+                  <span class="pace" [attr.data-kind]="g.pace.kind">{{ g.pace.text }}</span>
+                  <span class="gc-end">{{ g.end }}</span>
+                  <span class="history" role="img" [attr.aria-label]="g.historyLabel">
+                    @for (h of g.history; track $index) { <i [attr.data-mark]="h"></i> }
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+          } @else {
           <ul class="goals">
             @for (g of goalRows(); track g.goal.id) {
               <li class="goal">
@@ -108,7 +137,8 @@ const LOAD_TIMEOUT_MS = 8000;
               </li>
             }
           </ul>
-          <button type="button" class="add" (click)="editing.set(null); editorOpen.set(true)">{{ goalCopy.add }}</button>
+          }
+          <button type="button" class="add" data-testid="add-goal" (click)="editing.set(null); editorOpen.set(true)">{{ goalCopy.add }}</button>
         </section>
 
         <section class="card" data-testid="overview-card">
@@ -243,18 +273,23 @@ const LOAD_TIMEOUT_MS = 8000;
           }
         </div>
         }
+        @if (!wide()) { <ng-container [ngTemplateOutlet]="breakdownTpl" /> }
+        </section>
+        @if (wide() && !periodEmpty() && slices().length > 0) {
+          <section class="card breakdown-card" data-testid="breakdown-card">
+            <h2>{{ l.breakdownTitle }}</h2>
+            <ng-container [ngTemplateOutlet]="breakdownTpl" />
+          </section>
+        }
+        </div>
+      }
+      <ng-template #breakdownTpl>
         @if (!periodEmpty() && slices().length > 0) {
           <div class="period-chart" data-testid="distribution">
             <h3>
-              <button
-                type="button"
-                class="split"
-                data-testid="split-toggle"
-                [attr.data-split]="splitBy()"
-                [attr.aria-label]="splitBy() === 'category' ? l.split.showBook : l.split.showCategory"
-                (click)="toggleSplit()"
-              >
-                {{ splitBy() === 'category' ? l.split.category : l.split.book }}<span class="swap" aria-hidden="true">⇄</span>
+              <button type="button" class="split" data-testid="split-toggle" [attr.data-split]="splitBy()"
+                [attr.aria-label]="l.split.switchTo(splitLabel(splitBy()), splitLabel(nextSplit()))" (click)="cycleSplit()">
+                {{ splitLabel(splitBy()) }}<span class="swap" aria-hidden="true">⇄</span>
               </button>
             </h3>
             @if (period() === 'all') {
@@ -263,13 +298,11 @@ const LOAD_TIMEOUT_MS = 8000;
                 <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
               </div>
             }
-            <iqra-donut [slices]="slices()" />
+            <iqra-donut [slices]="slices()" [expanded]="otherOpen()" (expand)="otherOpen.set(true)" (collapse)="otherOpen.set(false)" />
           </div>
         }
-        </section>
-        </div>
-      }
-      <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" (closed)="editorOpen.set(false)" />
+      </ng-template>
+      <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" [sessions]="sessionsRec() ?? []" [books]="books()" [weekStartsOn]="weekStartsOn()" (closed)="editorOpen.set(false)" />
     </section>
   `,
   styleUrl: './stats.desktop.css',
@@ -284,8 +317,7 @@ const LOAD_TIMEOUT_MS = 8000;
     :host-context([dir='rtl']) .back { transform: scaleX(-1); }
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
     .card > h2:first-child { margin-top: 0; }
-    h2, .period-chart > h3 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-    .period-chart > h3 { margin-top: 0; }
+    h2 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .week.all { min-height: 40px; display: grid; place-items: center; }
     .week { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 14px; text-align: center; overflow-wrap: anywhere; }
     .nav { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
@@ -305,6 +337,7 @@ const LOAD_TIMEOUT_MS = 8000;
     .totals .tile > span { overflow-wrap: anywhere; }
     .totals .tile .d { line-height: 1.4; }
     .totals .v { font-size: 20px; }
+    .period-chart > h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .split { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--accent); font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
     .split:hover { background: var(--surface-2); }
     .swap { font-size: 13px; letter-spacing: 0; }
@@ -355,7 +388,7 @@ export class StatsPage {
   private readonly sessionsQuery = this.repo.liveResult(() => this.db.sessions.filter((s) => !s.deleted).toArray());
   private readonly booksQuery = this.repo.liveResult(() => this.db.books.filter((b) => !b.deleted).toArray());
   private readonly categoriesQuery = this.repo.liveResult(() => this.db.categories.filter((c) => !c.deleted).sortBy('order'));
-  private readonly sessionsRec = this.sessionsQuery.value;
+  protected readonly sessionsRec = this.sessionsQuery.value;
   private readonly booksRec = this.booksQuery.value;
   private readonly categoriesRec = this.categoriesQuery.value;
 
@@ -420,6 +453,8 @@ export class StatsPage {
 
   /** Refreshed every minute and when the app comes back to the front, so a screen left open follows midnight and the week rollover. */
   private readonly now = signal(this.clock.now());
+  /** Wide web: one column (Overview, Goals, Activity, Breakdown) with richer goal cards. */
+  protected readonly wide = inject(ViewportLayout).wideWeb;
   protected readonly weekStartsOn = computed(() => this.settings.settings().weekStartsOn);
 
   // ---- which period is shown ----
@@ -550,7 +585,23 @@ export class StatsPage {
       const range = goalRange(goalPeriod(goal), this.now(), this.weekStartsOn());
       const value = gone ? 0 : goalProgress(goal, this.sessions(), books, range).value;
       const fraction = gone || goal.target <= 0 ? 0 : Math.min(1, value / goal.target);
-      return { goal, ...goalText(goal, value, categories), pct: Math.round(fraction * 100) };
+      const names = new Map(categories.map((c) => [c.id, c.name]));
+      const scopeName = goal.categoryId === null ? L.allBooks : gone ? L.categoryGone : names.get(goal.categoryId)!;
+      const period = goalPeriod(goal);
+      const history = gone ? [] : goalHistory(goal, this.sessions(), books, this.now(), this.weekStartsOn()).map((h) => h.mark);
+      return {
+        goal,
+        ...goalText(goal, value, categories),
+        pct: Math.round(fraction * 100),
+        sentence: goalSentence(goal.measure, goal.target, period, goal.categoryId === null ? null : scopeName),
+        scopeName,
+        valueText: L.goals.valueOf(amountText(goal.measure, value), amountText(goal.measure, goal.target)),
+        ringText: goal.measure === 'books' ? `${Math.floor(value)}/${goal.target}` : `${Math.round(fraction * 100)}%`,
+        pace: goalPace(goal, value, range, this.now()),
+        end: periodEndText(period, range, this.now()),
+        history,
+        historyLabel: L.goals.historyLabel(history.filter((m) => m === 'hit').length, history.filter((m) => m !== 'none').length),
+      };
     });
   });
 
@@ -574,30 +625,56 @@ export class StatsPage {
     return choice !== null && choice.category === this.filter().categoryId ? choice.by : this.autoSplit();
   });
 
-  protected toggleSplit(): void {
-    this.splitChoice.set({ by: this.splitBy() === 'category' ? 'book' : 'category', category: this.filter().categoryId ?? null });
+  /** One switch cycles the grouping: book, then category, then genre, then book again. */
+  private static readonly SPLIT_ORDER: readonly SplitBy[] = ['book', 'category', 'genre'];
+  protected readonly nextSplit = computed<SplitBy>(() => {
+    const order = StatsPage.SPLIT_ORDER;
+    return order[(order.indexOf(this.splitBy()) + 1) % order.length];
+  });
+
+  protected splitLabel(by: SplitBy): string {
+    return by === 'book' ? L.split.book : by === 'category' ? L.split.category : L.split.genre;
   }
+
+  protected cycleSplit(): void {
+    this.splitChoice.set({ by: this.nextSplit(), category: this.filter().categoryId ?? null });
+  }
+
+  /** "Other" opened into slices of its own; closes again whenever the grouping, period, measure or filter changes. */
+  protected readonly otherOpen = linkedSignal({
+    source: () => [this.splitBy(), this.period(), this.measure(), this.filter().categoryId, this.anchor()] as const,
+    computation: () => false,
+  });
 
   protected readonly slices = computed<DonutSlice[]>(() => {
     const by = this.splitBy();
     const categoryId = this.filter().categoryId;
     const forced = categoryId && categoryId !== UNCATEGORIZED ? categoryId : undefined;
-    const slices = distribution(this.sessions(), this.books(), this.categories(), this.bounds(), this.measure(), by, forced);
+    const max = this.otherOpen() ? Number.POSITIVE_INFINITY : undefined;
+    const slices = distribution(this.sessions(), this.books(), this.categories(), this.bounds(), this.measure(), by, forced, max);
     const cats = new Map(this.categories().map((c) => [c.id, c]));
     const titles = new Map(this.books().map((b) => [b.id, b.title]));
     const otherColor = 'color-mix(in srgb, var(--muted) 35%, var(--surface))';
-    const bookShades = [100, 70, 45];
+    // Up to eight categories keep their own colour, as on the heat map; otherwise slices take the chart palette in order.
+    const ownCategoryColors = this.categories().length <= 8;
+    const chart = (i: number) => `var(--chart-${(i % 12) + 1})`;
+    const name = (key: ID | null): string =>
+      by === 'book'
+        ? (titles.get(key!) ?? '')
+        : by === 'genre'
+          ? (key === null ? L.split.noGenre : subjectLabel(key as BookSubject) || key)
+          : key === null
+            ? L.filters.uncategorized
+            : (cats.get(key)?.name ?? '');
     return slices.map((s, i) => {
-      if (s.key === 'other') return { key: 'other', label: L.split.other(s.count), pct: s.pct, color: otherColor };
-      if (by === 'book') {
-        return { key: s.key!, label: titles.get(s.key!) ?? '', pct: s.pct, color: `color-mix(in srgb, var(--accent) ${bookShades[i] ?? 30}%, var(--surface))` };
-      }
+      if (s.key === 'other') return { key: 'other', label: L.split.other(s.count), pct: s.pct, color: otherColor, count: s.count };
+      if (by === 'book' || by === 'genre') return { key: s.key ?? 'none', label: name(s.key), pct: s.pct, color: chart(i) };
       const cat = s.key === null ? undefined : cats.get(s.key);
       return {
         key: s.key ?? 'uncategorized',
         label: cat ? cat.name : L.filters.uncategorized,
         pct: s.pct,
-        color: cat ? `var(--cat-${categoryHue(cat.order)})` : 'var(--accent)',
+        color: !ownCategoryColors ? chart(i) : cat ? `var(--cat-${categoryHue(cat.order)})` : 'var(--accent)',
       };
     });
   });

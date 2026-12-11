@@ -32,7 +32,7 @@ const TAP_MAX_MS = 300;
 const EDGE_RESISTANCE = 0.3;
 const KEY_SCROLL_PX = 60;
 /** How long the page takes to zoom out before a zoomed-in curl takes hold of the sheet. */
-const ZOOM_OUT_MS = 200;
+const ZOOM_OUT_MS = 480;
 /** The gap between a zoomed-in page and its neighbour as they slide together. */
 const PAGE_GAP_PX = 12;
 
@@ -137,7 +137,8 @@ interface Slot {
     .neighbor { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; will-change: transform; box-shadow: 0 0 10px rgb(0 0 0 / .18); }
     .viewport.zoomed { background: color-mix(in srgb, var(--fg, #000) 8%, transparent); }
     .pan.settling, .neighbor.settling { transition: transform var(--turn-time) ease-out; }
-    .zoom-out { animation: zoom-out 200ms ease-out; /* ZOOM_OUT_MS */ }
+    /* Slow and gentle, like a camera pulling back, before the curl takes over. */
+    .zoom-out { animation: zoom-out 480ms cubic-bezier(.33, 0, .2, 1); /* ZOOM_OUT_MS */ }
     @keyframes zoom-out { from { scale: var(--zoom-from); } to { scale: 1; } }
     .track { display: flex; height: 100%; will-change: transform; }
     .track.settling { transition: transform var(--turn-time) ease-out; }

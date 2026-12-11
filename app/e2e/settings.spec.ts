@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Download, type Locator, type Page } from '@playwright/test';
+import { openProfile } from './shell';
 import { join } from 'node:path';
 
 test('the Profile tab shows the account; sign out with clear wipes the device', async ({ page }) => {
@@ -7,7 +8,7 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await expect(page.getByTestId('welcome')).toHaveText('Welcome, Test');
   await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await openProfile(page);
   await expect(page.getByTestId('profile-name')).toHaveText('Test User');
   await expect(page.getByTestId('profile-email')).toHaveText('reader@example.test');
   await expect(page.getByTestId('open-badges')).toContainText('Badges');
@@ -22,7 +23,8 @@ test('the Profile tab shows the account; sign out with clear wipes the device', 
   await page.getByTestId('clear-device').check();
   await page.getByTestId('confirm-sign-out').click();
   // The e2e build signs in again on load, so the reload lands back in the library: with an empty database.
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  // Sign-out first flushes sync (bounded at 10 s) and the wipe may wait out a closing connection (up to 3 s).
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({ timeout: 15_000 });
 });
 
 test('compact Settings search opens one section and Back returns to its index', async ({ page }) => {
@@ -42,7 +44,7 @@ test('compact Settings search opens one section and Back returns to its index', 
 
 test('Android Back returns from Profile to the previous tab', async ({ page }) => {
   await page.goto('/library');
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await openProfile(page);
   await expect(page).toHaveURL(/\/profile$/);
   const handled = await page.evaluate(() => !window.dispatchEvent(new Event('iqra-back', { cancelable: true })));
   expect(handled).toBe(true);
@@ -106,6 +108,9 @@ test.describe('Arabic system language', () => {
 
   test('starts in Arabic and persists a language override until System is selected', async ({ page }) => {
     const root = page.locator('html');
+    const languageLabels = page.locator('iqra-appearance-section bdi');
+    const labelEdges = (side: 'left' | 'right') =>
+      languageLabels.evaluateAll((labels, edge) => labels.map(label => label.getBoundingClientRect()[edge]), side);
     await page.goto('/welcome?signed-out');
     await expect(root).toHaveAttribute('lang', 'ar');
     await expect(root).toHaveAttribute('dir', 'rtl');
@@ -113,10 +118,17 @@ test.describe('Arabic system language', () => {
 
     await page.goto('/settings?section=appearance');
     await expect(page.getByRole('radio', { name: 'لغة النظام' })).toBeChecked();
+    await expect(languageLabels).toHaveCount(3);
+    const [systemRight, arabicRight, englishRight] = await labelEdges('right');
+    expect(arabicRight).toBeCloseTo(systemRight);
+    expect(englishRight).toBeCloseTo(systemRight);
     await page.getByRole('radio', { name: 'English' }).press('Space');
     await expect(root).toHaveAttribute('lang', 'en');
     await expect(root).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('group', { name: 'App language' })).toBeVisible();
+    const [systemLeft, arabicLeft, englishLeft] = await labelEdges('left');
+    expect(arabicLeft).toBeCloseTo(systemLeft);
+    expect(englishLeft).toBeCloseTo(systemLeft);
     await page.reload();
     await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
     await page.getByRole('radio', { name: 'System language' }).press('Space');
@@ -223,7 +235,7 @@ async function addHighlight(page: Page): Promise<void> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await openProfile(page);
   await page.getByTestId('open-settings').click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 }

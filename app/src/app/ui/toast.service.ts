@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { diag } from '../debug/diag-log';
 
 /** A second button beside Undo. */
 export interface ToastExtra {
@@ -37,6 +38,7 @@ export class ToastService {
   readonly current = this.state.asReadonly();
 
   show(message: string, opts: ToastOptions = {}): void {
+    diag('toast', message.slice(0, 200), { tone: opts.tone, undo: !!opts.undo });
     clearTimeout(this.timer);
     this.state.set({ message, undo: opts.undo, actionLabel: opts.actionLabel, extra: opts.extra, tone: opts.tone });
     this.timer = setTimeout(() => this.dismiss(), opts.durationMs ?? (opts.tone === 'error' ? ERROR_DURATION_MS : DEFAULT_DURATION_MS));
