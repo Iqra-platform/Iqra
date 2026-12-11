@@ -108,6 +108,9 @@ test.describe('Arabic system language', () => {
 
   test('starts in Arabic and persists a language override until System is selected', async ({ page }) => {
     const root = page.locator('html');
+    const languageLabels = page.locator('iqra-appearance-section bdi');
+    const labelEdges = (side: 'left' | 'right') =>
+      languageLabels.evaluateAll((labels, edge) => labels.map(label => label.getBoundingClientRect()[edge]), side);
     await page.goto('/welcome?signed-out');
     await expect(root).toHaveAttribute('lang', 'ar');
     await expect(root).toHaveAttribute('dir', 'rtl');
@@ -115,10 +118,17 @@ test.describe('Arabic system language', () => {
 
     await page.goto('/settings?section=appearance');
     await expect(page.getByRole('radio', { name: 'لغة النظام' })).toBeChecked();
+    await expect(languageLabels).toHaveCount(3);
+    const [systemRight, arabicRight, englishRight] = await labelEdges('right');
+    expect(arabicRight).toBeCloseTo(systemRight);
+    expect(englishRight).toBeCloseTo(systemRight);
     await page.getByRole('radio', { name: 'English' }).press('Space');
     await expect(root).toHaveAttribute('lang', 'en');
     await expect(root).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('group', { name: 'App language' })).toBeVisible();
+    const [systemLeft, arabicLeft, englishLeft] = await labelEdges('left');
+    expect(arabicLeft).toBeCloseTo(systemLeft);
+    expect(englishLeft).toBeCloseTo(systemLeft);
     await page.reload();
     await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
     await page.getByRole('radio', { name: 'System language' }).press('Space');

@@ -17,6 +17,8 @@ The settings index with search, each settings section, reading and review remind
 | Privacy and analytics consent | Live | Page pending | `analytics/`, `/settings/privacy` route | settings tests |
 | Account section: Sync now, sign out, clear device | Live | [Manual sync limits](../sync/README.md) | `settings/account.section.ts` | `account.section.spec.ts` |
 
+App language rows align labels at the reading edge of the Settings interface. Each label keeps its own language and text direction for rendering and pronunciation.
+
 ## Data owned
 
 `settings` (one record, `library.json`), device preferences in `localStorage`, and on Google Calendar the reminder events the app creates (`calendar.app.created` scope).

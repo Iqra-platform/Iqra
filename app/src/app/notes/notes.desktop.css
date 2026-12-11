@@ -14,10 +14,8 @@
 :host-context([data-wide-web]) .workbar .chip { min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-weight: 500; }
 :host-context([data-wide-web]) .workbar .chip.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 12%, transparent); }
 :host-context([data-wide-web]) .workbar .chip .count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 8%, transparent); font-size: 11.5px; line-height: 16px; text-align: center; opacity: 1; }
-.sort { display: inline-flex; align-items: center; gap: 6px; height: 38px; margin-inline-start: auto; padding: 0 4px 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font-size: 14px; }
-.sort select { height: 36px; border: 0; background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
-.sort:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sort select:focus { outline: none; }
+.sort { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; color: var(--muted); font-size: 14px; }
+.sort .app-select { --select-height: 38px; }
 
 /* Facet column beside the cards, grouped by book as on the phone. */
 .notes-body.with-facets { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 28px; align-items: start; }

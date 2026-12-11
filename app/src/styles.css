@@ -49,6 +49,38 @@ input[type='checkbox'][role='switch']:checked::before { inset-inline-start: calc
 input[type='checkbox'][role='switch']:disabled { cursor: default; opacity: .5; }
 .ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
+/* Keep native selection and enhance the open picker where the browser exposes it. */
+.app-select {
+  min-block-size: var(--select-height, 40px); max-inline-size: 100%; padding-inline: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface);
+  color: var(--fg); font: 600 14px var(--ui); cursor: pointer;
+}
+.app-select:hover { background: var(--surface-2); }
+.app-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .app-select, .app-select::picker(select) { appearance: base-select; }
+  .app-select { align-items: center; gap: 10px; }
+  .app-select:open { border-color: var(--accent); }
+  .app-select::picker-icon {
+    content: ''; inline-size: 7px; block-size: 7px; margin-block-start: -3px;
+    border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+  .app-select:open::picker-icon { margin-block-start: 3px; transform: rotate(225deg); }
+  .app-select::picker(select) {
+    margin-block: 4px; padding: 4px; border: 1px solid var(--line);
+    border-radius: var(--radius-control); background: var(--surface); color: var(--fg);
+  }
+  .app-select option {
+    display: flex; align-items: center; gap: 10px; min-block-size: 40px;
+    padding: 6px 10px; border-radius: 8px; font: 500 14px var(--ui); cursor: pointer;
+  }
+  .app-select option:hover { background: var(--surface-2); }
+  .app-select option:checked { background: var(--accent-soft); font-weight: 600; }
+  .app-select option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .app-select option::checkmark { order: 1; margin-inline-start: auto; color: var(--accent); }
+}
+
 /* Settings sections share one look: a muted group label, then a rounded list of rows (icon, text, value or control). */
 .set-group { margin: 22px 4px 6px; color: var(--muted); font: 600 13px var(--ui); }
 .set-group:first-child { margin-top: 0; }

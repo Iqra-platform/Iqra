@@ -30,7 +30,7 @@ import { IconComponent } from '../ui/icon.component';
             <input type="radio" name="iqra-language" [value]="option.value" [checked]="language() === option.value"
               (change)="setLanguage(option.value)" />
             <span class="set-icon"><f-icon [name]="option.value === 'system' ? 'device' : 'globe'" /></span>
-            <span class="set-text set-title" [lang]="option.value === 'system' ? currentLanguage : option.value">{{ option.label }}</span>
+            <span class="set-text set-title"><bdi [lang]="option.value === 'system' ? currentLanguage : option.value">{{ option.label }}</bdi></span>
             @if (language() === option.value) { <span class="tick"><f-icon name="check" /></span> }
           </label>
         }
