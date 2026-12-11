@@ -1,6 +1,6 @@
 # Book transfers
 
-**Status:** Proposed · **Mega feature:** [Drive Gateway](README.md), [Library](../library/README.md) · **Last reviewed:** 9 December 2026
+**Status:** Approved design; Drive Picker (G4) pending · **Mega feature:** [Drive Gateway](README.md), [Library](../library/README.md) · **Last reviewed:** 10 December 2026
 
 ## Summary
 
@@ -55,18 +55,29 @@ sequenceDiagram
 
 ## Drive Picker
 
-Google's Picker (web *Import from Google Drive*) runs in the browser and needs a Google access token: `setOAuthToken`. No server-side alternative exists, and with `drive.file` the Picker is how a reader grants Iqra access to a book already in their Drive.
+**G4 is pending.** The owner asked whether a custom picker can run through the Gateway without giving the browser a Google access token. Findings:
 
-**Decision G4 (recommended):** a narrow exception.
+| Option | Token on the client | Works with `drive.file` | Limits |
+| --- | --- | --- | --- |
+| **A. Custom picker served by the Gateway** (the Gateway lists the reader's Drive) | None | **No.** With `drive.file`, Iqra sees only files it created or that the reader picked. Listing the whole Drive needs `drive.readonly`, a *restricted* scope with Google verification and a yearly third-party security assessment | Not feasible without the restricted scope |
+| **B. Google Picker with the reader's access token** (the earlier recommendation) | Yes: the reader's full token (`drive.file`, `drive.appdata`, and Calendar if granted), for up to 1 hour | Yes | The Picker needs `setOAuthToken` in the browser ([Picker overview](https://developers.google.com/workspace/drive/picker/guides/overview)). Google documents no way to narrow a token's scopes at refresh, and revoking an access token revokes the whole grant, so the token can be neither narrowed nor cut short. A copied token could write `appDataFolder` and skip compare-and-swap for that reader |
+| **C. A second, Picker-only OAuth client** (browser token flow asking only for `drive.file`) | Yes: a `drive.file`-only token, never Iqra's stored grant | Yes, when both clients are in the same Cloud project (`setAppId`) | Anyone can mint such tokens from the browser for their own account. That uses project quota outside Gateway budgets, bounded only by Google's per-user quota, which the owner set to 10,000 units a minute. The ADR's "a public client can mint tokens" risk returns for `drive.file` |
+| **D. No Picker: system file pickers** | None | Not needed: the app uploads the bytes | Android's system picker includes Google Drive as a source. Web uses a file input, which shows Drive on Android browsers but not on desktop. The book is copied into the reader's Iqra folder, so it uses their Drive storage twice |
+| **E. Drive "Open with Iqra"** (Drive UI integration) | None: Drive redirects with the file ID and the Gateway exchanges the code | Yes: opening the file grants `drive.file` | Needs Drive UI integration and a Google Workspace Marketplace listing with review. Readers start from drive.google.com, not from Iqra |
 
-- `POST /books/picker-token` returns the reader's current Google access token, web only.
-- Limit: 5 a day per reader. Each issue is an event in the ledger, and more than 2 in an hour flags the reader for review.
-- The token lives at most one hour and is limited by Google's per-user quota, which the owner set to 10,000 units a minute. Iqra's quota cannot be exhausted by one reader.
-- The app keeps the token in memory only for the Picker, then drops it.
+**Recommendation:**
 
-**Alternative:** remove *Import from Google Drive* on web and keep device import only. The ADR's "no token on a device" then holds without exception.
+- **Launch with D.** No token anywhere, and it works today on Android.
+- **Evaluate E as a later feature** (task E9.2 in the [plan](../../plans/backend/epics/E9-launch.md)).
+- **Keep B only if the owner wants web Drive import at launch.** Then the token is issued at most 5 times a day, logged, and kept in memory only for the Picker.
+- **Reject A and C.**
+
+The `POST /books/picker-token` endpoint is built only if B is chosen.
 
 ## Rules and edge cases
+
+- **Budgets:** a download reserves the requested range (or the whole file) and 200 units before the Drive call. An upload reserves its declared size when the session is opened. Only interrupted downloads or smaller completed uploads send an adjusting commit ([reader ledger › budgets](reader-ledger.md#budgets-reserve-and-commit)).
+- **Upload completion check:** `complete` reads the file's size from Drive. A file bigger than declared is deleted and the reader gets `413` (the PoC checks whether Drive already refuses extra bytes).
 
 - **Authorization comes from Google:** the Gateway calls Drive with the reader's own token, and `drive.file` sees only files this reader gave Iqra. One reader cannot read another's file by guessing an ID.
 - **Upload session URL:** whoever holds it can upload only that one declared-size file into the reader's Drive, for up to a week. The PoC verifies that Drive rejects bytes beyond the declared size. If it does not, uploads go through the Worker instead.
@@ -85,4 +96,4 @@ Google's Picker (web *Import from Google Drive*) runs in the browser and needs a
 
 ## Configuration
 
-Server, per plan (free / subscriber), from the [ADR budgets](../../system/decisions/adr-drive-gateway.md#budgets-and-limits): `books.down.bytesPerDay` 300 MB / 1 GB, `books.down.bytesPer7Days` 1 GB / 5 GB, `books.restore.bytesPer30Days` 2 GB, `books.up.bytesPerDay` 750 MB, `picker.tokensPerDay` 5.
+Server, per plan (free / subscriber), from the [ADR budgets](../../system/decisions/adr-drive-gateway.md#budgets-and-limits): `books.down.bytesPerDay` 300 MB / 1 GB, `books.down.bytesPer7Days` 1 GB / 5 GB, `books.restore.bytesPer30Days` 2 GB, `books.up.bytesPerDay` 750 MB; `picker.tokensPerDay` 5 only if G4 option B is chosen.

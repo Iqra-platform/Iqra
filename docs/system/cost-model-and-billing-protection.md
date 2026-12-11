@@ -1,5 +1,8 @@
 # Cost model and billing protection
 
+**11 December scenario.** The tables below price the thin-ledger baseline. At 1M MAU, 20% DAU and 62 changes per active day, budget for 372M events/month. Each additional billed row per event adds about $372/month beyond allowances. The earlier $650–750 illustration assumed roughly one incremental row per event. Journal, current record, revision updates, indexes, pruning, bootstrap reads and recovery can raise this. E8 must measure the actual schema. [Reading-change contract](../features/drive-gateway/reading-changes.md).
+
+
 **Status:** reviewed by the owner on 9 December 2026. The blended $1.90 price is approved as the planning price.
 
 **Owner setup progress (9 December 2026):**
@@ -25,6 +28,7 @@ Every number below is a planning estimate derived from usage assumptions and dat
   - That study is not in the repository, so its exact basis cannot be checked.
   - Under the approved design, the usage-derived cost at 10,000 MAU is **$0** plus the domain.
 - **The earlier "$18,000 a month for Drive at 1M MAU" came from the old direct-access design.** That design polled Drive with listings and wrote on almost every edit. Under the Gateway design, Drive costs **$0 up to about 5M MAU**, and **$0 up to about 11M MAU** once average writes fall to 3 per active reader per day.
+  - **Copy-on-write (10 December 2026):** each shard write now makes 2 Drive write calls (create the new file, delete the old one), so 3 shard writes per active reader are 6 Drive writes. That's the ADR's original planning figure, and Drive stays **$0 to about 5M MAU**.
 - **A card with a small balance does not cap anything.**
   - Google Cloud and Cloudflare bill after use. A failed charge creates an overdue balance that is still owed.
   - On Google Cloud, a failed charge also **suspends every project linked to that billing account**.
@@ -102,14 +106,18 @@ The Gateway removes almost all listings, so the same readers cost $0.
 | Static web app (Pages/assets) | Free and unlimited | Free and unlimited |
 | Spending control | Hard limits | Workers and Durable Object spending limits that block new work. Cloudflare says they are "not an exact maximum bill". |
 
-The Free plan carries the Gateway to about **6,600 DAU (≈33,000 MAU)**. After that, Workers Paid costs:
+The Free plan carries the Gateway to about **6,600 DAU (≈33,000 MAU)**. The usage queue's free 10,000 operations a day cover reports up to about 16K MAU; past that, reports wait in the ledgers with nothing lost. After that, Workers Paid costs:
+
+Updated 10 December 2026 for the accepted thin ledger with reliability amendments ([state store ADR › revised cost](decisions/gateway-state-store-options.md#revised-cost-same-assumptions-as-above)): about 11 row writes per active reader per day.
 
 | MAU | Requests per month | Cloudflare per month |
 |---|---:|---:|
 | 10,000 | 0.9M | $0 (Free) |
-| 100,000 | 9M | $5 |
-| 1,000,000 | 90M | ≈ $47: $5 + $24 requests + $3 CPU + $13 Durable Object requests + $2 duration; usage counters batched so rows written stay inside the included 50M |
-| 10,000,000 | 900M | ≈ $510 |
+| 100,000 | 9M | ≈ $7 |
+| 1,000,000 | 90M | ≈ $88: $34 Workers + $47 Durable Objects (requests, duration, 22M rows over the included amount, storage) + $7 queue |
+| 10,000,000 | 900M | ≈ $1,290: $325 Workers + $890 Durable Objects (of which $594 row writes) + $72 queue |
+
+These are planning numbers. The proof of concept measures requests per reader, DO active time and rows written per operation, and task E8.3 replaces this table with measured values.
 
 ### Neon (control-plane database)
 
@@ -169,12 +177,12 @@ These figures are before marketing, salaries and income tax. Infrastructure cost
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 10,000 | 1% | 100 | $190 | $29 | $162 | $1 | **$161** |
 | 10,000 | 2% | 200 | $380 | $57 | $323 | $1 | **$322** |
-| 100,000 | 1% | 1,000 | $1,900 | $285 | $1,615 | $6 | **$1,609** |
-| 100,000 | 2% | 2,000 | $3,800 | $570 | $3,230 | $6 | **$3,224** |
-| 1,000,000 | 1% | 10,000 | $19,000 | $2,850 | $16,150 | ≈ $65 | **≈ $16,085** |
-| 1,000,000 | 2% | 20,000 | $38,000 | $5,700 | $32,300 | ≈ $65 | **≈ $32,235** |
+| 100,000 | 1% | 1,000 | $1,900 | $285 | $1,615 | $8 | **$1,607** |
+| 100,000 | 2% | 2,000 | $3,800 | $570 | $3,230 | $8 | **$3,222** |
+| 1,000,000 | 1% | 10,000 | $19,000 | $2,850 | $16,150 | ≈ $110 | **≈ $16,040** |
+| 1,000,000 | 2% | 20,000 | $38,000 | $5,700 | $32,300 | ≈ $110 | **≈ $32,190** |
 
-- Infrastructure at 1M MAU is about $65: Cloudflare $47, Neon Launch about $15, domain $1. Drive and Cloud Run are $0.
+- Infrastructure at 1M MAU is about $110: Cloudflare $88, Neon Launch with analytics about $20, domain $1. Drive and Cloud Run are $0.
 - Margin per DAU stays positive at every scale. Each DAU brings about $0.08 a month at 1% conversion, against a worst-case Drive cost of $0.036 a month beyond the allowance (strategy B) and $0 under strategies C and D.
 - Infrastructure stays under 1% of net revenue from 10,000 MAU upwards.
 - **Marketing is not in these figures.** The proposed marketing budget goes in the marketing plan (deliverable 5), as the owner asked.

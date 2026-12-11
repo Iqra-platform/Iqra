@@ -1,5 +1,8 @@
 # Source index
 
+Backend reading sync and verification scenarios are indexed in the reader change protocol. [Reading-change contract](features/drive-gateway/reading-changes.md).
+
+
 Code entry points and tests per feature. Design, data, flows and scenarios are in the [knowledge base features](features/README.md).
 
 Paths below are relative to [app/src/app](../app/src/app). Routes are registered in [app.routes.ts](../app/src/app/app.routes.ts). Unit tests are colocated as `*.spec.ts`. Browser tests live in [app/e2e](../app/e2e).
