@@ -12,7 +12,6 @@ export const PROFILE_COPY = {
   earned: (n: number) => translate(`${n} earned`, `${n} مكتسب`),
   /** Wide web badges card: the earned emblems, the latest few, and the link to the full list. */
   allBadges: translate('All badges', 'كل الأوسمة'),
-  earnedTitle: translate('Earned', 'المكتسبة'),
-  latestTitle: translate('Latest', 'الأحدث'),
+  latestTag: translate('Latest', 'الأحدث'),
   justNow: translate('just now', 'الآن'),
 };
