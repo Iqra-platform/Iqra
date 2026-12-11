@@ -23,7 +23,15 @@ test('Library links to book sources, filtered by price and book language', async
   await expect(page.getByTestId('source-smashwords')).toBeVisible();
 
   await page.getByTestId('price-all').click();
-  await page.getByTestId('sources-language').selectOption('ar');
+  const language = page.getByRole('combobox', { name: 'Book language' });
+  if (await page.evaluate(() => CSS.supports('appearance: base-select') && CSS.supports('selector(::picker(select))'))) {
+    await language.click();
+    await expect.poll(() => language.evaluate(select => select.matches(':open'))).toBe(true);
+    expect(await language.evaluate(select => getComputedStyle(select, '::picker(select)').borderRadius)).toBe('12px');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => language.evaluate(select => select.matches(':open'))).toBe(false);
+  }
+  await language.selectOption('ar');
   await expect(page.getByTestId('source-hindawi')).toBeVisible();
   await expect(page.getByTestId('source-google-play-books')).toContainText('Some books only');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

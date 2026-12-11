@@ -113,7 +113,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         @if (wide()) {
           <label class="sort">
             <span>{{ nc.sortLabel }}</span>
-            <select data-testid="notes-sort" [value]="sort()" (change)="setSort($event)">
+            <select class="app-select" data-testid="notes-sort" [value]="sort()" (change)="setSort($event)">
               @for (o of sorts; track o) { <option [value]="o" [selected]="sort() === o">{{ nc.sorts[o] }}</option> }
             </select>
           </label>

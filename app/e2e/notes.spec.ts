@@ -56,6 +56,16 @@ test.describe('notes', () => {
     await expect(cards()).toHaveCount(0);
   });
 
+  test('the desktop Sort control keeps native selection', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const sort = page.getByRole('combobox', { name: 'Sort:' });
+    await expect(sort).toBeVisible();
+    await expect(sort).toHaveValue('newest');
+    await sort.selectOption('oldest');
+    await expect(sort).toHaveValue('oldest');
+    await expect(cards().first()).toContainText('Second page passage');
+  });
+
   test('the help button explains the gestures', async () => {
     await page.getByTestId('notes-help').click();
     const tips = page.getByTestId('notes-help-sheet');

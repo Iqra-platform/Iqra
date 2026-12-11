@@ -37,6 +37,8 @@ ViewportLayout.wideWeb (matchMedia ≥ 1024 px, never on native)
 
 ## Rules and edge cases
 
+- The Notes Sort and book-source language controls share Iqra's dropdown styling. Browsers that support styling the open native picker show a themed list and selected row. Other browsers use their native list with the same styled closed control.
+
 - Resizing across 1024 px keeps the route and page state. Only presentation changes.
 - RTL mirrors the sidebar and every row. Numbers sit in `<bdi>`, and the play mark points right in both languages.
 - An EPUB has no page number in the hero (its pages are spine items). Without a position it falls back to the furthest page opened.
