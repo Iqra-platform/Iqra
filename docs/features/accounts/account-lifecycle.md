@@ -1,6 +1,6 @@
 # Account lifecycle
 
-**Status:** Proposed · **Mega feature:** [Accounts](README.md) · **Last reviewed:** 9 December 2026
+**Status:** Approved design (G7 approved 10 December 2026); not built · **Mega feature:** [Accounts](README.md) · **Retention:** [data retention](data-retention.md) · **Last reviewed:** 10 December 2026
 
 ## Summary
 
@@ -14,7 +14,7 @@ An account is created on first sign-in, lives in the reader ledger and in Postgr
 | `throttled` | Automatic protection ladder, step 2 | Half budget for 24 hours |
 | `suspended` | Automatic step 3 (72 hours) or admin | Drive endpoints answer `403 account_suspended` |
 | `blocked` | Admin only, with a recorded reason | As suspended, no end time; Google grant revoked and deleted |
-| `deleted` | Reader | Ledger cleared, Postgres row anonymised, Google grant revoked |
+| `deleting` → deleted | Reader | Sessions revoked at once; the alarm revokes Google, optionally wipes `appDataFolder`, reports, then clears the ledger ([data retention](data-retention.md#deletion-flow)) |
 
 Transitions and limits are in [limits and abuse](../drive-gateway/limits-and-abuse.md).
 
@@ -30,10 +30,10 @@ sequenceDiagram
     App->>Ledger: first sign-in
     Ledger->>Ledger: create account + outbox row account.created
     Ledger-->>App: signed in (no waiting)
-    Ledger->>CP: POST /internal/accounts
+    Ledger->>CP: account.created (via queue)
     CP--xLedger: no answer (cold or down)
-    Note over Ledger: alarm retries after 1, 2, 4… minutes
-    Ledger->>CP: POST /internal/accounts (retry)
+    Note over Ledger: the outbox goes through the cp-inbox queue; retries after 1, 2, 4… minutes
+    Ledger->>CP: account.created (retry, via queue)
     CP-->>Ledger: 200
     Ledger->>Ledger: delete outbox row
 ```
@@ -63,13 +63,15 @@ sequenceDiagram
     participant CP as Control plane
     Reader->>App: Delete account (+ optionally delete synced data)
     App->>Worker: DELETE /v1/account {wipeAppData}
-    opt wipeAppData
-        Worker->>Drive: delete appDataFolder shards (books are never touched)
-    end
-    Worker->>Google: revoke the refresh token
-    Worker->>Ledger: delete grant, sessions, counters; outbox account.deleted
-    Ledger->>CP: account.deleted (anonymise, keep audit)
+    Worker->>Ledger: state = deleting, revoke sessions
     Worker-->>App: 202
+    Note over Ledger: alarm, retried until each step succeeds
+    opt wipeAppData
+        Ledger->>Drive: delete appDataFolder shards (books are never touched)
+    end
+    Ledger->>Google: revoke the grant
+    Ledger->>CP: account.deleted (via queue)
+    Ledger->>Ledger: deleteAll()
     App->>App: sign out; local data stays unless the reader clears the device
 ```
 
@@ -78,7 +80,7 @@ sequenceDiagram
 ## Rules and edge cases
 
 - Deleting an account deletes Iqra's data about the reader, not the reader's books or reading data in their own Drive, unless they chose `wipeAppData`.
-- A deleted reader who signs in again gets a new account. Abuse records keep a salted hash of the Google `sub` for 90 days, so deleting and recreating an account does not reset a suspension.
+- A deleted reader who signs in again gets a new account. An abuse marker (a salted hash of the Google `sub`) is kept while a suspension or block is active, so deleting and recreating an account does not reset it ([data retention](data-retention.md)).
 - If Google revoke fails (network), deletion continues and the revoke is retried from the outbox.
 - An admin can see that an account was deleted and when, but not its content.
 
@@ -90,4 +92,4 @@ sequenceDiagram
 
 ## Decisions and open questions
 
-[G7 account deletion](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+G7 approved: delete Iqra's data, revoke Google access, keep the reader's books ([data retention](data-retention.md)).
