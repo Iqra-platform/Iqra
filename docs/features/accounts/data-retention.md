@@ -1,5 +1,8 @@
 # Data retention and deletion
 
+**Gateway rollout amendment.** The reader ledger stores current positions and annotation content until record/account deletion, and encrypted history for the configured journal window or through outstanding backup recovery. Apply deletion to that content, pending jobs and backups. Earlier metadata-only statements below describe the prior design. [Reading-change contract](../drive-gateway/reading-changes.md).
+
+
 **Status:** Approved (G7, owner, 10 December 2026) · **Mega feature:** [Accounts](README.md) · **Last reviewed:** 10 December 2026
 
 ## Principles

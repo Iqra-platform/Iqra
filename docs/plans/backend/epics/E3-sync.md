@@ -2,11 +2,17 @@
 
 **After M0.** Build against `FakeLedger` and `FakeDrive` until E2.1 and E2.2 land. [Master plan](../README.md)
 
-Main specs: [Sync API](../../../features/drive-gateway/sync-api.md) (especially the [write protocol](../../../features/drive-gateway/sync-api.md#write-protocol)), [Reader ledger › shards](../../../features/drive-gateway/reader-ledger.md#schema), [Gateway API › sync](../../../features/drive-gateway/api.md#sync), [Sync policy](../../../features/sync/sync-policy.md).
+## E3.1 Adopt, append and pull reading changes
+
+Effort 7/10, feature. After E0 contracts and E2 storage, adopt existing shards, fence legacy writers and implement authenticated append, deduplication, deterministic merge, response hints, bounded pull and snapshot bootstrap. Use the [protocol and acceptance scenarios](../../../features/drive-gateway/reading-changes.md). Verify invalid requests cause no mutation, replay is idempotent and two devices converge before any Drive upload.
+
+## E3.2 Publish daily checkpoints and recover
+
+Effort 7/10, feature. Depends on E3.1 and E2 alarms/budgets. Implement generation capture, bounded shard materialization, manifest publication, orphan cleanup, retry, pruning and account deletion interlocks. Verify cutoff races, failure at every publish step, overdue retries without a device and restoring the latest acknowledged records. The older shard operations below support adoption, other classes and checkpoint internals; reading clients use append and pull.
 
 ---
 
-## E3.1 Sync state, shard reads and adoption
+## Existing shard adoption and reads
 
 **Effort** 5 · **Type** feature · **Depends on** E0.3 (E2.2 for real budgets)
 
@@ -39,7 +45,7 @@ Main specs: [Sync API](../../../features/drive-gateway/sync-api.md) (especially 
 
 ---
 
-## E3.2 Copy-on-write writes, lease, commit, batch, orphans
+## Checkpoint file protocol and legacy compatibility
 
 **Effort** 7 · **Type** feature · **Depends on** E3.1
 

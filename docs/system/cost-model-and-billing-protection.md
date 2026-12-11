@@ -1,5 +1,8 @@
 # Cost model and billing protection
 
+**11 December scenario.** The tables below price the thin-ledger baseline. At 1M MAU, 20% DAU and 62 changes per active day, budget for 372M events/month. Each additional billed row per event adds about $372/month beyond allowances. The earlier $650–750 illustration assumed roughly one incremental row per event. Journal, current record, revision updates, indexes, pruning, bootstrap reads and recovery can raise this. E8 must measure the actual schema. [Reading-change contract](../features/drive-gateway/reading-changes.md).
+
+
 **Status:** reviewed by the owner on 9 December 2026. The blended $1.90 price is approved as the planning price.
 
 **Owner setup progress (9 December 2026):**

@@ -1,5 +1,8 @@
 # E9 Launch readiness
 
+Gate enablement on M0 privacy/retention review, synthetic restore drill, legacy writer fence and rollback that drains acknowledged changes before reverting transport. [Reading-change contract](../../../features/drive-gateway/reading-changes.md).
+
+
 **After M2 and M3.** It ends at milestone **M4**, when the owner approves production. [Master plan](../README.md)
 
 ---

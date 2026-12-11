@@ -1,5 +1,8 @@
 # Iqra knowledge base
 
+Start the server design with the [ordered backend reading guide](system/backend-reading-guide.md).
+
+
 One place for how Iqra works: product scope, architecture, data model, APIs, flows, edge cases and acceptance scenarios. Every feature, branch and working session reads and updates the same pages, so decisions made in one place are known everywhere. The backend repository ([iqra-backend](https://github.com/Iqra-platform/iqra-backend)) has no design of its own; it links here.
 
 **New here?** Read [how this knowledge base works](kb-guide.md), then the [system overview](system/README.md), then the mega feature you are working on.

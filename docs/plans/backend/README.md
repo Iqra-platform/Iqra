@@ -1,5 +1,8 @@
 # Backend master implementation plan
 
+**11 December plan amendment.** E0 freezes change envelopes, cursor/response headers, schema and config bounds. E2 owns transactional storage and scheduling. E3 owns journal, pulls and daily checkpoints. E5 integrates timers, hints and offline replay. E8 measures costs and recovery before E9 cutover. M1 requires two devices to see an edit before Drive publication. [Reading-change contract](../../features/drive-gateway/reading-changes.md).
+
+
 **Status:** Proposed for owner approval (10 December 2026). Nothing in the production backend is built before approval. · **Scope:** the Drive Gateway, control plane, admin console and the app's move onto them · **Repos:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (Gateway, control plane, contracts) and this repo (app, admin console, KB)
 
 ## How to use this plan (for every agent)

@@ -1,5 +1,8 @@
 # State store contract
 
+M0 must add transactional append, changesAfter, consistent snapshot and checkpoint operations to LedgerClient and its contract suite. Extend migrations, deletion, recovery and encrypted export scope. [Reading-change contract](reading-changes.md).
+
+
 **Status:** Approved direction (owner, 10 December 2026: keep the Gateway portable to PostgreSQL-only or PostgreSQL + Redis); interfaces Proposed for review at milestone M0 · **Mega feature:** [Drive Gateway](README.md) · **Last reviewed:** 10 December 2026
 
 ## Purpose

@@ -1,5 +1,8 @@
 # E2 Ledger, budgets and protection (Lane B)
 
+Extend migrations and alarm dispatch with journal, materialized records and resumable checkpoint state. Verify atomic acknowledgement, isolation and deletion. [Reading-change contract](../../../features/drive-gateway/reading-changes.md).
+
+
 **After M0.** E2.1 comes first in this lane; E2.2–E2.6 then run in parallel by file. [Master plan](../README.md)
 
 Main specs: [Reader ledger](../../../features/drive-gateway/reader-ledger.md), [Limits and abuse](../../../features/drive-gateway/limits-and-abuse.md), [State store contract](../../../features/drive-gateway/state-store-contract.md), [State store ADR › decision](../../../system/decisions/gateway-state-store-options.md#decision).

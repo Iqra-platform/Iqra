@@ -48,6 +48,9 @@
 
 ## Sync
 
+For reading records implement the mutation, pull, bootstrap, errors and response hints in the following contract. The original shard endpoints below apply to migration and other classes. [Reading-change contract](reading-changes.md).
+
+
 Details and edge cases: [Sync API](sync-api.md).
 
 | Method and path | Request | Response |

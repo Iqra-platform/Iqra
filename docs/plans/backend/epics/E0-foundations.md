@@ -1,5 +1,8 @@
 # E0 Foundations and contracts
 
+Include the new change protocol in OpenAPI, schemas, ledger migrations, fake ports and contract fixtures at M0. [Reading-change contract](../../../features/drive-gateway/reading-changes.md).
+
+
 **Must finish before any other backend epic.** It ends at milestone **M0**, where the owner approves the contracts. [Master plan](../README.md)
 
 ---

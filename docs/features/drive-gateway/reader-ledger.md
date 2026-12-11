@@ -1,5 +1,8 @@
 # Reader ledger
 
+The v1 schema below is the base. The reading-sync amendment adds reader content, journal and checkpoint tables. Its cost must be measured separately from the thin-ledger baseline. [Reading-change contract](reading-changes.md).
+
+
 **Status:** Approved design (thin ledger, [state store ADR](../../system/decisions/gateway-state-store-options.md), 10 December 2026); not built · **Mega feature:** [Drive Gateway](README.md) · **Contract:** [state store contract](state-store-contract.md) · **Last reviewed:** 10 December 2026
 
 ## Summary

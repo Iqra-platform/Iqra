@@ -1,5 +1,8 @@
 # Sync through the Gateway
 
+**Protocol scope.** For positions and annotations the following amendment supersedes client shard PUT, revision polling and adoption details below. Keep the immutable file protocol for checkpoint publication and compatibility. [Reading-change contract](reading-changes.md).
+
+
 **Status:** Approved design (G1 approved 10 December 2026); not built · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 10 December 2026
 
 ## Summary

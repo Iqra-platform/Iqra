@@ -1,5 +1,8 @@
 # Target architecture
 
+**11 December amendment to G1.** The reader ledger owns acknowledged positions and annotations. Device-to-device pulls read the ledger. Drive shard CAS publishes the daily backup. The original G1 row below describes the earlier shard transport. [Reading-change contract](../features/drive-gateway/reading-changes.md).
+
+
 **Status:** *Approved*: the shape ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026), the state store (Hybrid A: [state store ADR](decisions/gateway-state-store-options.md), 10 December 2026) and decisions G1–G3 and G5–G8. G4 is pending. Implementation follows the [master plan](../plans/backend/README.md) once the owner approves it.
 
 ## Components

@@ -64,6 +64,9 @@
 
 ## E5.3 Sync transport on the Gateway
 
+For reading changes replace the shard push in this card with a persistent outbox, settle and undo timers, hints, fallback polling, bootstrap and crash-safe cursor application. Verify with two installs. [Reading-change contract](../../../features/drive-gateway/reading-changes.md).
+
+
 **Effort** 7 · **Type** feature · **Depends on** M1 (E3)
 
 **Scope:**

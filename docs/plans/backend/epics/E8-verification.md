@@ -1,5 +1,8 @@
 # E8 Proof-of-concept verification
 
+Benchmark extra rows including indexes and deletes, RPC, payload bytes, acknowledgement latency, pull delay and daily Drive work. Inject ledger loss, lost ACK, concurrent changes, Drive outage and partial checkpoint failure. Report costs at 1K, 10K and 1M MAU. [Reading-change contract](../../../features/drive-gateway/reading-changes.md).
+
+
 **E8.1 can be built during lanes A–D; E8.2–E8.4 run after M1.** It ends at milestone **M2**, when the owner approves the measured cost model. [Master plan](../README.md)
 
 Use synthetic accounts and synthetic books only. Never a real reader's data or credentials.

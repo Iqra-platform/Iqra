@@ -1,5 +1,8 @@
 # Drive Gateway
 
+The Gateway also serves acknowledged reading changes between devices and publishes daily Drive checkpoints. [Reading-change contract](reading-changes.md).
+
+
 **Status:** Approved ([ADR](../../system/decisions/adr-drive-gateway.md), [state store ADR](../../system/decisions/gateway-state-store-options.md)); not built. G4 pending. · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`gateway/`) · **Runs on:** Cloudflare Workers + Durable Objects
 
 ## Purpose and scope
