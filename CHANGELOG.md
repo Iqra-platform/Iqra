@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 1.12.0 (2026-12-11)
+## 2.0.0 (2026-12-11)
 
 - Notes and Where to find books use matching dropdown controls. In Settings, English and Arabic language labels line up beside their icons.
 
