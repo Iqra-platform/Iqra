@@ -40,7 +40,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
 /**
  * The wide Library's Continue reading: the last book read as a hero (cover, chapter, page, %, Resume and Details,
- * and when and where it was last read), then the other recent books (up to ten) as a scrolling "Recently read" list. Phone keeps its row.
+ * and when and where it was last read), then the other recent books (up to ten) as a "Recently read" list exactly as tall as the hero, scrolling inside. Phone keeps its row.
  */
 @Component({
   selector: 'iqra-resume-hero',
@@ -102,9 +102,11 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
   `,
   styles: `
     :host { display: block; margin-bottom: 18px; }
-    .resume { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    /* The hero sets the row height (its cover drives it); Recently read stretches to match it exactly and scrolls inside. */
+    .resume { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 14px; align-items: stretch; }
     .hero, .also { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-    .hero { display: grid; grid-template-columns: clamp(84px, 7.5vw, 108px) minmax(0, 1fr); gap: 20px; align-items: center; }
+    .hero { display: grid; grid-template-columns: clamp(92px, 8.4vw, 120px) minmax(0, 1fr); gap: 20px; align-items: center; padding-block: 18px; }
+    .also { display: flex; flex-direction: column; min-height: 0; }
     .hero-cover { padding: 0; border: 0; background: none; cursor: pointer; }
     .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
     .hero-title { margin: 0; font: 600 clamp(19px, 1.5vw, 23px)/1.25 var(--serif, inherit); overflow-wrap: anywhere; }
@@ -126,8 +128,8 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .play { width: 0; height: 0; border-block: 5px solid transparent; border-left: 8px solid currentColor; }
     .last { min-width: 0; color: var(--muted); font-size: 13px; }
     .also ul { margin: 0; padding: 0; list-style: none; }
-    /* About four and a half rows show; the rest scroll, with a thin bar and gentle snapping. */
-    .also-list { max-height: 270px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: var(--radius-control); }
+    /* Stacked, about four and a half rows show; side by side, the list fills the card. The rest scroll, with a thin bar and gentle snapping. */
+    .also-list { flex: 1 1 auto; min-height: 0; max-height: 270px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: var(--radius-control); }
     .also-list li { scroll-snap-align: start; }
     .also-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .also li + li { border-top: 1px solid var(--line); }
@@ -138,7 +140,9 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .row-sub { color: var(--muted); font-size: 12.5px; }
     .row .bar { height: 3px; margin-top: 3px; }
     .row-pct { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-    @media (max-width: 1100px) { .resume { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 1180px) { .resume { grid-template-columns: minmax(0, 1fr); } }
+    /* contain: size keeps the list's length out of the row height, so the card ends where the hero ends. */
+    @media (min-width: 1181px) { .also { contain: size; } .also-list { max-height: none; } }
   `,
 })
 export class ResumeHeroComponent {
