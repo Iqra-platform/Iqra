@@ -1,6 +1,6 @@
 # Iqra feature guide
 
-Iqra is a personal reader for the web, installed web app, and Android. It keeps reading data on your device and syncs it through your Google Drive. The current Library screenshots below use sample books in the web app; the feature walkthrough and other screenshots document an earlier version (1.7.8).
+Iqra is a personal reader for the web, installed web app, and Android. It keeps reading data on your device and syncs it through your Google Drive. The current Library screenshots below use sample books in the web app; the feature walkthrough describes the app’s main features.
 
 ## Contents
 
@@ -19,17 +19,17 @@ Browse the [current desktop and mobile screenshot library](screens/README.md) by
 
 ## Current Library views
 
-The desktop and mobile-sized browser views below show Iqra 2.0.0 using synthetic test books. The mobile view is a browser viewport, not a native Android screenshot.
+The desktop and mobile-sized browser views below show Iqra using synthetic test books. The mobile view is a browser viewport, not a native Android screenshot.
 
-![Library in a desktop browser](resources/library-desktop.png)
+![Library in a desktop browser](screens/web/library-full.png)
 
-![Library in a mobile-sized browser](resources/library-mobile.png)
+![Library in a mobile-sized browser](screens/mobile/library-full.png)
 
 After starting a sample book, the Library shows Continue reading and saved progress. The desktop view also shows when it was last read.
 
-![Desktop Library after starting a book](resources/library-reading-desktop.png)
+![Desktop Library after starting a book](screens/web/library-full.png)
 
-![Mobile-sized Library after starting a book](resources/library-reading-mobile.png)
+![Mobile-sized Library after starting a book](screens/mobile/library-full.png)
 
 ## Getting started and Library
 
@@ -43,9 +43,9 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Resume and plan your reading | **Continue reading** opens your current book at its saved place. Add books to **Up next** from Book Details and reorder them under **To read** using the drag handles or keyboard. The greeting also offers **Today’s quote** and rotating reading stats. |
 | Edit Book Details | Open the button on a book cover to change the title, author, status, categories, rating out of 10, personal review, and reading preferences. Create and assign a new category directly from the sheet. See file size, page count, download status, and the book’s Stats tab. |
 
-![Library showing Continue reading, status tabs, category filters, and the book grid](resources/library.png)
+![Library showing Continue reading, status tabs, category filters, and the book grid](screens/web/library-full.png)
 
-[Guided tour screenshot](resources/guided-tour.png) · [Book Details screenshot](resources/book-details.png)
+[Book Details screenshot](screens/web/book-details-desktop.png)
 
 ## PDF reader
 
@@ -59,9 +59,9 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Keep your place | Iqra remembers your page, position within the page, zoom, and view. A newer position from another device can be resumed after sync, with an option to return to the previous position. |
 | Use shortcuts and page actions | Press **?** for the shortcut list. Use **C** for Contents, **N** for Notes, **/** for search, **G** to go to a page, or **B** to bookmark. The page actions menu includes actions such as copying the page text and adding a side note. |
 
-![PDF reader showing selected text and the highlight, note, copy, and translation tools](resources/reader.png)
+![PDF reader showing selected text and the highlight, note, copy, and translation tools](screens/web/pdf-reader-desktop.png)
 
-[Contents drawer screenshot](resources/reader-contents.png) · [Arabic PDF on a phone-sized screen](resources/reader-arabic.png)
+[Contents drawer screenshot](screens/web/pdf-contents-desktop.png) · [Arabic PDF on a phone-sized screen](screens/mobile/epub-reader-mobile.png)
 
 ## Annotations and Notes
 
@@ -74,7 +74,7 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Browse the current book | Use **Contents & notes** to switch between Contents, Notes, Bookmarks, and Search. The Notes tab groups items on the current page and elsewhere in the book, with filters including **Areas**. |
 | Search across books | The main **Notes** tab searches saved text, notes, tags, and book names. Filter by type, book, or tag. Expand long excerpts and open the source page directly from a card. |
 
-![Notes tab showing search, type counts, a chapter summary, a saved passage, and a bookmark](resources/notes.png)
+![Notes tab showing search, type counts, a chapter summary, a saved passage, and a bookmark](screens/web/notes-full.png)
 
 ## Translation and Review
 
@@ -85,9 +85,9 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Find and edit cards | Filter saved items by type, book, or tag. Search for book names and tags in the filter picker. Edit translations, notes, or tags on supported cards, delete cards, and reopen the source page or annotation. |
 | Practise with spaced repetition | Check the due badge and practise due cards, all cards, or cards matching your filters. Reveal an answer and grade it **Again**, **Hard**, **Good**, or **Easy** to schedule its next review. Desktop keyboard controls include **Space** to reveal and number keys to grade. |
 
-![Review page showing a saved translation, filters, and the due badge](resources/review.png)
+![Review page showing a saved translation, filters, and the due badge](screens/web/review-full.png)
 
-[Translation screenshot](resources/translation.png) · [Practice screenshot](resources/review-practice.png)
+[Translation screenshot](screens/web/translation-desktop.png) · [Practice screenshot](screens/web/review-practice-desktop.png)
 
 ## Progress, goals, and Stats
 
@@ -100,9 +100,9 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Set goals | Add, edit, or delete daily, weekly, and monthly goals for pages or time. Set a target across all books or within a category and track it from the Stats page. |
 | Inspect a single book | The **Stats** tab in Book Details shows the reading timeline and chart, session and reading totals, average time per page, chapter progress, annotation counts, and the book’s rating and review. |
 
-![Stats page showing goals, monthly reading activity, and a selected day](resources/stats.png)
+![Stats page showing goals, monthly reading activity, and a selected day](screens/web/statistics-full.png)
 
-[Per-book Stats screenshot](resources/book-stats.png)
+[Per-book Stats screenshot](screens/web/book-statistics-desktop.png)
 
 ## Account, Drive sync, and offline reading
 
@@ -115,7 +115,7 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Manage space and files | View Google Drive and device storage breakdowns. Under **Manage downloads**, see file sizes, save a separate PDF copy where supported, or remove one or all local downloads. **Delete everywhere** in Book Details removes the synced book and its notes across devices, with a short Undo window. |
 | Sign out | Keep the device’s local data or choose to clear it when signing out. Clearing the device removes local downloads and unsynced work. Copies already in Drive remain available. |
 
-![Downloads screen showing stored PDFs, file sizes, and individual removal controls](resources/downloads.png)
+![Downloads screen showing stored PDFs, file sizes, and individual removal controls](screens/web/downloads-full.png)
 
 ## Profile, reminders, and data
 
@@ -127,6 +127,6 @@ After starting a sample book, the Library shows Continue reading and saved progr
 | Back up and restore | Export a JSON backup of library and reading records, including annotations, goals, sessions, and Review items. Restore by merging the backup with existing data and retaining newer records. The PDF files are stored separately. |
 | View app information and updates | See the version and platform, open Privacy Policy and Terms of Use, and change **Share usage analytics**. Iqra checks for updates and displays an update notice outside the reader when an update is available. |
 
-![Profile showing account sync, appearance, storage, and reading reminders](resources/profile.png)
+![Profile showing account sync, appearance, storage, and reading reminders](screens/web/profile-full.png)
 
-[Reminders screenshot](resources/profile-reminders.png) · [Data export and backup screenshot](resources/profile-data.png)
+[Reminders screenshot](screens/web/settings-reminders-full.png) · [Data export and backup screenshot](screens/web/settings-data-full.png)

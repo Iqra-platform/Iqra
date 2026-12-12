@@ -52,3 +52,27 @@ Captured from Iqra with synthetic sample data. Mobile images are browser viewpor
 - [Notes](notes-realistic.png)
 - [Review](review-realistic.png)
 - [Statistics](statistics-realistic.png)
+
+## Full-length current screens
+
+Long screens expand scroll containers for capture; fixed navigation is hidden in these images to avoid covering content. Data is fictional.
+
+- [Badges](badges-full.png)
+- [Community](community-full.png)
+- [Downloads](downloads-full.png)
+- [Import](import-full.png)
+- [Library](library-full.png)
+- [Notes](notes-full.png)
+- [Privacy](privacy-full.png)
+- [Profile](profile-full.png)
+- [Review](review-full.png)
+- [Settings About](settings-about-full.png)
+- [Settings Account](settings-account-full.png)
+- [Settings Appearance](settings-appearance-full.png)
+- [Settings Data](settings-data-full.png)
+- [Settings](settings-full.png)
+- [Settings Reading](settings-reading-full.png)
+- [Settings Reminders](settings-reminders-full.png)
+- [Settings Storage](settings-storage-full.png)
+- [Sources](sources-full.png)
+- [Statistics](statistics-full.png)
