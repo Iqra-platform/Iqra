@@ -45,3 +45,10 @@ Captured from Iqra with synthetic sample data. Mobile images are browser viewpor
 | Storage Settings | [storage-settings-desktop.png](storage-settings-desktop.png) |
 | Translation | [translation-desktop.png](translation-desktop.png) |
 | Welcome | [welcome-desktop.png](welcome-desktop.png) |
+
+## Realistic sample library
+
+- [Library](library-realistic.png)
+- [Notes](notes-realistic.png)
+- [Review](review-realistic.png)
+- [Statistics](statistics-realistic.png)
