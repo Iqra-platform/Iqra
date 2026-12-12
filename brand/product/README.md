@@ -21,6 +21,12 @@ The desktop and mobile-sized browser views below show Iqra 2.0.0 using synthetic
 
 ![Library in a mobile-sized browser](resources/library-mobile.png)
 
+After starting a sample book, the Library shows Continue reading and saved progress. The desktop view also shows when it was last read.
+
+![Desktop Library after starting a book](resources/library-reading-desktop.png)
+
+![Mobile-sized Library after starting a book](resources/library-reading-mobile.png)
+
 ## Getting started and Library
 
 | Feature | What you can do |
