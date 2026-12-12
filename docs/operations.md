@@ -67,3 +67,9 @@ The [E0.5 setup card](https://github.com/Iqra-platform/Iqra/blob/152481b/docs/pl
 4. After successful setup, record the Gateway health URL, build commit, control-plane authenticated health result, database migration verification, secret names and synthetic fixture status in the E0.5 issue. Confirm the E0.2 contracts, E0.3 ports and E0.4 schema during M0 review before the dependent implementation lanes use them.
 
 [E0.4 migration instructions](https://github.com/Iqra-platform/iqra-backend/blob/27f0dd4/control-plane/src/main/resources/db/changelog/README.md) · [Cloudflare Queue limits](https://developers.cloudflare.com/queues/platform/limits/) · [Durable Object class configuration](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) · [Neon direct and pooled connections](https://neon.com/docs/connect/connection-pooling) · [Cloud Run service authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service) · [Google Cloud budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)
+
+### Gateway sign-in check
+
+The protected Dev Worker is on version 2 with the SQLite Reader Ledger bound and auth disabled. To prepare the web test build, set the public `IQRA_DEV_GATEWAY_CLIENT_ID` build variable for the Dev environment only. The diagnostics route is `/dev/gateway-sign-in` at the approved Dev web origin. Sign into Cloudflare Access from the page’s Gateway link, then use the Google Popup, refresh and sign-out buttons. After a page reload, use Refresh session to exercise the HttpOnly cookie independently of the access token.
+
+Before running the test, the owner must approve configuring Access to answer CORS preflights for the exact app origin, installing the Dev Gateway secrets and enabling the API. This setting responds to OPTIONS while the requests that read or mutate the reader keep their existing Access rules. The test does not change the app’s normal sign-in path.

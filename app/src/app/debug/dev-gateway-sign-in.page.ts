@@ -1,0 +1,100 @@
+import { Component, inject, signal } from '@angular/core';
+import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
+import { loadGis, SCOPES } from '../auth/auth.service';
+import { APP_VERSION } from '../core/app-version';
+import { DEVICE_ID } from '../core/ids';
+import { DevGatewaySession } from './dev-gateway-session';
+
+@Component({
+  selector: 'iqra-dev-gateway-sign-in',
+  template: `
+    <main dir="ltr">
+      <h1>Gateway sign-in check</h1>
+      <p><a [href]="healthUrl" target="_blank" rel="noopener">Open Cloudflare Access</a></p>
+      <div class="actions">
+        <button type="button" [disabled]="busy() || !ready()" (click)="signIn()">Continue with Google</button>
+        <button type="button" [disabled]="busy()" (click)="refresh()">Refresh session</button>
+        <button type="button" [disabled]="busy() || !hasSession()" (click)="signOut()">Sign out</button>
+      </div>
+      <p role="status" aria-live="polite">{{ status() }}</p>
+    </main>
+  `,
+  styles: `
+    main { max-width: 44rem; margin-inline: auto; padding: 1.5rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    button { min-height: 44px; padding-inline: .75rem; color: inherit; font: inherit; }
+  `,
+})
+export class DevGatewaySignInPage {
+  protected readonly healthUrl = DEV_GATEWAY_CHECK.apiOrigin + '/v1/health';
+  protected readonly busy = signal(false);
+  protected readonly ready = signal(false);
+  protected readonly hasSession = signal(false);
+  protected readonly status = signal('Loading Google sign-in…');
+  private readonly session = new DevGatewaySession({
+    ...DEV_GATEWAY_CHECK, appVersion: APP_VERSION, installId: inject(DEVICE_ID),
+  });
+
+  constructor() {
+    void loadGis().then(() => {
+      const available = !!window.google?.accounts.oauth2.initCodeClient;
+      this.ready.set(available);
+      this.status.set(available ? 'Ready to verify a Dev reader session.' : 'Google code sign-in is unavailable.');
+    }).catch(() => this.status.set('Google sign-in could not load.'));
+  }
+
+  protected signIn(): void {
+    const oauth = window.google?.accounts.oauth2;
+    if (!oauth?.initCodeClient || this.busy()) return;
+    this.busy.set(true);
+    this.status.set('Waiting for Google…');
+    try {
+      const client = oauth.initCodeClient({
+        client_id: DEV_GATEWAY_CHECK.clientId, scope: SCOPES, ux_mode: 'popup',
+        callback: ({ code }) => {
+          if (!code) return this.failed('Google did not return an authorization code.');
+          void this.run(() => this.session.signIn(code), 'Signed in');
+        },
+        error_callback: () => this.failed('The Google sign-in window did not complete.'),
+      });
+      client.requestCode();
+    } catch {
+      this.failed('The Google sign-in window could not open.');
+    }
+  }
+
+  protected async refresh(): Promise<void> {
+    await this.run(() => this.session.refresh(), 'Refreshed');
+  }
+
+  protected async signOut(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.session.signOut();
+      this.hasSession.set(false);
+      this.status.set('Signed out.');
+    } catch {
+      this.status.set('The Gateway could not sign out. Refresh the session and retry.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async run(operation: () => Promise<string>, action: string): Promise<void> {
+    this.busy.set(true);
+    try {
+      const email = await operation();
+      this.hasSession.set(true);
+      this.status.set(action + ' as ' + email + '.');
+    } catch (error) {
+      this.status.set(error instanceof Error ? error.message : 'The Gateway check failed.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private failed(message: string): void {
+    this.status.set(message);
+    this.busy.set(false);
+  }
+}
