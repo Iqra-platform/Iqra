@@ -2,6 +2,10 @@ import { Routes } from '@angular/router';
 import { signedInGuard, signedOutGuard } from './auth/auth.guard';
 import { LibraryPage } from './pages/library/library.page';
 import { EPUB_ID_PREFIX } from './books/book-format';
+import { canOpenGatewayCheck } from '../environments/dev-gateway';
+import { DEBUG_TOOLS } from './debug/debug-flag';
+
+declare const IQRA_DEV_GATEWAY_CLIENT_ID: string | undefined;
 
 let reviewPage: ReturnType<typeof importReview> | undefined;
 function importReview() {
@@ -47,5 +51,10 @@ export const routes: Routes = [
   { path: 'profile/downloads', redirectTo: 'settings/downloads', pathMatch: 'full' },
   { path: 'read/:bookId', canMatch: [(_route, segments) => segments[1]?.path.startsWith(EPUB_ID_PREFIX) ?? false], loadComponent: () => import('./epub/epub-reader.page').then((m) => m.EpubReaderPage), canActivate: [signedInGuard] },
   { path: 'read/:bookId', loadComponent: () => import('./reader/reader.page').then((m) => m.ReaderPage), canActivate: [signedInGuard] },
+  ...(typeof IQRA_DEV_GATEWAY_CLIENT_ID === 'string' && IQRA_DEV_GATEWAY_CLIENT_ID ? [{
+    path: 'dev/gateway-sign-in',
+    canMatch: [() => canOpenGatewayCheck(DEBUG_TOOLS, globalThis.location?.origin ?? '')],
+    loadComponent: () => import('./debug/dev-gateway-sign-in.page').then(m => m.DevGatewaySignInPage),
+  }] : []),
   { path: '**', redirectTo: 'library' },
 ];

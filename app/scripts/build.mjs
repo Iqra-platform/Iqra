@@ -27,6 +27,13 @@ for (const [key, value] of Object.entries(defines)) {
 const branch = process.env.WORKERS_CI_BRANCH;
 const debugTools = process.env.IQRA_CHANNEL === 'dev' || (!!branch && branch !== 'main');
 args.push('--define', `IQRA_DEBUG_TOOLS=${debugTools}`);
+const gatewayClientId = process.env.IQRA_DEV_GATEWAY_CLIENT_ID;
+if (debugTools && gatewayClientId) {
+  if (!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(gatewayClientId)) {
+    throw new Error('IQRA_DEV_GATEWAY_CLIENT_ID must be a Google OAuth client ID.');
+  }
+}
+args.push('--define', `IQRA_DEV_GATEWAY_CLIENT_ID=${JSON.stringify(debugTools ? gatewayClientId ?? '' : '')}`);
 
 const result = spawnSync(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'build', ...args], {
   stdio: 'inherit',

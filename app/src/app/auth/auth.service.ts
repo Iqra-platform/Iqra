@@ -106,7 +106,16 @@ declare global {
   interface Window {
     google?: {
       accounts: {
-        oauth2: { initTokenClient(config: GisTokenConfig): TokenClient };
+        oauth2: {
+          initTokenClient(config: GisTokenConfig): TokenClient;
+          initCodeClient?(config: {
+            client_id: string;
+            scope: string;
+            ux_mode: 'popup';
+            callback: (response: { code?: string; error?: string }) => void;
+            error_callback: (error: { type: string }) => void;
+          }): { requestCode(): void };
+        };
       };
     };
   }
