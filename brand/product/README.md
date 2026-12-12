@@ -13,6 +13,10 @@ Iqra is a personal reader for the web, installed web app, and Android. It keeps 
 - [Account, Drive sync, and offline reading](#account-drive-sync-and-offline-reading)
 - [Profile, reminders, and data](#profile-reminders-and-data)
 
+## Screenshot library
+
+Browse the [current desktop and mobile screenshot library](screens/README.md) by screen and feature.
+
 ## Current Library views
 
 The desktop and mobile-sized browser views below show Iqra 2.0.0 using synthetic test books. The mobile view is a browser viewport, not a native Android screenshot.
