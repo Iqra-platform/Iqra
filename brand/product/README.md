@@ -1,9 +1,10 @@
 # Iqra feature guide
 
-Iqra 1.7.8 is a personal PDF reader for the web, installed web app, and Android. It keeps reading data on your device and syncs it through your Google Drive. The screenshots show the web app with sample books, annotations, and reading history.
+Iqra is a personal reader for the web, installed web app, and Android. It keeps reading data on your device and syncs it through your Google Drive. The current Library screenshots below use sample books in the web app; the feature walkthrough and other screenshots document an earlier version (1.7.8).
 
 ## Contents
 
+- [Current Library views](#current-library-views)
 - [Getting started and Library](#getting-started-and-library)
 - [PDF reader](#pdf-reader)
 - [Annotations and Notes](#annotations-and-notes)
@@ -11,6 +12,14 @@ Iqra 1.7.8 is a personal PDF reader for the web, installed web app, and Android.
 - [Progress, goals, and Stats](#progress-goals-and-stats)
 - [Account, Drive sync, and offline reading](#account-drive-sync-and-offline-reading)
 - [Profile, reminders, and data](#profile-reminders-and-data)
+
+## Current Library views
+
+The desktop and mobile-sized browser views below show Iqra 2.0.0 using synthetic test books. The mobile view is a browser viewport, not a native Android screenshot.
+
+![Library in a desktop browser](resources/library-desktop.png)
+
+![Library in a mobile-sized browser](resources/library-mobile.png)
 
 ## Getting started and Library
 
