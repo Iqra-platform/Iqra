@@ -12,23 +12,23 @@ These screenshots show a sample library with seven genres and one uncategorized 
 
 | Desktop web | Mobile browser |
 | --- | --- |
-| ![Library desktop](product/screens/web/library-realistic.png) | ![Library mobile](product/screens/mobile/library-realistic.png) |
+| ![Library desktop](product/screens/web/library-full.png) | ![Library mobile](product/screens/mobile/library-full.png) |
 
 ### Notes
 
 | Desktop web | Mobile browser |
 | --- | --- |
-| ![Notes desktop](product/screens/web/notes-realistic.png) | ![Notes mobile](product/screens/mobile/notes-realistic.png) |
+| ![Notes desktop](product/screens/web/notes-full.png) | ![Notes mobile](product/screens/mobile/notes-full.png) |
 
 ### Review
 
 | Desktop web | Mobile browser |
 | --- | --- |
-| ![Review desktop](product/screens/web/review-realistic.png) | ![Review mobile](product/screens/mobile/review-realistic.png) |
+| ![Review desktop](product/screens/web/review-full.png) | ![Review mobile](product/screens/mobile/review-full.png) |
 
 ### Reading statistics
 
 | Desktop web | Mobile browser |
 | --- | --- |
-| ![Reading statistics desktop](product/screens/web/statistics-realistic.png) | ![Reading statistics mobile](product/screens/mobile/statistics-realistic.png) |
+| ![Reading statistics desktop](product/screens/web/statistics-full.png) | ![Reading statistics mobile](product/screens/mobile/statistics-full.png) |
 
