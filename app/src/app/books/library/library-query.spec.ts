@@ -69,6 +69,8 @@ describe('library query', () => {
       tab: 'all',
       categoryIds: [],
       subjects: [],
+      authors: [],
+      favoritesOnly: false,
       tags: [],
       minRating: null,
       downloadedOnly: false,

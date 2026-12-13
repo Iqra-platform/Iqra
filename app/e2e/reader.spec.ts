@@ -637,14 +637,15 @@ test.describe('reader', () => {
     await expectPage(page, 12);
     await page.getByRole('link', { name: 'Back to library' }).click();
     // Closing a finished book offers its subject once; skip it.
-    const subject = page.getByRole('dialog', { name: 'What is this book about?' });
+    const subject = page.getByRole('dialog', { name: 'What genre is this book?' });
     await subject.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(subject).toBeHidden();
     const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
     await expect(celebration).toContainText('Journey Begins');
     await celebration.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('tab', { name: 'Finished' }).click();
-    await bookCard(page).getByRole('button', { name: 'Book details: Outline Book' }).click();
+    await bookCard(page).getByRole('button', { name: 'Book actions: Outline Book' }).click();
+    await page.getByRole('button', { name: 'Edit book info' }).click();
     const details = page.getByRole('dialog');
     await details.getByRole('button', { name: 'Reading', exact: true }).click();
     await details.getByRole('button', { name: 'Save', exact: true }).click();

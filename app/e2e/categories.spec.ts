@@ -119,13 +119,15 @@ test('a selected category far along the bar is scrolled into view after a reload
 });
 
 for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
-  test(`Filter offers the subjects in use, two rows that scroll together, and counts them, at ${size.width} px`, async ({ page }) => {
+  test(`Filter combines available genres, author, and favorites at ${size.width} px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto('/library');
     await page.locator('input[type="file"]').setInputFiles([SAMPLE]);
     const card = page.locator('[data-grid="main"] li').filter({ hasText: 'Sample Book' });
     await expect(card).toBeVisible();
-    await page.getByRole('button', { name: 'Book details: Sample Book' }).click();
+    await page.getByRole('button', { name: 'Book actions: Sample Book' }).click();
+    await page.getByRole('button', { name: 'Edit book info' }).click();
+    await page.getByRole('textbox', { name: 'Author' }).fill('A. Reader');
     await page.getByRole('button', { name: 'History', exact: true }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
@@ -140,5 +142,21 @@ for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) 
     await expect(page.locator('.tools .badge')).toHaveText('1');
     await expect(page.locator('[aria-label^="Remove filter"]')).toHaveCount(0);
     await expect(bar(page)).toBeVisible();
+
+    const actions = page.getByRole('button', { name: 'Book actions: Sample Book' });
+    await actions.click();
+    await page.getByRole('button', { name: 'Add to favorites' }).click();
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    await dialog.getByRole('searchbox', { name: 'Search authors' }).fill('reader');
+    await dialog.getByRole('checkbox', { name: 'A. Reader' }).check();
+    await dialog.getByRole('switch', { name: 'Favorites only' }).click();
+    await dialog.getByRole('button', { name: 'Show books' }).click();
+    await expect(card).toBeVisible();
+    await expect(page.locator('.tools .badge')).toHaveText('3');
+    await expect(bar(page).getByRole('button', { name: 'Favorites', exact: true })).toHaveCount(0);
+
+    await actions.click();
+    await page.getByRole('button', { name: 'Remove from favorites' }).click();
+    await expect(card).toHaveCount(0);
   });
 }

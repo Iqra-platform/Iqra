@@ -34,8 +34,8 @@ const RING_RADIUS = 8;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 /**
- * A book in the grid. Tap opens it. A long press or a right-click opens its details.
- * A long press that opened the details does not also open the book on release.
+ * A book in the grid. Tap opens it. A long press or a right-click opens its actions.
+ * A long press that opened the actions does not also open the book on release.
  */
 @Component({
   selector: 'iqra-book-card',
@@ -88,7 +88,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
         }
       </button>
       <div class="cover-actions">
-        <button type="button" class="details" [attr.aria-label]="translate('Book details: ', 'تفاصيل الكتاب: ') + view().book.title"
+        <button type="button" class="details" aria-haspopup="dialog" [attr.aria-label]="bookActionsFor(view().book.title)"
         aria-haspopup="dialog" (click)="openDetails()" [innerHTML]="moreIcon"></button>
       </div>
     </div>
@@ -189,6 +189,7 @@ export class BookCardComponent {
 
   private readonly files = inject(FilesService);
   private readonly details = inject(BookDetailsService);
+  protected readonly bookActionsFor = COPY.details.actionsFor;
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly cloudIcon: SafeHtml = this.sanitizer.bypassSecurityTrustHtml(icon('cloud', 14));

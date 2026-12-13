@@ -12,6 +12,8 @@ export interface LibraryState {
   categoryIds: ID[];
   /** Books with any of these subjects; empty is every subject. */
   subjects: BookSubject[];
+  authors: string[];
+  favoritesOnly: boolean;
   tags: string[];
   minRating: number | null;
   downloadedOnly: boolean;
@@ -34,6 +36,8 @@ export const DEFAULT_LIBRARY_STATE: LibraryState = {
   tab: 'all',
   categoryIds: [],
   subjects: [],
+  authors: [],
+  favoritesOnly: false,
   tags: [],
   minRating: null,
   downloadedOnly: false,
@@ -91,13 +95,15 @@ export function recentBooks(books: Book[], limit = 5): Book[] {
 }
 
 export function activeFilterCount(s: LibraryState): number {
-  return [s.categoryIds.length > 0, s.subjects.length > 0, s.tags.length > 0, s.minRating !== null, s.downloadedOnly].filter(Boolean).length;
+  return [s.categoryIds.length > 0, s.subjects.length > 0, s.authors.length > 0, s.favoritesOnly, s.tags.length > 0, s.minRating !== null, s.downloadedOnly].filter(Boolean).length;
 }
 
 function matchesFilters(b: Book, s: LibraryState, ctx: LibraryCtx): boolean {
   if (b.deleted) return false;
   if (s.categoryIds.length > 0 && !matchesCategories(b, s.categoryIds, ctx)) return false;
   if (s.subjects.length > 0 && !(b.subject && s.subjects.includes(b.subject))) return false;
+  if (s.favoritesOnly && b.favorite !== true) return false;
+  if (s.authors.length && !s.authors.includes(b.author.trim())) return false;
   if (!s.tags.every(tag => b.tags.includes(tag))) return false;
   if (s.minRating !== null && (b.rating === undefined || b.rating < s.minRating)) return false;
   if (s.downloadedOnly && !ctx.downloaded.has(b.id)) return false;

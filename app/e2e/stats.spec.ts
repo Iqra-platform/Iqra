@@ -145,7 +145,7 @@ test.describe('progress and stats', () => {
     expect(book.finishedAt).toBeGreaterThan(0);
     await backToLibrary(page);
     // Closing a finished book offers its subject once; skip it.
-    const subject = page.getByRole('dialog', { name: 'What is this book about?' });
+    const subject = page.getByRole('dialog', { name: 'What genre is this book?' });
     await subject.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(subject).toBeHidden();
     const celebration = page.getByRole('dialog').filter({ has: page.getByTestId('badge-celebration') });
@@ -179,7 +179,7 @@ test.describe('progress and stats', () => {
     await page.getByRole('tab', { name: /All/ }).click();
     await bookCard(page).click({ button: 'right' });
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Stats', exact: true }).click();
+    await dialog.getByRole('button', { name: 'View reading stats', exact: true }).click();
     await expect(dialog.locator('.stats[data-ready]')).toBeVisible();
     await expect(dialog.getByText('Pages read')).toBeVisible();
     await expect(dialog.locator('.totals div').filter({ hasText: 'Pages read' }).locator('dd')).toHaveText('1');

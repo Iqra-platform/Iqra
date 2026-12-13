@@ -104,17 +104,20 @@ test('the cover menu opens organized details and Back dismisses a download witho
     await a.getByRole('tab', { name: /To read/ }).click();
     const card = bookCard(a, 'Sample Book');
     const cover = (await card.locator('iqra-book-cover').boundingBox())!;
-    const menu = card.getByRole('button', { name: 'Book details: Sample Book' });
+    const menu = card.getByRole('button', { name: 'Book actions: Sample Book' });
     const bounds = (await menu.boundingBox())!;
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(cover.x + cover.width);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(cover.y + cover.height);
     expect(cover.y + cover.height - bounds.y - bounds.height).toBeLessThan(10);
     await menu.click();
-    await expect(a.getByRole('heading', { name: 'Book information' })).toBeVisible();
+    await a.getByRole('button', { name: 'Edit book info' }).click();
+    await expect(a.getByRole('heading', { name: 'Edit book info' })).toBeVisible();
     await expect(a.getByRole('heading', { name: 'Reading settings' })).toHaveCount(0);
     await expect(a.getByRole('heading', { name: 'File', exact: true })).toHaveCount(0);
     await expect(a.getByRole('textbox', { name: 'Tags' })).toHaveCount(0);
-    await a.getByRole('button', { name: 'Stats', exact: true }).click();
+    await a.getByRole('button', { name: 'Close', exact: true }).click();
+    await menu.click();
+    await a.getByRole('button', { name: 'View reading stats', exact: true }).click();
     await expect(a.locator('iqra-book-stats .stat-card').first()).toBeVisible();
     await a.getByRole('button', { name: 'Close', exact: true }).click();
     await syncTwice(a);
@@ -205,9 +208,10 @@ test('adds and assigns a category inside Book Details on a phone viewport', asyn
     await page.locator('input[type="file"]').setInputFiles(SAMPLE);
     await page.getByRole('tab', { name: /To read/ }).tap();
     const card = bookCard(page, 'Sample Book');
-    const detailsButton = card.getByRole('button', { name: 'Book details: Sample Book' });
+    const detailsButton = card.getByRole('button', { name: 'Book actions: Sample Book' });
     await detailsButton.tap();
-    const details = page.getByRole('dialog', { name: 'Book details' });
+    await page.getByRole('button', { name: 'Edit book info' }).tap();
+    const details = page.getByRole('dialog', { name: 'Edit book info' });
     await details.getByRole('button', { name: 'New category', exact: true }).tap();
     await details.getByRole('textbox', { name: 'New category' }).fill('Science');
     await details.getByRole('button', { name: 'Add category', exact: true }).tap();
@@ -215,6 +219,7 @@ test('adds and assigns a category inside Book Details on a phone viewport', asyn
     await details.getByRole('button', { name: 'Save', exact: true }).tap();
     await expect(details).toBeHidden();
     await detailsButton.tap();
+    await page.getByRole('button', { name: 'Edit book info' }).tap();
     await expect(details.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Science' })).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await context.close();

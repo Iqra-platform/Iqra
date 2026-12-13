@@ -33,6 +33,14 @@ describe('mergeTable', () => {
     expect(result.merged).toEqual([local[0]]);
   });
 
+  it('syncs a favorite onto an older book and propagates clearing it', () => {
+    const legacy = rec({ id: 'book', updatedAt: 1 });
+    const favorite = rec({ id: 'book', updatedAt: 2, favorite: true });
+    const unfavorited = rec({ id: 'book', updatedAt: 3, favorite: false });
+    expect(mergeTable([legacy], [favorite]).toLocal).toEqual([favorite]);
+    expect(mergeTable([favorite], [unfavorited]).toLocal).toEqual([unfavorited]);
+  });
+
   it('remote tombstone newer than a live local → toLocal contains the tombstone', () => {
     const local = [rec({ id: 'x', updatedAt: 1, deviceId: 'a' })];
     const remote = [rec({ id: 'x', updatedAt: 2, deviceId: 'a', deleted: true })];

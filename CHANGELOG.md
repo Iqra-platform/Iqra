@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. In Library filters, select multiple authors or turn on Favorites only. The Subject field is now called Genre.
+
 ## 2.0.0 (2026-12-11)
 
 - Notes and Where to find books use matching dropdown controls. In Settings, English and Arabic language labels line up beside their icons.

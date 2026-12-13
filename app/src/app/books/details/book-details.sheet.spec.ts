@@ -60,7 +60,7 @@ describe('BookDetailsSheetComponent', () => {
     fixture = TestBed.createComponent(BookDetailsSheetComponent);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-    details.open('book-1');
+    details.open('book-1', 'details');
     await waitFor(() => el.querySelector('#bd-title') !== null);
   });
 
@@ -110,6 +110,10 @@ describe('BookDetailsSheetComponent', () => {
   });
 
   it('saves a rating from the slider and supports clearing it', async () => {
+    details.open('book-1');
+    fixture.detectChanges();
+    click(buttonByText(COPY.details.addReview));
+    await waitFor(() => !!input('bd-rating'));
     const slider = input('bd-rating');
     expect(slider.min).toBe('1');
     expect(slider.max).toBe('10');
@@ -120,6 +124,8 @@ describe('BookDetailsSheetComponent', () => {
     await save();
     expect((await db.books.get('book-1'))?.rating).toBe(7);
     details.open('book-1');
+    await waitFor(() => el.textContent!.includes(COPY.details.editReview));
+    click(buttonByText(COPY.details.editReview));
     await waitFor(() => !!el.querySelector('.clear-rating'));
     click(buttonByText('Clear rating'));
     await save();
@@ -182,10 +188,6 @@ describe('BookDetailsSheetComponent', () => {
   it('discards edits and leaves the store unchanged on Cancel', async () => {
     input('bd-title').value = 'Changed';
     input('bd-title').dispatchEvent(new Event('input'));
-    const slider = input('bd-rating');
-    slider.value = '8';
-    slider.dispatchEvent(new Event('input'));
-
     click(buttonByText(COPY.common.cancel));
     await waitFor(() => details.openBook() === null);
 
@@ -194,8 +196,43 @@ describe('BookDetailsSheetComponent', () => {
     expect(stored?.rating).toBeUndefined();
   });
 
-  it('shows the lazily loaded stats on the Stats tab', async () => {
-    click(buttonByText(COPY.details.tabStats));
+  it('keeps a written review when information is edited and recognizes a review without a rating', async () => {
+    details.open('book-1', 'review');
+    await waitFor(() => !!el.querySelector('#bd-review'));
+    const review = el.querySelector<HTMLTextAreaElement>('#bd-review')!;
+    review.value = 'Worth reading';
+    review.dispatchEvent(new Event('input'));
+    await save();
+
+    details.open('book-1');
+    await waitFor(() => el.textContent!.includes(COPY.details.editReview));
+    click(buttonByText(COPY.details.editInfo));
+    await waitFor(() => !!input('bd-title'));
+    input('bd-title').value = 'New title';
+    input('bd-title').dispatchEvent(new Event('input'));
+    await save();
+    expect(await db.books.get('book-1')).toMatchObject({ title: 'New title', review: 'Worth reading' });
+  });
+
+  it('toggles a favorite from the menu without changing categories', async () => {
+    await db.books.put(makeBook({ categoryIds: ['cat-1'] }));
+    details.open('book-1');
+    await waitFor(() => el.textContent!.includes(COPY.details.addFavorite));
+    click(buttonByText(COPY.details.addFavorite));
+    await waitFor(() => details.openBook() === null);
+    expect(await db.books.get('book-1')).toMatchObject({ favorite: true, categoryIds: ['cat-1'] });
+
+    details.open('book-1');
+    await waitFor(() => el.textContent!.includes(COPY.details.removeFavorite));
+    click(buttonByText(COPY.details.removeFavorite));
+    await waitFor(() => details.openBook() === null);
+    expect(await db.books.get('book-1')).toMatchObject({ favorite: false, categoryIds: ['cat-1'] });
+  });
+
+  it('shows the lazily loaded stats from the action menu', async () => {
+    details.open('book-1');
+    await waitFor(() => el.textContent!.includes(COPY.details.viewStats));
+    click(buttonByText(COPY.details.viewStats));
     await waitFor(() => el.querySelector('iqra-book-stats') !== null);
     expect(el.querySelector('#bd-title')).toBeNull();
   });

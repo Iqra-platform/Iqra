@@ -26,7 +26,7 @@ Every synced record carries `SyncMeta`:
 
 | Table | Key | One-line purpose | Shard | Owning feature |
 | --- | --- | --- | --- | --- |
-| `books` | UUID | Book metadata, Drive file ID, hash, status, per-book reading options, rating, subject | `library.json` / `epub-library.json` | [Library](../features/library/README.md) |
+| `books` | UUID | Book metadata, Drive file ID, hash, status, per-book reading options, rating, review, genre (stored as subject), favorite | `library.json` / `epub-library.json` | [Library](../features/library/README.md) |
 | `categories` | UUID | Reader's own categories with order | `library.json` | Library |
 | `upNext` | `'up-next'` | Ranked read-next list | `library.json` | Library |
 | `goals` | UUID | Time, pages or books target per period, optionally per category | `library.json` | [Progress](../features/progress/README.md) |

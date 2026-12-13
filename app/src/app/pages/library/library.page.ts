@@ -247,6 +247,7 @@ function hasFiles(e: DragEvent): boolean {
       [value]="filterValue()"
       [tags]="allTags()"
       [subjects]="filterSubjects()"
+      [authors]="authors()"
       (apply)="applyFilters($event)"
       (closed)="filterOpen.set(false)"
     />
@@ -555,11 +556,15 @@ export class LibraryPage {
 
   /** Saved state, as the user last left it. */
   protected readonly state = signal<LibraryState>(loadLibraryState());
-  /** The state with category ids that no longer exist removed, so no hidden filter can empty the list. */
+  /** Ignore selections that no longer have a corresponding filter control. */
   protected readonly effective = computed<LibraryState>(() => {
     const s = this.state();
     const known = new Set(this.categories().map((c) => c.id));
-    return { ...s, categoryIds: s.categoryIds.filter((id) => id === UNCATEGORIZED || known.has(id)) };
+    return {
+      ...s,
+      categoryIds: s.categoryIds.filter((id) => id === UNCATEGORIZED || known.has(id)),
+      authors: s.authors.filter((author) => this.authors().includes(author)),
+    };
   });
 
   protected readonly counts = computed(() => tabCounts(this.books()));
@@ -581,7 +586,7 @@ export class LibraryPage {
   protected readonly hasActiveFilters = computed(() => this.activeCount() > 0 || this.effective().query.trim() !== '');
   protected readonly filterValue = computed<FilterValue>(() => {
     const s = this.effective();
-    return { subjects: s.subjects, tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
+    return { subjects: s.subjects, authors: s.authors, favoritesOnly: s.favoritesOnly, tags: s.tags, minRating: s.minRating, downloadedOnly: s.downloadedOnly };
   });
   /** Counts the filters set in the sheet. Categories are chosen on the bar, so they are not counted. */
   protected readonly sheetFilterCount = computed(() => activeFilterCount({ ...this.effective(), categoryIds: [] }));
@@ -597,6 +602,11 @@ export class LibraryPage {
   protected readonly searching = signal(false);
   protected readonly searchOpen = computed(() => this.searching() || this.state().query !== '');
   protected readonly wideWeb = inject(ViewportLayout).wideWeb;
+  protected readonly authors = computed(() =>
+    [...new Set(this.books().map((book) => book.author.trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b)),
+  );
+
   /** The subjects some book has, in the fixed list order, plus any still selected. */
   protected readonly filterSubjects = computed(() => {
     const used = new Set<string>([...this.books().map((b) => b.subject ?? ''), ...this.state().subjects]);
@@ -854,13 +864,13 @@ export class LibraryPage {
   }
 
   protected applyFilters(value: FilterValue): void {
-    this.setState({ ...value });
+    this.setState({ ...value, authors: value.authors.filter((author) => this.authors().includes(author)) });
     this.filterOpen.set(false);
   }
 
   protected clearFilters(): void {
     this.searching.set(false);
-    this.setState({ categoryIds: [], subjects: [], tags: [], minRating: null, downloadedOnly: false, query: '' });
+    this.setState({ categoryIds: [], subjects: [], authors: [], favoritesOnly: false, tags: [], minRating: null, downloadedOnly: false, query: '' });
   }
 
   /** Picking the current key flips the direction. Picking another key starts it in its default direction. */

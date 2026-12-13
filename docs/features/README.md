@@ -5,7 +5,7 @@ Each folder is a mega feature with an index page (`README.md`) and one page per 
 | Mega feature | Status | Sub-features |
 | --- | --- | --- |
 | [Accounts and sessions](accounts/README.md) | Live / server sessions Proposed | Sign-in, sessions, scopes, account lifecycle, devices |
-| [Library](library/README.md) | Live | Import and formats, organization, filters, book details and subject, book sources, uploads and downloads |
+| [Library](library/README.md) | Live | Import and formats, organization, filters, book actions and genre, book sources, uploads and downloads |
 | [Reading](reading/README.md) | Live | PDF reader, EPUB reader, page turning, positions and progress, reading sessions, reading preferences, reader guide, reading history import |
 | [Notes](notes/README.md) | Live | Annotations in the readers, Notes hub |
 | [Review](review/README.md) | Live | Saving items, the review list, practice and scheduling |

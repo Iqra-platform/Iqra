@@ -53,6 +53,7 @@ export interface Book extends SyncMeta {
   tags: string[]; // free labels, lowercase-kebab
   /** Optional primary subject, separate from the reader's own categories. Used by subject badges. */
   subject?: BookSubject;
+  favorite?: boolean;
   rating?: number; // integer 1-10
   review?: string;
   progressMode: 'last-page' | 'marked'; // per book [decided]
