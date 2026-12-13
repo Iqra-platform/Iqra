@@ -35,6 +35,18 @@ describe('buildBackup', () => {
   });
 });
 
+describe('favorites in a backup', () => {
+  it('preserves favorite and unfavorite alongside books from older backups', () => {
+    const books = [
+      rec('favorite', 1, 'a', { ...VALID['books'], favorite: true }),
+      rec('unfavorited', 2, 'a', { ...VALID['books'], favorite: false }),
+      valid('books', 'legacy'),
+    ];
+    const backup = buildBackup({ books }, 1234);
+    expect(parseBackup(JSON.stringify(backup))).toMatchObject({ ok: true, tables: { books } });
+  });
+});
+
 describe('goal periods in a backup', () => {
   const parse = (extra: Record<string, unknown>) =>
     parseBackup(JSON.stringify({ schemaVersion: 1, tables: { goals: [{ ...valid('goals'), ...extra }] } })).ok;

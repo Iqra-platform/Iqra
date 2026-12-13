@@ -234,6 +234,59 @@ describe('LibraryPage', () => {
     expect(JSON.parse(localStorage.getItem('iqra.library')!).subjects).toEqual(['history']);
   });
 
+  it('searches and combines author selections with Favorites only', async () => {
+    await seed([
+      { ...reading, author: 'A. Reader', favorite: true },
+      { ...loose, author: 'كاتب آخر' },
+      { ...history, author: 'B. Writer', favorite: true },
+    ], twoCats);
+    await create();
+    await waitFor(() => titles().length === 3);
+    const openFilters = () => {
+      el.querySelector<HTMLButtonElement>('.tools .pill')!.click();
+      fixture.detectChanges();
+    };
+    const option = (name: string) => [...el.querySelectorAll<HTMLLabelElement>('.author-option')]
+      .find((label) => label.textContent!.trim() === name)!.querySelector('input')!;
+    openFilters();
+    const authorSearch = el.querySelector<HTMLInputElement>('.author-search')!;
+    authorSearch.value = 'كاتب';
+    authorSearch.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.author-option')).toHaveLength(1);
+    option('كاتب آخر').click();
+
+    authorSearch.value = '';
+    authorSearch.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    option('A. Reader').click();
+    fixture.detectChanges();
+    button('Show books').click();
+    await waitFor(() => titles().length === 2);
+    expect(titles().join(' ')).toContain('Loose Book');
+    expect(titles().join(' ')).toContain('Reading Book');
+
+    openFilters();
+    expect(option('كاتب آخر').checked).toBe(true);
+    const favorites = el.querySelector<HTMLButtonElement>('[aria-labelledby="filter-favorites-label"]')!;
+    favorites.click();
+    fixture.detectChanges();
+    button('Show books').click();
+    await waitFor(() => titles().length === 1);
+    expect(titles()[0]).toContain('Reading Book');
+    expect(el.querySelector('.tools .badge')?.textContent?.trim()).toBe('2');
+    expect(JSON.parse(localStorage.getItem('iqra.library')!)).toMatchObject({
+      authors: ['كاتب آخر', 'A. Reader'],
+      favoritesOnly: true,
+    });
+
+    openFilters();
+    button('Reset').click();
+    fixture.detectChanges();
+    button('Show books').click();
+    await waitFor(() => titles().length === 3);
+  });
+
   it('shows the first-run empty state and opens Add before selecting device files', async () => {
     await create();
     await waitFor(() => el.textContent!.includes(COPY.library.emptyTitle));

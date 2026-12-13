@@ -5,7 +5,9 @@ import type { Book, ID, ReadMark } from '../../core/models';
 import { Repo } from '../../core/repo';
 import { PositionService } from '../../reader/position.service';
 
-type BookDetailsEdits = Pick<Book, 'title' | 'author' | 'status' | 'categoryIds' | 'subject' | 'rating' | 'review'>
+export type BookDetailsView = 'menu' | 'details' | 'review' | 'stats';
+
+type BookDetailsEdits = Pick<Book, 'title' | 'author' | 'status' | 'categoryIds' | 'subject'>
   & Partial<Pick<Book, 'progressMode' | 'pageMode' | 'pageCurl'>>;
 
 /** Opens and closes the book details sheet. The sheet is mounted once in AppComponent. */
@@ -18,7 +20,7 @@ export class BookDetailsService {
 
   private readonly booksRec = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
   private readonly openId = signal<ID | null>(null);
-  private readonly tab = signal<'details' | 'stats'>('details');
+  private readonly view = signal<BookDetailsView>('menu');
 
   /** The book the details sheet shows, or null when it is closed. */
   readonly openBook: Signal<Book | null> = computed(() => {
@@ -27,12 +29,19 @@ export class BookDetailsService {
     return this.booksRec()?.find((b) => b.id === id) ?? null;
   });
 
-  /** Which tab the sheet shows when it opens. */
-  readonly openTab: Signal<'details' | 'stats'> = this.tab.asReadonly();
+  readonly openView = this.view.asReadonly();
 
-  open(bookId: ID, tab: 'details' | 'stats' = 'details'): void {
-    this.tab.set(tab);
+  open(bookId: ID, view: BookDetailsView = 'menu'): void {
+    this.view.set(view);
     this.openId.set(bookId);
+  }
+
+  saveReview(bookId: ID, edits: Pick<Book, 'rating' | 'review'>): Promise<Book | undefined> {
+    return this.repo.update<Book>('books', bookId, () => edits);
+  }
+
+  setFavorite(bookId: ID, favorite: boolean): Promise<Book | undefined> {
+    return this.repo.update<Book>('books', bookId, (book) => !!book.favorite === favorite ? null : { favorite });
   }
 
   /** Closes the sheet and discards any unsaved edits. */

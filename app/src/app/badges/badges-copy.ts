@@ -10,9 +10,9 @@ export function levelRequirement(track: TrackId, level: number): string {
   const n = THRESHOLDS[track][level - 1];
   switch (track) {
     case 'horizons':
-      return translate(`Finish books in ${en(n, 'subject')}.`, `أنهِ كتبًا في ${n} من المجالات المختلفة.`);
+      return translate(`Finish books in ${en(n, 'genre')}.`, `أنهِ كتبًا في ${n} من الأنواع الأدبية المختلفة.`);
     case 'specialist':
-      return translate(`Finish ${en(n, 'book')} in one subject.`, `أنهِ ${arCount(n, AR.book)} في مجال واحد.`);
+      return translate(`Finish ${en(n, 'book')} in one genre.`, `أنهِ ${arCount(n, AR.book)} في نوع أدبي واحد.`);
     case 'library':
       return translate(`Finish ${en(n, 'book')}.`, `أنهِ ${arCount(n, AR.book)}.`);
     case 'researcher':
@@ -38,7 +38,7 @@ export function measureText(track: TrackId, value: number): string {
   const n = track === 'hours' ? Math.floor(value) : Math.round(value);
   switch (track) {
     case 'horizons':
-      return translate(en(n, 'subject'), arCount(n, AR.subject));
+      return translate(en(n, 'genre'), arCount(n, ['نوع أدبي', 'نوعين أدبيين', 'أنواع أدبية', 'نوعًا أدبيًا']));
     case 'specialist':
     case 'library':
     case 'perseverance':
@@ -102,10 +102,10 @@ export const BADGES_COPY = {
   ladder: translate('Levels', 'المستويات'),
   missingSubjects: (n: number) =>
     translate(
-      `${en(n, 'finished book has', 'finished books have')} no subject. Add subjects to count them here.`,
-      `${arCount(n, AR.book)} منتهية بلا مجال. أضف مجالاتها لتُحتسب هنا.`,
+      `${en(n, 'finished book has', 'finished books have')} no genre. Add genres to count them here.`,
+      `${arCount(n, AR.book)} منتهية بلا نوع أدبي. أضف أنواعها لتُحتسب هنا.`,
     ),
-  addSubjects: translate('Add subjects', 'أضف المجالات'),
+  addSubjects: translate('Add genres', 'أضف الأنواع الأدبية'),
 };
 
 export function formatEarnedDate(ms: number): string {

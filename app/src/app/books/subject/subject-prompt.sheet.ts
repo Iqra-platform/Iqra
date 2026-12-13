@@ -15,11 +15,11 @@ import { SUBJECTS } from './subjects';
   selector: 'iqra-subject-prompt-sheet',
   template: `
     @let b = shown();
-    <f-sheet [open]="!!b" [title]="translate('What is this book about?', 'عن أي مجال هذا الكتاب؟')" (closed)="prompt.dismiss()">
+    <f-sheet [open]="!!b" [title]="translate('What genre is this book?', 'ما النوع الأدبي لهذا الكتاب؟')" (closed)="prompt.dismiss()">
       @if (b) {
         <p class="lead" dir="auto">{{ b.title }}</p>
-        <p class="hint">{{ translate('Pick one subject. It helps your subject badges, and you can change it in Book details.', 'اختر مجالًا واحدًا. يساعد ذلك في أوسمة المجالات، ويمكنك تغييره من تفاصيل الكتاب.') }}</p>
-        <div class="chips" role="group" [attr.aria-label]="translate('Subject', 'المجال')">
+        <p class="hint">{{ translate('Choose one genre for your badges. You can change it in Edit book info.', 'اختر نوعًا أدبيًا واحدًا لأوسمتك. يمكنك تغييره من تعديل معلومات الكتاب.') }}</p>
+        <div class="chips" role="group" [attr.aria-label]="translate('Genre', 'النوع الأدبي')">
           @for (s of subjects; track s.id) {
             <button type="button" class="chip" (click)="choose(s.id)">{{ translate(s.en, s.ar) }}</button>
           }
@@ -66,7 +66,7 @@ export class SubjectPromptSheet {
       await this.prompt.choose(id);
     } catch (error) {
       console.warn('Could not save the subject', error);
-      this.toast.show(translate('Couldn’t save the subject. Try again.', 'تعذّر حفظ المجال. حاول مرة أخرى.'));
+      this.toast.show(translate('Couldn’t save the genre. Try again.', 'تعذّر حفظ النوع الأدبي. حاول مرة أخرى.'));
     }
   }
 }

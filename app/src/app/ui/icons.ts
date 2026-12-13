@@ -3,6 +3,7 @@ const CHEV_LEFT = '<path d="M15 18l-6-6 6-6"/>';
 const ICON = {
   back: CHEV_LEFT,
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  heart: '<path d="M20.8 8.5c0 4.7-8.8 10.4-8.8 10.4S3.2 13.2 3.2 8.5a4.5 4.5 0 0 1 8.8-1.4 4.5 4.5 0 0 1 8.8 1.4z"/>',
   bookmark: '<path d="M7 4h10v16l-5-3.6L7 20z"/>',
   bookmarkFill: '<path d="M7 4h10v16l-5-3.6L7 20z" fill="currentColor"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',

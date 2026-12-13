@@ -102,7 +102,7 @@ test('badges: tracks, the introduction, details and New markers', async ({ page 
 
   await expect(page.getByTestId('track-library')).toContainText('Level 2 of 6');
   await expect(page.getByTestId('track-horizons')).toContainText('Level 2 of 6');
-  await expect(page.getByTestId('track-specialist')).toContainText('1 finished book has no subject');
+  await expect(page.getByTestId('track-specialist')).toContainText('1 finished book has no genre');
   await expect(page.getByTestId('track-perseverance')).toContainText('Level 1 of 6');
   await expect(page.getByTestId('badge-new').first()).toBeVisible();
   if (process.env['BADGES_SHOTS']) await page.screenshot({ path: `${process.env['BADGES_SHOTS']}/2-page.png`, fullPage: true });
@@ -156,9 +156,9 @@ test('badges: Add subjects asks about finished books without one', async ({ page
   await page.goto('/profile/badges');
   await page.getByTestId('badges-intro').getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByTestId('track-horizons').getByTestId('add-subjects').click();
-  await expect(page.getByRole('dialog', { name: 'What is this book about?' })).toContainText('No Subject Yet');
-  await page.getByRole('dialog', { name: 'What is this book about?' }).getByRole('button', { name: 'Arts', exact: true }).click();
-  await expect(page.getByTestId('track-horizons')).toContainText('4 of 5 subjects');
+  await expect(page.getByRole('dialog', { name: 'What genre is this book?' })).toContainText('No Subject Yet');
+  await page.getByRole('dialog', { name: 'What genre is this book?' }).getByRole('button', { name: 'Arts', exact: true }).click();
+  await expect(page.getByTestId('track-horizons')).toContainText('4 of 5 genres');
   await expect(page.getByTestId('add-subjects')).toHaveCount(0);
 });
 

@@ -15,14 +15,18 @@ import {
 } from '@angular/core';
 import type { Book, BookSubject, ID } from '../../core/models';
 import { DomSanitizer } from '@angular/platform-browser';
-import { icon } from '../../ui/icons';
+import { icon, type IconName } from '../../ui/icons';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
 import { ToastService } from '../../ui/toast.service';
 import { CatalogService } from '../catalog.service';
 import { FilesService } from '../files.service';
 import { SUBJECTS, isSubject } from '../subject/subjects';
-import { BookDetailsService } from './book-details.service';
+import { BookDetailsService, type BookDetailsView } from './book-details.service';
+
+function hasReview(book: Book): boolean {
+  return book.rating !== undefined || !!book.review?.trim();
+}
 
 const STATUSES: readonly Book['status'][] = ['to-read', 'reading', 'paused', 'finished'];
 
@@ -49,31 +53,41 @@ function draftOf(b: Book): Draft {
   };
 }
 
-/** Edits a book's details. Changes stay in a draft until Save; Cancel discards them. */
+/** Book actions and their focused views. Editors keep their changes in a draft until Save. */
 @Component({
   imports: [SheetComponent],
   selector: 'iqra-book-details-sheet',
   template: `
     @let b = book();
     @let d = draft();
-    <f-sheet [roomyDesktop]="true" [open]="!!b && !!d" [title]="confirmReset() ? reread.title : copy.title" [tall]="!confirmReset()" (closed)="cancel()">
+    <f-sheet [roomyDesktop]="view() !== 'menu'" [open]="!!b && !!d" [title]="title()"
+      [tall]="!confirmReset() && (view() === 'details' || view() === 'stats')" (closed)="cancel()">
       @if (confirmReset()) {
         <p>{{ reread.body }}</p>
       } @else if (b && d) {
-        <div class="seg" role="group" [attr.aria-label]="copy.title">
-          <button type="button" [attr.aria-pressed]="tab() === 'details'" (click)="tab.set('details')">
-            {{ copy.tabDetails }}
-          </button>
-          <button type="button" [attr.aria-pressed]="tab() === 'stats'" (click)="tab.set('stats')">
-            {{ copy.tabStats }}
-          </button>
-        </div>
-
-        @if (tab() === 'details') {
-          <section class="detail-card" aria-labelledby="bd-info">
-            <h4 id="bd-info">{{ translate('Book information', 'معلومات الكتاب') }}</h4>
+        @if (view() === 'menu') {
+          <p class="book-name" dir="auto">{{ b.title }}</p>
+          <div class="actions">
+            <button type="button" (click)="show(b.id, 'details')">
+              <span [innerHTML]="actionIcons.edit"></span>{{ copy.editInfo }}
+            </button>
+            <button type="button" (click)="show(b.id, 'review')">
+              <span [innerHTML]="actionIcons.note"></span>{{ hasReview(b) ? copy.editReview : copy.addReview }}
+            </button>
+            <button type="button" (click)="show(b.id, 'stats')">
+              <span [innerHTML]="actionIcons.stats"></span>{{ copy.viewStats }}
+            </button>
+            <button type="button" [disabled]="saving()" (click)="setFavorite(b)">
+              <span [innerHTML]="actionIcons.heart"></span>{{ b.favorite ? copy.removeFavorite : copy.addFavorite }}
+            </button>
+            <button type="button" class="danger" [disabled]="saving()" (click)="removeBook()">
+              <span [innerHTML]="actionIcons.trash"></span>{{ copy.remove }}
+            </button>
+          </div>
+        } @else if (view() === 'details') {
+          <section class="detail-card" [attr.aria-label]="copy.editInfo">
             <label class="lbl" for="bd-title">{{ copy.titleLabel }}</label>
-            <input id="bd-title" class="field" dir="auto" [value]="d.title" (input)="setText('title', $event)" />
+            <input #viewStart id="bd-title" class="field" dir="auto" [value]="d.title" (input)="setText('title', $event)" />
 
             <label class="lbl" for="bd-author">{{ copy.author }}</label>
             <input id="bd-author" class="field" dir="auto" [value]="d.author" (input)="setText('author', $event)" />
@@ -109,8 +123,7 @@ function draftOf(b: Book): Draft {
               </form>
             }
 
-            <span class="lbl" id="bd-subject-lbl">{{ translate('Subject', 'المجال') }}</span>
-            <p class="hint">{{ translate('Optional. Used for subject badges.', 'اختياري، ويُستخدم في أوسمة المجالات.') }}</p>
+            <span class="lbl" id="bd-subject-lbl">{{ translate('Genre', 'النوع الأدبي') }}</span>
             <div class="chips" role="group" aria-labelledby="bd-subject-lbl">
               @for (s of subjects; track s.id) {
                 <button type="button" class="chip" [attr.aria-pressed]="d.subject === s.id" (click)="toggleSubject(s.id)">
@@ -120,8 +133,8 @@ function draftOf(b: Book): Draft {
             </div>
 
           </section>
-          <section class="detail-card" aria-labelledby="bd-impressions">
-            <h4 id="bd-impressions">{{ translate('Rating and review', 'التقييم والانطباع') }}</h4>
+        } @else if (view() === 'review') {
+          <section #viewStart class="detail-card" tabindex="-1" [attr.aria-label]="copy.editReview">
             <div class="rating-heading">
               <label class="lbl" for="bd-rating">{{ copy.rating }}</label>
               <output class="rate-value" for="bd-rating">{{ d.rating ? copy.ratingOf(d.rating) : copy.ratingNone }}</output>
@@ -150,27 +163,46 @@ function draftOf(b: Book): Draft {
 
           </section>
         } @else {
-          <ng-container #statsHost />
+          <div #viewStart tabindex="-1"><ng-container #statsHost /></div>
         }
       }
 
-      <div sheet-foot class="foot-row">
-        @if (confirmReset()) {
-          <span class="spacer"></span>
-          <button #resetCancel type="button" class="btn-ghost" [disabled]="saving()" (click)="cancel()">{{ common.cancel }}</button>
-          <button type="button" class="btn-primary" [disabled]="saving()" (click)="save(true)">{{ reread.confirm }}</button>
-        } @else {
-          <button type="button" class="btn-ghost danger" [disabled]="!b" (click)="removeBook()">{{ copy.remove }}</button>
-          <span class="spacer"></span>
-          <button type="button" class="btn-ghost" (click)="cancel()">{{ common.cancel }}</button>
-          <button #saveButton type="button" class="btn-primary" [disabled]="!canSave() || saving() || categorySaving()" (click)="save()">{{ copy.save }}</button>
-        }
-      </div>
+      @if (confirmReset() || view() === 'details' || view() === 'review') {
+        <div sheet-foot class="foot-row">
+          @if (confirmReset()) {
+            <span class="spacer"></span>
+            <button #resetCancel type="button" class="btn-ghost" [disabled]="saving()" (click)="cancel()">{{ common.cancel }}</button>
+            <button type="button" class="btn-primary" [disabled]="saving()" (click)="save(true)">{{ reread.confirm }}</button>
+          } @else {
+            <span class="spacer"></span>
+            <button type="button" class="btn-ghost" (click)="cancel()">{{ common.cancel }}</button>
+            <button #saveButton type="button" class="btn-primary" [disabled]="!canSave() || saving() || categorySaving()" (click)="save()">{{ copy.save }}</button>
+          }
+        </div>
+      }
     </f-sheet>
   `,
   styles: `
     .detail-card { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-    .detail-card h4 { margin: 0 0 8px; color: var(--fg); font-size: 14px; }
+    .book-name { color: var(--muted); font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
+    .actions { display: grid; }
+    .actions button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 46px;
+      padding: 8px 6px;
+      border: 0;
+      border-radius: var(--radius-control);
+      background: none;
+      color: var(--fg);
+      font: inherit;
+      text-align: start;
+    }
+    .actions button:hover, .actions button:focus-visible { background: var(--surface-2); }
+    .actions button span { display: grid; place-items: center; flex: none; }
+    .actions .danger { color: var(--danger); border-block-start: 1px solid var(--line); }
+    .actions button:disabled { opacity: .55; cursor: default; }
     .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
     .seg button {
       flex: 1;
@@ -231,7 +263,6 @@ function draftOf(b: Book): Draft {
       color: var(--surface);
       border-color: var(--fg);
     }
-    .hint { margin: -2px 0 8px; font-size: 12.5px; color: var(--muted); }
     .chip.add { color: var(--accent); border-style: dashed; }
     .category-entry { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
     .category-entry button:disabled { opacity: .55; }
@@ -263,7 +294,6 @@ function draftOf(b: Book): Draft {
     .btn-primary:disabled { opacity: .55; cursor: default; }
     .btn-ghost { background: none; color: var(--muted); }
     .btn-ghost:hover { background: var(--surface-2); color: var(--fg); }
-    .btn-ghost.danger { color: var(--danger); }
     .foot-row { display: flex; align-items: center; gap: 6px; width: 100%; }
     .spacer { flex: 1; }
   `,
@@ -278,7 +308,15 @@ export class BookDetailsSheetComponent {
 
   protected readonly copy = COPY.details;
   protected readonly clearRating = translate('Clear rating', 'مسح التقييم');
-  protected readonly plusIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('plus', 18));
+  private readonly sanitizer = inject(DomSanitizer);
+  protected readonly plusIcon = this.safeIcon('plus');
+  protected readonly actionIcons = {
+    edit: this.safeIcon('edit'),
+    note: this.safeIcon('note'),
+    stats: this.safeIcon('stats'),
+    heart: this.safeIcon('heart'),
+    trash: this.safeIcon('trash'),
+  };
   protected readonly reread = COPY.reread;
   protected readonly common = COPY.common;
   protected readonly copyStatus = COPY.status;
@@ -288,25 +326,40 @@ export class BookDetailsSheetComponent {
 
   protected readonly book = this.details.openBook;
   protected readonly draft = signal<Draft | null>(null);
-  protected readonly tab = signal<'details' | 'stats'>('details');
+  protected readonly view = this.details.openView;
+  protected readonly hasReview = hasReview;
+  protected readonly title = computed(() => {
+    if (this.confirmReset()) return this.reread.title;
+    switch (this.view()) {
+      case 'details': return this.copy.editInfo;
+      case 'review': {
+        const book = this.book();
+        return book && hasReview(book) ? this.copy.editReview : this.copy.addReview;
+      }
+      case 'stats': return this.copy.readingStats;
+      case 'menu': return this.copy.actions;
+    }
+  });
+  private readonly viewStart = viewChild<ElementRef<HTMLElement>>('viewStart');
   protected readonly addingCategory = signal(false);
   protected readonly categoryName = signal('');
   protected readonly categorySaving = signal(false);
   protected readonly categoryCopy = COPY.categoryBar;
   private readonly newCategoryInput = viewChild<ElementRef<HTMLInputElement>>('newCategory');
 
-  protected readonly canSave = computed(() => (this.draft()?.title.trim() ?? '') !== '');
+  protected readonly canSave = computed(() => this.view() === 'review' || !!this.draft()?.title.trim());
 
   private readonly statsHost = viewChild('statsHost', { read: ViewContainerRef });
   private statsRef: ComponentRef<{ book: unknown }> | null = null;
   private loadedId: ID | null = null;
+  private loadedView: BookDetailsView | null = null;
   protected readonly saving = signal(false);
   protected readonly confirmReset = signal(false);
   private readonly resetCancel = viewChild<ElementRef<HTMLButtonElement>>('resetCancel');
   private readonly saveButton = viewChild<ElementRef<HTMLButtonElement>>('saveButton');
 
   constructor() {
-    // The Stats tab is loaded on demand so its code stays out of the main bundle.
+    // Reading stats are loaded on demand so its code stays out of the main bundle.
     effect(() => {
       const host = this.statsHost();
       const b = this.book();
@@ -327,9 +380,10 @@ export class BookDetailsSheetComponent {
       );
     });
 
-    // Loads a fresh draft when a different book opens. Live updates to the same book do not overwrite edits.
+    // Live book changes do not overwrite an editor draft.
     effect(() => {
       const b = this.book();
+      const view = this.view();
       untracked(() => {
         if (!b) {
           this.loadedId = null;
@@ -337,14 +391,25 @@ export class BookDetailsSheetComponent {
           this.confirmReset.set(false);
           return;
         }
-        if (b.id === this.loadedId) return;
+        if (b.id === this.loadedId && view === this.loadedView) return;
         this.loadedId = b.id;
-        this.tab.set(this.details.openTab());
+        this.loadedView = view;
+        this.confirmReset.set(false);
         this.addingCategory.set(false);
         this.categoryName.set('');
         this.draft.set(draftOf(b));
       });
     });
+  }
+
+  private safeIcon(name: IconName) {
+    return this.sanitizer.bypassSecurityTrustHtml(icon(name, 18));
+  }
+
+  protected show(bookId: ID, view: BookDetailsView): void {
+    if (this.saving()) return;
+    this.details.open(bookId, view);
+    afterNextRender(() => this.viewStart()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected set<K extends keyof Draft>(key: K, value: Draft[K]): void {
@@ -428,22 +493,40 @@ export class BookDetailsSheetComponent {
     this.files.requestRemove(b);
   }
 
+  protected async setFavorite(book: Book): Promise<void> {
+    if (this.saving()) return;
+    const favorite = !book.favorite;
+    this.saving.set(true);
+    try {
+      const updated = await this.details.setFavorite(book.id, favorite);
+      this.details.close();
+      if (updated) this.toast.show(favorite ? this.copy.favoriteAdded : this.copy.favoriteRemoved);
+    } catch (error) {
+      console.warn('Could not update favorites', error);
+      this.toast.show(this.copy.favoriteFailed);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected async save(resetConfirmed = false): Promise<void> {
     const b = this.book();
     if (!b || this.saving() || this.categorySaving() || !this.canSave()) return;
     if (this.addingCategory() && this.categoryName().trim() && !(await this.commitCategory())) return;
     const d = this.draft();
     if (!d || this.book()?.id !== b.id) return;
+    const isReview = this.view() === 'review';
     this.saving.set(true);
     try {
-      const saved = await this.details.save(b.id, {
+      const saved = isReview ? await this.details.saveReview(b.id, {
+        rating: d.rating,
+        review: d.review.trim() || undefined,
+      }) : await this.details.save(b.id, {
         title: d.title.trim(),
         author: d.author.trim(),
         status: d.status,
         categoryIds: d.categoryIds,
         subject: d.subject,
-        rating: d.rating,
-        review: d.review.trim() ? d.review : undefined,
       }, resetConfirmed);
       if (saved === 'confirm') {
         this.confirmReset.set(true);
@@ -452,10 +535,10 @@ export class BookDetailsSheetComponent {
       }
       if (!saved) return;
       this.details.close();
-      this.toast.show(this.copy.saved);
+      this.toast.show(isReview ? this.copy.reviewSaved : this.copy.saved);
     } catch (error) {
       console.warn('Could not save the book details', error);
-      this.toast.show(this.reread.saveFailed);
+      this.toast.show(isReview ? this.copy.reviewSaveFailed : this.reread.saveFailed);
     } finally {
       this.saving.set(false);
     }
