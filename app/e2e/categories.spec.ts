@@ -26,8 +26,9 @@ test('the library category bar adds, renames, reorders, deletes with Undo and fi
   const names = bar(page).locator('.nm');
   await expect(names).toHaveText(['Fiqh', 'History']);
 
-  // Put the book in History through its details sheet, then filter by it.
+  // Put the book in History through Book actions, then filter by it.
   await card.click({ button: 'right' });
+  await page.getByRole('button', { name: 'Edit book info' }).click();
   await page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(bar(page).locator('[data-cat] .ct').nth(1)).toHaveText('1');

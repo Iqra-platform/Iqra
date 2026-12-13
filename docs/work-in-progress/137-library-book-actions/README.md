@@ -4,7 +4,7 @@
 
 ## Status
 
-Owner approved the Library changes with Favorites in the Filter sheet. Implementation is in progress.
+Owner approved the Library changes with Favorites in the Filter sheet. Implementation is complete and PR verification is in progress.
 
 ## Requirements and plan
 

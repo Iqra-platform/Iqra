@@ -72,7 +72,8 @@ async function table<T>(page: Page, name: string): Promise<T[]> {
 
 async function markBookAsReading(page: Page): Promise<void> {
   await bookCard(page).click({ button: 'right' });
-  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Edit book info' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit book info' });
   await dialog.getByRole('button', { name: 'Reading', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
