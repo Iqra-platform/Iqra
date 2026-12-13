@@ -132,7 +132,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) 
     await page.getByRole('button', { name: 'History', exact: true }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const filterButton = page.getByRole('button', { name: /^Filter(?: \d+)?$/ });
+    await filterButton.click();
     const dialog = page.getByRole('dialog', { name: 'Filter', exact: true });
     const subjects = dialog.getByTestId('filter-subjects');
     await expect(subjects.getByRole('button')).toHaveText(['History']);
@@ -147,7 +148,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) 
     const actions = page.getByRole('button', { name: 'Book actions: Sample Book' });
     await actions.click();
     await page.getByRole('button', { name: 'Add to favorites' }).click();
-    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    await filterButton.click();
     await dialog.getByRole('searchbox', { name: 'Search authors' }).fill('reader');
     await dialog.getByRole('checkbox', { name: 'A. Reader' }).check();
     await dialog.getByRole('switch', { name: 'Favorites only' }).click();
