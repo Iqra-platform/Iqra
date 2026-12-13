@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. In Library filters, select multiple authors or turn on Favorites only. The Subject field is now called Genre.
+- Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. Favorites only is at the bottom of the Library filters. In Edit book info, the Genre options scroll sideways in two rows.
 
 ## 2.0.0 (2026-12-11)
 

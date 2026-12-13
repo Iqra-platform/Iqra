@@ -1,5 +1,4 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
-import { foldText } from '../../books/library/library-query';
+import { Component, effect, input, output, signal, untracked } from '@angular/core';
 import { COPY } from '../../ui/copy';
 import { SheetComponent } from '../../ui/sheet.component';
 import type { BookSubject } from '../../core/models';
@@ -13,7 +12,7 @@ interface SubjectOption {
 const RATING_STEPS: readonly (number | null)[] = [null, 5, 6, 7, 8, 9];
 
 function copyOf(value: FilterValue): FilterValue {
-  return { ...value, subjects: [...value.subjects], authors: [...value.authors], tags: [...value.tags] };
+  return { ...value, subjects: [...value.subjects], tags: [...value.tags] };
 }
 
 function toggled<T>(list: readonly T[], item: T): T[] {
@@ -29,35 +28,9 @@ function toggled<T>(list: readonly T[], item: T): T[] {
   imports: [SheetComponent],
   template: `
     <f-sheet [roomyDesktop]="true" [open]="open()" [title]="filterCopy.title" (closed)="closed.emit()">
-      <div class="switch-row">
-        <span id="filter-favorites-label">{{ filterCopy.favoritesOnly }}</span>
-        <button type="button" role="switch" class="switch" aria-labelledby="filter-favorites-label"
-          [attr.aria-checked]="draft().favoritesOnly" (click)="toggleFavorites()"></button>
-      </div>
-
-      @if (authors().length > 0) {
-        <h4 class="label" id="filter-authors-label">{{ filterCopy.authors }}</h4>
-        <div role="group" aria-labelledby="filter-authors-label">
-          <input #authorSearch class="author-search" type="search" dir="auto"
-            [attr.aria-label]="filterCopy.searchAuthors" [placeholder]="filterCopy.searchAuthors"
-            [value]="authorQuery()" (input)="authorQuery.set(authorSearch.value)" />
-          <div class="author-list">
-            @for (author of matchingAuthors(); track author) {
-              <label class="author-option">
-                <input type="checkbox" [checked]="draft().authors.includes(author)" (change)="toggleAuthor(author)" />
-                <span dir="auto">{{ author }}</span>
-              </label>
-            } @empty {
-              <p class="no-authors" role="status">{{ filterCopy.noAuthorsFound }}</p>
-            }
-          </div>
-        </div>
-      }
-
       @if (subjects().length > 0) {
         <h4 class="label">{{ filterCopy.genres }}</h4>
-        <!-- Two rows that scroll sideways together, so a long subject list stays short. -->
-        <div class="chips rows2 scroll-rail" role="group" [attr.aria-label]="filterCopy.genres" data-testid="filter-subjects">
+        <div class="genre-rail scroll-rail" role="group" [attr.aria-label]="filterCopy.genres" data-testid="filter-subjects">
           @for (subject of subjects(); track subject.id) {
             <button type="button" class="chip" [attr.aria-pressed]="draft().subjects.includes(subject.id)"
               (click)="toggleSubject(subject.id)">{{ subject.name }}</button>
@@ -102,6 +75,12 @@ function toggled<T>(list: readonly T[], item: T): T[] {
         ></button>
       </div>
 
+      <div class="switch-row">
+        <span id="filter-favorites-label">{{ filterCopy.favoritesOnly }}</span>
+        <button type="button" role="switch" class="switch" aria-labelledby="filter-favorites-label"
+          [attr.aria-checked]="draft().favoritesOnly" (click)="toggleFavorites()"></button>
+      </div>
+
       <div sheet-foot class="foot">
         <button type="button" class="btn-ghost" (click)="reset()">{{ filterCopy.reset }}</button>
         <span class="spacer"></span>
@@ -118,31 +97,7 @@ function toggled<T>(list: readonly T[], item: T): T[] {
       letter-spacing: 0.07em;
       text-transform: uppercase;
     }
-    .author-search {
-      width: 100%;
-      min-height: 40px;
-      padding: 6px 12px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-control);
-      background: var(--surface);
-      color: var(--fg);
-      font: inherit;
-    }
-    .author-list { max-block-size: 168px; overflow-y: auto; margin-block-start: 4px; }
-    .author-option { display: flex; gap: 10px; align-items: center; min-height: 40px; padding-inline: 4px; }
-    .author-option input { flex: none; width: 17px; height: 17px; accent-color: var(--accent); }
-    .author-option span { overflow-wrap: anywhere; }
-    .no-authors { margin: 8px 4px; color: var(--muted); font-size: 13px; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .chips.rows2 {
-      display: grid;
-      grid-auto-flow: column;
-      grid-template-rows: repeat(2, auto);
-      grid-auto-columns: max-content;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-    .rows2 .chip { white-space: nowrap; }
     .chip {
       max-width: 100%;
       min-height: 40px;
@@ -172,7 +127,6 @@ function toggled<T>(list: readonly T[], item: T): T[] {
       border: 0;
       background: none;
     }
-    .switch-row:first-child { margin-top: 0; }
     .switch::before {
       content: '';
       position: absolute;
@@ -216,37 +170,22 @@ export class FilterSheetComponent {
   readonly open = input(false);
   readonly value = input.required<FilterValue>();
   readonly tags = input<string[]>([]);
-  readonly authors = input<string[]>([]);
   /** The subjects to offer: only those some book has. */
   readonly subjects = input<SubjectOption[]>([]);
   readonly apply = output<FilterValue>();
   readonly closed = output<void>();
 
-  protected readonly copy = COPY.library;
   protected readonly filterCopy = COPY.filter;
   protected readonly ratingSteps = RATING_STEPS;
-  protected readonly draft = signal<FilterValue>({ subjects: [], authors: [], favoritesOnly: false, tags: [], minRating: null, downloadedOnly: false });
-
-  protected readonly authorQuery = signal('');
-  protected readonly matchingAuthors = computed(() => {
-    const query = foldText(this.authorQuery().trim());
-    return this.authors().filter((author) => foldText(author).includes(query));
-  });
+  protected readonly draft = signal<FilterValue>({ subjects: [], favoritesOnly: false, tags: [], minRating: null, downloadedOnly: false });
 
   constructor() {
     // Each opening starts from the applied filters, so an abandoned draft leaves no trace.
     // Tracks only the open state. A change to `value` while open must not discard the draft.
     effect(() => {
       if (!this.open()) return;
-      untracked(() => {
-        this.authorQuery.set('');
-        this.draft.set(copyOf(this.value()));
-      });
+      untracked(() => this.draft.set(copyOf(this.value())));
     });
-  }
-
-  protected toggleAuthor(author: string): void {
-    this.draft.update((d) => ({ ...d, authors: toggled(d.authors, author) }));
   }
 
   protected toggleFavorites(): void {
@@ -270,8 +209,7 @@ export class FilterSheetComponent {
   }
 
   protected reset(): void {
-    this.authorQuery.set('');
-    this.draft.set({ subjects: [], authors: [], favoritesOnly: false, tags: [], minRating: null, downloadedOnly: false });
+    this.draft.set({ subjects: [], favoritesOnly: false, tags: [], minRating: null, downloadedOnly: false });
   }
 
   protected commit(): void {

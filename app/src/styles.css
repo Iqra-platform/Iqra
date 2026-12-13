@@ -109,3 +109,16 @@ f-icon.set-icon { display: grid; }
 
 .scroll-rail { scrollbar-width: none; }
 .scroll-rail::-webkit-scrollbar { display: none; }
+
+/* Genre chips share one horizontally scrollable grid in both Library sheets. */
+.genre-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: max-content;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 2px;
+}
+.genre-rail .chip { white-space: nowrap; }
