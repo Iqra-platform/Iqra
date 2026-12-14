@@ -14,6 +14,7 @@ import { ReviewService } from './review/review.service';
 import { loadNotesPage, loadReviewPage } from './app.routes';
 import { ANDROID_RELEASE, APP_VERSION } from './core/app-version';
 import { AccountMenuComponent } from './profile/account-menu.component';
+import { NotificationBellComponent } from './communication/notification-bell.component';
 import { translate } from './core/app-language';
 import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
@@ -53,6 +54,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     SubjectPromptSheet,
     BadgeCelebrationComponent,
     AccountMenuComponent,
+    NotificationBellComponent,
     DebugPanelComponent,
   ],
   selector: 'app-root',

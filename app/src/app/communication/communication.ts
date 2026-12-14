@@ -1,0 +1,168 @@
+import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
+import { RemoteConfig } from '../core/remote-config';
+import { appLanguage } from '../core/app-language';
+import { getDevicePref, setDevicePref } from '../core/device-prefs';
+
+export const supportDraftKey = 'readerSupportDraft';
+
+export type TicketKind = 'idea' | 'bug';
+export type TicketStatus = 'new' | 'in_review' | 'needs_details' | 'closed';
+export type Diagnostics = {
+  appVersion: string;
+  platform: 'android' | 'web' | 'unknown';
+  deviceClass: 'phone' | 'tablet' | 'desktop' | 'unknown';
+  osVersion: string;
+};
+
+export type Ticket = { id: string; reference: number; subject: string; status: TicketStatus; revision: number };
+export type TicketDetail = Ticket & {
+  messages: { id: string; authorKind: 'reader' | 'staff'; body: string; createdAt: string }[];
+};
+
+export type Notice = {
+  id: string;
+  title: string;
+  body: string;
+  source: 'badge' | 'campaign' | 'support';
+  target?: { kind: 'badge' | 'support' | 'library'; ticketId?: string };
+  readAt: string | null;
+  createdAt: string;
+};
+
+export type Slice<T> = { items: T[]; nextCursor: string | null };
+export type Inbox = Slice<Notice> & { unreadCount: number; cutoff: string };
+
+/** Deployment supplies an Iqra Gateway session. Drive OAuth tokens must never be used in this port. */
+export interface CommunicationSession {
+  accountId(): string | null;
+  request(path: string, init?: RequestInit): Promise<Response>;
+}
+
+export const COMMUNICATION_SESSION = new InjectionToken<CommunicationSession>('Iqra Gateway reader session');
+
+export class CommunicationHttpError extends Error {
+  constructor(readonly status: number, readonly retryAt?: Date) {
+    super('Reader communication request failed');
+  }
+}
+
+export function normalizedText(value: string): string {
+  return value.trim().normalize('NFC');
+}
+
+export function codePointCount(value: string): number {
+  return Array.from(normalizedText(value)).length;
+}
+
+export function validSubject(value: string): boolean {
+  return codePointCount(value) > 0 && codePointCount(value) <= 80 &&
+    !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value);
+}
+
+export function validParagraph(value: string, max: number): boolean {
+  return codePointCount(value) <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(value);
+}
+
+@Injectable({ providedIn: 'root' })
+export class Communication {
+  private readonly session = inject(COMMUNICATION_SESSION, { optional: true });
+  private readonly config = inject(RemoteConfig);
+  readonly account = computed(() => this.session?.accountId() ?? null);
+  readonly contact = computed(() => this.account() !== null && this.config.flag('reader.contact.enabled'));
+  readonly notifications = computed(() => this.account() !== null && this.config.flag('reader.notifications.enabled'));
+  readonly notificationPreferences = computed(() => this.notifications() && this.config.flag('reader.notifications.preferences.enabled'));
+  readonly unreadCount = signal(0);
+  private counterAccount: string | null = null;
+  private readAt = 0;
+  private pendingAccount: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const account = this.account();
+      if (this.counterAccount !== account) {
+        this.unreadCount.set(0);
+        this.counterAccount = account;
+        this.readAt = 0;
+      }
+      // The reader may sign out while the contact page is closed.
+      const draft = getDevicePref<{ account: string } | null>(supportDraftKey, null);
+      if (this.session && draft && draft.account !== account) setDevicePref(supportDraftKey, null);
+    });
+  }
+
+  private async request<T>(path: string, method = 'GET', body?: unknown, key?: string): Promise<T> {
+    const account = this.account();
+    if (!this.session || !account) throw new CommunicationHttpError(401);
+    const headers = new Headers({ 'Accept-Language': appLanguage });
+    if (body !== undefined) headers.set('Content-Type', 'application/json');
+    if (key) headers.set('Idempotency-Key', key);
+    const response = await this.session.request('/v1/me/' + path, {
+      method, headers, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (account !== this.account()) throw new CommunicationHttpError(401);
+    if (!response.ok) {
+      const retry = response.headers.get('Retry-After');
+      const seconds = retry === null ? NaN : Number(retry);
+      throw new CommunicationHttpError(response.status, Number.isFinite(seconds) && seconds >= 0 ?
+        new Date(Date.now() + 1_000 * seconds) : undefined);
+    }
+    if (response.status === 204) return undefined as T;
+    const data = await response.json() as T;
+    if (account !== this.account()) throw new CommunicationHttpError(401);
+    return data;
+  }
+
+  tickets(cursor?: string): Promise<Slice<Ticket>> {
+    return this.request('tickets' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+  }
+
+  ticket(id: string): Promise<TicketDetail> {
+    return this.request('tickets/' + encodeURIComponent(id));
+  }
+
+  createTicket(input: { kind: TicketKind; subject: string; body: string; steps?: string; diagnostics?: Diagnostics },
+    key: string): Promise<{ id: string; reference: number }> {
+    return this.request('tickets', 'POST', input, key);
+  }
+
+  respond(id: string, input: { body: string; revision: number }, key: string): Promise<void> {
+    return this.request('tickets/' + encodeURIComponent(id) + '/messages', 'POST', input, key);
+  }
+
+  async inbox(unread: boolean, cursor?: string): Promise<Inbox> {
+    const query = new URLSearchParams({ locale: appLanguage });
+    if (unread) query.set('unread', 'true');
+    if (cursor) query.set('cursor', cursor);
+    const result = await this.request<Inbox>('notifications?' + query);
+    this.counterAccount = this.account();
+    this.readAt = Date.now();
+    this.unreadCount.set(result.unreadCount);
+    return result;
+  }
+
+  async refreshUnread(): Promise<void> {
+    const account = this.account();
+    if (!account || !this.notifications() || this.pendingAccount === account ||
+      (this.counterAccount === account && Date.now() - this.readAt < 300_000)) return;
+    this.pendingAccount = account;
+    try {
+      await this.inbox(true);
+    } catch {
+      // Keep the last unread indicator during a temporary network failure.
+    } finally {
+      if (this.pendingAccount === account) this.pendingAccount = null;
+    }
+  }
+
+  markRead(input: { ids: string[] } | { through: string }): Promise<void> {
+    return this.request('notifications/read', 'POST', input);
+  }
+
+  preferences(): Promise<{ newsEnabled: boolean; revision: number }> {
+    return this.request('notifications/preferences');
+  }
+
+  savePreferences(input: { newsEnabled: boolean; revision: number; locale: 'ar' | 'en' }): Promise<void> {
+    return this.request('notifications/preferences', 'PUT', input);
+  }
+}

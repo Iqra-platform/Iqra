@@ -1,6 +1,6 @@
 # Agent handoff | Plans, support and notifications
 
-**Status:** Proposed · 2026-12-14 · Design and implementation plan only. No runtime changes. Owner likes the admin layout. Keep it and add catalog management. The reader revision supersedes the previous five filters and optional diagnostics. [Open the local HTML study](../../design/mockups/reader-communication.html) in a browser. All accounts, plan names, device data, counts and deliveries there are simulated.
+**Status:** In development · 2026-12-14 · The reader UI is in the local `codex/reader-communication-app` branch with a fixture-tested Gateway transport. Runtime flags default off while the authenticated Gateway provider and backend bridge are pending. Owner likes the admin layout. Keep it and add catalog management. The reader revision supersedes the previous five filters and optional diagnostics. [Open the local HTML study](../../design/mockups/reader-communication.html) in a browser. All accounts, plan names, device data, counts and deliveries there are simulated.
 
 ## Read first
 1. [Catalog](plan-catalog.md) owns lifecycle, compatibility, admin actions and publication.
@@ -28,6 +28,12 @@ Admin requests require the existing Access JWT and database role check. Owner ma
 | F. Push and release checks | E, separate provider approval for live work | Exercise client permission denial, device rotation, dedup and delivery failures with fakes first. Review cost, privacy and provider selection. Stage only after explicit deployment approval. |
 
 B and C can proceed independently after A. D can use fixtures for C. Initial Cloud Run configuration is a separate task. No dependency on a live provider for local contracts, UI or failure tests.
+
+## Reader UI delivery
+
+The app has two default-off remote config flags, `reader.contact.enabled` and `reader.notifications.enabled`. Supply `COMMUNICATION_SESSION` through the Iqra-authenticated application provider using `gatewayReaderSession`. It requires a stable current account ID, a Gateway access token and the current installation ID. On the web, allow `Idempotency-Key` in the Gateway preflight and expose `Retry-After` for rate-limit feedback. Test the protected routes before activating the flags. The separate `reader.notifications.preferences.enabled` flag stays off until the preferences API is available. The Angular UI can be verified locally with a fixture provider without any remote settings or reader accounts.
+
+The reader release supports server inbox items and separately gated preferences, the two requested filters, device diagnostics in Android (or explicit unknown values for browser-only fields), account-scoped ticket drafts and submission replay. The native plugin still needs device verification. Badge production, Push registration and permission, guest drafts, persistent cached feed and replay of offline read acknowledgements remain follow-ups before declaring the full reader notifications plan complete.
 
 ## Verification, rollout and rollback
 - Each package owns the acceptance scenarios on its linked page. Test in packages/contracts/test, gateway/test, control-plane/src/test, adjacent Angular unit specs and app/e2e. Include Arabic/English, mobile browser, Android adapter fakes, keyboard focus, screen reader labels, signed-out, offline and empty states. Verify public response and database side effects, not snapshots alone.

@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
 import { translate } from '../core/app-language';
+import { Communication } from '../communication/communication';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { IconComponent } from '../ui/icon.component';
@@ -56,7 +57,7 @@ export const ACCOUNT_MENU_COPY = {
           <span class="who-name" dir="auto">{{ name() }}</span>
           <span class="who-sync" dir="auto">{{ syncText() }}</span>
         </div>
-        @for (item of items; track item.id) {
+        @for (item of items(); track item.id) {
           @if (item.divider) { <hr role="separator" /> }
           <button type="button" role="menuitem" class="item" tabindex="-1" [class.danger]="item.danger"
             [attr.data-testid]="'account-' + item.id" (click)="go(item)">
@@ -96,13 +97,15 @@ export class AccountMenuComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly open = signal(false);
-  protected readonly items: readonly MenuItem[] = [
+  private readonly communication = inject(Communication);
+  protected readonly items = computed<readonly MenuItem[]>(() => [
     { id: 'profile', label: this.c.profile, icon: 'user', path: '/profile' },
     { id: 'stats', label: this.c.stats, icon: 'stats', path: '/profile/stats' },
     { id: 'badges', label: this.c.badges, icon: 'checkCircle', path: '/profile/badges' },
+    ...(this.communication.contact() ? [{ id: 'contact', label: translate('Contact us', 'تواصل معنا'), icon: 'help' as const, path: '/profile/contact' }] : []),
     { id: 'privacy', label: this.c.privacy, icon: 'lock', path: '/settings/privacy', divider: true },
     { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' }, divider: true, danger: true },
-  ];
+  ]);
 
   protected readonly name = computed(() => this.auth.profile()?.name || COPY.nav.profile);
   protected readonly firstName = computed(() => this.name().trim().split(/\s+/)[0]);
@@ -115,7 +118,7 @@ export class AccountMenuComponent {
     { initialValue: this.router.url },
   );
   /** Profile, Badges and Settings have no sidebar entry, so the avatar marks them instead. */
-  protected readonly inAccount = computed(() => /^\/(?:profile(?:\/badges)?|settings\/privacy)(?:[/?#]|$)/.test(this.url()));
+  protected readonly inAccount = computed(() => /^\/(?:profile(?:\/(?:badges|contact))?|settings\/privacy)(?:[/?#]|$)/.test(this.url()));
 
   protected toggle(): void {
     if (this.open()) this.close(false);
@@ -125,7 +128,7 @@ export class AccountMenuComponent {
   protected onTriggerKey(e: KeyboardEvent): void {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      this.show(e.key === 'ArrowDown' ? 0 : this.items.length - 1);
+      this.show(e.key === 'ArrowDown' ? 0 : this.items().length - 1);
     }
   }
 
