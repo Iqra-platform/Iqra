@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { DevGatewaySession } from './dev-gateway-session';
+import { matchingDevIdentity } from './dev-reader-session';
 
 const version = '2.0.0-dev';
 const settings = { ...DEV_GATEWAY_CHECK, appVersion: version, installId: 'synthetic-install' };
@@ -14,7 +15,7 @@ describe('Dev Gateway verification', () => {
   });
 
   it('exchanges a code, reads the reader, refreshes the cookie and signs out with the current bearer', async () => {
-    const profile = { account: { email: 'reader@example.test' } };
+    const profile = { account: { id: 'test-account-id', email: 'reader@example.test' } };
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ accessToken: 'first-iqra-token' }))
       .mockResolvedValueOnce(Response.json(profile))
@@ -24,8 +25,13 @@ describe('Dev Gateway verification', () => {
     const session = new DevGatewaySession(settings, fetcher);
 
     await expect(session.signIn('synthetic-code')).resolves.toBe(profile.account.email);
+    expect(matchingDevIdentity(session.verified(), 'READER@example.test', false)?.accountId).toBe('test-account-id');
+    expect(matchingDevIdentity(session.verified(), 'other@example.test', false)).toBeNull();
+    expect(matchingDevIdentity(session.verified(), profile.account.email, true)).toBeNull();
     await expect(session.refresh()).resolves.toBe(profile.account.email);
+    expect(session.verified()?.accessToken).toBe('second-iqra-token');
     await session.signOut();
+    expect(session.verified()).toBeNull();
     await expect(session.signOut()).rejects.toThrow('Refresh the Iqra session');
 
     const requests = fetcher.mock.calls;

@@ -7,6 +7,8 @@ export interface GatewayReaderSessionOptions {
   gatewayAccessToken(): string | null;
   installId(): string;
   fetch?: typeof fetch;
+  /** The existing protected browser Dev origin requires its Cloudflare Access cookie. */
+  includeAccessCredentials?: boolean;
 }
 
 /** Transport created by the app's Iqra auth provider after it has validated the reader identity. */
@@ -32,7 +34,7 @@ export function gatewayReaderSession(options: GatewayReaderSessionOptions): Comm
       headers.set('Iqra-Install-Id', options.installId());
       headers.set('Iqra-App-Version', APP_VERSION);
       if (init.method && !['GET', 'HEAD'].includes(init.method)) headers.set('X-Iqra-Csrf', '1');
-      return fetcher(url, { ...init, headers, credentials: 'omit', redirect: 'error', cache: 'no-store' });
+      return fetcher(url, { ...init, headers, credentials: options.includeAccessCredentials ? 'include' : 'omit', redirect: 'error', cache: 'no-store' });
     },
   };
 }

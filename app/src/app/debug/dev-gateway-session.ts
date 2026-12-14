@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import type { ReadingPilotCursor, ReadingPilotOperation, ReadingPilotRecord } from '../sync/reading-pilot-model';
 
 type Settings = {
@@ -9,7 +9,7 @@ type Settings = {
 };
 
 type TokenResponse = { accessToken: string };
-type MeResponse = { account: { email: string } };
+type MeResponse = { account: { id?: string; email: string } };
 type ReadingPage = { revision?: number; records?: unknown[]; changes?: unknown[]; nextCursor: string; hasMore: boolean };
 type ReadingCheck = { count: number; revision: number; hasMore: boolean };
 export class ReadingPilotHttpError extends Error {
@@ -17,10 +17,17 @@ export class ReadingPilotHttpError extends Error {
 }
 
 export class DevGatewaySession {
-  private accessToken: string | null = null;
   private readingCursor: ReadingPilotCursor | null = null;
-  private readonly verifiedEmail = signal<string | null>(null);
-  readonly email = this.verifiedEmail.asReadonly();
+  private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string } | null>(null);
+  readonly verified = this.verifiedSession.asReadonly();
+  readonly email = computed(() => this.verified()?.email ?? null);
+
+  private get accessToken(): string | null { return this.verified()?.accessToken ?? null; }
+
+  forget(): void {
+    this.verifiedSession.set(null);
+    this.readingCursor = null;
+  }
 
   constructor(
     private readonly settings: Settings,
@@ -55,9 +62,7 @@ export class DevGatewaySession {
   async signOut(): Promise<void> {
     if (!this.accessToken) throw new Error('Refresh the Iqra session before signing out.');
     await this.send('/v1/auth/signout', 'POST', undefined, this.accessToken);
-    this.accessToken = null;
-    this.readingCursor = null;
-    this.verifiedEmail.set(null);
+    this.forget();
   }
 
   async checkReading(startOver = false): Promise<ReadingCheck> {
@@ -106,9 +111,12 @@ export class DevGatewaySession {
     if (typeof view?.account?.email !== 'string') {
       throw new Error('The Gateway did not return a reader profile.');
     }
-    this.accessToken = result.accessToken;
     this.readingCursor = null;
-    this.verifiedEmail.set(view.account.email.trim().toLowerCase());
+    this.verifiedSession.set({
+      accountId: typeof view.account.id === 'string' ? view.account.id : null,
+      email: view.account.email.trim().toLowerCase(),
+      accessToken: result.accessToken,
+    });
     return view.account.email;
   }
 

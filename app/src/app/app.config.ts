@@ -1,4 +1,6 @@
 import { RemoteConfig } from './core/remote-config';
+import { COMMUNICATION_SESSION } from './communication/communication';
+import { devCommunicationSession } from './debug/dev-reader-session';
 import { ApplicationConfig, Injector, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -24,6 +26,7 @@ import { DEBUG_TOOLS } from './debug/debug-flag';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: COMMUNICATION_SESSION, useFactory: devCommunicationSession },
     provideRouter(
       routes,
       // A lazy route whose chunk is gone (a deploy happened while the app was open) reloads the app once.
