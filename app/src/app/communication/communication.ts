@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
 import { RemoteConfig } from '../core/remote-config';
 import { appLanguage } from '../core/app-language';
+import { BadgeInbox } from './badge-inbox';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 
 export const supportDraftKey = 'readerSupportDraft';
@@ -24,7 +25,7 @@ export type Notice = {
   title: string;
   body: string;
   source: 'badge' | 'campaign' | 'support';
-  target?: { kind: 'badge' | 'support' | 'library'; ticketId?: string };
+  target?: { kind: 'badge' | 'badges' | 'support' | 'library' | 'contact'; ticketId?: string };
   readAt: string | null;
   createdAt: string;
 };
@@ -67,11 +68,15 @@ export function validParagraph(value: string, max: number): boolean {
 export class Communication {
   private readonly session = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly config = inject(RemoteConfig);
+  readonly badges = inject(BadgeInbox);
   readonly account = computed(() => this.session?.accountId() ?? null);
   readonly contact = computed(() => this.account() !== null && this.config.flag('reader.contact.enabled'));
-  readonly notifications = computed(() => this.account() !== null && this.config.flag('reader.notifications.enabled'));
-  readonly notificationPreferences = computed(() => this.notifications() && this.config.flag('reader.notifications.preferences.enabled'));
-  readonly unreadCount = signal(0);
+  readonly notifications = computed(() => (this.account() !== null || this.badges.scope() !== null) &&
+    this.config.flag('reader.notifications.enabled'));
+  readonly notificationPreferences = computed(() => this.account() !== null && this.notifications() &&
+    this.config.flag('reader.notifications.preferences.enabled'));
+  private readonly remoteUnread = signal(0);
+  readonly unreadCount = computed(() => this.remoteUnread() + this.badges.unread());
   private counterAccount: string | null = null;
   private readAt = 0;
   private pendingAccount: string | null = null;
@@ -80,7 +85,7 @@ export class Communication {
     effect(() => {
       const account = this.account();
       if (this.counterAccount !== account) {
-        this.unreadCount.set(0);
+        this.remoteUnread.set(0);
         this.counterAccount = account;
         this.readAt = 0;
       }
@@ -136,7 +141,7 @@ export class Communication {
     const result = await this.request<Inbox>('notifications?' + query);
     this.counterAccount = this.account();
     this.readAt = Date.now();
-    this.unreadCount.set(result.unreadCount);
+    this.remoteUnread.set(result.unreadCount);
     return result;
   }
 

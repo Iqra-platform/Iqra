@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { appLanguage, translate as t } from '../core/app-language';
 import { IconComponent } from '../ui/icon.component';
@@ -62,7 +62,7 @@ import { Communication, type Notice } from './communication';
           }
         </div>
         @if (cursor()) { <button type="button" class="plain" [disabled]="loading()" (click)="load(unread(), true)">{{ t('More notifications', 'إشعارات أقدم') }}</button> }
-        <button type="button" class="plain" [disabled]="!api.unreadCount() || !cutoff() || writing()" (click)="markAll()">
+        <button type="button" class="plain" [disabled]="!canMarkAll() || writing()" (click)="markAll()">
           {{ t('Mark all as read', 'تحديد الكل كمقروء') }}
         </button>
       }
@@ -77,29 +77,44 @@ export class NotificationsPage {
   protected readonly loading = signal(false);
   protected readonly writing = signal(false);
   protected readonly error = signal(false);
-  protected readonly items = signal<Notice[]>([]);
+  private readonly remoteItems = signal<Notice[]>([]);
+  private readonly reviewedBadges = signal<string[]>([]);
+  protected readonly canMarkAll = computed(() =>
+    (!!this.cutoff() && this.api.unreadCount() > this.api.badges.unread()) ||
+    this.api.badges.items().some(item => item.readAt === null && this.reviewedBadges().includes(item.id)));
+  protected readonly items = computed(() => {
+    const remote = this.remoteItems();
+    const lower = this.cursor() && remote.at(-1)?.createdAt;
+    const local = this.api.badges.items().filter(item => (!this.unread() || !item.readAt) &&
+      (!lower || Date.parse(item.createdAt) >= Date.parse(lower)));
+    return [...remote, ...local].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  });
   protected readonly cutoff = signal<string | null>(null);
   protected readonly cursor = signal<string | null>(null);
   protected readonly expanded = signal<string | null>(null);
   protected readonly prefs = signal<{ newsEnabled: boolean; revision: number } | null>(null);
   private account: string | null = null;
+  private badgeScope: string | null = null;
   private sequence = 0;
   private readonly time = new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium', timeStyle: 'short' });
 
   constructor() {
     effect(() => {
       const account = this.api.account();
-      if (this.account === account) return;
+      const scope = this.api.badges.scope();
+      if (this.account === account && this.badgeScope === scope) return;
       this.account = account;
+      this.badgeScope = scope;
+      this.reviewedBadges.set([]);
       this.sequence++;
-      this.items.set([]);
+      this.remoteItems.set([]);
       this.expanded.set(null);
       this.cutoff.set(null);
       this.cursor.set(null);
       this.prefs.set(null);
       this.writing.set(false);
       this.loading.set(false);
-      if (account) void this.load(false);
+      if (account || scope) void this.load(false);
     });
   }
 
@@ -116,15 +131,23 @@ export class NotificationsPage {
   protected async load(unread: boolean, more = false): Promise<void> {
     const request = ++this.sequence;
     const cursor = more ? this.cursor() : null;
-    if (this.unread() !== unread) this.items.set([]);
+    if (this.unread() !== unread) this.remoteItems.set([]);
+    if (!more) this.reviewedBadges.set(this.api.badges.items().filter(item => !item.readAt).map(item => item.id));
     this.unread.set(unread);
-    this.loading.set(true);
     this.error.set(false);
+    if (!this.api.account()) {
+      this.remoteItems.set([]);
+      this.cursor.set(null);
+      this.cutoff.set(null);
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
     try {
       const result = await this.api.inbox(unread, cursor ?? undefined);
       if (request !== this.sequence) return;
-      const items = more ? [...this.items(), ...result.items] : result.items;
-      this.items.set([...new Map(items.map(item => [item.id, item])).values()]);
+      const items = more ? [...this.remoteItems(), ...result.items] : result.items;
+      this.remoteItems.set([...new Map(items.map(item => [item.id, item])).values()]);
       this.cursor.set(result.nextCursor);
       if (!more) this.cutoff.set(result.cutoff);
     } catch {
@@ -136,11 +159,16 @@ export class NotificationsPage {
 
   protected async open(item: Notice): Promise<void> {
     const account = this.api.account();
-    if (!account) return;
+    const scope = this.api.badges.scope();
+    if (!account && !scope) return;
     this.expanded.update(value => value === item.id ? null : item.id);
-    if (!item.readAt) await this.mark({ ids: [item.id] });
-    if (this.api.account() !== account) return;
-    if (item.target?.kind === 'badge') void this.router.navigate(['/profile/badges']);
+    if (!item.readAt) {
+      if (item.id.startsWith('local-badge:') && scope) this.api.badges.mark(scope, [item.id]);
+      else if (account) await this.mark({ ids: [item.id] });
+    }
+    if (this.api.account() !== account || this.api.badges.scope() !== scope) return;
+    if (item.target?.kind === 'badge' || item.target?.kind === 'badges') void this.router.navigate(['/profile/badges']);
+    if (item.target?.kind === 'contact' && this.api.contact()) void this.router.navigate(['/profile/contact']);
     if (item.target?.kind === 'library') void this.router.navigate(['/library']);
     if (item.target?.kind === 'support' && item.target.ticketId && this.api.contact()) {
       void this.router.navigate(['/profile/contact'], { queryParams: { ticket: item.target.ticketId } });
@@ -149,7 +177,10 @@ export class NotificationsPage {
 
   protected async markAll(): Promise<void> {
     const through = this.cutoff();
-    if (through) await this.mark({ through });
+    const scope = this.api.badges.scope();
+    const markRemote = this.api.unreadCount() > this.api.badges.unread();
+    if (scope) this.api.badges.mark(scope, this.reviewedBadges());
+    if (markRemote && through) await this.mark({ through });
   }
 
   private async mark(input: { ids: string[] } | { through: string }): Promise<void> {

@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthApi, type AuthState, type Profile } from '../auth/auth.service';
+import { BadgeInbox } from './badge-inbox';
 import { RemoteConfig } from '../core/remote-config';
 import { COMMUNICATION_SESSION, Communication, codePointCount, validSubject } from './communication';
 import { ContactPage } from './contact.page';
@@ -10,16 +12,21 @@ import { gatewayReaderSession } from './gateway-session';
 
 describe('Reader communication', () => {
   const account = signal<string | null>('account-a');
+  const profile = signal<Profile | null>(null);
+  const authState = signal<AuthState>('signed-in');
   const request = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
   const response = (value: unknown, status = 200, headers?: HeadersInit) =>
     new Response(JSON.stringify(value), { status, headers });
 
   beforeEach(() => {
     account.set('account-a');
+    profile.set(null);
+    authState.set('signed-in');
     request.mockReset();
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: RemoteConfig, useValue: { flag: () => true } },
+        { provide: AuthApi, useValue: { profile, state: authState } },
         { provide: COMMUNICATION_SESSION, useValue: { accountId: account, request } }],
     });
   });
@@ -100,6 +107,35 @@ describe('Reader communication', () => {
     expect(new Headers(second?.headers).get('Idempotency-Key')).toBe(new Headers(first?.headers).get('Idempotency-Key'));
     fixture.detectChanges();
     expect(root.textContent).toContain('#10');
+  });
+
+  it('keeps earned badges on this device, de-duplicates them and isolates switched accounts', async () => {
+    account.set(null);
+    profile.set({ name: 'Fixture', email: 'a@example.test', subject: 'reader-a' });
+    const inbox = TestBed.inject(BadgeInbox);
+    const fixture = TestBed.createComponent(NotificationsPage);
+    fixture.detectChanges();
+    const first = { id: 'library:1', earnedAt: 1_800_000_000_000 };
+    inbox.record('reader-a', [first, first]);
+    expect(inbox.unread()).toBe(1);
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelectorAll<HTMLButtonElement>('.tabs button')[1].click();
+    inbox.record('reader-a', [{ id: 'library:2', earnedAt: first.earnedAt + 1 }]);
+    fixture.detectChanges();
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Mark all as read'))!.click();
+    expect(inbox.unread()).toBe(1);
+    expect(inbox.items().find(item => item.id.endsWith(':2'))?.readAt).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    profile.set({ name: 'Other', email: 'b@example.test', subject: 'reader-b' });
+    fixture.detectChanges();
+    expect(inbox.items()).toEqual([]);
+    inbox.record('reader-a', [{ id: 'library:3', earnedAt: first.earnedAt + 2 }]);
+    profile.set({ name: 'Fixture', email: 'a@example.test', subject: 'reader-a' });
+    fixture.detectChanges();
+    expect(inbox.items()).toHaveLength(2);
+    authState.set('signed-out');
+    fixture.detectChanges();
+    expect(inbox.items()).toEqual([]);
   });
 
   it('offers only All and Unread and marks through the reviewed server cutoff', async () => {

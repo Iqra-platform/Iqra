@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, computed, i
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { BadgeInbox } from '../communication/badge-inbox';
 import { SubjectPromptService } from '../books/subject/subject-prompt.service';
 import { translate } from '../core/app-language';
 import { SettingsService } from '../core/settings.service';
@@ -47,6 +48,7 @@ export function describeBadge(id: string): CelebratedBadge | null {
 @Injectable({ providedIn: 'root' })
 export class BadgeCelebrationService {
   private readonly badges = inject(BadgesService);
+  private readonly inbox = inject(BadgeInbox);
   private readonly sessions = inject(SessionService);
   private readonly settings = inject(SettingsService);
   private readonly queue = signal<CelebratedBadge[]>([]);
@@ -74,11 +76,18 @@ export class BadgeCelebrationService {
   }
 
   async check(outcome?: Promise<CompletedReading | undefined>): Promise<void> {
+    const badgeScope = this.inbox.scope();
     const summary = await outcome;
     try {
       const board = await this.badges.loadBoard();
       const fresh = (await this.badges.takeUncelebrated(board)).map(describeBadge).filter((b): b is CelebratedBadge => !!b);
-      if (fresh.length) this.queue.update((q) => [...q, ...fresh]);
+      if (fresh.length) {
+        this.queue.update((q) => [...q, ...fresh]);
+        if (summary && badgeScope) this.inbox.record(badgeScope, fresh.map(badge => ({
+          id: badge.id,
+          earnedAt: board.earned.get(badge.id)!,
+        })));
+      }
     } catch (error) {
       console.warn('Could not check badges', error);
     }
