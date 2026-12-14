@@ -6,7 +6,7 @@ const TABS: readonly LibraryTab[] = ['all', 'reading', 'to-read', 'finished'];
 export const SORTS: readonly SortKey[] = ['recent-added', 'progress', 'rating', 'title'];
 
 /** The filters the Filter sheet edits. Categories are chosen on the category bar instead. */
-export type FilterValue = Pick<LibraryState, 'subjects' | 'authors' | 'favoritesOnly' | 'tags' | 'minRating' | 'downloadedOnly'>;
+export type FilterValue = Pick<LibraryState, 'subjects' | 'favoritesOnly' | 'tags' | 'minRating' | 'downloadedOnly'>;
 
 /** Direction a sort key starts in when it is picked from the Sort menu. */
 export const DEFAULT_DIR: Record<SortKey, LibraryState['dir']> = {
@@ -45,7 +45,6 @@ function sanitize(value: unknown): LibraryState {
     tab: TABS.includes(v.tab as LibraryTab) ? (v.tab as LibraryTab) : d.tab,
     categoryIds: strings(v.categoryIds),
     subjects: strings(v.subjects).filter(isSubject),
-    authors: strings(v.authors),
     favoritesOnly: v.favoritesOnly === true,
     tags: strings(v.tags),
     minRating: typeof v.minRating === 'number' && v.minRating >= 1 && v.minRating <= 10 ? v.minRating : null,

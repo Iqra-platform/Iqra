@@ -124,7 +124,7 @@ function draftOf(b: Book): Draft {
             }
 
             <span class="lbl" id="bd-subject-lbl">{{ translate('Genre', 'النوع الأدبي') }}</span>
-            <div class="chips" role="group" aria-labelledby="bd-subject-lbl">
+            <div class="genre-rail scroll-rail" role="group" aria-labelledby="bd-subject-lbl">
               @for (s of subjects; track s.id) {
                 <button type="button" class="chip" [attr.aria-pressed]="d.subject === s.id" (click)="toggleSubject(s.id)">
                   {{ translate(s.en, s.ar) }}
@@ -242,7 +242,6 @@ function draftOf(b: Book): Draft {
       line-height: 1.5;
     }
     textarea.field { resize: vertical; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .category-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .category-strip { display: flex; flex: 1; min-width: 0; gap: 6px; overflow-x: auto;
       overscroll-behavior-inline: contain; scrollbar-width: thin; padding: 2px 2px 4px; }

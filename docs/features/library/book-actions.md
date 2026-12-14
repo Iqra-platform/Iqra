@@ -8,7 +8,7 @@ Add to favorites and Remove from favorites update the optional book record field
 
 ## Genre
 
-A book has one optional genre from the existing list. It can be edited in Edit book info or selected in the finished-book prompt. The stored subject field and identifiers in backups and sync remain compatible with older data. Stats and badge rules use the same values.
+A book has one optional genre from the existing list. It can be edited in Edit book info or selected in the finished-book prompt. In Edit book info, the genre chips scroll horizontally together in two rows, as in the Filter sheet. The stored subject field and identifiers in backups and sync remain compatible with older data. Stats and badge rules use the same values.
 
 ## Verification
 
