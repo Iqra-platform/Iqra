@@ -15,4 +15,4 @@ Each folder is a mega feature with an index page (`README.md`) and one page per 
 | [Platform](platform/README.md) | Live | Remote config and kill switches, navigation and sheets, desktop layout, language and RTL, themes, app updates |
 | [Community](community/README.md) | Coming soon | Circles, Leaderboard |
 | [Drive Gateway](drive-gateway/README.md) | Designed | Gateway API, sign-in exchange, reader ledger, sync API, book transfers, limits and abuse, governor, admin endpoints |
-| [Control plane](control-plane/README.md) | Designed | Accounts and plans, admin console, audit log, usage summaries |
+| [Control plane](control-plane/README.md) | Designed | Accounts and plans, admin console, audit log, usage summaries, [proposed plans and reader communication](control-plane/communication-plan.md) |
