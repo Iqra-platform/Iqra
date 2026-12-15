@@ -7,49 +7,90 @@ type Settings = {
 
 type TokenResponse = { accessToken: string };
 type MeResponse = { account: { email: string } };
+type ReadingPage = { revision?: number; records?: unknown[]; changes?: unknown[]; nextCursor: string; hasMore: boolean };
+type ReadingCheck = { count: number; revision: number; hasMore: boolean };
 
 export class DevGatewaySession {
   private accessToken: string | null = null;
+  private readingCursor: { value: string; kind: 'snapshot' | 'changes' } | null = null;
 
   constructor(
     private readonly settings: Settings,
     private readonly request: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
+  /** Diagnostic reference for configuring the Dev pilot. Gateway authorization still uses the full session. */
+  readingPilotReference(): string {
+    const claims = this.accessToken?.split('.')[1];
+    if (claims) {
+      try {
+        const { rk } = JSON.parse(atob(claims.replace(/-/g, '+').replace(/_/g, '/'))) as { rk?: unknown };
+        if (typeof rk === 'string' && /^[A-Za-z0-9_-]{22}$/.test(rk)) return rk;
+      } catch {
+        // Give the same message for a missing or malformed reference.
+      }
+    }
+    throw new Error('Sign in to the Dev Gateway to get a reader reference.');
+  }
+
   async signIn(code: string): Promise<string> {
     const body = JSON.stringify({
       code, platform: 'web', redirectUri: this.settings.appOrigin, appVersion: this.settings.appVersion,
     });
-    return this.accept(await this.send<TokenResponse>('/v1/auth/google', 'POST', body));
+    return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/google', 'POST', body)));
   }
 
   async refresh(): Promise<string> {
-    return this.accept(await this.send<TokenResponse>('/v1/auth/refresh', 'POST'));
+    return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/refresh', 'POST')));
   }
 
   async signOut(): Promise<void> {
     if (!this.accessToken) throw new Error('Refresh the Iqra session before signing out.');
     await this.send('/v1/auth/signout', 'POST', undefined, this.accessToken);
     this.accessToken = null;
+    this.readingCursor = null;
+  }
+
+  async checkReading(startOver = false): Promise<ReadingCheck> {
+    const token = this.accessToken;
+    if (!token) throw new Error('Sign in to the Dev Gateway first.');
+    const cursor = startOver ? null : this.readingCursor;
+    const pulling = cursor?.kind === 'changes';
+    const query = cursor ? '?' + new URLSearchParams([[pulling ? 'after' : 'cursor', cursor.value]]) : '';
+    const path = '/v1/sync/' + (pulling ? 'changes' : 'bootstrap') + query;
+    const response = await this.send(path, 'GET', undefined, token,
+      pulling ? { 'X-Iqra-Applied-Cursor': cursor.value } : {});
+    const value = await this.json<ReadingPage>(response);
+    if (this.accessToken !== token) throw new Error('The Dev Gateway session changed. Try again.');
+    const revision = response.headers.get('X-Iqra-Sync-Revision');
+    const entries = pulling ? value?.changes : value?.records;
+    if (!Array.isArray(entries) || typeof value.nextCursor !== 'string' || !value.nextCursor || value.nextCursor.length > 4096
+      || typeof value.hasMore !== 'boolean' || revision === null || !/^\d+$/.test(revision)
+      || !Number.isSafeInteger(Number(revision))) {
+      throw new Error('The Gateway returned an invalid reading sync page.');
+    }
+    this.readingCursor = { value: value.nextCursor, kind: !pulling && value.hasMore ? 'snapshot' : 'changes' };
+    return { count: entries.length, revision: Number(revision), hasMore: value.hasMore };
   }
 
   private async accept(result: TokenResponse): Promise<string> {
     if (typeof result?.accessToken !== 'string' || !result.accessToken) {
       throw new Error('The Gateway did not return an Iqra session.');
     }
-    this.accessToken = result.accessToken;
-    const view = await this.send<MeResponse>('/v1/me', 'GET', undefined, result.accessToken);
+    const view = await this.json<MeResponse>(await this.send('/v1/me', 'GET', undefined, result.accessToken));
     if (typeof view?.account?.email !== 'string') {
       throw new Error('The Gateway did not return a reader profile.');
     }
+    this.accessToken = result.accessToken;
+    this.readingCursor = null;
     return view.account.email;
   }
 
-  private async send<T = void>(path: string, method: 'GET' | 'POST', body?: string, token?: string): Promise<T> {
-    const headers = new Headers({
-      'Iqra-Install-Id': this.settings.installId,
-      'Iqra-App-Version': this.settings.appVersion,
-    });
+  private async send(path: string, method: 'GET' | 'POST', body?: string, token?: string,
+    extra: HeadersInit = {}): Promise<Response> {
+    const headers = new Headers(extra);
+    headers.set('Iqra-Install-Id', this.settings.installId);
+    headers.set('Iqra-App-Version', this.settings.appVersion);
     if (method === 'POST') headers.set('X-Iqra-Csrf', '1');
     if (body) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', 'Bearer ' + token);
@@ -63,11 +104,18 @@ export class DevGatewaySession {
       throw new Error('Open the protected Gateway and sign in to Cloudflare Access, then retry.');
     }
     if (!response.ok) {
+      if (path.startsWith('/v1/sync/')) {
+        if (response.status === 404) throw new Error('Reading sync is unavailable for this Dev account.');
+        if (response.status === 410) throw new Error('The reading sync cursor expired. Start a new snapshot.');
+      }
       if (response.status === 409) throw new Error('Google did not return an offline grant for this account.');
       if (response.status === 503) throw new Error('Gateway sign-in is currently unavailable on Dev.');
       throw new Error('Gateway request failed (HTTP ' + response.status + ').');
     }
-    if (response.status === 204) return undefined as T;
+    return response;
+  }
+
+  private async json<T>(response: Response): Promise<T> {
     try {
       return await response.json() as T;
     } catch {
