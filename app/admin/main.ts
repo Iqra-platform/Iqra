@@ -4,8 +4,8 @@ import { AdminCampaigns } from './campaigns';
 import { AdminSupport } from './support';
 import { AdminRequestError, getPlans, legacyPlans, mutatePlan, savePlanLimits, validPlanCode, validPlanName,
   type PlanCatalog, type PlanEntry, type PlanOperation } from './plans';
-import { current, definitions, getSettings, helpFor, labelFor, parseValue, readWithRetry, saveSettings, sections, unitFor,
-  type Change, type Language, type Settings } from './settings';
+import { current, definitions, getCheckpoint, getSettings, helpFor, labelFor, parseValue, readWithRetry, saveSettings, sections, unitFor,
+  type Change, type CheckpointStatus, type Language, type Settings } from './settings';
 
 type PlanEdit = {
   kind: PlanOperation['kind'];
@@ -50,6 +50,11 @@ class AdminSettings {
   readonly status = signal('');
   readonly busy = signal(false);
   readonly definitions = definitions;
+  readonly checkpoint = signal<CheckpointStatus | null>(null);
+  readonly checkpointReason = signal('');
+  readonly checkpointBusy = signal(false);
+  readonly checkpointMessage = signal('');
+  private checkpointRequest: { reason: string; key: string } | null = null;
   readonly plans = computed(() => this.catalog()?.plans ?? legacyPlans);
   readonly catalogWritable = computed(() => this.catalog()?.writable === true);
   readonly selected = computed(() => this.plans().find(entry => entry.code === this.plan()));
@@ -98,13 +103,46 @@ class AdminSettings {
     this.editsInfo().changes.some(change => typeof change.value === 'boolean') &&
     this.editsInfo().changes.some(change => typeof change.value !== 'boolean'));
 
-  constructor() { void this.load(); }
+  constructor() { void this.load(); void this.refreshCheckpoint(); }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   label(key: string) { return labelFor(key, this.language()); }
   explanation(key: string) { return helpFor(key, this.language()); }
   unit(unit: string) { return unitFor(unit, this.language()); }
   planName(plan: PlanEntry) { return this.t(plan.nameEn, plan.nameAr); }
+  async refreshCheckpoint() {
+    if (this.checkpointBusy()) return;
+    this.checkpointBusy.set(true);
+    try { this.checkpoint.set(await getCheckpoint()); }
+    catch {
+      if (this.checkpoint()) this.checkpointMessage.set(this.t('Could not refresh the backup status.', 'تعذر تحديث حالة النسخة.'));
+    } finally {
+      this.checkpointBusy.set(false);
+    }
+  }
+
+  async runCheckpoint(dialog: HTMLDialogElement) {
+    const reason = this.checkpointReason().trim();
+    if (!reason || reason.length > 500 || this.checkpointBusy()) return;
+    if (this.checkpointRequest?.reason !== reason) this.checkpointRequest = { reason, key: crypto.randomUUID() };
+    this.checkpointBusy.set(true);
+    this.checkpointMessage.set('');
+    try {
+      const result = await getCheckpoint(reason, this.checkpointRequest.key);
+      this.checkpoint.set(result);
+      this.checkpointReason.set('');
+      this.checkpointRequest = null;
+      this.checkpointMessage.set(result.outcome === 'up_to_date'
+        ? this.t('Drive is up to date.', 'آخر التغييرات محفوظة على Drive.')
+        : this.t('Backup queued. Refresh to check the result.', 'النسخة في الانتظار. حدّث الحالة لمتابعة النتيجة.'));
+      dialog.close();
+    } catch {
+      this.checkpointMessage.set(this.t('Could not confirm the request. Retry with the same reason.', 'تعذر تأكيد الطلب. أعد المحاولة بنفس السبب.'));
+    } finally {
+      this.checkpointBusy.set(false);
+    }
+  }
+
   openPage(item: typeof this.navigation[number]) {
     if ('group' in item) this.settingIndex.set(item.group);
     if (item.panel === 'support') this.supportOpened.set(true);
