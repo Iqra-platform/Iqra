@@ -7,6 +7,7 @@ Issue [#139](https://github.com/Iqra-platform/Iqra/issues/139) covers the backup
 - Match the mock's pine navigation, gold bookmark, white work area, and two-column settings view. Move the navigation above the workspace on narrow screens.
 - Provide separate screens for Drive backups, reading sync, usage limits, feature switches, subscription plans, reader messages and campaigns. Use the per-setting explanations and mirrored Arabic layout. Calculate the backup window and file size from the selected plan.
 - Require review of old and new values and a reason before saving a setting. Keep plan, support and campaign behavior tied to the existing API. Gate operations on service capability. The campaign preview uses draft text and actual audience counts when available.
+- On a transient launch response, retry the settings or plan GET once. Failed edits and authorization errors require their existing manual recovery.
 - Build and test with synthetic fixtures before the authorized Admin Dev rollout. Verify the existing Access policy and use read-only acceptance on the hosted dashboard. The separate reader release and Gateway rollout are outside this change.
 
 ## Build and verify

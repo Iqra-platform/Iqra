@@ -4,7 +4,7 @@ import { AdminCampaigns } from './campaigns';
 import { AdminSupport } from './support';
 import { AdminRequestError, getPlans, legacyPlans, mutatePlan, savePlanLimits, validPlanCode, validPlanName,
   type PlanCatalog, type PlanEntry, type PlanOperation } from './plans';
-import { current, definitions, getSettings, helpFor, labelFor, parseValue, saveSettings, sections, unitFor,
+import { current, definitions, getSettings, helpFor, labelFor, parseValue, readWithRetry, saveSettings, sections, unitFor,
   type Change, type Language, type Settings } from './settings';
 
 type PlanEdit = {
@@ -120,7 +120,7 @@ class AdminSettings {
   }
 
   private async reload() {
-    const [settings, catalog] = await Promise.all([getSettings(), getPlans()]);
+    const [settings, catalog] = await Promise.all([readWithRetry(getSettings), readWithRetry(getPlans)]);
     this.settings.set(settings);
     this.catalog.set(catalog);
     if (!this.plans().some(entry => entry.code === this.plan())) this.plan.set('free');

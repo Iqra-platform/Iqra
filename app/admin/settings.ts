@@ -1,5 +1,6 @@
 import catalog from './settings-catalog.json';
 import settingCopy from './settings-copy.json';
+import { AdminRequestError } from './plans';
 
 export type Language = 'en' | 'ar';
 type DefaultPlan = 'free' | 'subscriber';
@@ -72,10 +73,22 @@ export function changePayload(plan: Plan, changes: readonly Change[], reason: st
 
 export async function getSettings(): Promise<Settings> {
   const reply = await fetch('/admin/switches', { cache: 'no-store', credentials: 'same-origin' });
-  if (!reply.ok) throw new Error('Could not load settings (' + reply.status + ').');
+  if (!reply.ok) throw new AdminRequestError(reply.status);
   const result = await reply.json() as Settings;
   if (!result?.switches || !result.limits?.['free'] || !result.limits?.['subscriber']) throw new Error('The server returned incomplete settings.');
   return result;
+}
+
+export async function readWithRetry<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const temporary = error instanceof TypeError ||
+      error instanceof AdminRequestError && [500, 502, 503, 504].includes(error.status);
+    if (!temporary) throw error;
+    await new Promise(resolve => setTimeout(resolve, 750));
+    return read();
+  }
 }
 
 export async function saveSettings(plan: Plan, changes: readonly Change[], reason: string) {

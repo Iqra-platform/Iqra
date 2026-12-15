@@ -8,6 +8,7 @@ import { chromium } from '@playwright/test';
 const definitions = JSON.parse(await readFile(new URL('./settings-catalog.json', import.meta.url)));
 const state = { switches: {}, limits: { free: {}, subscriber: {} } };
 const saved = [];
+let settingsReads = 0;
 const catalog = {
   revision: 0,
   writable: false,
@@ -161,6 +162,8 @@ const server = createServer(async (request, response) => {
       response.writeHead(204).end();
       return;
     }
+    settingsReads++;
+    if (settingsReads === 1) return response.writeHead(502).end();
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify(state));
     return;
@@ -183,6 +186,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port);
   const cadence = page.getByLabel('Backup interval', { exact: true });
   await cadence.waitFor();
+  assert.equal(settingsReads, 2);
   const review = page.getByRole('button', { name: 'Review changes' });
   await page.getByRole('heading', { name: 'Backup window' }).waitFor();
   await page.evaluate(() => document.fonts.ready);
