@@ -1,0 +1,251 @@
+<div class="admin-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="favicon.svg" alt="" width="44" height="44">
+      <strong>{{ t('Iqra', 'اقرأ') }}<small>{{ t('Admin workspace', 'لوحة الإدارة') }}</small></strong>
+    </div>
+    <nav [attr.aria-label]="t('Admin sections', 'أقسام الإدارة')">
+      @for (item of navigation; track item.en) {
+        @if ($first) { <p>{{ t('Settings', 'الإعدادات') }}</p> }
+        @if (item.panel === 'campaigns') { <p>{{ t('Communication', 'التواصل') }}</p> }
+        <button type="button" [attr.aria-current]="item === pageInfo() ? 'page' : null" (click)="openPage(item)">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="item.path"></path></svg>
+          {{ t(item.en, item.ar) }}
+        </button>
+      }
+    </nav>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-context">
+        <strong>{{ panel() === 'support' || panel() === 'campaigns' ? t('Communication', 'التواصل') : t('App settings', 'إعدادات التطبيق') }}</strong>
+        <span class="badge badge-dev">{{ t('Dev environment', 'بيئة الاختبار') }}</span>
+      </div>
+      <button type="button" class="language secondary" [attr.lang]="language() === 'ar' ? 'en' : 'ar'" (click)="toggleLanguage()">
+        {{ t('العربية', 'English') }}
+      </button>
+    </header>
+    <main>
+      <div class="page-heading between">
+        <div>
+          <h1>{{ t(pageInfo().en, pageInfo().ar) }}</h1>
+          @switch (pageInfo().en) {
+            @case ('Drive backups') { <p>{{ t('Choose when reading data is backed up to Google Drive.', 'اضبط مواعيد حفظ بيانات القراءة على Google Drive.') }}</p> }
+            @case ('Reading sync') { <p>{{ t('Control how quickly changes appear on other devices.', 'تحكّم في سرعة ظهور التغييرات على الأجهزة الأخرى.') }}</p> }
+            @case ('Usage limits') { <p>{{ t('Transfer, session and protection limits.', 'حدود النقل والجلسات وحماية الخدمة.') }}</p> }
+            @case ('Feature switches') { <p>{{ t('Manage features that apply to all readers.', 'تحكّم في المزايا التي تنطبق على كل القرّاء.') }}</p> }
+            @case ('Plans') { <p>{{ t('Manage independent limits and availability for each plan.', 'تحكّم في حدود كل باقة وتوفّرها.') }}</p> }
+            @case ('Support') { <p>{{ t('Review reader requests, device details and private replies.', 'راجع طلبات القرّاء ومعلومات الأجهزة والردود الخاصة.') }}</p> }
+            @case ('Campaigns') { <p>{{ t('Choose readers and preview what they will see.', 'اختَر القرّاء وشوف الرسالة زي ما هتظهر لهم.') }}</p> }
+          }
+        </div>
+        @if (panel() === 'settings' && settings()) {
+          <div class="plan-picker" [hidden]="settingIndex() === 3">
+            <label for="plan">{{ t('Reader plan', 'باقة القارئ') }}</label>
+            <select id="plan" [value]="plan()" [disabled]="busy() || hasEdits()" (change)="selectPlan($any($event.target).value)">
+              @for (entry of plans(); track entry.code) {
+                <option [value]="entry.code">{{ planName(entry) }}{{ entry.active ? '' : t(' (disabled)', ' (معطّلة)') }}</option>
+              }
+            </select>
+          </div>
+          @if (settingIndex() === 3) { <span class="badge">{{ t('All plans', 'كل الباقات') }}</span> }
+        }
+      </div>
+  <p role="status" aria-live="polite" [hidden]="panel() === 'support' || panel() === 'campaigns'">{{ status() }}</p>
+  @if (supportOpened()) {
+    <iqra-admin-support [language]="language()" [hidden]="panel() !== 'support'"></iqra-admin-support>
+  }
+  @if (campaignsOpened()) {
+    <iqra-admin-campaigns [language]="language()" [plans]="plans()" [hidden]="panel() !== 'campaigns'"></iqra-admin-campaigns>
+  }
+  @if (panel() === 'plans') {
+    <section class="plans-card" aria-labelledby="plans-heading">
+      <div class="between">
+        <h2 id="plans-heading">{{ t('Available plans', 'الباقات المتاحة') }}</h2>
+        <div class="actions">
+          <button type="button" class="secondary" [disabled]="busy() || hasEdits() || !!planEdit()" (click)="load()">{{ t('Refresh plans', 'تحديث الباقات') }}</button>
+          @if (catalogWritable()) {
+            <button type="button" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('create')">{{ t('Add plan', 'إضافة باقة') }}</button>
+          }
+        </div>
+      </div>
+      @if (!catalog()) {
+        <p>{{ t('Plan management is unavailable. You can still edit the existing settings.', 'إدارة الباقات غير متاحة حاليًا. يمكنك تعديل الإعدادات الحالية.') }}</p>
+      } @else {
+        @if (!catalogWritable()) {
+          <p>{{ t('The catalog is read-only. You can view existing plans and adjust the original settings.', 'كتالوج الباقات للعرض. يمكنك عرض الباقات الحالية وتعديل الإعدادات الأصلية.') }}</p>
+        }
+        @if (hasEdits()) { <p>{{ t('Review or discard pending settings before changing a plan.', 'راجع تعديلات الإعدادات أو ألغها قبل تغيير الباقة.') }}</p> }
+        @for (entry of plans(); track entry.code) {
+          <div class="plan between">
+            <div>
+              <strong>{{ planName(entry) }}</strong>
+              <small><code dir="ltr">{{ entry.code }}</code> · {{ entry.active ? t('Active', 'متاحة') : t('Disabled', 'معطّلة') }}</small>
+              <small>{{ entry.accounts }} {{ t('accounts', 'حساب') }}</small>
+            </div>
+            <div class="actions">
+              @if (catalogWritable() || entry.code === 'free' || entry.code === 'subscriber') {
+                <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="openLimits(entry.code)">{{ t('Edit limits', 'تعديل الحدود') }}</button>
+              }
+              @if (catalogWritable() && entry.code !== 'free') {
+                <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('rename', entry)">{{ t('Rename', 'تعديل الاسم') }}</button>
+              }
+              @if (catalogWritable() && entry.code !== 'free' && entry.code !== 'subscriber') {
+                <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('toggle', entry)">
+                  {{ entry.active ? t('Disable', 'تعطيل') : t('Enable', 'تفعيل') }}
+                </button>
+                <div>
+                  <button type="button" class="secondary archive" [disabled]="entry.archiveBlocked || entry.accounts > 0 || busy() || hasEdits()"
+                    (click)="beginPlanEdit('archive', entry)">{{ t('Remove', 'حذف') }}</button>
+                  @if (entry.archiveBlocked || entry.accounts > 0) {
+                    <small>{{ t('Still in use', 'ما زالت مستخدمة') }}</small>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    </section>
+    @if (catalogWritable() && planEdit(); as edit) {
+      <section aria-labelledby="plan-form-heading">
+        <h2 id="plan-form-heading">{{ t('Review plan change', 'مراجعة تغيير الباقة') }}</h2>
+        <form (submit)="$event.preventDefault(); savePlan()">
+          <fieldset [disabled]="busy()">
+            @if (edit.kind === 'create') {
+              <label for="plan-code">{{ t('Plan code', 'معرّف الباقة') }}</label>
+              <input id="plan-code" dir="ltr" minlength="2" maxlength="40" pattern="[a-z][a-z0-9_]{1,39}" required
+                [value]="edit.code" (input)="updatePlanEdit({ code: $any($event.target).value })">
+              <small>{{ t('Use lowercase letters, digits or underscores. Start with a letter. The code stays the same after creation.',
+                'استخدم حروفًا إنجليزية صغيرة وأرقامًا وشرطة سفلية. ابدأ بحرف. المعرّف ثابت بعد الإنشاء.') }}</small>
+              <label for="plan-template">{{ t('Copy starting limits from', 'نسخ الحدود المبدئية من') }}</label>
+              <select id="plan-template" [value]="edit.templateCode" (change)="updatePlanEdit({ templateCode: $any($event.target).value })">
+                @for (entry of plans(); track entry.code) { <option [value]="entry.code">{{ planName(entry) }}</option> }
+              </select>
+            }
+            @if (edit.kind === 'create' || edit.kind === 'rename') {
+              <label for="plan-ar">{{ t('Arabic name', 'الاسم بالعربية') }}</label>
+              <input id="plan-ar" lang="ar" dir="rtl" required [value]="edit.nameAr"
+                (input)="updatePlanEdit({ nameAr: $any($event.target).value })">
+              <label for="plan-en">{{ t('English name', 'الاسم بالإنجليزية') }}</label>
+              <input id="plan-en" lang="en" dir="ltr" required [value]="edit.nameEn"
+                (input)="updatePlanEdit({ nameEn: $any($event.target).value })">
+              <small>{{ t('Enter unique names with up to 40 characters each.', 'اكتب اسمًا غير مكرر بحد أقصى ٤٠ حرفًا لكل لغة.') }}</small>
+            }
+            @if (edit.kind === 'toggle') {
+              <p><code dir="ltr">{{ edit.code }}</code> · {{ edit.active
+                ? t('Allow new assignments again.', 'السماح بالاشتراكات الجديدة مرة أخرى.')
+                : t('Stop new assignments. Current subscribers keep their existing limits.', 'إيقاف الاشتراكات الجديدة. يحتفظ المشتركون الحاليون بحدودهم.') }}</p>
+            }
+            @if (edit.kind === 'archive') {
+              <p><code dir="ltr">{{ edit.code }}</code> · {{ t('Remove this plan from the catalog and keep its historical records.', 'حذف الباقة من الكتالوج مع الاحتفاظ بسجلها.') }}</p>
+              <label class="check"><input type="checkbox" [checked]="edit.confirmed"
+                (change)="updatePlanEdit({ confirmed: $any($event.target).checked })">{{ t('Confirm removal', 'تأكيد الحذف') }}</label>
+            }
+            <label for="plan-reason">{{ t('Reason for plan change', 'سبب تغيير الباقة') }}</label>
+            <textarea id="plan-reason" rows="2" maxlength="2000" required [value]="edit.reason"
+              (input)="updatePlanEdit({ reason: $any($event.target).value })"></textarea>
+            <div class="actions">
+              <button type="submit" [disabled]="!validEdit(edit)">{{ t('Confirm plan change', 'تأكيد تعديل الباقة') }}</button>
+              <button type="button" class="secondary" (click)="planEdit.set(null)">{{ t('Cancel', 'إلغاء') }}</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+    }
+  } @else if (panel() === 'settings' && settings()) {
+    <form class="settings-grid" (submit)="$event.preventDefault(); save(reviewDialog)">
+      @if (!canEditLimits()) {
+        <section>
+          <p>{{ t('The current limits have not arrived. Refresh settings before making changes.', 'الحدود الحالية لم تصل بعد. حدّث الإعدادات قبل التعديل.') }}</p>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="load()">{{ t('Refresh settings', 'تحديث الإعدادات') }}</button>
+        </section>
+      } @else {
+        <section class="settings-card" aria-labelledby="settings-heading">
+          <div class="settings-body">
+            <h2 id="settings-heading">{{ settingIndex() === 0 ? t('Backup schedule', 'جدول النسخ') : t(settingSection().title, settingSection().ar) }}</h2>
+            @for (key of settingSection().keys; track key) {
+              <div class="field">
+                <div>
+                  <label [attr.for]="key">{{ label(key) }}</label>
+                  <details class="help">
+                    <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
+                    <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
+                  </details>
+                  @if (definitions[key].unit; as settingUnit) { <small dir="auto">{{ unit(settingUnit) }}</small> }
+                  @if (definitions[key].type === 'boolean') { <small>{{ t('All plans', 'كل الباقات') }}</small> }
+                </div>
+                @if (definitions[key].type === 'boolean') {
+                  <select [id]="key" [value]="field(key)" [disabled]="busy()" (change)="edit(key, $any($event.target).value)">
+                    <option value="true">{{ t('On', 'مفعّل') }}</option><option value="false">{{ t('Off', 'متوقف') }}</option>
+                  </select>
+                } @else {
+                  <input [id]="key" dir="ltr" [value]="field(key)" [disabled]="busy()" [attr.aria-invalid]="!!editsInfo().errors[key]"
+                    [attr.aria-describedby]="editsInfo().errors[key] ? key + '-error' : null" (input)="edit(key, $any($event.target).value)">
+                }
+                @if (editsInfo().errors[key]) { <p class="error" [id]="key + '-error'">{{ editsInfo().errors[key] }}</p> }
+              </div>
+            }
+          </div>
+          <footer class="settings-footer between">
+            <span>{{ t('Pending changes', 'تغييرات معلّقة') }} <strong>{{ editsInfo().changes.length }}</strong></span>
+            <button type="button" [disabled]="busy() || !editsInfo().changes.length || hasErrors()" (click)="reviewDialog.showModal()">
+              {{ t('Review changes', 'مراجعة التغييرات') }}
+            </button>
+          </footer>
+        </section>
+        <div class="settings-rail">
+          <section class="summary-card">
+            <span class="bookmark" aria-hidden="true"></span>
+            @if (settingIndex() === 0 && backupSummary(); as summary) {
+              <h2>{{ t('Backup window', 'موعد النسخة') }}</h2>
+              <strong class="metric"><bdi>{{ summary.window }}</bdi></strong>
+              <p>UTC · {{ summary.days === 1 ? t('Every day', 'يوميًا') : t('Every ' + summary.days + ' days', 'كل ' + summary.days + ' أيام') }}</p>
+              <div class="file-budget between"><span>{{ t('File limit', 'حد الملف') }}</span><bdi>{{ summary.mib }} MiB</bdi></div>
+              <meter [value]="summary.fraction" min="0" max="1" [attr.aria-label]="t('File size relative to maximum', 'حجم الملف مقارنة بالحد الأقصى')"></meter>
+              <p>{{ t('Devices can still get reading changes from Iqra between Drive backups.', 'تظل تغييرات القراءة متاحة للأجهزة من خلال اقرأ بين النسخ الاحتياطية.') }}</p>
+            } @else {
+              <h2>{{ t('Change scope', 'نطاق التعديل') }}</h2>
+              <p class="scope">{{ settingIndex() === 3 ? t('All accounts', 'كل الحسابات') : t(selected()?.nameEn ?? plan(), selected()?.nameAr ?? plan()) }}</p>
+              <p>{{ t('Review previous and new values before confirming.', 'راجع القيم القديمة والجديدة قبل التأكيد.') }}</p>
+            }
+          </section>
+          <section class="guide-card">
+            <h2>{{ t('Settings guide', 'دليل الإعدادات') }}</h2>
+            <p>{{ t('Choose the exclamation mark beside any setting to understand its effect.', 'اضغط علامة التعجب بجوار أي إعداد لمعرفة أثره.') }}</p>
+            <button type="button" class="quiet" [disabled]="busy() || !hasEdits()" (click)="reset()">{{ t('Discard edits', 'إلغاء تعديلاتي') }}</button>
+          </section>
+        </div>
+      }
+      <dialog #reviewDialog aria-labelledby="changes" (cancel)="busy() && $event.preventDefault()">
+        <div class="between">
+          <h2 id="changes">{{ t('Review changes', 'مراجعة التغييرات') }}</h2>
+          <button type="button" class="quiet dialog-close" [disabled]="busy()" [attr.aria-label]="t('Close', 'إغلاق')" (click)="reviewDialog.close()">×</button>
+        </div>
+        <ul class="change-list">
+          @for (change of editsInfo().changes; track change.key) {
+            <li>{{ label(change.key) }} <span><del><bdi>{{ change.before }}</bdi></del> <strong><bdi>{{ change.value }}</bdi></strong></span></li>
+          }
+        </ul>
+        @if (mixedScope()) {
+          <p class="error">{{ t('Save the plan limits and switches in separate changes.', 'احفظ حدود الباقة ومفاتيح التشغيل في تعديلين منفصلين.') }}</p>
+        }
+        @if (reviewDialog.open && status()) { <p role="status" class="error">{{ status() }}</p> }
+        <label for="reason">{{ t('Reason for changes', 'سبب التغييرات') }}</label>
+        <textarea id="reason" rows="2" maxlength="2000" required [disabled]="busy()" [value]="reason()"
+          (input)="reason.set($any($event.target).value)"></textarea>
+        <div class="actions">
+          <button type="submit" [disabled]="busy() || !editsInfo().changes.length || hasErrors() || !reason().trim() || mixedScope()">
+            {{ t('Save changes', 'حفظ التغييرات') }}
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="reviewDialog.close()">{{ t('Back to settings', 'الرجوع للإعدادات') }}</button>
+        </div>
+      </dialog>
+    </form>
+  } @else if (panel() === 'settings') {
+    <button [disabled]="busy()" (click)="load()">{{ busy() ? t('Loading settings…', 'جارٍ تحميل الإعدادات…') : t('Reload settings', 'إعادة تحميل الإعدادات') }}</button>
+  }
+    </main>
+  </div>
+</div>

@@ -1,0 +1,381 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { join } from 'node:path';
+import { chromium } from '@playwright/test';
+
+const definitions = JSON.parse(await readFile(new URL('./settings-catalog.json', import.meta.url)));
+const state = { switches: {}, limits: { free: {}, subscriber: {} } };
+const saved = [];
+const catalog = {
+  revision: 0,
+  writable: false,
+  plans: [
+    { code: 'free', nameAr: 'المجانية', nameEn: 'Free', active: true, accounts: 1, archiveBlocked: true },
+    { code: 'subscriber', nameAr: 'المشتركون', nameEn: 'Subscriber', active: true, accounts: 2, archiveBlocked: true },
+  ],
+};
+let catalogAvailable = false;
+const planChanges = [];
+const ticketSummary = {
+  id: 'c2e4d04c-714d-4984-907c-9ad8f75fd225', reference: 123, kind: 'bug', subject: 'Synthetic device report',
+  status: 'new', revision: 1, createdAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:00:00Z',
+};
+const ticketDetail = {
+  steps: 'Open the library and return',
+  diagnostics: { appVersion: '2.0.0', osVersion: '15', platform: 'android', deviceClass: 'phone' },
+  messages: [{ id: 'first', authorKind: 'reader', body: 'One report', createdAt: ticketSummary.createdAt }],
+};
+const supportChanges = [];
+const supportPolicyWrites = [];
+let supportPolicy = { revision: 0, cooldownSeconds: 60, perHour: 3, perDay: 5 };
+let supportPolicyConflict = true;
+let failOnce = true;
+let campaignsAvailable = false;
+let campaignDraft = null;
+const campaignRequests = [];
+const output = new URL('../dist/admin/browser/', import.meta.url);
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const screenshotDirectory = process.env.IQRA_ADMIN_SCREENSHOTS;
+async function bodyFor(request) {
+  let body = '';
+  for await (const chunk of request) body += chunk;
+  return JSON.parse(body);
+}
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url, 'http://127.0.0.1');
+  if (url.pathname.startsWith('/admin/campaigns')) {
+    if (!campaignsAvailable) return response.writeHead(404).end();
+    const sendJson = (status, body) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+    if (url.pathname === '/admin/campaigns' && request.method === 'GET') {
+      return sendJson(200, { items: campaignDraft ? [campaignDraft] : [], nextCursor: null });
+    }
+    const patch = await bodyFor(request);
+    campaignRequests.push({ path: url.pathname, method: request.method, patch });
+    if (url.pathname === '/admin/campaigns' && request.method === 'POST') {
+      assert.ok(request.headers['idempotency-key']);
+      campaignDraft = { ...patch, id: '598c38c8-137d-4a09-957b-0f12171ffd2a', revision: 1, updatedAt: '2026-12-14T10:00:00Z' };
+      return sendJson(201, campaignDraft);
+    }
+    assert.equal(patch.revision, campaignDraft.revision);
+    if (url.pathname === '/admin/campaigns/' + campaignDraft.id && request.method === 'PUT') {
+      campaignDraft = { ...campaignDraft, ...patch, revision: campaignDraft.revision + 1 };
+      return sendJson(200, campaignDraft);
+    }
+    const confirmation = '03a72536-3816-4e67-adbe-8a75d914d4f5';
+    if (url.pathname === '/admin/campaigns/' + campaignDraft.id + '/preview' && request.method === 'POST') {
+      return sendJson(200, { revision: campaignDraft.revision, cutoff: '2026-12-14T10:00:00Z', matchingAccounts: 2200,
+        deliveryEstimateAvailable: false,
+        ...(campaignDraft.channel === 'in_app' ? { confirmation, eligibleAccounts: 25, withinLimit: true } : {}),
+      });
+    }
+    if (url.pathname === '/admin/campaigns/' + campaignDraft.id + '/send' && request.method === 'POST') {
+      assert.equal(request.headers['idempotency-key'], confirmation);
+      assert.deepEqual(patch, { revision: campaignDraft.revision, confirmation, confirmAll: true });
+      return sendJson(200, { deliveredAccounts: 23 });
+    }
+    return response.writeHead(404).end();
+  }
+  if (url.pathname === '/admin/support/policy') {
+    if (request.method === 'GET') {
+      return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(supportPolicy));
+    }
+    assert.equal(request.method, 'PUT');
+    const { revision, reason, ...values } = await bodyFor(request);
+    if (supportPolicyConflict) {
+      supportPolicyConflict = false;
+      supportPolicy = { ...supportPolicy, revision: 1, perDay: 6 };
+      return response.writeHead(409).end();
+    }
+    assert.equal(revision, supportPolicy.revision);
+    supportPolicyWrites.push({ revision, reason, ...values });
+    supportPolicy = { ...values, revision: revision + 1 };
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(supportPolicy));
+  }
+  if (url.pathname === '/admin/tickets') {
+    const kind = url.searchParams.get('kind');
+    const status = url.searchParams.get('status');
+    const reference = url.searchParams.get('reference');
+    const matches = (!kind || kind === ticketSummary.kind) && (!status || status === ticketSummary.status)
+      && (!reference || Number(reference) === ticketSummary.reference);
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      items: matches ? [{ ...ticketSummary, steps: null, diagnostics: null }] : [], nextCursor: null,
+    }));
+  }
+  if (url.pathname === '/admin/tickets/' + ticketSummary.id) {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ...ticketSummary, ...ticketDetail }));
+  }
+  if (url.pathname === '/admin/tickets/' + ticketSummary.id + '/updates' && request.method === 'POST') {
+    const patch = await bodyFor(request);
+    assert.ok(request.headers['idempotency-key']);
+    if (failOnce) {
+      failOnce = false;
+      ticketSummary.revision++;
+      return response.writeHead(409).end();
+    }
+    assert.equal(patch.revision, ticketSummary.revision);
+    ticketSummary.revision++;
+    ticketSummary.status = patch.status ?? ticketSummary.status;
+    ticketDetail.messages.push({ id: 'staff-reply', authorKind: 'staff', body: patch.body, createdAt: ticketSummary.updatedAt });
+    supportChanges.push(patch);
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(ticketSummary));
+  }
+  const planMatch = /^\/admin\/plans(?:\/([a-z0-9_]+)(\/limits)?)?$/.exec(request.url);
+  if (planMatch) {
+    if (!catalogAvailable) return response.writeHead(404).end();
+    if (request.method === 'GET' && !planMatch[1]) {
+      return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(catalog));
+    }
+    const patch = await bodyFor(request);
+    assert.ok(request.headers['idempotency-key']);
+    assert.ok(patch.reason);
+    if (patch.revision !== catalog.revision) return response.writeHead(409).end();
+    const current = catalog.plans.find(plan => plan.code === planMatch[1]);
+    if (request.method === 'POST') {
+      catalog.plans.push({ code: patch.code, nameAr: patch.nameAr, nameEn: patch.nameEn, active: true, accounts: 0, archiveBlocked: false });
+      const base = patch.templateCode === 'free' ? 'free' : 'subscriber';
+      state.limits[patch.code] = Object.fromEntries(Object.entries(definitions)
+        .filter(([, definition]) => definition.type !== 'boolean').map(([key, definition]) => [key, definition.defaults[base]]));
+      Object.assign(state.limits[patch.code], state.limits[patch.templateCode]);
+    } else if (request.method === 'PATCH') {
+      if ('active' in patch) current.active = patch.active;
+      else Object.assign(current, { nameAr: patch.nameAr, nameEn: patch.nameEn });
+    } else if (request.method === 'PUT' && planMatch[2]) {
+      Object.assign(state.limits[current.code], patch.limits);
+    } else if (request.method === 'DELETE') {
+      assert.equal(patch.confirmed, true);
+      assert.equal(current.accounts, 0);
+      catalog.plans = catalog.plans.filter(plan => plan !== current);
+    } else return response.writeHead(405).end();
+    catalog.revision++;
+    planChanges.push({ path: request.url, method: request.method, patch });
+    return response.writeHead(request.method === 'POST' ? 201 : 204).end();
+  }
+  if (request.url === '/admin/switches') {
+    if (request.method === 'PUT') {
+      const patch = await bodyFor(request);
+      saved.push(patch);
+      Object.assign(state.switches, patch.switches);
+      for (const [plan, limits] of Object.entries(patch.limits ?? {})) Object.assign(state.limits[plan], limits);
+      response.writeHead(204).end();
+      return;
+    }
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify(state));
+    return;
+  }
+  const name = request.url === '/' ? 'index.html' : request.url.slice(1);
+  if (!/^(?:media\/)?[a-zA-Z0-9_.-]+\.(html|js|css|woff2|svg)$/.test(name)) { response.writeHead(404).end(); return; }
+  try {
+    const bytes = await readFile(new URL(name, output));
+    response.setHeader('Content-Type', types[name.slice(name.lastIndexOf('.'))]);
+    response.end(bytes);
+  } catch { response.writeHead(404).end(); }
+});
+
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+let browser;
+try {
+  browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' });
+  const page = await browser.newPage();
+  await page.goto('http://127.0.0.1:' + server.address().port);
+  const cadence = page.getByLabel('Backup interval', { exact: true });
+  await cadence.waitFor();
+  const review = page.getByRole('button', { name: 'Review changes' });
+  await page.getByRole('heading', { name: 'Backup window' }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-en.png') });
+  assert.equal(await cadence.inputValue(), '1');
+  await cadence.fill('8');
+  await page.getByText('Enter a value from 1 to 7.').waitFor();
+  assert.equal(await review.isDisabled(), true);
+  await cadence.fill('3');
+  await page.getByLabel('Backup size limit', { exact: true }).fill('2097152');
+  await review.click();
+  assert.equal(await page.getByRole('button', { name: 'Save changes' }).isDisabled(), true);
+  await page.getByLabel('Reason for changes').fill('Synthetic local verification');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('Settings saved.').waitFor();
+  assert.deepEqual(saved, [{ reason: 'Synthetic local verification', limits: {
+    free: { 'readingSync.checkpointIntervalDays': 3, 'readingSync.checkpointMaxBytes': 2097152 },
+  } }]);
+  await page.reload();
+  await cadence.waitFor();
+  assert.equal(await cadence.inputValue(), '3');
+  await page.getByLabel('Reader plan').selectOption('subscriber');
+  assert.equal(await cadence.inputValue(), '1');
+  await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
+  await page.getByLabel('Data sync', { exact: true }).selectOption('false');
+  await review.click();
+  await page.getByLabel('Reason for changes').fill('Synthetic switch verification');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('Settings saved.').waitFor();
+  assert.deepEqual(saved[1], { reason: 'Synthetic switch verification', switches: { 'sync.enabled': false } });
+
+  await page.getByRole('button', { name: 'Plans', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Add plan' }).count(), 0);
+  catalogAvailable = true;
+  await page.getByRole('button', { name: 'Refresh plans' }).click();
+  await page.getByText(/catalog is read-only/).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Add plan' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Disable', exact: true }).count(), 0);
+  catalog.writable = true;
+  await page.getByRole('button', { name: 'Refresh plans' }).click();
+  const subscribe = page.locator('.plan').filter({ hasText: 'Subscriber' });
+  await page.getByRole('button', { name: 'Add plan' }).waitFor();
+  assert.equal(await subscribe.getByRole('button', { name: 'Remove' }).count(), 0);
+  assert.equal(await subscribe.getByRole('button', { name: 'Disable' }).count(), 0);
+  const confirm = async () => {
+    await page.getByLabel('Reason for plan change').fill('Synthetic plan verification');
+    await page.getByRole('button', { name: 'Confirm plan change' }).click();
+    await page.getByRole('heading', { name: 'Review plan change' }).waitFor({ state: 'hidden' });
+  };
+  for (const [code, arabic, english] of [['plus', 'بلس', 'Plus'], ['premium', 'بريميوم', 'Premium']]) {
+    await page.getByRole('button', { name: 'Add plan' }).click();
+    await page.getByLabel('Plan code').fill(code);
+    await page.getByLabel('Arabic name').fill(arabic);
+    await page.getByLabel('English name').fill(english);
+    await confirm();
+    await page.getByText(english, { exact: true }).waitFor();
+  }
+  const plus = page.locator('.plan').filter({ hasText: 'Plus' });
+  await plus.getByRole('button', { name: 'Edit limits' }).click();
+  await cadence.fill('4');
+  await review.click();
+  await page.getByLabel('Reason for changes').fill('Independent quota');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForFunction(() => document.querySelector('#plan')?.disabled === false);
+  assert.equal(state.limits.plus['readingSync.checkpointIntervalDays'], 4);
+  assert.equal(state.limits.premium['readingSync.checkpointIntervalDays'], 1);
+  assert.equal(state.limits.free['readingSync.checkpointIntervalDays'], 3);
+
+  await page.getByLabel('Reader plan').selectOption('premium');
+  assert.equal(await cadence.inputValue(), '1');
+  await page.getByRole('button', { name: 'العربية' }).click();
+  assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+  await page.evaluate(() => document.fonts.ready);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-ar.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-ar-mobile.png') });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByLabel('شرح تكرار النسخ').click();
+  await page.getByText(/كل ٣ أيام تقل طلبات/).waitFor();
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Plans', exact: true }).click();
+  await plus.getByRole('button', { name: 'Rename' }).click();
+  await page.getByLabel('English name').fill('Reader Plus');
+  await confirm();
+  await plus.getByRole('button', { name: 'Disable' }).click();
+  await confirm();
+  await plus.getByText(/Disabled/).waitFor();
+  await plus.getByRole('button', { name: 'Enable' }).click();
+  await confirm();
+  await plus.getByRole('button', { name: 'Remove' }).click();
+  await page.getByLabel('Confirm removal').check();
+  await confirm();
+  await plus.waitFor({ state: 'hidden' });
+  assert.deepEqual(planChanges.map(change => change.method), ['POST', 'POST', 'PUT', 'PATCH', 'PATCH', 'PATCH', 'DELETE']);
+
+  await page.getByRole('button', { name: 'Support', exact: true }).click();
+  const policy = page.locator('iqra-support-policy');
+  await policy.getByText('Support submission limits').click();
+  const hourly = policy.getByLabel('Maximum per hour');
+  const daily = policy.getByLabel('Maximum per day');
+  const savePolicy = policy.getByRole('button', { name: 'Save support limits' });
+  await hourly.fill('6');
+  await policy.getByText('The hourly limit must be at most the daily limit.').waitFor();
+  assert.equal(await savePolicy.isDisabled(), true);
+  await daily.fill('8');
+  await policy.getByLabel('Reason for change').fill('Synthetic support quota change');
+  await savePolicy.click();
+  await policy.getByText('Another edit changed these limits.', { exact: false }).waitFor();
+  assert.equal(await daily.inputValue(), '8');
+  await policy.getByRole('button', { name: 'Load latest limits' }).click();
+  await policy.getByText('Review the latest settings below', { exact: false }).waitFor();
+  assert.equal(await daily.inputValue(), '8');
+  await savePolicy.click();
+  await policy.getByText('Support limits saved.').waitFor();
+  assert.deepEqual(supportPolicyWrites, [{
+    revision: 1, reason: 'Synthetic support quota change', cooldownSeconds: 60, perHour: 6, perDay: 8,
+  }]);
+  await page.getByRole('button', { name: 'Open ticket #123' }).waitFor();
+  await page.getByLabel('Type', { exact: true }).selectOption('idea');
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByText('No tickets match these filters.').waitFor();
+  await page.getByLabel('Type', { exact: true }).selectOption('bug');
+  await page.getByLabel('Reference', { exact: true }).fill('123');
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('button', { name: 'Open ticket #123' }).click();
+  await page.getByRole('heading', { name: 'Device details' }).waitFor();
+  await page.getByText('2.0.0', { exact: true }).waitFor();
+  await page.getByLabel('Update status').selectOption('needs_details');
+  assert.equal(await page.getByRole('button', { name: 'Save ticket update' }).isDisabled(), true);
+  await page.getByLabel('Private reply').fill('Can you confirm this still happens?');
+  await page.getByRole('button', { name: 'Save ticket update' }).click();
+  await page.getByText('Another update was recorded.', { exact: false }).waitFor();
+  assert.equal(await page.getByLabel('Private reply').inputValue(), 'Can you confirm this still happens?');
+  await page.getByRole('button', { name: 'Reload ticket' }).click();
+  await page.getByText('Latest ticket loaded.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Save ticket update' }).click();
+  await page.getByText('Update saved.', { exact: true }).waitFor();
+  await page.getByText('Can you confirm this still happens?', { exact: true }).waitFor();
+  assert.deepEqual(supportChanges, [{ revision: 2, status: 'needs_details', body: 'Can you confirm this still happens?' }]);
+
+  await page.getByRole('button', { name: 'Campaigns', exact: true }).click();
+  await page.getByText('Campaign drafts are unavailable on this server.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Save draft' }).count(), 0);
+  campaignsAvailable = true;
+  await page.getByRole('button', { name: 'Refresh campaigns' }).click();
+  await page.getByLabel('Arabic title').fill('ع'.repeat(61));
+  await page.getByLabel('Arabic message').fill('اكتشف طريقة أسهل لتنظيم مكتبتك.');
+  await page.getByLabel('English title').fill('New in Iqra');
+  await page.getByRole('button', { name: 'English preview' }).click();
+  await page.locator('.notification-preview').getByText('New in Iqra', { exact: true }).waitFor();
+  await page.getByLabel('English message').fill('Find a simpler way to organize your library.');
+  assert.equal(await page.getByRole('button', { name: 'Save draft' }).isDisabled(), true);
+  await page.getByLabel('Arabic title').fill('جديد في اقرأ');
+  await page.getByLabel('Audience plan', { exact: true }).selectOption('premium');
+  await page.getByLabel('Channel', { exact: true }).selectOption('both');
+  await page.getByLabel('Account age', { exact: true }).selectOption('at_least_30_days');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByText('Draft saved.').waitFor();
+  await page.getByRole('button', { name: 'Preview audience' }).click();
+  await page.getByText('2200 matching accounts').waitFor();
+  await page.getByText('Estimated delivery is unavailable.').waitFor();
+  assert.equal(await page.getByRole('button', { name: /^Send/ }).count(), 0);
+  await page.getByLabel('English title').fill('Library updates');
+  assert.equal(await page.getByRole('button', { name: 'Preview audience' }).isDisabled(), true);
+  assert.equal(await page.getByText('2200 matching accounts').count(), 0);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByText('Draft saved.').waitFor();
+  assert.deepEqual(campaignRequests.map(({ method, patch }) => ({ method, patch })), [
+    { method: 'POST', patch: { titleAr: 'جديد في اقرأ', bodyAr: 'اكتشف طريقة أسهل لتنظيم مكتبتك.',
+      titleEn: 'New in Iqra', bodyEn: 'Find a simpler way to organize your library.',
+      channel: 'both', planCode: 'premium', accountAge: 'at_least_30_days', destination: 'library' } },
+    { method: 'POST', patch: { revision: 1 } },
+    { method: 'PUT', patch: { revision: 1, titleAr: 'جديد في اقرأ', bodyAr: 'اكتشف طريقة أسهل لتنظيم مكتبتك.',
+      titleEn: 'Library updates', bodyEn: 'Find a simpler way to organize your library.',
+      channel: 'both', planCode: 'premium', accountAge: 'at_least_30_days', destination: 'library' } },
+  ]);
+  await page.getByLabel('Audience plan', { exact: true }).selectOption('');
+  await page.getByLabel('Account age', { exact: true }).selectOption('all');
+  await page.getByLabel('Channel', { exact: true }).selectOption('in_app');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByText('Draft saved.').waitFor();
+  await page.getByRole('button', { name: 'Preview audience' }).click();
+  await page.getByText('25 eligible for an in-app message').waitFor();
+  await page.getByRole('button', { name: 'Review send' }).click();
+  const send = page.getByRole('button', { name: 'Send in-app message' });
+  assert.equal(await send.isDisabled(), true);
+  await page.getByLabel('I confirm sending to all eligible readers.').check();
+  await send.click();
+  await page.getByText('Added to 23 reader inboxes.').waitFor();
+  assert.equal(campaignRequests.filter(item => item.path.endsWith('/send')).length, 1);
+  console.log('Legacy settings, dynamic plans, support and campaign preview passed against synthetic HTTP fixtures.');
+} finally {
+  await browser?.close();
+  server.close();
+}
