@@ -18,6 +18,9 @@ import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
 import { EventWindow, ShardDeadlines, autoAllowance, retryDelayMs, syncClassOf, timingFor } from './sync-policy';
+import { canOpenGatewayCheck } from '../../environments/dev-gateway';
+import { DEBUG_TOOLS } from '../debug/debug-flag';
+import { gatewayOwnsReadingRecord, selectedReadingPilot } from './reading-pilot-model';
 
 /**
  * `pending`: changes are saved on this device and wait for their class's sync time. `held`: the remote kill switch has
@@ -220,6 +223,7 @@ export class SyncEngine implements OnDestroy {
   }
 
   private onLocalChange(table: TableName, rec: SyncRecord): void {
+    if (gatewayOwnsReadingRecord(this.readingPilot(), table, rec)) return;
     const shard = shardFor(table, rec);
     const cls = syncClassOf(table);
     this.deadlines.note(shard, cls, timingFor(cls, table, rec, (key) => this.config.num(key)), this.clock.now());
@@ -448,12 +452,15 @@ export class SyncEngine implements OnDestroy {
     const now = this.clock.now();
     const merged: ShardTables = {};
     let needsPush = false;
+    const pilot = this.readingPilot();
     for (const table of TABLES) {
       if (table === 'readingImports' && shard !== 'reading-imports.json') continue;
-      const remoteRecs = remote.tables[table] ?? [];
+      const incoming = remote.tables[table] ?? [];
+      const managedByGateway = (rec: SyncRecord) => gatewayOwnsReadingRecord(pilot, table, rec);
+      const remoteRecs = incoming.filter(rec => !managedByGateway(rec));
       const remoteIds = new Set(remoteRecs.map((r) => r.id));
       const local = ((await this.db.table(table).toArray()) as SyncRecord[]).filter(
-        (r) => shardFor(table, r) === shard || remoteIds.has(r.id),
+        (r) => !managedByGateway(r) && (shardFor(table, r) === shard || remoteIds.has(r.id)),
       );
       // An old vendor export can be imported years later. Keep its redacted deletion receipt.
       const retain = table === 'readingImports' ? (records: SyncRecord[]) => records : (records: SyncRecord[]) => pruneTombstones(records, now);
@@ -476,10 +483,15 @@ export class SyncEngine implements OnDestroy {
       }
       await this.applyRemote(table, result.toLocal);
       needsPush ||= result.needsPush;
-      const kept = retain(result.merged);
+      const kept = retain(result.merged).concat(incoming.filter(managedByGateway));
       if (kept.length > 0) merged[table] = kept;
     }
     return { merged, needsPush };
+  }
+
+  private readingPilot() {
+    return this.auth.state() !== 'signed-out' && canOpenGatewayCheck(DEBUG_TOOLS, globalThis.location?.origin ?? '')
+      ? selectedReadingPilot(this.auth.profile()?.email) : null;
   }
 
   /**

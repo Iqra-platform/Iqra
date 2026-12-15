@@ -1,3 +1,6 @@
+import { signal } from '@angular/core';
+import type { ReadingPilotCursor, ReadingPilotOperation, ReadingPilotRecord } from '../sync/reading-pilot-model';
+
 type Settings = {
   apiOrigin: string;
   appOrigin: string;
@@ -9,10 +12,15 @@ type TokenResponse = { accessToken: string };
 type MeResponse = { account: { email: string } };
 type ReadingPage = { revision?: number; records?: unknown[]; changes?: unknown[]; nextCursor: string; hasMore: boolean };
 type ReadingCheck = { count: number; revision: number; hasMore: boolean };
+export class ReadingPilotHttpError extends Error {
+  constructor(readonly status: number, message: string, readonly retryAfterMs = 0) { super(message); }
+}
 
 export class DevGatewaySession {
   private accessToken: string | null = null;
-  private readingCursor: { value: string; kind: 'snapshot' | 'changes' } | null = null;
+  private readingCursor: ReadingPilotCursor | null = null;
+  private readonly verifiedEmail = signal<string | null>(null);
+  readonly email = this.verifiedEmail.asReadonly();
 
   constructor(
     private readonly settings: Settings,
@@ -49,12 +57,18 @@ export class DevGatewaySession {
     await this.send('/v1/auth/signout', 'POST', undefined, this.accessToken);
     this.accessToken = null;
     this.readingCursor = null;
+    this.verifiedEmail.set(null);
   }
 
   async checkReading(startOver = false): Promise<ReadingCheck> {
+    const page = await this.readReadingPage(startOver ? undefined : this.readingCursor ?? undefined);
+    this.readingCursor = page.cursor;
+    return { count: page.entries.length, revision: page.revision, hasMore: page.hasMore };
+  }
+
+  async readReadingPage(cursor?: ReadingPilotCursor) {
     const token = this.accessToken;
     if (!token) throw new Error('Sign in to the Dev Gateway first.');
-    const cursor = startOver ? null : this.readingCursor;
     const pulling = cursor?.kind === 'changes';
     const query = cursor ? '?' + new URLSearchParams([[pulling ? 'after' : 'cursor', cursor.value]]) : '';
     const path = '/v1/sync/' + (pulling ? 'changes' : 'bootstrap') + query;
@@ -69,8 +83,19 @@ export class DevGatewaySession {
       || !Number.isSafeInteger(Number(revision))) {
       throw new Error('The Gateway returned an invalid reading sync page.');
     }
-    this.readingCursor = { value: value.nextCursor, kind: !pulling && value.hasMore ? 'snapshot' : 'changes' };
-    return { count: entries.length, revision: Number(revision), hasMore: value.hasMore };
+    const kind = !pulling && value.hasMore ? 'snapshot' : 'changes';
+    return { entries: entries as ReadingPilotRecord[], cursor: { value: value.nextCursor, kind } satisfies ReadingPilotCursor,
+      revision: Number(revision), hasMore: value.hasMore };
+  }
+
+  async appendReading(operation: ReadingPilotOperation): Promise<void> {
+    const token = this.accessToken;
+    if (!token) throw new Error('Sign in to the Dev Gateway first.');
+    const response = await this.send('/v1/sync/changes', 'POST', JSON.stringify({ operations: [operation] }), token);
+    const ack = await this.json<{ accepted: string[] }>(response);
+    if (this.accessToken !== token || !Array.isArray(ack?.accepted) || !ack.accepted.includes(operation.opId)) {
+      throw new Error('The Gateway did not confirm the reading edit.');
+    }
   }
 
   private async accept(result: TokenResponse): Promise<string> {
@@ -83,6 +108,7 @@ export class DevGatewaySession {
     }
     this.accessToken = result.accessToken;
     this.readingCursor = null;
+    this.verifiedEmail.set(view.account.email.trim().toLowerCase());
     return view.account.email;
   }
 
@@ -99,14 +125,19 @@ export class DevGatewaySession {
     try {
       response = await this.request(this.settings.apiOrigin + path, {
         method, headers, body, credentials: 'include', redirect: 'error', cache: 'no-store',
+        signal: AbortSignal.timeout(20_000),
       });
     } catch {
       throw new Error('Open the protected Gateway and sign in to Cloudflare Access, then retry.');
     }
     if (!response.ok) {
       if (path.startsWith('/v1/sync/')) {
-        if (response.status === 404) throw new Error('Reading sync is unavailable for this Dev account.');
-        if (response.status === 410) throw new Error('The reading sync cursor expired. Start a new snapshot.');
+        const message = response.status === 404 ? 'Reading sync is unavailable for this Dev account.'
+          : response.status === 410 ? 'The reading sync cursor expired. Start a new snapshot.'
+            : 'Reading sync returned HTTP ' + response.status + '.';
+        const seconds = Number(response.headers.get('Retry-After'));
+        const retryAfterMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+        throw new ReadingPilotHttpError(response.status, message, retryAfterMs);
       }
       if (response.status === 409) throw new Error('Google did not return an offline grant for this account.');
       if (response.status === 503) throw new Error('Gateway sign-in is currently unavailable on Dev.');

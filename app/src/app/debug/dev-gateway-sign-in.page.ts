@@ -1,9 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { loadGis, SCOPES } from '../auth/auth.service';
-import { APP_VERSION } from '../core/app-version';
-import { DEVICE_ID } from '../core/ids';
-import { DevGatewaySession } from './dev-gateway-session';
+import { DB } from '../core/db';
+import { Repo } from '../core/repo';
+import { isPdfPilotBook } from '../sync/reading-pilot-model';
+import { ReadingPilotService } from '../sync/reading-pilot.service';
+import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
 
 @Component({
   selector: 'iqra-dev-gateway-sign-in',
@@ -24,6 +26,21 @@ import { DevGatewaySession } from './dev-gateway-session';
           <button type="button" [disabled]="busy()" (click)="checkReading(true)">Start a new snapshot</button>
           <button type="button" [disabled]="busy()" (click)="copyPilotReference()">Copy Dev reader reference</button>
         </div>
+        <h2>Pilot book</h2>
+        <label>
+          Fresh PDF
+          <select #book>
+            <option value="">Choose a book</option>
+            @for (item of pilotBooks() ?? []; track item.id) {
+              <option [value]="item.id">{{ item.title }}</option>
+            }
+          </select>
+        </label>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="enableBook(book.value)">Enable for this book</button>
+          <button type="button" [disabled]="busy()" (click)="pilot.syncNow()">Sync pilot book now</button>
+        </div>
+        <p>{{ pilot.status() }}</p>
       }
       <p role="status" aria-live="polite">{{ status() }}</p>
     </main>
@@ -40,9 +57,11 @@ export class DevGatewaySignInPage {
   protected readonly ready = signal(false);
   protected readonly hasSession = signal(false);
   protected readonly status = signal('Loading Google sign-in…');
-  private readonly session = new DevGatewaySession({
-    ...DEV_GATEWAY_CHECK, appVersion: APP_VERSION, installId: inject(DEVICE_ID),
-  });
+  private readonly session = inject(DEV_GATEWAY_SESSION);
+  protected readonly pilot = inject(ReadingPilotService);
+  private readonly db = inject(DB);
+  protected readonly pilotBooks = inject(Repo).live(() =>
+    this.db.books.filter(book => !book.deleted && isPdfPilotBook(book.id)).toArray());
 
   constructor() {
     void loadGis().then(() => {
@@ -84,6 +103,18 @@ export class DevGatewaySignInPage {
         (hasMore ? ' More results are available.' : ''));
     } catch (error) {
       this.status.set(error instanceof Error ? error.message : 'The reading sync check failed.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async enableBook(bookId: string): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.pilot.enable(bookId);
+      this.status.set('Reading sync enabled for this PDF.');
+    } catch (error) {
+      this.status.set(error instanceof Error ? error.message : 'Could not enable the pilot.');
     } finally {
       this.busy.set(false);
     }
