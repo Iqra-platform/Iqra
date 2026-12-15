@@ -16,6 +16,15 @@ import { DevGatewaySession } from './dev-gateway-session';
         <button type="button" [disabled]="busy()" (click)="refresh()">Refresh session</button>
         <button type="button" [disabled]="busy() || !hasSession()" (click)="signOut()">Sign out</button>
       </div>
+      @if (hasSession()) {
+        <h2>Reading sync check</h2>
+        <p>Read from the Gateway using a separate test cursor.</p>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="checkReading(false)">Check reading sync</button>
+          <button type="button" [disabled]="busy()" (click)="checkReading(true)">Start a new snapshot</button>
+          <button type="button" [disabled]="busy()" (click)="copyPilotReference()">Copy Dev reader reference</button>
+        </div>
+      }
       <p role="status" aria-live="polite">{{ status() }}</p>
     </main>
   `,
@@ -65,6 +74,28 @@ export class DevGatewaySignInPage {
 
   protected async refresh(): Promise<void> {
     await this.run(() => this.session.refresh(), 'Refreshed');
+  }
+
+  protected async checkReading(startOver: boolean): Promise<void> {
+    this.busy.set(true);
+    try {
+      const { count, revision, hasMore } = await this.session.checkReading(startOver);
+      this.status.set(`Gateway revision ${revision}. Records in this response: ${count}.` +
+        (hasMore ? ' More results are available.' : ''));
+    } catch (error) {
+      this.status.set(error instanceof Error ? error.message : 'The reading sync check failed.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async copyPilotReference(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.session.readingPilotReference());
+      this.status.set('Copied the Dev reader reference.');
+    } catch (error) {
+      this.status.set(error instanceof Error && error.name === 'Error' ? error.message : 'Could not copy the reader reference.');
+    }
   }
 
   protected async signOut(): Promise<void> {
