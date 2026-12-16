@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         if (!getPackageName().endsWith(".dev")) registerPlugin(IqraAnalyticsPlugin.class);
         registerPlugin(IqraGoogleAuthorizationPlugin.class);
         registerPlugin(BookFilesPlugin.class);
+        registerPlugin(IqraDiagnosticsPlugin.class);
         super.onCreate(savedInstanceState);
         if (getBridge() != null) getBridge().getWebView().getSettings().setSupportZoom(false);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

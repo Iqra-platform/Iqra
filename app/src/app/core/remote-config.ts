@@ -53,6 +53,9 @@ export const FLAG_DEFAULTS = {
   /** Kill switches for book file transfers. */
   'transfer.uploads.enabled': true,
   'transfer.downloads.enabled': true,
+  'reader.notifications.enabled': false,
+  'reader.notifications.preferences.enabled': false,
+  'reader.contact.enabled': false,
 } satisfies Record<string, boolean>;
 
 export type NumberKey = keyof typeof NUMBER_SPECS;

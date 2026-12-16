@@ -1,0 +1,40 @@
+import { APP_VERSION } from '../core/app-version';
+import type { CommunicationSession } from './communication';
+
+export interface GatewayReaderSessionOptions {
+  apiOrigin: string;
+  accountId(): string | null;
+  gatewayAccessToken(): string | null;
+  installId(): string;
+  fetch?: typeof fetch;
+  /** The existing protected browser Dev origin requires its Cloudflare Access cookie. */
+  includeAccessCredentials?: boolean;
+}
+
+/** Transport created by the app's Iqra auth provider after it has validated the reader identity. */
+export function gatewayReaderSession(options: GatewayReaderSessionOptions): CommunicationSession {
+  const origin = new URL(options.apiOrigin);
+  const loopback = origin.hostname === 'localhost' || origin.hostname === '127.0.0.1' || origin.hostname === '[::1]';
+  if ((origin.protocol !== 'https:' && !(origin.protocol === 'http:' && loopback)) ||
+    origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {
+    throw new Error('Expected a Gateway origin with no credentials or path');
+  }
+  const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
+  return {
+    accountId: () => options.accountId(),
+    request(path, init = {}) {
+      if (!path.startsWith('/v1/me/')) throw new Error('Expected an Iqra reader resource');
+      const url = new URL(path, origin);
+      if (!url.pathname.startsWith('/v1/me/')) throw new Error('Expected an Iqra reader resource');
+      const token = options.gatewayAccessToken();
+      if (!options.accountId() || !token) return Promise.resolve(new Response(null, { status: 401 }));
+
+      const headers = new Headers(init.headers);
+      headers.set('Authorization', 'Bearer ' + token);
+      headers.set('Iqra-Install-Id', options.installId());
+      headers.set('Iqra-App-Version', APP_VERSION);
+      if (init.method && !['GET', 'HEAD'].includes(init.method)) headers.set('X-Iqra-Csrf', '1');
+      return fetcher(url, { ...init, headers, credentials: options.includeAccessCredentials ? 'include' : 'omit', redirect: 'error', cache: 'no-store' });
+    },
+  };
+}

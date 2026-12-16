@@ -11,7 +11,8 @@ import { ProfileSummaryComponent } from './profile-summary.component';
 import { BadgeEmblemComponent } from '../badges/badge-emblem.component';
 import { BadgesService } from '../badges/badges.service';
 import { describeBadge } from '../badges/badge-celebration';
-import { appLanguage } from '../core/app-language';
+import { appLanguage, translate } from '../core/app-language';
+import { Communication } from '../communication/communication';
 import { CLOCK } from '../core/clock';
 import { ViewportLayout } from '../core/viewport-layout';
 import { relativeTime } from '../notes/relative-time';
@@ -43,6 +44,9 @@ const LATEST = 3;
       </header>
 
       <iqra-profile-summary />
+      @if (communication.contact()) {
+        <a class="card contact-link" routerLink="/profile/contact">{{ contactLabel }}</a>
+      }
 
       @if (wide()) {
         <section class="card badges wide-badges" data-testid="badges-card" aria-labelledby="badges-title">
@@ -87,6 +91,7 @@ const LATEST = 3;
   `,
   styleUrl: './profile.desktop.css',
   styles: `
+    .contact-link { display: flex; align-items: center; min-height: 44px; margin-block: 12px; padding-inline: 14px; color: var(--accent); }
     .page { padding: 20px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     .hdr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
     .avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
@@ -113,6 +118,8 @@ const LATEST = 3;
   `,
 })
 export class ProfilePage {
+  protected readonly communication = inject(Communication);
+  protected readonly contactLabel = translate('Contact us', 'تواصل معنا');
   private readonly auth = inject(AuthApi);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly sync = inject(SyncEngine);

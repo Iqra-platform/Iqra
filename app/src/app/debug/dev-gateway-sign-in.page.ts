@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { loadGis, SCOPES } from '../auth/auth.service';
 import { DB } from '../core/db';
@@ -9,6 +10,7 @@ import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
 
 @Component({
   selector: 'iqra-dev-gateway-sign-in',
+  imports: [RouterLink],
   template: `
     <main dir="ltr">
       <h1>Gateway sign-in check</h1>
@@ -41,6 +43,10 @@ import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
           <button type="button" [disabled]="busy()" (click)="pilot.syncNow()">Sync pilot book now</button>
         </div>
         <p>{{ pilot.status() }}</p>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="enableCommunication()">Enable notifications and Contact us</button>
+          <a routerLink="/library">Return to the library</a>
+        </div>
       }
       <p role="status" aria-live="polite">{{ status() }}</p>
     </main>
@@ -115,6 +121,18 @@ export class DevGatewaySignInPage {
       this.status.set('Reading sync enabled for this PDF.');
     } catch (error) {
       this.status.set(error instanceof Error ? error.message : 'Could not enable the pilot.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async enableCommunication(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.session.enableCommunication();
+      this.status.set('Notifications and Contact us are enabled for this session.');
+    } catch (error) {
+      this.status.set(error instanceof Error ? error.message : 'Reader communication could not be enabled.');
     } finally {
       this.busy.set(false);
     }

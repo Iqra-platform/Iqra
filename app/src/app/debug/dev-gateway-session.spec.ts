@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { DevGatewaySession } from './dev-gateway-session';
+import { matchingDevIdentity } from './dev-reader-session';
 
 const version = '2.0.0-dev';
 const settings = { ...DEV_GATEWAY_CHECK, appVersion: version, installId: 'synthetic-install' };
@@ -14,7 +15,7 @@ describe('Dev Gateway verification', () => {
   });
 
   it('exchanges a code, reads the reader, refreshes the cookie and signs out with the current bearer', async () => {
-    const profile = { account: { email: 'reader@example.test' } };
+    const profile = { account: { id: 'test-account-id', email: 'reader@example.test' } };
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ accessToken: 'first-iqra-token' }))
       .mockResolvedValueOnce(Response.json(profile))
@@ -24,8 +25,13 @@ describe('Dev Gateway verification', () => {
     const session = new DevGatewaySession(settings, fetcher);
 
     await expect(session.signIn('synthetic-code')).resolves.toBe(profile.account.email);
+    expect(matchingDevIdentity(session.verified(), 'READER@example.test', false)?.accountId).toBe('test-account-id');
+    expect(matchingDevIdentity(session.verified(), 'other@example.test', false)).toBeNull();
+    expect(matchingDevIdentity(session.verified(), profile.account.email, true)).toBeNull();
     await expect(session.refresh()).resolves.toBe(profile.account.email);
+    expect(session.verified()?.accessToken).toBe('second-iqra-token');
     await session.signOut();
+    expect(session.verified()).toBeNull();
     await expect(session.signOut()).rejects.toThrow('Refresh the Iqra session');
 
     const requests = fetcher.mock.calls;
@@ -42,6 +48,29 @@ describe('Dev Gateway verification', () => {
     expect(new Headers(requests[2][1]?.headers).get('X-Iqra-Csrf')).toBe('1');
     expect(requests[2][1]?.body).toBeUndefined();
     expect(new Headers(requests[4][1]?.headers).get('Authorization')).toBe('Bearer second-iqra-token');
+  });
+
+  it('enables communication only after an authorized inbox response for this account', async () => {
+    const first = { account: { id: 'allowed', email: 'fixture@example.test' } };
+    const second = { account: { id: 'other', email: 'other@example.test' } };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ accessToken: 'fixture-access' }))
+      .mockResolvedValueOnce(Response.json(first))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+      .mockResolvedValueOnce(Response.json({ accessToken: 'another-access' }))
+      .mockResolvedValueOnce(Response.json(second));
+    const session = new DevGatewaySession(settings, fetcher);
+    await session.signIn('synthetic-code');
+    await expect(session.enableCommunication()).rejects.toThrow('HTTP 404');
+    expect(session.communicationEnabled()).toBe(false);
+    await session.enableCommunication();
+    expect(session.communicationEnabled()).toBe(true);
+    const [url, init] = fetcher.mock.calls[3];
+    expect(String(url)).toBe(settings.apiOrigin + '/v1/me/notifications?limit=1');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fixture-access');
+    await session.refresh();
+    expect(session.communicationEnabled()).toBe(false);
   });
 
   it('keeps unexpected response bodies and network failure details out of the diagnostic message', async () => {

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import type { ReadingPilotCursor, ReadingPilotOperation, ReadingPilotRecord } from '../sync/reading-pilot-model';
 
 type Settings = {
@@ -9,7 +9,7 @@ type Settings = {
 };
 
 type TokenResponse = { accessToken: string };
-type MeResponse = { account: { email: string } };
+type MeResponse = { account: { id?: string; email: string } };
 type ReadingPage = { revision?: number; records?: unknown[]; changes?: unknown[]; nextCursor: string; hasMore: boolean };
 type ReadingCheck = { count: number; revision: number; hasMore: boolean };
 export class ReadingPilotHttpError extends Error {
@@ -17,10 +17,23 @@ export class ReadingPilotHttpError extends Error {
 }
 
 export class DevGatewaySession {
-  private accessToken: string | null = null;
   private readingCursor: ReadingPilotCursor | null = null;
-  private readonly verifiedEmail = signal<string | null>(null);
-  readonly email = this.verifiedEmail.asReadonly();
+  private readonly communicationAccount = signal<string | null>(null);
+  readonly communicationEnabled = computed(() => {
+    const enabled = this.communicationAccount();
+    return enabled !== null && enabled === this.verified()?.accountId;
+  });
+  private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string } | null>(null);
+  readonly verified = this.verifiedSession.asReadonly();
+  readonly email = computed(() => this.verified()?.email ?? null);
+
+  private get accessToken(): string | null { return this.verified()?.accessToken ?? null; }
+
+  forget(): void {
+    this.communicationAccount.set(null);
+    this.verifiedSession.set(null);
+    this.readingCursor = null;
+  }
 
   constructor(
     private readonly settings: Settings,
@@ -55,9 +68,19 @@ export class DevGatewaySession {
   async signOut(): Promise<void> {
     if (!this.accessToken) throw new Error('Refresh the Iqra session before signing out.');
     await this.send('/v1/auth/signout', 'POST', undefined, this.accessToken);
-    this.accessToken = null;
-    this.readingCursor = null;
-    this.verifiedEmail.set(null);
+    this.forget();
+  }
+
+  async enableCommunication(): Promise<void> {
+    const session = this.verified();
+    if (!session?.accountId) throw new Error('Sign in to the Dev Gateway first.');
+    this.communicationAccount.set(null);
+    const response = await this.send('/v1/me/notifications?limit=1', 'GET', undefined, session.accessToken, {}, 45_000);
+    const inbox = await this.json<{ items?: unknown }>(response);
+    if (this.verified() !== session || !Array.isArray(inbox?.items)) {
+      throw new Error('The Gateway did not confirm reader communication.');
+    }
+    this.communicationAccount.set(session.accountId);
   }
 
   async checkReading(startOver = false): Promise<ReadingCheck> {
@@ -106,14 +129,18 @@ export class DevGatewaySession {
     if (typeof view?.account?.email !== 'string') {
       throw new Error('The Gateway did not return a reader profile.');
     }
-    this.accessToken = result.accessToken;
     this.readingCursor = null;
-    this.verifiedEmail.set(view.account.email.trim().toLowerCase());
+    if (this.verified()?.accountId !== view.account.id) this.communicationAccount.set(null);
+    this.verifiedSession.set({
+      accountId: typeof view.account.id === 'string' ? view.account.id : null,
+      email: view.account.email.trim().toLowerCase(),
+      accessToken: result.accessToken,
+    });
     return view.account.email;
   }
 
   private async send(path: string, method: 'GET' | 'POST', body?: string, token?: string,
-    extra: HeadersInit = {}): Promise<Response> {
+    extra: HeadersInit = {}, timeoutMs = 20_000): Promise<Response> {
     const headers = new Headers(extra);
     headers.set('Iqra-Install-Id', this.settings.installId);
     headers.set('Iqra-App-Version', this.settings.appVersion);
@@ -125,7 +152,7 @@ export class DevGatewaySession {
     try {
       response = await this.request(this.settings.apiOrigin + path, {
         method, headers, body, credentials: 'include', redirect: 'error', cache: 'no-store',
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new Error('Open the protected Gateway and sign in to Cloudflare Access, then retry.');
