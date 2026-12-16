@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Open the Library as soon as Google sign-in completes, even when Drive setup or the initial sync is slow.
+- Zoom out to 35% of fit width in PDF page mode.
+
 - Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. Favorites only is at the bottom of the Library filters. In Edit book info, the Genre options scroll sideways in two rows.
 
 ## 2.0.0 (2026-12-11)
