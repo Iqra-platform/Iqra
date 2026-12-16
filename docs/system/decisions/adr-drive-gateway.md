@@ -1,6 +1,7 @@
 # ADR — Drive Gateway: server-held Google tokens, per-user budgets and abuse control
 
 **Status:** accepted by the owner on 9 December 2026 (all six decisions). Not yet implemented or provisioned; the proof of concept comes first.
+**Amended by:** [Gateway state store ADR](gateway-state-store-options.md) (10 December 2026): the thin ledger, copy-on-write shard writes, a 60-minute access JWT, and queue-based messages to the control plane.
 **Supersedes:** the draft "Google Drive access and book transfers" ADR (token broker, Worker for book transfers in phase 2).
 **Owner constraints (8 December 2026):**
 
