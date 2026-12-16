@@ -1,6 +1,6 @@
 # Daily Review limit
 
-Status proposed. Approval of the requirements and acceptance scenarios is pending. Baseline is develop at a149cd6, verified against origin on 16 December 2026. Type feature. Estimated effort 5 of 10.
+Status in development. The owner approved a default of 30 and range of 1–100. Baseline is develop at a149cd6, verified against origin on 16 December 2026. Type feature. Estimated effort 5 of 10.
 
 ## Current behavior
 
@@ -8,7 +8,7 @@ Status proposed. Approval of the requirements and acceptance scenarios is pendin
 - The desktop 50-row limit is list pagination. There is no daily practice quota.
 - ReviewService.gradeItem already records a distinct local YYYY-MM-DD on each card in reviewDays and preserves the existing score and schedule through Repo. Review items and their schedules sync through the review shards.
 
-## Proposed behavior for owner approval
+## Approved behavior
 
 - Default 30 distinct graded cards per local calendar day. Allow 1–100 in Review settings. The existing estimate of 20 seconds per card makes 30 approximately a 10-minute session.
 - The first grade successfully saved for a card consumes one slot. Opening and exiting practice, failed saves, and the same card's Again attempts consume no additional slots. Include early Practice All and Practice Filtered in the same daily quota. This keeps the fallback useful on days without due matches.

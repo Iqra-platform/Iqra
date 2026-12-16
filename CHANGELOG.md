@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Review starts with up to 30 different cards per day. The gear in Review lets you choose 1–100. Cards outside today’s batch keep their due dates.
+
 - Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. Favorites only is at the bottom of the Library filters. In Edit book info, the Genre options scroll sideways in two rows.
 
 ## 2.0.0 (2026-12-11)
