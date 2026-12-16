@@ -136,6 +136,9 @@ export class BadgeCelebrationService {
       }
       @if (summary || list.length) {
         <div class="actions">
+          @if (summary) {
+            <button type="button" class="btn-ghost opt-out-button" [disabled]="saving()" (click)="turnOffSummary()">{{ sessionCopy.optOut }}</button>
+          }
           <button type="button" [class.btn-primary]="!list.length" [class.btn-ghost]="list.length" (click)="celebration.close()">{{ c.done }}</button>
           @if (list.length) {
             <button type="button" class="btn-primary" (click)="open()">{{ c.viewBadges }}</button>
@@ -143,10 +146,7 @@ export class BadgeCelebrationService {
         </div>
       }
       @if (summary) {
-        <div class="opt-out">
-          <button type="button" class="btn-ghost" [disabled]="saving()" (click)="turnOffSummary()">{{ sessionCopy.optOut }}</button>
-          <p>{{ sessionCopy.optOutHint }}</p>
-        </div>
+        <p class="opt-out-hint">{{ sessionCopy.optOutHint }}</p>
       }
     </f-sheet>
   `,
@@ -154,16 +154,15 @@ export class BadgeCelebrationService {
     .book-title { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
     .summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
     .summary dl div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-control); }
-    dt, .opt-out p { color: var(--muted); font-size: 13px; }
+    dt, .opt-out-hint { color: var(--muted); font-size: 13px; }
     dd { margin: 0; color: var(--fg); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
     .encouragement { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
     .combined { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
     .combined h4 { margin: 0 0 3px; font-size: 14px; }
     .combined .name { margin-top: 3px; font-size: 18px; }
     .combined .desc { margin-top: 5px; font-size: 14px; }
-    .opt-out { margin-top: 4px; text-align: end; }
-    .opt-out p { margin: 0; }
-    .opt-out button { padding-inline: 0; color: var(--accent); }
+    .opt-out-hint { margin: 4px 0 0; text-align: end; }
+    .actions .opt-out-button { color: var(--accent); }
     .cele { display: flex; flex-direction: column; align-items: center; text-align: center; }
     .glow { padding: 8px; border-radius: 50%; background: radial-gradient(circle, rgba(233, 185, 71, .28), transparent 70%); animation: pop .5s ease-out; }
     @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -173,7 +172,7 @@ export class BadgeCelebrationService {
     .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
     .mini { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; font-size: 11.5px; color: var(--muted); }
     .btn-primary { min-height: 40px; border: 0; border-radius: 12px; padding: 10px 18px; background: var(--accent); color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; }
-    .actions { display: flex; justify-content: flex-end; gap: 8px; align-self: stretch; margin-top: 18px; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-self: stretch; margin-top: 18px; }
     .btn-ghost { border: 0; background: none; color: var(--muted); font: inherit; min-height: 40px; padding: 0 12px; cursor: pointer; }
   `,
 })

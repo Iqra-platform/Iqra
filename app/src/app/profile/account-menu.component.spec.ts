@@ -4,19 +4,25 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
+import { SettingsService } from '../core/settings.service';
 import { SyncEngine } from '../sync/sync-engine';
 import { AccountMenuComponent } from './account-menu.component';
 
 describe('AccountMenuComponent', () => {
   let el: HTMLElement;
   let router: Router;
+  const settings = signal({ appTheme: 'calm' });
+  const updateTheme = vi.fn(async (patch: { appTheme: string }) => settings.set(patch));
 
   beforeEach(async () => {
+    settings.set({ appTheme: 'calm' });
+    updateTheme.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: AuthApi, useClass: FakeAuthService },
         { provide: SyncEngine, useValue: { status: signal('synced') } },
+        { provide: SettingsService, useValue: { settings, update: updateTheme } },
       ],
     });
     router = TestBed.inject(Router);
@@ -35,24 +41,26 @@ describe('AccountMenuComponent', () => {
   it('opens a menu with the account places and the sync state', async () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     trigger().click();
-    await vi.waitFor(() => expect(items().length).toBe(5));
-    expect(items().map((i) => i.textContent?.trim())).toEqual(['Profile', 'Reading stats', 'Badges', 'Privacy', 'Sign out']);
+    await vi.waitFor(() => expect(items().length).toBe(7));
+    expect(items().map((i) => i.getAttribute('data-testid'))).toEqual([
+      'account-settings', 'account-profile', 'account-stats', 'account-badges', 'account-theme', 'account-language', 'account-sign-out',
+    ]);
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector('.who-sync')?.textContent).toContain('Synced');
   });
 
   it('goes to the chosen place and closes', async () => {
     trigger().click();
-    await vi.waitFor(() => expect(items().length).toBe(5));
-    items()[1].click();
+    await vi.waitFor(() => expect(items().length).toBe(7));
+    items()[2].click();
     expect(router.navigate).toHaveBeenCalledWith(['/profile/stats'], {});
     await vi.waitFor(() => expect(items().length).toBe(0));
   });
 
   it('sends Sign out to the confirmation in Settings', async () => {
     trigger().click();
-    await vi.waitFor(() => expect(items().length).toBe(5));
-    items()[4].click();
+    await vi.waitFor(() => expect(items().length).toBe(7));
+    items()[6].click();
     expect(router.navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { section: 'account', signout: '1' } });
   });
 
@@ -60,9 +68,21 @@ describe('AccountMenuComponent', () => {
     trigger().click();
     await vi.waitFor(() => expect(document.activeElement).toBe(items()[0]));
     items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect(document.activeElement).toBe(items()[4]);
+    expect(document.activeElement).toBe(items()[6]);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await vi.waitFor(() => expect(items().length).toBe(0));
     expect(document.activeElement).toBe(trigger());
+  });
+
+  it('changes the theme from the checked choices and returns focus to its row', async () => {
+    trigger().click();
+    const theme = () => el.querySelector<HTMLButtonElement>('[data-testid="account-theme"]')!;
+    await vi.waitFor(() => expect(theme()).not.toBeNull());
+    theme().click();
+    const radios = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]'));
+    await vi.waitFor(() => expect(radios().find(item => item.textContent?.trim() === 'Calm')?.getAttribute('aria-checked')).toBe('true'));
+    radios().find(item => item.textContent?.trim() === 'Modern')?.click();
+    expect(updateTheme).toHaveBeenCalledWith({ appTheme: 'light', appLightTheme: 'light' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(theme()));
   });
 });

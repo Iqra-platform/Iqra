@@ -3,6 +3,7 @@ import { appLanguage, languagePreference, saveLanguage, translate, type Language
 import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
 import { IconComponent } from '../ui/icon.component';
+import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from './appearance-options';
 
 @Component({
   selector: 'iqra-appearance-section',
@@ -74,25 +75,10 @@ export class AppearanceSection {
   protected readonly themeLabel = translate('Theme', 'المظهر');
   protected readonly languageLabel = translate('App language', 'لغة التطبيق');
 
-  /** 'light' is the stored value for Modern, kept so existing selections carry over unchanged. */
-  protected readonly themes = [
-    { value: 'light', label: translate('Modern', 'عصري') },
-    { value: 'calm', label: translate('Calm', 'هادئ') },
-    { value: 'dark', label: translate('Dark', 'داكن') },
-    { value: 'system', label: translate('System', 'النظام') },
-  ] as const;
+  protected readonly themes = THEMES;
+  protected readonly languages = LANGUAGES;
 
-  protected readonly languages = [
-    { value: 'system', label: translate('System language', 'لغة النظام') },
-    { value: 'ar', label: 'العربية' },
-    { value: 'en', label: 'English' },
-  ] as const;
-
-  protected setTheme(appTheme: 'light' | 'calm' | 'dark' | 'system'): void {
-    // Choosing Modern or Calm also sets the light theme System uses by day.
-    const patch = appTheme === 'light' || appTheme === 'calm' ? { appTheme, appLightTheme: appTheme } : { appTheme };
-    void this.settings.update(patch);
-  }
+  protected setTheme(appTheme: ThemeChoice): void { void this.settings.update(themePatch(appTheme)); }
 
   protected setLanguage(preference: LanguagePreference): void {
     const changed = saveLanguage(preference);

@@ -28,13 +28,15 @@ const LATEST = 3;
     <section class="page">
       <header class="hdr">
         @if (picture(); as src) {
-          <img class="avatar" data-testid="avatar" [src]="src" alt="" referrerpolicy="no-referrer" width="64" height="64" />
+          <img class="avatar" data-testid="avatar" [src]="src" alt="" referrerpolicy="no-referrer" width="52" height="52" />
         } @else {
           <span class="avatar initial" data-testid="avatar" aria-hidden="true">{{ initial() }}</span>
         }
         <div class="who">
-          <h1 dir="auto" data-testid="profile-name">{{ name() }}</h1>
-          <p class="email" dir="auto" data-testid="profile-email">{{ email() }}</p>
+          <h1 data-testid="profile-name"><bdi>{{ name() }}</bdi></h1>
+          @if (email(); as address) {
+            <p class="email" data-testid="profile-email"><bdi>{{ address }}</bdi></p>
+          }
           <p class="sync" role="status" data-testid="profile-sync">{{ syncText() }}</p>
         </div>
         <a class="gear" routerLink="/settings" data-testid="open-settings" [attr.aria-label]="c.settings" [innerHTML]="gearIcon"></a>
@@ -86,14 +88,14 @@ const LATEST = 3;
   styleUrl: './profile.desktop.css',
   styles: `
     .page { padding: 20px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    .hdr { display: flex; align-items: center; gap: 14px; }
-    .avatar { flex: none; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
-    .initial { display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); font-size: 26px; font-weight: 600; }
+    .hdr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+    .avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+    .initial { display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); font-size: 22px; font-weight: 600; }
     .who { flex: 1; min-width: 0; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
     .email { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
     .sync { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-    .gear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); }
+    .gear { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); }
     .gear:hover { background: var(--surface-2); }
     .gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
