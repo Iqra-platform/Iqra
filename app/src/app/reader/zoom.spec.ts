@@ -9,7 +9,9 @@ describe('zoom', () => {
 
   it('zoomOut steps through page zoom levels', () => {
     expect(zoomOut(1, 'page')).toBe(0.75);
-    expect(zoomOut(0.5, 'page')).toBe(0.5);
+    expect(zoomOut(0.5, 'page')).toBe(0.35);
+    expect(zoomOut(0.35, 'page')).toBe(0.35);
+    expect(zoomIn(0.35, 'page')).toBe(0.5);
   });
 
   it('reflow zoom moves in 0.1 steps', () => {
@@ -25,7 +27,7 @@ describe('zoom', () => {
   });
 
   it('clampZoom keeps page and reflow zoom in their ranges', () => {
-    expect(clampZoom(0.1, 'page')).toBe(0.5);
+    expect(clampZoom(0.1, 'page')).toBe(0.35);
     expect(clampZoom(9, 'page')).toBe(4);
     expect(clampZoom(0.1, 'reflow')).toBe(0.8);
     expect(clampZoom(9, 'reflow')).toBe(2);
@@ -40,6 +42,7 @@ describe('zoom', () => {
   it('pinchZoom scales the start zoom by the distance ratio, clamped', () => {
     expect(pinchZoom(1, 100, 200)).toBe(2);
     expect(pinchZoom(1, 100, 1000)).toBe(4);
+    expect(pinchZoom(1, 100, 10)).toBe(0.35);
   });
 
   it('fitScale is container width over page width', () => {
