@@ -11,7 +11,7 @@ Iqra keeps a reader's data in four places. Each has one owner and one job.
 | **Gateway ledger** (one Durable Object per reader) | Encrypted Google refresh token, shard revisions, usage counters, budgets, block state, sessions | Who may call Drive, how much, and the latest revision | [Drive Gateway](../features/drive-gateway/reader-ledger.md) |
 | **Control-plane Postgres** (Neon) | Accounts, plans, entitlements, admin actions, audit log, daily usage summaries | Billing and administration | [Control plane](../features/control-plane/README.md) |
 
-Iqra never stores book files or reading data on its own servers. The ledger and Postgres hold only account, usage and security data.
+For Gateway reading sync, the ledger owns acknowledged positions and annotations. Drive owns the daily backup and book files. See the [table and column dictionary](../features/drive-gateway/reading-changes.md#storage-contract).
 
 ## Synced records
 

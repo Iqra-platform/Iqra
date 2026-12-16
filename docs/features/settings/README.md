@@ -25,4 +25,4 @@ App language rows align labels at the reading edge of the Settings interface. Ea
 
 ## Open questions
 
-- Calendar calls move behind the Gateway: [decision G5](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+- Calendar calls move behind the Gateway: [decision G5, approved](../../system/target-architecture.md#decisions).

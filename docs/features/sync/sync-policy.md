@@ -1,5 +1,8 @@
 # Sync policy by data class
 
+The timings below describe the existing client. On Gateway cutover, positions and annotations use independent settle/undo timers, response hints and fallback polling. [Reading-change contract](../drive-gateway/reading-changes.md).
+
+
 **Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`).
 **Goal:** cut Drive writes to about 3 per active reader per day without losing edits, and make every timing remote-configurable within safe bounds. The 3-writes target keeps Drive free to about 11M MAU; see the [cost model](../../system/cost-model-and-billing-protection.md).
 
