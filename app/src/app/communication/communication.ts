@@ -36,6 +36,7 @@ export type Inbox = Slice<Notice> & { unreadCount: number; cutoff: string };
 /** Deployment supplies an Iqra Gateway session. Drive OAuth tokens must never be used in this port. */
 export interface CommunicationSession {
   accountId(): string | null;
+  devPilotEnabled?(): boolean;
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
@@ -70,9 +71,11 @@ export class Communication {
   private readonly config = inject(RemoteConfig);
   readonly badges = inject(BadgeInbox);
   readonly account = computed(() => this.session?.accountId() ?? null);
-  readonly contact = computed(() => this.account() !== null && this.config.flag('reader.contact.enabled'));
-  readonly notifications = computed(() => (this.account() !== null || this.badges.scope() !== null) &&
-    this.config.flag('reader.notifications.enabled'));
+  private readonly pilotEnabled = computed(() => this.account() !== null && this.session?.devPilotEnabled?.() === true);
+  readonly contact = computed(() => this.account() !== null &&
+    (this.pilotEnabled() || this.config.flag('reader.contact.enabled')));
+  readonly notifications = computed(() => this.pilotEnabled() ||
+    ((this.account() !== null || this.badges.scope() !== null) && this.config.flag('reader.notifications.enabled')));
   readonly notificationPreferences = computed(() => this.account() !== null && this.notifications() &&
     this.config.flag('reader.notifications.preferences.enabled'));
   private readonly remoteUnread = signal(0);

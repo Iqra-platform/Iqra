@@ -50,6 +50,29 @@ describe('Dev Gateway verification', () => {
     expect(new Headers(requests[4][1]?.headers).get('Authorization')).toBe('Bearer second-iqra-token');
   });
 
+  it('enables communication only after an authorized inbox response for this account', async () => {
+    const first = { account: { id: 'allowed', email: 'fixture@example.test' } };
+    const second = { account: { id: 'other', email: 'other@example.test' } };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ accessToken: 'fixture-access' }))
+      .mockResolvedValueOnce(Response.json(first))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+      .mockResolvedValueOnce(Response.json({ accessToken: 'another-access' }))
+      .mockResolvedValueOnce(Response.json(second));
+    const session = new DevGatewaySession(settings, fetcher);
+    await session.signIn('synthetic-code');
+    await expect(session.enableCommunication()).rejects.toThrow('HTTP 404');
+    expect(session.communicationEnabled()).toBe(false);
+    await session.enableCommunication();
+    expect(session.communicationEnabled()).toBe(true);
+    const [url, init] = fetcher.mock.calls[3];
+    expect(String(url)).toBe(settings.apiOrigin + '/v1/me/notifications?limit=1');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fixture-access');
+    await session.refresh();
+    expect(session.communicationEnabled()).toBe(false);
+  });
+
   it('keeps unexpected response bodies and network failure details out of the diagnostic message', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('private value'))
       .mockRejectedValueOnce(new Error('private network value'));

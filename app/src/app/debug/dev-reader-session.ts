@@ -33,10 +33,11 @@ export function devCommunicationSession(): CommunicationSession | null {
     }
   });
 
-  return gatewayReaderSession({
+  const session = gatewayReaderSession({
     apiOrigin: DEV_GATEWAY_CHECK.apiOrigin, installId: () => installId,
     accountId: () => identity()?.accountId ?? null,
     gatewayAccessToken: () => identity()?.accessToken ?? null,
     includeAccessCredentials: true,
   });
+  return { ...session, devPilotEnabled: () => !!identity() && dev.communicationEnabled() };
 }
