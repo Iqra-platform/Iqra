@@ -3,7 +3,10 @@ import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
-import { translate } from '../core/app-language';
+import { languagePreference, saveLanguage, translate, type LanguagePreference } from '../core/app-language';
+import { PAGE_RELOAD } from '../core/chunk-reload';
+import { SettingsService } from '../core/settings.service';
+import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from '../settings/appearance-options';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { IconComponent } from '../ui/icon.component';
@@ -16,9 +19,6 @@ interface MenuItem {
   /** Where the item goes. Sign out opens the confirmation in Settings, so the account rules stay in one place. */
   path: string;
   query?: Record<string, string>;
-  /** Starts a new group, drawn with a divider above it. */
-  divider?: boolean;
-  danger?: boolean;
 }
 
 export const ACCOUNT_MENU_COPY = {
@@ -26,13 +26,15 @@ export const ACCOUNT_MENU_COPY = {
   profile: COPY.nav.profile,
   stats: translate('Reading stats', 'إحصاءات القراءة'),
   badges: translate('Badges', 'الأوسمة'),
-  privacy: COPY.welcome.privacy,
+  settings: COPY.nav.settings,
+  theme: translate('Theme', 'المظهر'),
+  language: translate('Language', 'اللغة'),
+  back: translate('Back to account menu', 'العودة إلى قائمة الحساب'),
   signOut: translate('Sign out', 'تسجيل الخروج'),
 } as const;
 
 /**
- * The wide web header's avatar and its menu: the only way to Profile on wide screens, with the account places
- * (Reading stats, Badges, Privacy and Sign out; Settings is in the sidebar). Keyboard: arrows move, Escape closes and returns focus.
+ * Account destinations and quick appearance controls for the wide web header.
  */
 @Component({
   selector: 'iqra-account-menu',
@@ -51,19 +53,56 @@ export const ACCOUNT_MENU_COPY = {
       <span class="caret" aria-hidden="true"></span>
     </button>
     @if (open()) {
-      <div class="menu" role="menu" [attr.aria-label]="c.open" data-testid="account-menu-list" (keydown)="onMenuKey($event)">
+      <div class="menu" role="menu" [attr.aria-label]="choice() === 'theme' ? c.theme : choice() === 'language' ? c.language : c.open"
+        data-testid="account-menu-list" (keydown)="onMenuKey($event)">
+      @if (choice(); as section) {
+        <button type="button" role="menuitem" class="item" tabindex="-1" (click)="returnToMain()">
+          <f-icon name="back" [size]="18" /><span>{{ c.back }}</span>
+        </button>
+        <hr role="separator" />
+        @if (section === 'theme') {
+          @for (option of themes; track option.value) {
+            <button type="button" role="menuitemradio" class="item" tabindex="-1" [attr.aria-checked]="theme() === option.value"
+              (click)="setTheme(option.value)">
+              <span>{{ option.label }}</span>
+              @if (theme() === option.value) { <f-icon name="check" [size]="18" /> }
+            </button>
+          }
+        } @else {
+          @for (option of languages; track option.value) {
+            <button type="button" role="menuitemradio" class="item" tabindex="-1" [attr.aria-checked]="language() === option.value"
+              (click)="setLanguage(option.value)">
+              <span dir="auto">{{ option.label }}</span>
+              @if (language() === option.value) { <f-icon name="check" [size]="18" /> }
+            </button>
+          }
+        }
+      } @else {
         <div class="who" role="presentation">
           <span class="who-name" dir="auto">{{ name() }}</span>
           <span class="who-sync" dir="auto">{{ syncText() }}</span>
         </div>
         @for (item of items; track item.id) {
-          @if (item.divider) { <hr role="separator" /> }
-          <button type="button" role="menuitem" class="item" tabindex="-1" [class.danger]="item.danger"
+          <button type="button" role="menuitem" class="item" tabindex="-1"
             [attr.data-testid]="'account-' + item.id" (click)="go(item)">
             <f-icon [name]="item.icon" [size]="18" />
             <span>{{ item.label }}</span>
           </button>
         }
+        <hr role="separator" />
+        <button type="button" role="menuitem" class="item" tabindex="-1" data-testid="account-theme" (click)="openChoice('theme')">
+          <f-icon name="gear" [size]="18" /><span>{{ c.theme }}</span>
+          <span class="selected-value">{{ themeName() }}</span>
+        </button>
+        <button type="button" role="menuitem" class="item" tabindex="-1" data-testid="account-language" (click)="openChoice('language')">
+          <f-icon name="globe" [size]="18" /><span>{{ c.language }}</span>
+          <span class="selected-value" dir="auto">{{ languageName() }}</span>
+        </button>
+        <hr role="separator" />
+        <button type="button" role="menuitem" class="item danger" tabindex="-1" data-testid="account-sign-out" (click)="go(signOut)">
+          <f-icon name="signOut" [size]="18" /><span>{{ c.signOut }}</span>
+        </button>
+      }
       </div>
     }
   `,
@@ -85,6 +124,8 @@ export const ACCOUNT_MENU_COPY = {
     .item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 500 14px var(--ui); text-align: start; cursor: pointer; }
     .item:hover, .item:focus { background: var(--surface-2); outline: none; }
     .item f-icon { color: var(--muted); }
+    .item[role='menuitemradio'] { justify-content: space-between; }
+    .selected-value { margin-inline-start: auto; color: var(--muted); font-size: 12px; }
     .item.danger, .item.danger f-icon { color: var(--danger); }
   `,
 })
@@ -94,14 +135,23 @@ export class AccountMenuComponent {
   private readonly sync = inject(SyncEngine);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly settings = inject(SettingsService);
+  private readonly reload = inject(PAGE_RELOAD);
 
   protected readonly open = signal(false);
+  protected readonly choice = signal<'theme' | 'language' | null>(null);
+  protected readonly themes = THEMES;
+  protected readonly languages = LANGUAGES;
+  protected readonly theme = computed(() => this.settings.settings().appTheme ?? 'system');
+  protected readonly language = signal(languagePreference());
+  protected readonly themeName = computed(() => this.themes.find(option => option.value === this.theme())?.label);
+  protected readonly languageName = computed(() => this.languages.find(option => option.value === this.language())?.label);
+  protected readonly signOut: MenuItem = { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' } };
   protected readonly items: readonly MenuItem[] = [
+    { id: 'settings', label: this.c.settings, icon: 'gear', path: '/settings' },
     { id: 'profile', label: this.c.profile, icon: 'user', path: '/profile' },
     { id: 'stats', label: this.c.stats, icon: 'stats', path: '/profile/stats' },
     { id: 'badges', label: this.c.badges, icon: 'checkCircle', path: '/profile/badges' },
-    { id: 'privacy', label: this.c.privacy, icon: 'lock', path: '/settings/privacy', divider: true },
-    { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' }, divider: true, danger: true },
   ];
 
   protected readonly name = computed(() => this.auth.profile()?.name || COPY.nav.profile);
@@ -114,7 +164,7 @@ export class AccountMenuComponent {
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),
     { initialValue: this.router.url },
   );
-  /** Profile, Badges and Settings have no sidebar entry, so the avatar marks them instead. */
+  /** The avatar marks profile destinations and settings accessible through its menu. */
   protected readonly inAccount = computed(() => /^\/(?:profile(?:\/badges)?|settings\/privacy)(?:[/?#]|$)/.test(this.url()));
 
   protected toggle(): void {
@@ -125,7 +175,7 @@ export class AccountMenuComponent {
   protected onTriggerKey(e: KeyboardEvent): void {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      this.show(e.key === 'ArrowDown' ? 0 : this.items.length - 1);
+      this.show(e.key === 'ArrowDown' ? 0 : 'last');
     }
   }
 
@@ -149,9 +199,33 @@ export class AccountMenuComponent {
     void this.router.navigate([item.path], item.query ? { queryParams: item.query } : {});
   }
 
+  protected openChoice(section: 'theme' | 'language'): void {
+    this.choice.set(section);
+    this.focusMenu(() => this.menuItems().find(item => item.getAttribute('aria-checked') === 'true') ?? this.menuItems()[0]);
+  }
+
+  protected returnToMain(): void {
+    const previous = this.choice();
+    this.choice.set(null);
+    this.focusMenu(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="account-${previous}"]`));
+  }
+
+  protected setTheme(value: ThemeChoice): void {
+    void this.settings.update(themePatch(value));
+    this.returnToMain();
+  }
+
+  protected setLanguage(value: LanguagePreference): void {
+    const changed = saveLanguage(value);
+    this.language.set(languagePreference());
+    if (changed) this.reload();
+    else this.returnToMain();
+  }
+
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    if (this.open()) this.close(true);
+    if (this.choice()) this.returnToMain();
+    else if (this.open()) this.close(true);
   }
 
   @HostListener('document:pointerdown', ['$event'])
@@ -159,17 +233,22 @@ export class AccountMenuComponent {
     if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.close(false);
   }
 
-  private show(focusIndex: number): void {
+  private show(focusIndex: 0 | 'last'): void {
     this.open.set(true);
-    queueMicrotask(() => setTimeout(() => this.menuItems()[focusIndex]?.focus()));
+    this.focusMenu(() => focusIndex === 'last' ? this.menuItems().at(-1) : this.menuItems()[0]);
+  }
+
+  private focusMenu(target: () => HTMLElement | undefined | null): void {
+    queueMicrotask(() => setTimeout(() => target()?.focus()));
   }
 
   private close(refocus: boolean): void {
     this.open.set(false);
+    this.choice.set(null);
     if (refocus) this.host.nativeElement.querySelector<HTMLElement>('.trigger')?.focus();
   }
 
   private menuItems(): HTMLElement[] {
-    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[role=menuitem]'));
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[role=menuitem], [role=menuitemradio]'));
   }
 }
