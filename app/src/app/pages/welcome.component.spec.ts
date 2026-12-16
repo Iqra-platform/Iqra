@@ -5,6 +5,7 @@ import { AuthApi, AuthCancelledError } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { FakeDrive } from '../sync/fake-drive';
+import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { WelcomePage } from './welcome.component';
 
@@ -49,7 +50,14 @@ describe('WelcomePage', () => {
     el.querySelector<HTMLButtonElement>('button.cta')!.click();
     await fixture.whenStable();
     expect(drive.folderNames()).toEqual(['Iqra', 'Books']);
-    // The first sync runs IndexedDB work that whenStable does not track, so wait for the redirect.
+    await vi.waitFor(() => expect(router.url).toBe('/library'));
+  });
+
+  it('opens the Library while Drive setup or sync is still waiting', async () => {
+    vi.spyOn(drive, 'ensureBooksFolder').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(TestBed.inject(SyncEngine), 'syncNow').mockReturnValue(new Promise(() => {}));
+    create();
+    el.querySelector<HTMLButtonElement>('button.cta')!.click();
     await vi.waitFor(() => expect(router.url).toBe('/library'));
   });
 

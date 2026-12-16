@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open the Library as soon as Google sign-in completes, even when Drive setup or the initial sync is slow.
+- Zoom out to 35% of fit width in PDF page mode.
 - On desktop, open Settings, change the theme, or choose a language from the avatar menu. The sidebar keeps Settings with the other navigation links. Profile uses a more compact identity row, and the reading summary actions share a row when there is room.
 
 - The protected Dev pilot can use the shared Gateway session for the Notifications inbox and Contact us. These controls stay hidden until enabled on Dev.

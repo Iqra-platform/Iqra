@@ -1,4 +1,4 @@
-export const PAGE_ZOOM = { min: 0.5, max: 4, steps: [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] } as const;
+export const PAGE_ZOOM = { min: 0.35, max: 4, steps: [0.35, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] } as const;
 export const TEXT_ZOOM = { min: 0.8, max: 2, step: 0.1 } as const;
 
 const MAX_CANVAS_AREA = 6_000_000;
