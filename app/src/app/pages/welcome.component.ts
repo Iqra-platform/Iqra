@@ -5,7 +5,6 @@ import { Router } from '@angular/router';
 import { AuthApi, AuthCancelledError } from '../auth/auth.service';
 import { ANDROID_DOWNLOAD } from '../core/app-version';
 import { isNativeApp } from '../core/platform';
-import { SyncEngine } from '../sync/sync-engine';
 import { SyncScheduler } from '../sync/sync-scheduler';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { COPY } from '../ui/copy';
@@ -199,7 +198,6 @@ export class WelcomePage {
   private readonly auth = inject(AuthApi);
   private readonly drive = inject(DRIVE_ADAPTER);
   private readonly router = inject(Router);
-  private readonly sync = inject(SyncEngine);
   private readonly scheduler = inject(SyncScheduler);
 
   private readonly sanitizer = inject(DomSanitizer);
@@ -237,15 +235,20 @@ export class WelcomePage {
       this.failed.set(true);
       return;
     }
-    this.scheduler.start();
-    try {
-      await this.drive.ensureBooksFolder();
-      await navigator.storage?.persist?.();
-    } catch {
-      // Left for the sync engine to retry; the library still opens.
+    if (this.auth.state() === 'signed-out') {
+      this.busy.set(false);
+      this.failed.set(true);
+      return;
     }
-    await this.sync.syncNow();
-    await this.router.navigateByUrl('/library');
+    this.scheduler.start();
+    // Uploads retry folder creation independently. Storage persistence is also best-effort.
+    void this.drive.ensureBooksFolder().catch(() => undefined);
+    void navigator.storage?.persist?.().catch(() => undefined);
+    try {
+      await this.router.navigateByUrl('/library');
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   private svg(name: IconName, size: number): SafeHtml {

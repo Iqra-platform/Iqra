@@ -25,6 +25,7 @@ Opening a book and reading it: PDF and EPUB rendering on the device, page turnin
 
 ## Cross-cutting rules
 
+- PDF page mode zooms from 35% to 400% of fit width. Toolbar, keyboard and pinch share the bound. Reading Mode uses 80% to 200% text scaling.
 - Rendering is on the device only; no book content leaves it except to the reader's own Drive.
 - Page turns are local writes. They do not start a sync; the position is pushed when the reader closes or at its 15-minute max wait ([sync policy](../sync/sync-policy.md)).
 - The active-time clock pauses while the app is in the background.
