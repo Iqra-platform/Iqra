@@ -18,11 +18,7 @@ export class ReadingPilotHttpError extends Error {
 
 export class DevGatewaySession {
   private readingCursor: ReadingPilotCursor | null = null;
-  private readonly communicationAccount = signal<string | null>(null);
-  readonly communicationEnabled = computed(() => {
-    const enabled = this.communicationAccount();
-    return enabled !== null && enabled === this.verified()?.accountId;
-  });
+  private pendingRefresh?: Promise<string>;
   private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string } | null>(null);
   readonly verified = this.verifiedSession.asReadonly();
   readonly email = computed(() => this.verified()?.email ?? null);
@@ -30,7 +26,6 @@ export class DevGatewaySession {
   private get accessToken(): string | null { return this.verified()?.accessToken ?? null; }
 
   forget(): void {
-    this.communicationAccount.set(null);
     this.verifiedSession.set(null);
     this.readingCursor = null;
   }
@@ -61,7 +56,11 @@ export class DevGatewaySession {
     return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/google', 'POST', body)));
   }
 
-  async refresh(): Promise<string> {
+  refresh(): Promise<string> {
+    return this.pendingRefresh ??= this.refreshSession().finally(() => { this.pendingRefresh = undefined; });
+  }
+
+  private async refreshSession(): Promise<string> {
     return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/refresh', 'POST')));
   }
 
@@ -69,18 +68,6 @@ export class DevGatewaySession {
     if (!this.accessToken) throw new Error('Refresh the Iqra session before signing out.');
     await this.send('/v1/auth/signout', 'POST', undefined, this.accessToken);
     this.forget();
-  }
-
-  async enableCommunication(): Promise<void> {
-    const session = this.verified();
-    if (!session?.accountId) throw new Error('Sign in to the Dev Gateway first.');
-    this.communicationAccount.set(null);
-    const response = await this.send('/v1/me/notifications?limit=1', 'GET', undefined, session.accessToken, {}, 45_000);
-    const inbox = await this.json<{ items?: unknown }>(response);
-    if (this.verified() !== session || !Array.isArray(inbox?.items)) {
-      throw new Error('The Gateway did not confirm reader communication.');
-    }
-    this.communicationAccount.set(session.accountId);
   }
 
   async checkReading(startOver = false): Promise<ReadingCheck> {
@@ -130,7 +117,6 @@ export class DevGatewaySession {
       throw new Error('The Gateway did not return a reader profile.');
     }
     this.readingCursor = null;
-    if (this.verified()?.accountId !== view.account.id) this.communicationAccount.set(null);
     this.verifiedSession.set({
       accountId: typeof view.account.id === 'string' ? view.account.id : null,
       email: view.account.email.trim().toLowerCase(),
@@ -148,9 +134,12 @@ export class DevGatewaySession {
     if (body) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', 'Bearer ' + token);
 
+    // Angular's service worker can turn a rejected cross-origin fetch into HTTP 504.
+    const url = new URL(path, this.settings.apiOrigin);
+    if (url.pathname.startsWith('/v1/auth/')) url.searchParams.set('ngsw-bypass', '1');
     let response: Response;
     try {
-      response = await this.request(this.settings.apiOrigin + path, {
+      response = await this.request(url.href, {
         method, headers, body, credentials: 'include', redirect: 'error', cache: 'no-store',
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -165,6 +154,9 @@ export class DevGatewaySession {
         const seconds = Number(response.headers.get('Retry-After'));
         const retryAfterMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
         throw new ReadingPilotHttpError(response.status, message, retryAfterMs);
+      }
+      if (path === '/v1/auth/refresh' && response.status === 401) {
+        throw new Error('No Iqra session to refresh. Continue with Google.');
       }
       if (response.status === 409) throw new Error('Google did not return an offline grant for this account.');
       if (response.status === 503) throw new Error('Gateway sign-in is currently unavailable on Dev.');

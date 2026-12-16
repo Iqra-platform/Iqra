@@ -3,7 +3,7 @@
 **Status:** Proposed · [Control plane](README.md) · 2026-12-14
 
 ## Scope and reader experience
-The signed-in reader chooses idea or bug in Account → Contact us. Keep the draft locally on validation errors, offline, timeout and throttling. Assign a reference only after durable acceptance. My requests shows the account's history, replies and status. Anonymous submission, uploads, log bundles and email delivery are outside this proposal. A guest may draft and sign in to submit. Do not attach a guest draft to a different account automatically.
+The signed-in reader chooses idea or bug in Settings → Help → Contact us. Keep the draft locally on validation errors, offline, timeout and throttling. Assign a reference only after durable acceptance. My requests shows the account's history, replies and status. Anonymous submission, uploads, log bundles and email delivery are outside this proposal. A guest may draft and sign in to submit. Do not attach a guest draft to a different account automatically.
 
 ## Input contract
 - Trim and normalize NFC, then count Unicode code points on both platforms. Subject is one line, 1–80 inclusive with a live counter. Reject whitespace-only, line breaks in subject and control characters. Body 1–2,000. Optional bug steps 0–1,000. Render all user text as plain text with automatic direction. Cap encoded JSON at 24 KiB before parsing. Do not truncate silently.

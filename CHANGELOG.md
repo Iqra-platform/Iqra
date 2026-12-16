@@ -6,11 +6,11 @@
 - Zoom out to 35% of fit width in PDF page mode.
 - On desktop, open Settings, change the theme, or choose a language from the avatar menu. The sidebar keeps Settings with the other navigation links. Profile uses a more compact identity row, and the reading summary actions share a row when there is room.
 
-- The protected Dev pilot can use the shared Gateway session for the Notifications inbox and Contact us. These controls stay hidden until enabled on Dev.
+- The protected Dev pilot can use the shared Gateway session for the Notifications inbox and Contact us. The bell and Settings → Help → Contact us appear after the protected Dev session is verified.
 
 - Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. Favorites only is at the bottom of the Library filters. In Edit book info, the Genre options scroll sideways in two rows.
 
-- Review starts with up to 30 different cards per day. The gear in Review lets you choose 1 to 100. Cards outside today's batch keep their due dates.
+- Review starts with up to 30 different cards per day. Settings → Preferences → Review lets you choose 1 to 100. Cards outside today's batch keep their due dates.
 
 ## 2.0.0 (2026-12-11)
 

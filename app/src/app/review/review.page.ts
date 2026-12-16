@@ -41,12 +41,6 @@ import { canSpeak, speak } from './translation';
         <div class="title-row">
           <h1>{{ c.title }}</h1>
           @if (wide() && all().length && !practice()) { <span class="total" data-testid="review-total">{{ v.cardsTotal(all().length) }}</span> }
-          @if (!practice()) {
-            <button type="button" class="help" data-testid="review-settings" (click)="settingsOpen.set(true)"
-              [attr.aria-label]="translate('Review settings', 'إعدادات المراجعة')">
-              <f-icon name="gear" [size]="20" />
-            </button>
-          }
           @if (all().length && !practice()) {
             <button type="button" class="help" data-testid="review-help" [attr.aria-label]="v.help" (click)="helpOpen.set(true)">
               <f-icon name="help" [size]="22" />
@@ -208,7 +202,7 @@ import { canSpeak, speak } from './translation';
               }
             </span>
             @if (speech && r.text && !whole(r)) {
-              <button type="button" class="icon-btn" [attr.aria-label]="translate('Listen: ', 'Ø§Ø³ØªÙ…Ø¹: ') + r.text" (click)="say(r)"><f-icon name="speaker" [size]="20" /></button>
+              <button type="button" class="icon-btn" [attr.aria-label]="translate('Listen: ', 'استمع: ') + r.text" (click)="say(r)"><f-icon name="speaker" [size]="20" /></button>
             }
             <button type="button" class="icon-btn" data-testid="review-more" [attr.aria-label]="v.more" (click)="menuItem.set(r)"><f-icon name="more" [size]="22" /></button>
           </div>
@@ -232,17 +226,6 @@ import { canSpeak, speak } from './translation';
           </div>
         }
       </f-sheet>
-      <f-sheet [open]="settingsOpen()" [title]="translate('Review settings', 'إعدادات المراجعة')" (closed)="settingsOpen.set(false)">
-        @if (settingsOpen()) {
-          <form class="review-limit-form" (submit)="$event.preventDefault(); saveLimit(dailyLimit.valueAsNumber)">
-            <label class="field" for="daily-review-limit">{{ translate('Cards per day on this device', 'البطاقات يوميًا على هذا الجهاز') }}</label>
-            <input id="daily-review-limit" #dailyLimit type="number" required min="1" max="100" step="1"
-              [value]="reviews.dailyLimit()" aria-describedby="review-limit-hint" />
-            <p id="review-limit-hint" class="field-hint">{{ translate('Enter 1 to 100. More cards stay due until you have room to practise them.', 'اختر من ١ إلى ١٠٠. البطاقات الزائدة تفضل مستحقة لحد ما يبقى عندك مساحة تراجعها.') }}</p>
-            <button type="submit" class="go">{{ l.save }}</button>
-          </form>
-        }
-      </f-sheet>
       <f-sheet [open]="helpOpen()" [title]="v.helpTitle" (closed)="closeHelp()">
         <ul class="help-list" data-testid="review-help-sheet">
           <li><f-icon name="history" [size]="20" />{{ v.helpGrades }}</li>
@@ -255,7 +238,7 @@ import { canSpeak, speak } from './translation';
       <f-sheet [desktopSwipeToClose]="true" [open]="editing() !== null" [title]="l.edit" (closed)="editing.set(null)">
         @if (editing(); as r) {
           @if (!whole(r)) {
-            <label class="field">{{ translate('Translation', 'Ø§Ù„ØªØ±Ø¬Ù…Ø©') }}<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>
+            <label class="field">{{ translate('Translation', 'الترجمة') }}<textarea #tr dir="auto" rows="3" [value]="r.translation" (input)="draftTranslation = tr.value"></textarea></label>
           } @else {
             <label class="field">{{ v.questionField }}<textarea #q dir="auto" rows="2" data-testid="question-input" [placeholder]="v.questionPlaceholder" [value]="r.question ?? ''" (input)="draftQuestion = q.value"></textarea></label>
             <p class="field-hint">{{ v.questionHint }}</p>
@@ -394,7 +377,6 @@ export class ReviewPage {
   };
 
   protected readonly reviews = inject(ReviewService);
-  protected readonly settingsOpen = signal(false);
   private readonly toast = inject(ToastService);
   private readonly files = inject(FilesService);
   private readonly clock = inject(CLOCK);
@@ -560,11 +542,6 @@ export class ReviewPage {
 
   protected whole(r: ReviewItem): boolean {
     return isWholeCard(r);
-  }
-
-  protected saveLimit(value: number): void {
-    this.reviews.setDailyLimit(value);
-    this.settingsOpen.set(false);
   }
 
   /** Starts the next batch from the same daily budget, even after changing filters. */

@@ -23,14 +23,21 @@ export function devCommunicationSession(): CommunicationSession | null {
   const installId = inject(DEVICE_ID);
   const identity = computed(() => matchingDevIdentity(dev.verified(), auth.profile()?.email, auth.state() === 'signed-out'));
 
-  let hadMatchingIdentity = false;
+  let attemptedEmail: string | null = null;
   effect(() => {
-    if (identity()) {
-      hadMatchingIdentity = true;
-    } else if (hadMatchingIdentity) {
-      hadMatchingIdentity = false;
-      dev.forget();
+    const email = auth.state() !== 'signed-out' ? auth.profile()?.email?.trim().toLowerCase() ?? null : null;
+    if (!email) {
+      if (attemptedEmail !== null) dev.forget();
+      attemptedEmail = null;
+      return;
     }
+    if (attemptedEmail === email) return;
+    attemptedEmail = email;
+    if (identity()) return;
+    if (dev.verified()) dev.forget();
+
+    // A new install still signs in interactively. Existing sessions resume without opening the Dev check.
+    void dev.refresh().catch(() => {});
   });
 
   const session = gatewayReaderSession({
@@ -39,5 +46,21 @@ export function devCommunicationSession(): CommunicationSession | null {
     gatewayAccessToken: () => identity()?.accessToken ?? null,
     includeAccessCredentials: true,
   });
-  return { ...session, devPilotEnabled: () => !!identity() && dev.communicationEnabled() };
+  return {
+    ...session,
+    devPilotEnabled: () => identity() !== null,
+    async request(path, init) {
+      const original = identity();
+      const response = await session.request(path, init);
+      if (response.status !== 401 || !original || identity()?.accountId !== original.accountId) return response;
+      try {
+        if (identity()?.accessToken === original.accessToken) await dev.refresh();
+      } catch {
+        return response;
+      }
+      if (identity()?.accountId !== original.accountId) return response;
+      void response.body?.cancel();
+      return session.request(path, init);
+    },
+  };
 }

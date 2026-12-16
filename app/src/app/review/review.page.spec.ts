@@ -73,18 +73,12 @@ describe('ReviewPage', () => {
     expect(el().querySelector('[data-testid="start-practice"]')).toBeNull();
   });
 
-  it('sets the daily limit from Review settings and keeps all due rows visible', async () => {
+  it('shows the saved daily limit while keeping all due rows visible', async () => {
     await seed();
     await create();
     await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(3); });
-    el().querySelector<HTMLButtonElement>('[data-testid="review-settings"]')!.click();
+    reviews.setDailyLimit(1);
     await settle();
-    const field = el().querySelector<HTMLInputElement>('#daily-review-limit')!;
-    expect(field.valueAsNumber).toBe(30);
-    field.value = '1';
-    field.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await settle();
-    expect(reviews.dailyLimit()).toBe(1);
     expect(el().querySelector('[data-testid="start-practice"]')?.textContent).toContain('1 due today');
     expect(el().querySelector('[data-testid="review-deferred"]')?.textContent).toContain('2 due cards');
     expect(rows()).toHaveLength(3);
