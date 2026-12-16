@@ -49,8 +49,13 @@ export class ReviewService {
     .sort((a, b) => b.createdAt - a.createdAt));
   private readonly limit = signal(readLimit());
   readonly dailyLimit = this.limit.asReadonly();
-  readonly currentTime = this.now.asReadonly();
-  private readonly date = computed(() => dayKey(this.now()));
+  readonly currentTime = computed(() => {
+    this.now();
+    // Newly saved cards become due immediately, even between clock ticks.
+    this.reviewRecords();
+    return this.clock.now();
+  });
+  private readonly date = computed(() => dayKey(this.currentTime()));
   readonly reviewedToday = computed(() => new Set(
     (this.reviewRecords() ?? []).filter((item) => item.reviewDays?.includes(this.date())).map((item) => item.id),
   ));
@@ -92,12 +97,12 @@ export class ReviewService {
   }
 
   dueForPractice(items: readonly ReviewItem[]): ReviewItem[] {
-    const now = this.now();
+    const now = this.currentTime();
     return this.admit(items.filter((item) => item.srs.due <= now), true);
   }
 
   practiceQueue(items: readonly ReviewItem[]): ReviewItem[] {
-    const now = this.now();
+    const now = this.currentTime();
     const due = items.filter((item) => item.srs.due <= now);
     return this.admit(due.length ? due : items, due.length > 0);
   }
