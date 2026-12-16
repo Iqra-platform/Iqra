@@ -168,10 +168,10 @@ export class NotificationsPage {
     }
     if (this.api.account() !== account || this.api.badges.scope() !== scope) return;
     if (item.target?.kind === 'badge' || item.target?.kind === 'badges') void this.router.navigate(['/profile/badges']);
-    if (item.target?.kind === 'contact' && this.api.contact()) void this.router.navigate(['/profile/contact']);
+    if (item.target?.kind === 'contact' && this.api.contact()) void this.router.navigate(['/settings/contact']);
     if (item.target?.kind === 'library') void this.router.navigate(['/library']);
     if (item.target?.kind === 'support' && item.target.ticketId && this.api.contact()) {
-      void this.router.navigate(['/profile/contact'], { queryParams: { ticket: item.target.ticketId } });
+      void this.router.navigate(['/settings/contact'], { queryParams: { ticket: item.target.ticketId } });
     }
   }
 

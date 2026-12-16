@@ -3,7 +3,6 @@ import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
-import { Communication } from '../communication/communication';
 import { languagePreference, saveLanguage, translate, type LanguagePreference } from '../core/app-language';
 import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
@@ -83,7 +82,7 @@ export const ACCOUNT_MENU_COPY = {
           <span class="who-name" dir="auto">{{ name() }}</span>
           <span class="who-sync" dir="auto">{{ syncText() }}</span>
         </div>
-        @for (item of items(); track item.id) {
+        @for (item of items; track item.id) {
           <button type="button" role="menuitem" class="item" tabindex="-1"
             [attr.data-testid]="'account-' + item.id" (click)="go(item)">
             <f-icon [name]="item.icon" [size]="18" />
@@ -138,7 +137,6 @@ export class AccountMenuComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly settings = inject(SettingsService);
   private readonly reload = inject(PAGE_RELOAD);
-  private readonly communication = inject(Communication);
 
   protected readonly open = signal(false);
   protected readonly choice = signal<'theme' | 'language' | null>(null);
@@ -149,15 +147,12 @@ export class AccountMenuComponent {
   protected readonly themeName = computed(() => this.themes.find(option => option.value === this.theme())?.label);
   protected readonly languageName = computed(() => this.languages.find(option => option.value === this.language())?.label);
   protected readonly signOut: MenuItem = { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' } };
-  protected readonly items = computed<readonly MenuItem[]>(() => [
+  protected readonly items: readonly MenuItem[] = [
     { id: 'settings', label: this.c.settings, icon: 'gear', path: '/settings' },
     { id: 'profile', label: this.c.profile, icon: 'user', path: '/profile' },
     { id: 'stats', label: this.c.stats, icon: 'stats', path: '/profile/stats' },
     { id: 'badges', label: this.c.badges, icon: 'checkCircle', path: '/profile/badges' },
-    ...(this.communication.contact() ? [{
-      id: 'contact', label: translate('Contact us', 'تواصل معنا'), icon: 'help' as const, path: '/profile/contact',
-    }] : []),
-  ]);
+  ];
 
   protected readonly name = computed(() => this.auth.profile()?.name || COPY.nav.profile);
   protected readonly firstName = computed(() => this.name().trim().split(/\s+/)[0]);
@@ -170,7 +165,7 @@ export class AccountMenuComponent {
     { initialValue: this.router.url },
   );
   /** The avatar marks profile destinations and settings accessible through its menu. */
-  protected readonly inAccount = computed(() => /^\/(?:profile(?:\/(?:badges|contact))?|settings\/privacy)(?:[/?#]|$)/.test(this.url()));
+  protected readonly inAccount = computed(() => /^\/(?:profile(?:\/badges)?|settings\/privacy)(?:[/?#]|$)/.test(this.url()));
 
   protected toggle(): void {
     if (this.open()) this.close(false);

@@ -26,7 +26,7 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
   styleUrl: './communication.css',
   template: `
     <section class="page" aria-labelledby="contact-title">
-      <a class="back" routerLink="/profile">{{ t('Back to account', 'الرجوع للحساب') }}</a>
+      <a class="back" routerLink="/settings">{{ t('Back to settings', 'الرجوع إلى الإعدادات') }}</a>
       <h1 id="contact-title">{{ t('Contact us', 'تواصل معنا') }}</h1>
       <div class="tabs" role="group" [attr.aria-label]="t('Contact options', 'خيارات التواصل')">
         <button type="button" [attr.aria-pressed]="mode() === 'compose'" (click)="mode.set('compose')">{{ t('New message', 'رسالة جديدة') }}</button>
