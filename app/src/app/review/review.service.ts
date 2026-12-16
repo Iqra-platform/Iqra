@@ -1,8 +1,9 @@
 import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
 import { annotationQuote } from '../annotations/annotation-quote';
-import { Injectable, Injector, Signal, computed, inject, runInInjectionContext, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, Signal, computed, inject, runInInjectionContext, signal, untracked } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
+import { getDevicePref, setDevicePref, devicePrefKey } from '../core/device-prefs';
 import { newId } from '../core/ids';
 import type { Annotation, ID, ReviewItem, ReviewLang } from '../core/models';
 import { Repo } from '../core/repo';
@@ -19,6 +20,16 @@ export interface NewReviewItem {
 }
 
 const TICK_MS = 60_000;
+const LIMIT_PREF = 'reviewDailyLimit';
+const DEFAULT_LIMIT = 30;
+const validLimit = (value: number) => Number.isInteger(value) && value >= 1 && value <= 100;
+
+function readLimit(): number {
+  const value = getDevicePref(LIMIT_PREF, DEFAULT_LIMIT);
+  return validLimit(value) ? value : DEFAULT_LIMIT;
+}
+
+export class ReviewDailyLimitReached extends Error {}
 
 /** The only writer of the language notebook. All writes go through Repo so they sync; deleting is a soft delete. */
 @Injectable({ providedIn: 'root' })
@@ -26,26 +37,85 @@ export class ReviewService {
   private readonly repo = inject(Repo);
   private readonly db = inject(DB);
   private readonly clock = inject(CLOCK);
-  private readonly injector = inject(Injector);
   private readonly now = signal(this.clock.now());
-  private everything?: Signal<ReviewItem[] | undefined>;
-  private ticker?: ReturnType<typeof setInterval>;
+  private readonly injector = inject(Injector);
+  private records?: Signal<ReviewItem[] | undefined>;
+
+  private reviewRecords(): ReviewItem[] | undefined {
+    this.records ??= untracked(() => runInInjectionContext(this.injector, () => this.repo.live(() => this.db.review.toArray())));
+    return this.records();
+  }
+  private readonly liveItems = computed(() => this.reviewRecords()?.filter((item) => !item.deleted)
+    .sort((a, b) => b.createdAt - a.createdAt));
+  private readonly limit = signal(readLimit());
+  readonly dailyLimit = this.limit.asReadonly();
+  readonly currentTime = computed(() => {
+    this.now();
+    // Newly saved cards become due immediately, even between clock ticks.
+    this.reviewRecords();
+    return this.clock.now();
+  });
+  private readonly date = computed(() => dayKey(this.currentTime()));
+  readonly reviewedToday = computed(() => new Set(
+    (this.reviewRecords() ?? []).filter((item) => item.reviewDays?.includes(this.date())).map((item) => item.id),
+  ));
+  readonly remainingToday = computed(() => Math.max(0, this.dailyLimit() - this.reviewedToday().size));
+
+  constructor() {
+    const refresh = () => this.now.set(this.clock.now());
+    const syncPreference = (event: StorageEvent) => {
+      if (event.key === devicePrefKey(LIMIT_PREF)) this.limit.set(readLimit());
+    };
+    const timer = setInterval(refresh, TICK_MS);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('storage', syncPreference);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('storage', syncPreference);
+    });
+  }
+
+  setDailyLimit(value: number): void {
+    if (!validLimit(value)) return;
+    setDevicePref(LIMIT_PREF, value);
+    this.limit.set(value);
+  }
+
+  refreshClock(): void {
+    this.now.set(this.clock.now());
+  }
 
   /** Live items, not deleted, newest first. Undefined until the first read. */
   items(): Signal<ReviewItem[] | undefined> {
-    this.everything ??= runInInjectionContext(this.injector, () =>
-      this.repo.live(async () => (await this.db.review.filter((r) => !r.deleted).toArray()).sort((a, b) => b.createdAt - a.createdAt)),
-    );
-    return this.everything;
+    return this.liveItems;
   }
 
-  /** How many items are due now. Follows the clock once a minute. */
+  /** How many due items are currently available for practice. Follows the clock once a minute. */
   dueCount(): Signal<number> {
-    const items = this.items();
-    this.ticker ??= setInterval(() => this.now.set(this.clock.now()), TICK_MS);
-    return computed(() => {
-      const now = Math.max(this.now(), this.clock.now());
-      return (items() ?? []).filter((r) => r.srs.due <= now).length;
+    return computed(() => this.dueForPractice(this.liveItems() ?? []).length);
+  }
+
+  dueForPractice(items: readonly ReviewItem[]): ReviewItem[] {
+    const now = this.currentTime();
+    return this.admit(items.filter((item) => item.srs.due <= now), true);
+  }
+
+  practiceQueue(items: readonly ReviewItem[]): ReviewItem[] {
+    const now = this.currentTime();
+    const due = items.filter((item) => item.srs.due <= now);
+    return this.admit(due.length ? due : items, due.length > 0);
+  }
+
+  private admit(items: readonly ReviewItem[], allowReviewed: boolean): ReviewItem[] {
+    const reviewed = this.reviewedToday();
+    let remaining = this.remainingToday();
+    return [...items].sort((a, b) => a.srs.due - b.srs.due || a.id.localeCompare(b.id)).filter((item) => {
+      // A card due again today already paid its slot. Early practice should prefer untouched cards.
+      if (reviewed.has(item.id)) return allowReviewed;
+      if (remaining === 0) return false;
+      remaining--;
+      return true;
     });
   }
 
@@ -175,11 +245,20 @@ export class ReviewService {
 
   /** Records a practice grade and reschedules the item. */
   gradeItem(id: ID, g: Grade): Promise<ReviewItem | undefined> {
-    const now = this.clock.now();
-    const today = dayKey(now);
-    return this.repo.update<ReviewItem>('review', id, (cur) => ({
-      srs: grade(cur.srs, g, now),
-      ...(cur.reviewDays?.includes(today) ? {} : { reviewDays: [...(cur.reviewDays ?? []), today] }),
-    }));
+    return this.repo.update<ReviewItem>('review', id, async (cur) => {
+      const now = this.clock.now();
+      const today = dayKey(now);
+      const alreadyReviewed = cur.reviewDays?.includes(today);
+      if (!alreadyReviewed) {
+        // The count and this grade share Repo's read-write transaction, including across tabs.
+        const used = await this.db.review.filter((item) => item.reviewDays?.includes(today) ?? false).count();
+        if (used >= this.limit()) throw new ReviewDailyLimitReached();
+      }
+      this.now.set(now);
+      return {
+        srs: grade(cur.srs, g, now),
+        ...(alreadyReviewed ? {} : { reviewDays: [...(cur.reviewDays ?? []), today] }),
+      };
+    });
   }
 }

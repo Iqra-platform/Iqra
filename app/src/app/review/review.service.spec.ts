@@ -2,21 +2,25 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
+import { devicePrefKey } from '../core/device-prefs';
 import { newId } from '../core/ids';
-import { ReviewService } from './review.service';
+import { ReviewDailyLimitReached, ReviewService } from './review.service';
 
 describe('ReviewService', () => {
   let db: IqraDb;
   let service: ReviewService;
-  const now = 1_000_000;
+  let now: number;
   const input = { text: ' Serendipity ', translation: 'صدفة', sourceLang: 'en' as const, bookId: 'b1', page: 3, context: 'A happy serendipity.' };
 
   beforeEach(() => {
+    now = 1_000_000;
+    localStorage.removeItem(devicePrefKey('reviewDailyLimit'));
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({ providers: [{ provide: DB, useValue: db }, { provide: CLOCK, useValue: { now: () => now } }] });
     service = TestBed.inject(ReviewService);
   });
   afterEach(async () => {
+    localStorage.removeItem(devicePrefKey('reviewDailyLimit'));
     TestBed.resetTestingModule();
     await db.delete();
   });
@@ -68,6 +72,43 @@ describe('ReviewService', () => {
     const graded = await service.gradeItem(a.id, 'good');
     expect(graded!.srs).toMatchObject({ reps: 1, intervalDays: 1, due: now + 86_400_000 });
     await vi.waitFor(() => expect(due()).toBe(1));
+  });
+
+  it('shares the daily quota between concurrent grades and keeps deferred SRS intact', async () => {
+    expect(service.dailyLimit()).toBe(30);
+    service.setDailyLimit(0);
+    expect(service.dailyLimit()).toBe(30);
+    service.setDailyLimit(1);
+    const first = (await service.add(input)).item;
+    const second = (await service.add({ ...input, text: 'other' })).item;
+    const due = service.dueCount();
+    await vi.waitFor(() => expect(due()).toBe(1));
+    const outcomes = await Promise.allSettled([service.gradeItem(first.id, 'good'), service.gradeItem(second.id, 'good')]);
+    const rejected = outcomes.filter((entry) => entry.status === 'rejected');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(ReviewDailyLimitReached);
+    const deferred = outcomes[0].status === 'rejected' ? first : second;
+    const graded = deferred === first ? second : first;
+    expect(await db.review.get(deferred.id)).toEqual(deferred);
+    await expect(service.gradeItem(graded.id, 'again')).resolves.toMatchObject({ id: graded.id });
+    await service.remove(graded.id);
+    await expect(service.gradeItem(deferred.id, 'good')).rejects.toBeInstanceOf(ReviewDailyLimitReached);
+    now = new Date(1970, 0, 2).getTime();
+    service.refreshClock();
+    await expect(service.gradeItem(deferred.id, 'good')).resolves.toMatchObject({ id: deferred.id });
+  });
+
+  it("keeps today's used slots and setting across recreating the service", async () => {
+    service.setDailyLimit(1);
+    const first = (await service.add(input)).item;
+    const deferred = (await service.add({ ...input, text: 'other' })).item;
+    await service.gradeItem(first.id, 'good');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: DB, useValue: db }, { provide: CLOCK, useValue: { now: () => now } }] });
+    service = TestBed.inject(ReviewService);
+    expect(service.dailyLimit()).toBe(1);
+    await vi.waitFor(() => expect(service.remainingToday()).toBe(0));
+    await expect(service.gradeItem(deferred.id, 'good')).rejects.toBeInstanceOf(ReviewDailyLimitReached);
   });
 
   describe('highlights and notes', () => {

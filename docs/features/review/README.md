@@ -13,6 +13,7 @@ Remembering what was read: saving words, phrases and sentences with a translatio
 | Saving items from the reader | Live | Page pending | `review/`, `reader/selection-toolbar.component.ts` | `review/*.spec.ts` |
 | Review list: Overdue, Due now, Later; swipe delete with Undo; card menu; optional question | Live | Page pending | `review/review.page.ts`, `review/review-view.ts` | [review.spec.ts](../../../app/src/app/../../e2e/review.spec.ts) |
 | Practice and SM-2 scheduling, both directions for words | Live | Page pending | `review/practice.component.ts` | `review/*.spec.ts` |
+| Daily practice limit | In development | [Daily Review limit](../../work-in-progress/review-daily-due-cap/README.md) | `review/review.service.ts`, `review/review.page.ts` | `review.service.spec.ts` |
 
 ## Data owned
 
