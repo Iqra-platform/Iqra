@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- On desktop, open Settings, change the theme, or choose a language from the avatar menu. The sidebar keeps Settings with the other navigation links. Profile uses a more compact identity row, and the reading summary actions share a row when there is room.
+
 - The protected Dev pilot can use the shared Gateway session for the Notifications inbox and Contact us. These controls stay hidden until enabled on Dev.
 
 - Open a book’s ⋯ menu to edit its information, add or edit a review, see its reading stats, mark it as a favorite, or remove it. Favorites only is at the bottom of the Library filters. In Edit book info, the Genre options scroll sideways in two rows.
