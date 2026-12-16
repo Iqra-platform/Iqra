@@ -36,5 +36,11 @@ Limit fanout to an owner-approved ceiling. Measure preview rows, storage and wri
 - POST /admin/campaigns creates a draft. PUT /admin/campaigns/{id} edits a draft. POST .../{id}/preview, POST .../{id}/send with preview revision, confirmation and idempotency key. Return 202 with job ID. GET .../{id} returns status and separate accepted, skipped, failed and opened counts when available. Use 409 for stale state and 422 for invalid content or empty audience.
 - Refresh on inbox open, foreground if stale or a push hint. Suggested foreground minimum 5 minutes, configurable 60–3600 seconds. No background polling loop or extra Control Plane request on a reading change. Cache by account, merge offline reads on reconnect, clear on logout. Show stale/empty/error states distinctly.
 
+## Local implementation
+
+Signed-in readers can see newly celebrated badges from this device in the same inbox. Device-local badges use their own reviewed ID set for mark-all and never call an award endpoint. The signed-in subject scopes these records locally. They are hidden on account switch. Only the actual recently completed session can add a notice.
+
+The first in-app campaigns use explicit per-account consent and a small capped audience. Drafts for other channels remain editable. The exact Dev cap and enabling gate are in the backend implementation handoff. An approved provider, asynchronous large-audience delivery, guest awards in the feed and synced badge events remain open.
+
 ## Acceptance and tests
 Verify only two filters, badge replay, RTL header and screen reader count, multi-device reads, stale mark-all, signed-out account switch, opted-out and denied permission paths, 7/30-day exact boundaries, renamed plan targeting, bilingual preview, stale confirmation, double send, permanent and transient provider failures, partial retry and account deletion during queue delay. Use synthetic fixtures, fake clock and a fake push adapter. See [handoff](communication-plan.md) for paths and dependencies.
