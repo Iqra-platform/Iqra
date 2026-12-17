@@ -8,6 +8,7 @@ const routes = [
   [/^\/admin\/plans\/[a-z0-9_-]+\/limits$/, ['PUT']],
   [/^\/admin\/tickets$/, ['GET']],
   [new RegExp(`^/admin/tickets/${ticketId}$`), ['GET']],
+  [/^\/admin\/tickets\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/customer$/i, ['GET']],
   [new RegExp(`^/admin/tickets/${ticketId}/updates$`), ['POST']],
   [/^\/admin\/campaigns$/, ['GET', 'POST']],
   [new RegExp(`^/admin/campaigns/${ticketId}$`), ['PUT']],

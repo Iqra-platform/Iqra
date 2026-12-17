@@ -19,6 +19,7 @@ Follow the [shared trust boundary](communication-plan.md#shared-boundary). Propo
 | GET /me/tickets and GET /me/tickets/{id} | Latest first, cursor by updatedAt and ID. Detail includes thread. Unknown and foreign IDs both return 404. |
 | POST /me/tickets/{id}/messages | Key, revision, body. Only needs_details → in_review, same account, same quota. |
 | GET /admin/tickets and GET /admin/tickets/{id} | Owner/support. Filter status, kind and reference. Return diagnostics only on authorized detail. |
+| GET /admin/tickets/{id}/customer | Owner/support. Load on explicit request using the existing ticket account relation. Return opaque account ID, join date, state, plan and up to 20 recent subscription records. Return 404 for absent or deleted accounts. Exclude email, provider identifiers and payment details. |
 | POST /admin/tickets/{id}/updates | Key, revision, optional public reply and/or status. Persist reply, transition, audit metadata and one private notification atomically. 409 on stale revision. No empty updates. |
 
 Default page 20, maximum 50. New → in_review, needs_details or closed. In_review ↔ needs_details. Allow close from either, and explicit staff reopen to in_review with reason. Requesting details requires a prompt. Reader cannot modify staff status. Status-only updates also appear in My requests. A reply without a transition keeps the current state. No public comments.

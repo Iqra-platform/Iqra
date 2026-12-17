@@ -57,6 +57,7 @@
         <dt>{{ t('OS version', 'إصدار النظام') }}</dt><dd><bdi>{{ device.osVersion }}</bdi></dd>
       </dl>
     }
+    <iqra-ticket-customer [ticketId]="ticket.id" [language]="language()"></iqra-ticket-customer>
     <h3>{{ t('Conversation', 'المحادثة') }}</h3>
     @for (entry of ticket.messages; track entry.id) {
       <article class="ticket-message">
