@@ -1,6 +1,6 @@
 # Android Dev Gateway session
 
-Status: Design awaiting owner approval. Agent: Codex. Branch: codex/android-dev-gateway-session. Estimate: 5/10.
+Status: Signed Dev APK and Gateway candidate ready for device acceptance. Agent: Codex. Branch: codex/android-dev-gateway-session. Estimate: 5/10.
 
 ## Proposed scope
 
@@ -10,4 +10,4 @@ Status: Design awaiting owner approval. Agent: Codex. Branch: codex/android-dev-
 - Validate both authorization layers before returning reader data. Do not embed provider credentials in the APK. Test mismatched accounts, invalid Access and revoked sessions with fixtures.
 - After explicit provider approval and CI, prepare one signed Dev APK for an owner-run smoke. Submit a synthetic ticket and confirm its Admin reply reaches the Android inbox. Keep the web and existing Google Drive flows working.
 
-Live Cloudflare, OAuth settings and APK acceptance are pending. The first provider change requires a separately scoped approval and rollback.
+Managed OAuth discovery returned 200. Browser Access still redirects and Gateway service authentication returned 200. The native route rejected an invalid credential with 403. Gateway Dev serves a0976b5a-32fb-4483-a66e-030d9012eb61. Rollback version is 6a7276ed-b4c0-49f9-b1dc-9194e9fc502c. Signed APK build 46 uses 65f7444. On-device Google server code exchange, notification delivery and support are pending.
