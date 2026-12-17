@@ -1,6 +1,6 @@
 # Admin V3
 
-Status: A0 baseline checked. Awaiting owner approval of first-slice criteria and backend directions. Codex owns `codex/admin-v3`. Provisional local handoff folder pending a dedicated issue. Design V3 and flexible whole-month coupons are approved. No environment changes.
+Status: A0 baseline checked. First-slice criteria and backend direction approved by the owner. Codex owns `codex/admin-v3`. [Issue #158](https://github.com/Iqra-platform/Iqra/issues/158). Design V3 and flexible whole-month coupons are approved. No environment changes.
 
 ## Baseline checked
 
@@ -22,7 +22,7 @@ Use the approved bilingual V3 navigation after PR 142 integrates. Preserve the c
 
 ## Next action
 
-After owner approval, update the task issue and project, recheck open baseline PRs and move the V3 branch to the integrated develop base. Run focused Admin build and unit tests after implementing the first slice. Collect Dev evidence only through the authorized read-only path.
+After PR #142 passes CI and merges, move the V3 branch to the integrated develop base. Run focused Admin build and unit tests after implementing the first slice. Collect Dev evidence only through the authorized read-only path.
 
 ## Baseline verification
 
