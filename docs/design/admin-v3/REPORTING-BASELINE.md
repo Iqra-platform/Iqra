@@ -9,14 +9,14 @@ Backend develop at 9bf8d22 has the analytics tables and OpenAPI descriptions. Th
 | Measure | Existing evidence | Safe initial display |
 |---|---|---|
 | Observed accounts | account.created supplies original join timestamp. The candidate has an identity_observed flag so placeholder rows can be excluded. | Observed accounts as of the saved snapshot. |
-| Metered operations | Gateway usage.daily contains sync operation counts, transfer bytes and plan; ingest writes reader_usage_daily. Gateway buckets these by UTC day. | Named operation counts and bytes for complete UTC days with verified coverage. |
+| Metered operations | Gateway usage.daily contains sync operation counts, transfer bytes and plan; ingest writes reader_usage_daily. Gateway buckets these by UTC day. The alarm attaches the reader plan at report emission, so the field cannot prove each operation was performed under that plan. | Named operation counts and bytes for complete UTC days with verified coverage. |
 | Quota denials | The Gateway emits limit.hit on denied operations with limit, window, observed value and bound. Ingest stores a blocked flag and sets pct to 100 regardless of actual consumption. The plan is joined at ingestion time. | Denied operations by key and window. Distinct affected accounts only when the snapshot deduplicates the full displayed period. |
-| Threshold reaches | Daily max_pct is keyed by limit in the Gateway projection, but the current candidate has no verified event-time policy and access-source snapshot for all supported windows. | Unavailable until semantics and ingestion are verified end to end. |
+| Threshold reaches | Daily max_pct comes from Gateway reservation marks and preserves only the highest configured crossing and its timestamp per key. The reservation is recorded using estimated usage before settlement. Keep these marks out of measured threshold counts until the policy, window and settled usage semantics are verified. | Unavailable until semantics and ingestion are verified end to end. |
 | Daily/monthly rollups | usage_rollup and limit_rollup tables and proposed analytics routes exist. The inspected Spring code writes inputs, and has no rollup writer or Admin analytics controller. | Unavailable until a snapshot producer and coverage watermark are verified. |
 | Countries, paid cohorts and foreground activity | Existing analytics projections have no verified country history, paid-at-event classification or foreground activity coverage. | Unavailable. Existing subscriber and sync counters retain their original labels. |
 | Route reliability | Counters exist for sync reads, writes and conflicts. They provide no verified numerator and denominator for every route. | Explicitly unavailable per unsupported route. |
 
-The legacy blocked row's stored 100 cannot establish that a reader consumed 100% of their allowance. Never put it in the threshold-reach numerator without separate valid evidence. Daily distinct counts cannot be summed into a range total. UTC quota windows remain unchanged by Cairo display dates.
+The legacy blocked row's stored 100 cannot establish that a reader consumed 100% of their allowance. Never put it in the threshold-reach numerator without separate valid evidence. Include a fixture where a reservation crosses a threshold and settlement falls below it. Verify that the measured report does not count that crossing. Daily distinct counts cannot be summed into a range total. UTC quota windows remain unchanged by Cairo display dates.
 
 ## First slice to approve
 
