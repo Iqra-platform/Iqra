@@ -3,6 +3,7 @@ import { cairoToday, periods, presetRange, validRange, type DateRange, type Peri
 import { AdminUsageReport } from './usage-report';
 import { AdminCoupons } from './coupons';
 import { AdminOrders } from './orders';
+import { AdminCustomers } from './customers';
 import type { Language } from './settings';
 
 export type ReportPage = 'overview' | 'customers' | 'payments' | 'usage' | 'coupons' | 'audit';
@@ -24,7 +25,7 @@ const unavailable = {
 @Component({
   selector: 'iqra-admin-reports',
   templateUrl: './reports.html',
-  imports: [AdminUsageReport, AdminCoupons, AdminOrders],
+  imports: [AdminUsageReport, AdminCoupons, AdminOrders, AdminCustomers],
 })
 export class AdminReports {
   readonly page = input.required<ReportPage>();

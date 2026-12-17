@@ -46,6 +46,9 @@
   @for (range of [period() === 'all' ? null : applied()]; track range) {
     <iqra-admin-orders [language]="language()" [dates]="range"></iqra-admin-orders>
   }
+} @else if (page() === 'customers') {
+  <iqra-admin-customers [language]="language()" [subscriptions]="activeTab() === 1"
+    [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all'); selectTab(1)"></iqra-admin-customers>
 } @else {
 <section [attr.aria-label]="t('Data availability', 'توفر البيانات')">
   @if (activeTabs()[activeTab()]; as tab) {
