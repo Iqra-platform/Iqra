@@ -1,0 +1,28 @@
+@if (count() > 0) {
+  <div class="admin-pager">
+    <span role="status"><bdi>{{ range().start }}–{{ range().end }}</bdi> {{ t('of', 'من') }} {{ count() }}</span>
+    <label>{{ t('Rows per page', 'الصفوف في الصفحة') }}
+      <select [value]="size()" (change)="sizeChange.emit(+$any($event.target).value)">
+        @for (option of [5, 10, 25]; track option) {
+          <option [value]="option">{{ option }}</option>
+        }
+      </select>
+    </label>
+    @if (pages() > 1) {
+      <nav [attr.aria-label]="t('Page navigation', 'تنقل الصفحات')">
+        <button type="button" class="secondary" [disabled]="page() === 1" (click)="go(page() - 1)">{{ t('Previous', 'السابق') }}</button>
+        @for (number of numbers(); track number; let index = $index) {
+          @if (index > 0 && number - numbers()[index - 1] > 1) { <span aria-hidden="true">…</span> }
+          <button type="button" class="secondary" [attr.aria-current]="number === page() ? 'page' : null"
+            [attr.aria-label]="t('Page', 'صفحة') + ' ' + number" (click)="go(number)">{{ number }}</button>
+        }
+        <button type="button" class="secondary" [disabled]="page() === pages()" (click)="go(page() + 1)">{{ t('Next', 'التالي') }}</button>
+      </nav>
+      <form (submit)="$event.preventDefault(); go(+jump())">
+        <input type="number" required min="1" [max]="pages()" [value]="jump()"
+          [attr.aria-label]="t('Go to page', 'انتقل إلى صفحة')" (input)="jump.set($any($event.target).value)">
+        <button type="submit" class="secondary">{{ t('Go', 'انتقل') }}</button>
+      </form>
+    }
+  </div>
+}

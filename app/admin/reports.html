@@ -1,0 +1,44 @@
+<section class="admin-report">
+  @if (activeTabs().length) {
+    <nav class="report-tabs" [attr.aria-label]="t('Views', 'طرق العرض')">
+      @for (tab of activeTabs(); track tab[0]; let index = $index) {
+        <button class="secondary" type="button" [attr.aria-current]="activeTab() === index ? 'true' : null"
+          (click)="selectTab(index)">{{ t(tab[0], tab[1]) }}</button>
+      }
+    </nav>
+  }
+  <form class="report-filters" novalidate (submit)="$event.preventDefault(); applyRange()">
+    <label for="report-period">{{ t('Reporting period', 'فترة التقرير') }}</label>
+    <select id="report-period" [value]="period()" (change)="selectPeriod($any($event.target).value)">
+      @for (option of periods; track option) {
+        <option [value]="option">{{ t(labels[option][0], labels[option][1]) }}</option>
+      }
+    </select>
+    @if (period() === 'custom') {
+      <label for="report-start">{{ t('From', 'من') }}</label>
+      <input id="report-start" type="date" required [max]="today" [value]="start()"
+        [attr.aria-invalid]="error()" (input)="start.set($any($event.target).value); error.set(false)">
+      <label for="report-end">{{ t('Through', 'حتى') }}</label>
+      <input id="report-end" type="date" required [min]="start()" [max]="today" [value]="end()"
+        [attr.aria-invalid]="error()" (input)="end.set($any($event.target).value); error.set(false)">
+      <button type="submit">{{ t('Apply dates', 'تطبيق التواريخ') }}</button>
+    }
+  </form>
+  @if (error()) {
+    <p class="error" role="alert">{{ t('Enter valid dates in order, through today.', 'أدخل تواريخ صحيحة بالترتيب وحتى اليوم.') }}</p>
+  }
+  <p class="report-period" role="status">
+    @if (period() === 'all') {
+      {{ t('All time · available reporting history', 'كل الوقت · سجل التقارير المتاح') }}
+    } @else {
+      <bdi>{{ applied().start }}</bdi> – <bdi>{{ applied().end }}</bdi>
+      <span>{{ t('Cairo time', 'توقيت القاهرة') }}</span>
+    }
+  </p>
+</section>
+<section [attr.aria-label]="t('Data availability', 'توفر البيانات')">
+  @if (activeTabs()[activeTab()]; as tab) {
+    <h2>{{ t(tab[0], tab[1]) }}</h2>
+  }
+  <p>{{ unavailableMessage() }}</p>
+</section>

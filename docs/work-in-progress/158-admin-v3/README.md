@@ -1,0 +1,36 @@
+# Admin V3
+
+Status: A0 baseline checked. First-slice criteria and backend direction approved by the owner. Codex owns `codex/admin-v3`. [Issue #158](https://github.com/Iqra-platform/Iqra/issues/158). Design V3 and flexible whole-month coupons are approved. No environment changes.
+
+## Baseline checked
+
+- App develop at `1b2c7b6f300869f8b09fc44b9585259714456d89` has no `app/admin`. [Draft PR 142](https://github.com/Iqra-platform/Iqra/pull/142) has that surface at `6cb8595f74d62c4c4c5d2567fc716cd175342539`. GitHub shows passing Admin, browser and verify checks on the existing head. A three-way preview found both sides changed the source index and control-plane references. Recheck the base and CI before integration. [Issue 139](https://github.com/Iqra-platform/Iqra/issues/139) already tracks the foundational settings editor.
+- Backend develop at `9bf8d22e9221f3b74e5964f2efb47d813f03fb59` has the Spring application entry, Liquibase 001–004, OpenAPI and Gateway reader commands and usage ledger. The Admin OpenAPI includes readers, analytics and audit. Those declarations and schema alone do not verify working endpoints.
+- Existing draft backend dependencies include [event ingestion 49](https://github.com/Iqra-platform/iqra-backend/pull/49), [Admin settings 51](https://github.com/Iqra-platform/iqra-backend/pull/51), and [reader projection 54](https://github.com/Iqra-platform/iqra-backend/pull/54). Confirm their ancestry and current Dev coverage before reusing. [Issue 50](https://github.com/Iqra-platform/iqra-backend/issues/50) remains the settings connection work.
+
+| V3 surface | Starting evidence | Gap to close |
+|---|---|---|
+| Navigation, localization, current Admin screens | Draft app PR 142 and its smoke suite | Integrate approved baseline. Add dates, numbered paging and explicit data states. |
+| Customers and support | Draft /admin/tickets client with cursor; backend reader contract and account schema | End-to-end sender ID linkage and capability checks. Country and foreground activity collection unverified. |
+| Usage and overview | Threshold, daily and monthly tables and rollup schema | Prove ingestion, policy-at-event and unique denominators. Route-level sync, distinct arbitrary ranges and actual Dev coverage unverified. |
+| Actions and audit | Gateway reader state and limit commands, audit schema | Verify revision, delivery, effective enforcement and rollback from the Admin. |
+| Coupons and payments | Subscription table and plan command | Independent entitlement and redemption, order history and provider contracts pending approval. |
+
+## First slice for approval
+
+Use the approved bilingual V3 navigation after PR 142 integrates. Preserve the current Admin settings, campaigns and support workflows. Verify custom date bounds, All time, page numbers and jumps, keyboard and RTL behavior, and clear pending or unavailable states. Use synthetic fixtures for integration tests and keep production screens truthful. Expense-heavy reads and browser actions outside CI require their existing project controls. See the [implementation plan](../../design/admin-v3/IMPLEMENTATION.md) and [agent goal](../../design/admin-v3/GOAL.md).
+
+## Next action
+
+After PR #142 passes CI and merges, move the V3 branch to the integrated develop base. Run focused Admin build and unit tests after implementing the first slice. Collect Dev evidence only through the authorized read-only path.
+
+## Baseline verification
+
+- On the clean PR 142 checkout at 6cb8595f74d62c4c4c5d2567fc716cd175342539, the Admin Angular build and all six Admin edge tests passed locally on 17 December 2026. This verifies the existing Admin build and edge tests. V3 and Dev integration remain pending.
+- GitHub reports PR 142 is open, draft and mergeable. Event ingestion and reader projection PRs 49 and 54 are open drafts. Preserve the draft state pending the baseline owners and the outstanding approval.
+
+## First delivery
+
+- PR 142 passed the complete CI suite at 27296771625a6816f078bebe3c25b67600d20f2b and merged into develop at c162719c9904ca9e26870bc10e76b4182223146b.
+- Added the bilingual workspace, report periods and real plan-list pagination. Opening Overview does not load settings or plans. Existing settings and plans load on demand. V3 report views display an explicit unavailable state pending their endpoints.
+- Local Angular build, six edge tests, calendar boundary checks and smoke script syntax passed. CI still needs to exercise the updated browser regression suite, including the existing settings, support and campaign flows. Dev acceptance is pending integration.

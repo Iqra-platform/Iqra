@@ -7,7 +7,7 @@ Paths below are relative to [app/src/app](../app/src/app). Routes are registered
 | Feature | Entry points and implementation |
 | --- | --- |
 | CI verification and Android builds | [Verify app](../.github/workflows/verify.yml), [Android](../.github/workflows/android.yml), [operations](operations.md#android-signing-and-public-delivery) |
-| Admin dashboard | [Separate Angular workspace](../app/admin/), [browser fixture](../app/admin/settings.smoke.mjs), [Dev deployment and verification](work-in-progress/admin-dashboard-dev.md) |
+| Admin dashboard | [Separate Angular workspace](../app/admin/), [browser fixture](../app/admin/settings.smoke.mjs), [Admin V3 scope](work-in-progress/158-admin-v3/README.md), [Dev deployment and verification](work-in-progress/admin-dashboard-dev.md) |
 | Navigation: Library, Notes, Review, Community and Profile tabs; Android Back fallbacks | `app.ts` (`tabs`, `onNativeBack`), `ui/back-fallback.ts`, `app.routes.ts` (`/stats` → `/profile/stats`, `/profile/downloads` → `/settings/downloads`), [browser scenario](../app/e2e/community.spec.ts) |
 | Onboarding and Google sign-in | `pages/welcome.component.ts`, `onboarding/`, `auth/auth.service.ts`, `auth/native-google.ts`, `auth/scope-grant.ts` |
 | Library, book import and organization: status tabs, category bar, Filter sheet (genres in use, tags, rating, Downloaded only, Favorites only) with a count badge, Sort, Continue reading with the last book featured | `pages/library/library.page.ts`, `pages/library/filter-sheet.component.ts`, `pages/library/top.component.ts`, `pages/library/recent-card.component.ts`, `books/library/library-query.ts`, `books/import/`, `books/`, [browser scenario](../app/e2e/categories.spec.ts) |

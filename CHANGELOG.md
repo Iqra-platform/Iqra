@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Admin includes bilingual business navigation, reporting period controls and numbered plan paging. Reports without data show an availability message.
+
 - The notification bell opens an inbox without leaving the current screen. Notifications show their relative age. The daily card limit is under Review preferences.
 
 - Open the Library as soon as Google sign-in completes, even when Drive setup or the initial sync is slow.
