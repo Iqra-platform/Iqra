@@ -1,0 +1,52 @@
+<section>
+  <div class="between">
+    <h2>{{ t('Coupon campaigns', 'حملات القسائم') }}</h2>
+    <button type="button" [disabled]="busy()" (click)="beginCreate()">{{ t('Create coupon', 'إنشاء قسيمة') }}</button>
+  </div>
+  <p>{{ t('Subscriber access begins on redemption. Choose any supported whole number of calendar months.', 'تبدأ صلاحية الاشتراك عند الاسترداد. اختر عددًا صحيحًا من الشهور التقويمية.') }}</p>
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  @if (creating() || pause()) {
+    <form (submit)="$event.preventDefault(); save()">
+      @if (creating()) {
+        <h3>{{ t('New campaign', 'حملة جديدة') }}</h3>
+        <label for="coupon-code">{{ t('Code', 'الرمز') }}</label>
+        <input id="coupon-code" required maxlength="64" dir="ltr" [value]="code()" (input)="code.set($any($event.target).value); confirmation.set(false)">
+        <label for="coupon-label">{{ t('Campaign label', 'اسم الحملة') }}</label>
+        <input id="coupon-label" required maxlength="100" [value]="label()" (input)="label.set($any($event.target).value); confirmation.set(false)">
+        <label for="coupon-months">{{ t('Duration (months)', 'المدة (بالشهور)') }}</label>
+        <input id="coupon-months" required inputmode="numeric" [value]="months()" (input)="months.set($any($event.target).value); confirmation.set(false)">
+        <p>{{ t('Example end if redeemed today (UTC)', 'مثال تاريخ الانتهاء عند الاسترداد اليوم (UTC)') }} <bdi>{{ durationPreview() }}</bdi></p>
+        <label for="coupon-cap">{{ t('Redemption cap', 'الحد الأقصى للاسترداد') }}</label>
+        <input id="coupon-cap" required inputmode="numeric" [value]="cap()" (input)="cap.set($any($event.target).value); confirmation.set(false)">
+        <label for="coupon-deadline">{{ t('Claim before (UTC)', 'الاسترداد قبل (UTC)') }}</label>
+        <input id="coupon-deadline" required type="datetime-local" [value]="deadline()" (input)="deadline.set($any($event.target).value); confirmation.set(false)">
+        <small>{{ t('One redemption per eligible free account. Save the code securely before submitting.', 'استرداد واحد لكل حساب مجاني مؤهل. احفظ الرمز في مكان آمن قبل الإرسال.') }}</small>
+      } @else if (pause(); as item) {
+        <h3>{{ item.paused ? t('Resume campaign', 'استئناف الحملة') : t('Pause campaign', 'إيقاف الحملة') }} · {{ item.label }}</h3>
+        <p>{{ t('Existing grants keep their original expiry.', 'تحتفظ الصلاحيات الحالية بتاريخ انتهائها الأصلي.') }}</p>
+      }
+      <label for="coupon-reason">{{ t('Reason', 'السبب') }}</label>
+      <textarea id="coupon-reason" maxlength="500" required [value]="reason()" (input)="reason.set($any($event.target).value); confirmation.set(false)"></textarea>
+      <label><input type="checkbox" [checked]="confirmation()" (change)="confirmation.set($any($event.target).checked)"> {{ t('I reviewed the change.', 'راجعت التغيير.') }}</label>
+      <div class="actions">
+        <button type="button" class="secondary" [disabled]="busy()" (click)="cancel()">{{ t('Cancel', 'إلغاء') }}</button>
+        <button type="submit" [disabled]="busy() || !confirmation() || (creating() ? !validCreate() : !reason().trim())">{{ t('Confirm change', 'تأكيد التغيير') }}</button>
+      </div>
+    </form>
+  }
+  @if (page(); as result) {
+    @for (item of result.items; track item.id) {
+      <div class="plan between">
+        <div><strong>{{ item.label }}</strong><small>{{ item.durationMonths }} {{ t('months', 'شهور') }} · {{ item.redeemed }} / {{ item.cap }}</small>
+          <small>{{ t('Claim before', 'الاسترداد قبل') }} <bdi>{{ item.claimBefore }}</bdi></small>
+        </div>
+        <button type="button" class="secondary" [disabled]="busy() || creating() || !!pause()" (click)="beginPause(item)">{{ item.paused ? t('Resume', 'استئناف') : t('Pause', 'إيقاف') }}</button>
+      </div>
+    } @empty { <p>{{ t('No campaigns recorded.', 'لا توجد حملات مسجّلة.') }}</p> }
+    <nav class="admin-pager" [attr.aria-label]="t('Coupon pages', 'صفحات القسائم')">
+      <button type="button" class="secondary" [disabled]="busy() || current() === 0" (click)="load(current()-1)">{{ t('Previous', 'السابق') }}</button>
+      <span>{{ current()+1 }}</span>
+      <button type="button" class="secondary" [disabled]="busy() || !result.nextCursor" (click)="load(current()+1)">{{ t('Next', 'التالي') }}</button>
+    </nav>
+  }
+</section>

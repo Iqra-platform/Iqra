@@ -1,0 +1,37 @@
+<section>
+  <div class="between">
+    <div>
+      <h2>{{ t('Saved usage report', 'تقرير الاستخدام المحفوظ') }}</h2>
+      @if (range(); as dates) { <p><bdi>{{ dates.start }} – {{ dates.end }}</bdi> · {{ t('Complete UTC days', 'أيام UTC مكتملة') }}</p> }
+    </div>
+    <button type="button" class="secondary" [disabled]="!canRefresh() || state() === 'loading'" (click)="fetch(true)">{{ t('Run report', 'تشغيل التقرير') }}</button>
+  </div>
+  @if (state() === 'loading') { <p role="status">{{ t('Loading report…', 'جارٍ تحميل التقرير…') }}</p> }
+  @if (state() === 'empty') { <p role="status">{{ t('No saved report for these dates. Select up to 31 complete UTC days and run a report.', 'لا يوجد تقرير محفوظ لهذه الفترة. اختر حتى ٣١ يومًا مكتملًا بتوقيت UTC وشغّل التقرير.') }}</p> }
+  @if (state() === 'unavailable') { <p role="status">{{ t('Reports are unavailable in this environment.', 'التقارير غير متاحة في هذه البيئة.') }}</p> }
+  @if (state() === 'denied') { <p role="status">{{ t('Permission is required for this request.', 'الطلب يتطلب صلاحية مناسبة.') }}</p> }
+  @if (state() === 'limited') { <p role="status">{{ t('A refresh is in progress or temporarily limited. Try again later.', 'هناك تحديث جارٍ أو تقييد مؤقت. حاول لاحقًا.') }}</p> }
+  @if (state() === 'failed') { <p role="alert">{{ t('Unable to load the report.', 'تعذّر تحميل التقرير.') }}</p> }
+  @if (snapshot(); as report) {
+    <p><bdi>{{ report.generatedAt }}</bdi> · {{ t('Observed records only', 'السجلات المرصودة فقط') }}</p>
+    <p>{{ report.coverage.daysWithSamples }} / {{ report.coverage.requestedDays }} {{ t('days with samples; coverage may be incomplete.', 'أيام تحتوي على بيانات؛ قد تكون التغطية غير مكتملة.') }}</p>
+    <dl class="ticket-device">
+      <dt>{{ t('Observed accounts', 'الحسابات المرصودة') }}</dt><dd>{{ report.metrics.observedAccounts ?? '—' }}</dd>
+      <dt>{{ t('Sync reads', 'طلبات قراءة المزامنة') }}</dt><dd>{{ report.metrics.syncReadOperations ?? '—' }}</dd>
+      <dt>{{ t('Sync writes', 'طلبات كتابة المزامنة') }}</dt><dd>{{ report.metrics.syncWriteOperations ?? '—' }}</dd>
+      <dt>{{ t('Sync checks', 'فحوص المزامنة') }}</dt><dd>{{ report.metrics.syncCheckOperations ?? '—' }}</dd>
+      <dt>{{ t('Book uploads (bytes)', 'رفع الكتب (بايت)') }}</dt><dd>{{ report.metrics.bookUploadBytes ?? '—' }}</dd>
+      <dt>{{ t('Book downloads (bytes)', 'تنزيل الكتب (بايت)') }}</dt><dd>{{ report.metrics.bookDownloadBytes ?? '—' }}</dd>
+      <dt>{{ t('Drive units', 'وحدات Drive') }}</dt><dd>{{ report.metrics.driveUnits ?? '—' }}</dd>
+    </dl>
+    <h3>{{ t('Observed quota denials', 'رفض العمليات المرصود بسبب الحدود') }}</h3>
+    <p>{{ t('Each account counts once per limit and window in the report. Denials do not establish threshold consumption.', 'يُحسب الحساب مرة لكل حد ونافذة في التقرير. رفض العمليات لا يثبت بلوغ عتبة الاستهلاك.') }}</p>
+    @for (row of report.metrics.observedDenials; track row.limitKey + row.window) {
+      <div class="plan between">
+        <strong><bdi>{{ row.limitKey }}</bdi> / <bdi>{{ row.window }}</bdi></strong>
+        <span>{{ row.deniedOperations }} {{ t('denials', 'رفض عملية') }} · {{ row.deniedAccounts }} {{ t('accounts', 'حساب') }}</span>
+      </div>
+    } @empty { <p>{{ t('No denial events observed in saved data.', 'لا توجد أحداث رفض مرصودة في البيانات المحفوظة.') }}</p> }
+  }
+  <p>{{ t('Threshold reaches, paid shares and route success are unavailable pending verified data.', 'بلوغ العتبات ونسب المدفوعين ونجاح مسارات المزامنة غير متاحة حتى التحقق من مصادرها.') }}</p>
+</section>
