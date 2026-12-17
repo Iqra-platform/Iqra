@@ -1,0 +1,9 @@
+# Goal — Iqra Admin V3
+
+Deliver the approved bilingual Admin V3 in independently testable Dev slices across Iqra-platform/Iqra and Iqra-platform/iqra-backend. The owner needs to identify quota bottlenecks, follow a support message to a customer's usage and payment history, and manage access safely without expensive reads on dashboard launch.
+
+Read IMPLEMENTATION.md alongside this file. Use the supplied Iqra-admin-v3.html as visual reference only. The owner's latest change overrides its coupon dropdown. Accept a positive whole number of calendar months entered by the admin, including 2, 5, 9, 18 and 24. No fixed duration list. Never copy the mock's generated figures, hardcoded providers, client-side permission checks or in-memory data into production.
+
+Start with A0. Check both current develop branches, AGENTS.md, existing issues and the control-plane knowledge base. Reconcile existing contracts, data coverage and tests. Record gaps. Present one short decision sheet for unapproved acceptance criteria and critical backend choices. Do not ask for visual approval again. Follow the project gates before implementation and external changes. Then deliver A1–A7 in dependency order, one reviewable slice per task, reusing existing services. Continue independent approved slices when another is blocked. Keep a checkpoint with completed IDs, branches, tested commits, pending decisions and the next concrete action.
+
+Done means the acceptance tests in IMPLEMENTATION.md pass on synthetic data, real capabilities have honest unavailable states, Arabic RTL and mobile work, cost evidence and rollback are recorded, and integrated Dev is ready for owner acceptance under the repository release process. A fixture-only preview is not a working backend. No production promotion, live charges, provider selection, provisioning or new cloud permissions are authorized by this goal. A8 is a later provider-specific goal. Future product features are extension cases only.
