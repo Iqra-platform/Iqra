@@ -96,3 +96,23 @@ export async function saveSettings(plan: Plan, changes: readonly Change[], reaso
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changePayload(plan, changes, reason)) });
   if (reply.status !== 204) throw new Error('Could not save settings (' + reply.status + ').');
 }
+
+export type CheckpointStatus = {
+  revision: number;
+  backedUpRevision: number;
+  nextRunAt: number | null;
+  failures: number;
+  outcome?: 'accepted' | 'up_to_date' | 'pending';
+};
+
+export async function getCheckpoint(reason?: string, key?: string): Promise<CheckpointStatus> {
+  const reply = await fetch('/admin/checkpoint', {
+    method: reason === undefined ? 'GET' : 'POST', cache: 'no-store', credentials: 'same-origin',
+    ...(reason === undefined ? {} : {
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key! },
+      body: JSON.stringify({ reason }),
+    }),
+  });
+  if (!reply.ok) throw new AdminRequestError(reply.status);
+  return await reply.json() as CheckpointStatus;
+}

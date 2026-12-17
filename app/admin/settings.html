@@ -211,6 +211,29 @@
               <div class="file-budget between"><span>{{ t('File limit', 'حد الملف') }}</span><bdi>{{ summary.mib }} MiB</bdi></div>
               <meter [value]="summary.fraction" min="0" max="1" [attr.aria-label]="t('File size relative to maximum', 'حجم الملف مقارنة بالحد الأقصى')"></meter>
               <p>{{ t('Devices can still get reading changes from Iqra between Drive backups.', 'تظل تغييرات القراءة متاحة للأجهزة من خلال اقرأ بين النسخ الاحتياطية.') }}</p>
+              @if (checkpoint(); as current) {
+                <h3>{{ t('Dev pilot backup', 'نسخة الحساب التجريبي') }}</h3>
+                <details class="help">
+                  <summary [attr.aria-label]="t('Explain manual backup', 'شرح النسخ اليدوي')">!</summary>
+                  <p>{{ t('Queue an encrypted copy of pending reading changes for the Dev pilot account.', 'جدولة نسخة مشفّرة من تغييرات القراءة المعلّقة للحساب التجريبي.') }}</p>
+                </details>
+                <p>{{ t('Revision saved on Drive', 'آخر مراجعة محفوظة على Drive') }} <bdi>{{ current.backedUpRevision }} / {{ current.revision }}</bdi></p>
+                @if (current.failures) { <p>{{ t('Failed attempts', 'المحاولات الفاشلة') }} <bdi>{{ current.failures }}</bdi></p> }
+                <button type="button" [disabled]="checkpointBusy() || current.revision <= current.backedUpRevision"
+                  (click)="checkpointDialog.showModal()">{{ t('Back up now', 'نسخ الآن') }}</button>
+                <button type="button" class="quiet" [disabled]="checkpointBusy()" (click)="refreshCheckpoint()">{{ t('Refresh status', 'تحديث الحالة') }}</button>
+                @if (checkpointMessage()) { <p role="status">{{ checkpointMessage() }}</p> }
+                <dialog #checkpointDialog aria-labelledby="checkpoint-title" (cancel)="checkpointBusy() && $event.preventDefault()">
+                  <h2 id="checkpoint-title">{{ t('Run a backup now?', 'تشغيل نسخة الآن؟') }}</h2>
+                  <label for="checkpoint-reason">{{ t('Reason for the audit log', 'سبب التشغيل لسجل التدقيق') }}</label>
+                  <textarea id="checkpoint-reason" maxlength="500" [value]="checkpointReason()"
+                    (input)="checkpointReason.set($any($event.target).value)" [disabled]="checkpointBusy()"></textarea>
+                  @if (checkpointMessage()) { <p role="status">{{ checkpointMessage() }}</p> }
+                  <button type="button" class="secondary" [disabled]="checkpointBusy()" (click)="checkpointDialog.close()">{{ t('Cancel', 'إلغاء') }}</button>
+                  <button type="button" [disabled]="checkpointBusy() || !checkpointReason().trim()"
+                    (click)="runCheckpoint(checkpointDialog)">{{ t('Confirm backup', 'تأكيد النسخ') }}</button>
+                </dialog>
+              }
             } @else {
               <h2>{{ t('Change scope', 'نطاق التعديل') }}</h2>
               <p class="scope">{{ settingIndex() === 3 ? t('All accounts', 'كل الحسابات') : t(selected()?.nameEn ?? plan(), selected()?.nameAr ?? plan()) }}</p>
