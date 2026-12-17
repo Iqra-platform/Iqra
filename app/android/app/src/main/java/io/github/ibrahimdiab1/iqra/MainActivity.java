@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(ReaderSpeechPlugin.class);
         if (!getPackageName().endsWith(".dev")) registerPlugin(IqraAnalyticsPlugin.class);
         registerPlugin(IqraGoogleAuthorizationPlugin.class);
+        if (getPackageName().endsWith(".dev")) registerPlugin(IqraAndroidAccessPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         registerPlugin(IqraDiagnosticsPlugin.class);
         super.onCreate(savedInstanceState);

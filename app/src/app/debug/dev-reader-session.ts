@@ -1,3 +1,4 @@
+import { AndroidDevGateway } from './android-dev-gateway';
 import { computed, effect, inject } from '@angular/core';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { AuthApi } from '../auth/auth.service';
@@ -17,6 +18,8 @@ export function matchingDevIdentity(
 
 /** Limited to the protected web Dev check. The application’s normal Google sign-in stays independent. */
 export function devCommunicationSession(): CommunicationSession | null {
+  const android = inject(AndroidDevGateway);
+  if (android.available) return android;
   if (!canOpenGatewayCheck(DEBUG_TOOLS, globalThis.location?.origin ?? '')) return null;
   const dev = inject(DEV_GATEWAY_SESSION);
   const auth = inject(AuthApi);

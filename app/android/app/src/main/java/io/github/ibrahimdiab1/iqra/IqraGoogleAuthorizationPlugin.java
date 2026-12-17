@@ -44,10 +44,16 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
             }
             scopes.add(new Scope(value));
         }
-        var request = AuthorizationRequest.builder()
+        String serverClient = call.getString("serverClientId");
+        if (serverClient != null && !getContext().getPackageName().endsWith(".dev")) {
+            call.reject("Server authorization is available on Dev only");
+            return;
+        }
+        var builder = AuthorizationRequest.builder()
             .setAccount(new Account(email, "com.google"))
-            .setRequestedScopes(scopes)
-            .build();
+            .setRequestedScopes(scopes);
+        if (serverClient != null) builder.requestOfflineAccess(serverClient);
+        var request = builder.build();
         var client = Identity.getAuthorizationClient(getActivity());
         String previousToken = call.getString("previousToken");
         var task = previousToken == null
@@ -110,6 +116,12 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
                 call.reject("Google did not grant the requested scopes");
                 return;
             }
+        }
+        if (call.getString("serverClientId") != null) {
+            String code = result.getServerAuthCode();
+            if (code == null || code.isEmpty()) call.reject("Google did not return a server authorization code");
+            else call.resolve(new JSObject().put("code", code));
+            return;
         }
         if (token == null || token.isEmpty()) {
             call.reject("Google did not return an access token");
