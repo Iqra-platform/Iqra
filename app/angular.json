@@ -151,6 +151,34 @@
           }
         }
       }
+    },
+    "admin": {
+      "projectType": "application",
+      "root": "admin",
+      "sourceRoot": "admin",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "admin/main.ts",
+            "index": "admin/index.html",
+            "tsConfig": "admin/tsconfig.json",
+            "outputPath": "dist/admin",
+            "assets": [{ "glob": "favicon.svg", "input": "public", "output": "/" }],
+            "styles": [
+              "admin/styles.css"
+            ]
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "admin:build",
+            "host": "127.0.0.1",
+            "port": 4300
+          }
+        }
+      }
     }
   }
 }

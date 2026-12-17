@@ -1,0 +1,290 @@
+{
+  "sync.enabled": {
+    "nameAr": "مزامنة البيانات",
+    "nameEn": "Data sync",
+    "helpAr": "إيقافها يعطّل مزامنة الأجهزة للجميع.",
+    "helpEn": "Turning this off pauses sync across devices for everyone."
+  },
+  "transfer.uploads.enabled": {
+    "nameAr": "رفع الكتب",
+    "nameEn": "Book uploads",
+    "helpAr": "يتحكم في رفع الكتب الجديدة دون حذف أي كتاب.",
+    "helpEn": "Controls new uploads without deleting any book."
+  },
+  "transfer.downloads.enabled": {
+    "nameAr": "تنزيل الكتب",
+    "nameEn": "Book downloads",
+    "helpAr": "يتحكم في التنزيل دون المساس بالنسخ المحلية.",
+    "helpEn": "Controls downloads without affecting local copies."
+  },
+  "sync.writes.perMinute": {
+    "nameAr": "كتابات في الدقيقة",
+    "nameEn": "Writes per minute",
+    "helpAr": "يحد من دفعات الحفظ المتقاربة.",
+    "helpEn": "Limits bursts of saves."
+  },
+  "sync.writes.perDay": {
+    "nameAr": "كتابات في اليوم",
+    "nameEn": "Daily writes",
+    "helpAr": "انخفاضه قد يؤخر المزامنة للقارئ النشط.",
+    "helpEn": "A lower cap may delay sync for active readers."
+  },
+  "sync.checks.perMinute": {
+    "nameAr": "فحوص في الدقيقة",
+    "nameEn": "Checks per minute",
+    "helpAr": "يحد من تكرار الاستعلام عن تغييرات الأجهزة.",
+    "helpEn": "Caps requests for device changes."
+  },
+  "drive.unitsPerDay": {
+    "nameAr": "وحدات Drive اليومية",
+    "nameEn": "Daily Drive units",
+    "helpAr": "ميزانية استهلاك Drive بوحدات الحصة، وليست عدد الملفات.",
+    "helpEn": "Drive quota units can differ from the file count."
+  },
+  "sync.shard.maxBytes": {
+    "nameAr": "حجم جزء المزامنة",
+    "nameEn": "Sync shard size",
+    "helpAr": "أقصى حجم للجزء الواحد بالبايت.",
+    "helpEn": "Maximum bytes per sync shard."
+  },
+  "sync.lease.sec": {
+    "nameAr": "مدة القفل",
+    "nameEn": "Lease duration",
+    "helpAr": "مهلة حجز العملية قبل إمكان إعادة المحاولة.",
+    "helpEn": "How long a process holds its lease."
+  },
+  "sync.drive.timeoutSec": {
+    "nameAr": "مهلة Drive",
+    "nameEn": "Drive timeout",
+    "helpAr": "الوقت المتاح لانتظار استجابة Drive.",
+    "helpEn": "How long to wait for Drive."
+  },
+  "books.down.bytesPerDay": {
+    "nameAr": "تنزيل يومي",
+    "nameEn": "Daily download",
+    "helpAr": "مجموع البايتات المسموح بتنزيلها في اليوم.",
+    "helpEn": "Total bytes available for downloads per day."
+  },
+  "books.down.bytesPer7Days": {
+    "nameAr": "تنزيل خلال أسبوع",
+    "nameEn": "7-day downloads",
+    "helpAr": "إجمالي التنزيل خلال سبعة أيام.",
+    "helpEn": "Download bytes over seven days."
+  },
+  "books.restore.bytesPer30Days": {
+    "nameAr": "استعادة خلال ٣٠ يومًا",
+    "nameEn": "30-day restore",
+    "helpAr": "ميزانية استرجاع الكتب بالبايت.",
+    "helpEn": "Bytes available for restoring books."
+  },
+  "books.up.bytesPerDay": {
+    "nameAr": "رفع يومي",
+    "nameEn": "Daily upload",
+    "helpAr": "مجموع أحجام الكتب المرفوعة في اليوم.",
+    "helpEn": "Combined bytes uploaded per day."
+  },
+  "picker.tokensPerDay": {
+    "nameAr": "رموز اختيار الملفات",
+    "nameEn": "Picker tokens",
+    "helpAr": "عدد رموز اختيار الملفات يوميًا.",
+    "helpEn": "Daily file picker token allowance."
+  },
+  "calendar.callsPerDay": {
+    "nameAr": "طلبات التقويم",
+    "nameEn": "Calendar calls",
+    "helpAr": "أقصى عدد طلبات للتقويم في اليوم.",
+    "helpEn": "Daily calendar request cap."
+  },
+  "session.maxDevices": {
+    "nameAr": "الأجهزة",
+    "nameEn": "Device limit",
+    "helpAr": "عدد الأجهزة المسموح بها للحساب.",
+    "helpEn": "Allowed installations per account."
+  },
+  "session.accessTtlSec": {
+    "nameAr": "صلاحية الوصول",
+    "nameEn": "Access lifetime",
+    "helpAr": "عند انتهائها يلزم تجديد رمز الوصول.",
+    "helpEn": "An expired access token must be refreshed."
+  },
+  "session.idleDays": {
+    "nameAr": "خمول الجلسة",
+    "nameEn": "Idle session",
+    "helpAr": "مدة الخمول قبل انتهاء الجلسة.",
+    "helpEn": "Idle time before the session expires."
+  },
+  "signup.softLimit": {
+    "nameAr": "حد إنشاء الحسابات",
+    "nameEn": "Signup threshold",
+    "helpAr": "حد مرن لعدد الحسابات خلال ٣٠ يومًا.",
+    "helpEn": "Soft signup threshold over 30 days."
+  },
+  "governor.deferAt": {
+    "nameAr": "تأجيل العمليات",
+    "nameEn": "Deferral ratio",
+    "helpAr": "نسبة الضغط التي تبدأ عندها جدولة العمل الأقل أولوية لوقت لاحق.",
+    "helpEn": "Pressure ratio for deferring lower priority work."
+  },
+  "governor.essentialAt": {
+    "nameAr": "العمليات الضرورية",
+    "nameEn": "Essential-only ratio",
+    "helpAr": "عند هذا الضغط تُعطى الأولوية للعمليات الضرورية فقط.",
+    "helpEn": "At this ratio only essential work is prioritized."
+  },
+  "governor.persistSec": {
+    "nameAr": "تسجيل الضغط",
+    "nameEn": "Pressure persistence",
+    "helpAr": "الفاصل بين مرات حفظ حالة الضغط.",
+    "helpEn": "Interval between pressure state saves."
+  },
+  "ladder.throttleEvents": {
+    "nameAr": "تجاوزات قبل التقييد",
+    "nameEn": "Throttle events",
+    "helpAr": "عدد التجاوزات المستخدم لتحديد التقييد.",
+    "helpEn": "Overrun count used to evaluate throttling."
+  },
+  "ladder.throttleMedianX": {
+    "nameAr": "مضاعف التقييد",
+    "nameEn": "Throttle multiple",
+    "helpAr": "مقارنة الاستهلاك بالوسيط لبدء التقييد.",
+    "helpEn": "Usage relative to median for throttling."
+  },
+  "ladder.suspendMedianX": {
+    "nameAr": "مضاعف التعليق",
+    "nameEn": "Suspension multiple",
+    "helpAr": "مقارنة الاستهلاك بالوسيط لتقييم التعليق.",
+    "helpEn": "Usage relative to median for suspension."
+  },
+  "ladder.suspendHours": {
+    "nameAr": "فترة التعليق",
+    "nameEn": "Suspension period",
+    "helpAr": "مدة استمرار التعليق المؤقت.",
+    "helpEn": "How long temporary suspension lasts."
+  },
+  "ladder.medianDriveUnits": {
+    "nameAr": "وسيط Drive",
+    "nameEn": "Median Drive units",
+    "helpAr": "قيمة مرجعية لتقييم استهلاك Drive.",
+    "helpEn": "Reference for Drive usage comparisons."
+  },
+  "ladder.medianDownBytes": {
+    "nameAr": "وسيط التنزيل",
+    "nameEn": "Median download",
+    "helpAr": "مرجع لحجم التنزيل بالبايت.",
+    "helpEn": "Reference download volume in bytes."
+  },
+  "usage.thresholds": {
+    "nameAr": "عتبات الاستخدام",
+    "nameEn": "Usage thresholds",
+    "helpAr": "نسب مئوية متصاعدة مفصولة بفواصل إنجليزية.",
+    "helpEn": "Increasing percentages separated by commas."
+  },
+  "analytics.outlierX": {
+    "nameAr": "الاستهلاك الشاذ",
+    "nameEn": "Outlier multiple",
+    "helpAr": "مضاعف يميز القيم غير المعتادة في التقارير.",
+    "helpEn": "Multiple for highlighting unusual usage in reports."
+  },
+  "analytics.limitPainPct": {
+    "nameAr": "تأثير الحدود",
+    "nameEn": "Limit impact",
+    "helpAr": "نسبة تستخدم لرصد تأثر القراء بالحدود.",
+    "helpEn": "Percentage used to flag reader impact."
+  },
+  "analytics.dailyRetentionDays": {
+    "nameAr": "التقارير اليومية",
+    "nameEn": "Daily retention",
+    "helpAr": "مدة الاحتفاظ بملخصات الأيام.",
+    "helpEn": "How long daily summaries are retained."
+  },
+  "analytics.monthlyRetentionMonths": {
+    "nameAr": "التقارير الشهرية",
+    "nameEn": "Monthly retention",
+    "helpAr": "مدة الاحتفاظ بملخصات الأشهر.",
+    "helpEn": "How long monthly summaries are retained."
+  },
+  "readingSync.pageSettleMs": {
+    "nameAr": "استقرار الصفحة",
+    "nameEn": "Page settle delay",
+    "helpAr": "انتظر قبل تسجيل الصفحة لتجاهل التقليب السريع.",
+    "helpEn": "Wait before saving a position to skip rapid page flips."
+  },
+  "readingSync.annotationUndoMs": {
+    "nameAr": "مهلة التراجع",
+    "nameEn": "Undo window",
+    "helpAr": "يمكن التراجع عن تعديل ملاحظة أو تظليل قبل إرساله.",
+    "helpEn": "Give readers time to undo a note or highlight before sending."
+  },
+  "readingSync.activePollSec": {
+    "nameAr": "أثناء القراءة",
+    "nameEn": "Active polling",
+    "helpAr": "الفاصل بين فحوص تغييرات الأجهزة الأخرى أثناء القراءة.",
+    "helpEn": "Time between checks for changes while reading."
+  },
+  "readingSync.idlePollSec": {
+    "nameAr": "أثناء الخمول",
+    "nameEn": "Idle polling",
+    "helpAr": "زيادة المدة توفر طلبات وقد تؤخر ظهور التعديلات.",
+    "helpEn": "Longer delays save requests but may postpone updates."
+  },
+  "readingSync.checkpointHourUtc": {
+    "nameAr": "ساعة البدء",
+    "nameEn": "Start hour",
+    "helpAr": "الساعة بالتوقيت العالمي. صفر يعني منتصف الليل.",
+    "helpEn": "Hour in UTC. Zero means midnight."
+  },
+  "readingSync.checkpointIntervalDays": {
+    "nameAr": "تكرار النسخ",
+    "nameEn": "Backup interval",
+    "helpAr": "كل ٣ أيام تقل طلبات Drive، لكن آخر نسخة قد تتأخر ٣ أيام أو أكثر عند فشل النسخ. مزامنة الأجهزة مستقلة.",
+    "helpEn": "Every three days reduces Drive calls but the copy can lag three days or longer after failures. Device sync is independent."
+  },
+  "readingSync.checkpointMaxBytes": {
+    "nameAr": "أقصى حجم للملف",
+    "nameEn": "Backup size limit",
+    "helpAr": "الحد لكل ملف نسخة احتياطية، ولا يشمل ملفات الكتب. خفضه قد يمنع حفظ نسخة كبيرة.",
+    "helpEn": "Limit per backup file excluding books. Lowering it can block a large backup."
+  },
+  "readingSync.jitterMinutes": {
+    "nameAr": "توزيع وقت البدء",
+    "nameEn": "Start spread",
+    "helpAr": "يوزع بدء النسخ خلال نافذة زمنية لتجنب ضغط الطلبات المتزامنة.",
+    "helpEn": "Stagger starts across a window to reduce simultaneous requests."
+  },
+  "readingSync.maxBatchOps": {
+    "nameAr": "حجم الدفعة بالعمليات",
+    "nameEn": "Operations per batch",
+    "helpAr": "أقصى عدد تغييرات في الطلب الواحد.",
+    "helpEn": "Maximum changes in one request."
+  },
+  "readingSync.maxBatchBytes": {
+    "nameAr": "حجم الدفعة بالبايت",
+    "nameEn": "Batch size",
+    "helpAr": "أقصى حجم لطلب تغييرات واحد.",
+    "helpEn": "Maximum payload for one change batch."
+  },
+  "readingSync.journalDays": {
+    "nameAr": "سجل التغييرات",
+    "nameEn": "Change history",
+    "helpAr": "السجل يساعد الأجهزة الغائبة على اللحاق بالتعديلات. تقصيره قد يتطلب استعادة كاملة.",
+    "helpEn": "Shorter history can force returning devices to reload a full snapshot."
+  },
+  "readingSync.retryMaxSec": {
+    "nameAr": "أقصى انتظار لإعادة المحاولة",
+    "nameEn": "Retry delay limit",
+    "helpAr": "الحد الأعلى للتأخير بين المحاولات بعد فشل النسخ.",
+    "helpEn": "Caps the wait between retries after a backup failure."
+  },
+  "readingSync.appendOpsPerMinute": {
+    "nameAr": "تغييرات في الدقيقة",
+    "nameEn": "Changes per minute",
+    "helpAr": "يحد من كثافة تسجيل تعديلات القراءة.",
+    "helpEn": "Limits short bursts of reading changes."
+  },
+  "readingSync.appendOpsPerDay": {
+    "nameAr": "تغييرات في اليوم",
+    "nameEn": "Changes per day",
+    "helpAr": "أقصى عدد يومي لتعديلات القراءة المسجلة.",
+    "helpEn": "Daily ceiling for recording reading changes."
+  }
+}

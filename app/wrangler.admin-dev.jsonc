@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "iqra-admin-dev",
+  "main": "admin/edge/worker.mjs",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist/admin/browser",
+    "binding": "ASSETS",
+    "run_worker_first": ["/admin/*"]
+  },
+  "vars": {
+    "ADMIN_ORIGIN": "https://iqra-admin-dev.ibrahim0diab.workers.dev",
+    "CONTROL_PLANE_ORIGIN": "https://control-plane-dev-bws2dowerq-ey.a.run.app",
+    "WIF_KEY_ID": "iqra-admin-dev-v2",
+    "WIF_SUBJECT": "iqra-admin-dev-worker",
+    "WIF_ASSERTION_AUDIENCE": "https://iqra-admin-dev.ibrahim0diab.workers.dev/wif/gcp",
+    "WIF_PROVIDER": "//iam.googleapis.com/projects/662179434507/locations/global/workloadIdentityPools/iqra-admin-dev/providers/admin-worker",
+    "WIF_SERVICE_ACCOUNT": "iqra-admin-dev-invoker@iqra-control-plane-dev.iam.gserviceaccount.com"
+  }
+}

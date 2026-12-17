@@ -1,0 +1,36 @@
+@if (!unavailable()) {
+  <details>
+    <summary>{{ t('Support submission limits', 'حدود إرسال طلبات الدعم') }}</summary>
+    <p role="status" aria-live="polite">{{ message() }}</p>
+    @if (draft(); as values) {
+      <small>{{ t('Applies to each reader account across all devices. Hourly and daily limits use rolling windows.', 'تُطبق الحدود على حساب القارئ عبر جميع أجهزته. تُحسب الحدود لكل ساعة ولكل يوم باستخدام فترات متحركة.') }}</small>
+      <form (submit)="$event.preventDefault(); save()">
+        @for (field of fields; track field.key) {
+          <div class="field">
+            <div>
+              <label [attr.for]="'support-limit-' + field.key">{{ t(field.en, field.ar) }}</label>
+              <small>{{ t('Current value', 'القيمة الحالية') }} <bdi>{{ current()?.[field.key] }}</bdi></small>
+            </div>
+            <input [id]="'support-limit-' + field.key" type="number" dir="ltr" required step="1"
+              [min]="field.min" [max]="field.max" [value]="values[field.key]" [disabled]="busy()"
+              (input)="edit(field.key, $any($event.target).valueAsNumber)">
+          </div>
+        }
+        @if (values.perHour > values.perDay) {
+          <p class="error">{{ t('The hourly limit must be at most the daily limit.', 'يجب ألا يزيد الحد لكل ساعة على الحد لكل يوم.') }}</p>
+        }
+        <label for="support-policy-reason">{{ t('Reason for change', 'سبب التعديل') }}</label>
+        <input id="support-policy-reason" maxlength="500" required [value]="reason()" [disabled]="busy()"
+          (input)="reason.set($any($event.target).value)">
+        <div class="actions">
+          @if (conflict()) {
+            <button type="button" class="secondary" [disabled]="busy()" (click)="load(true)">{{ t('Load latest limits', 'تحميل أحدث الحدود') }}</button>
+          }
+          <button type="submit" [disabled]="busy() || !valid() || !changed() || !reason().trim() || conflict()">{{ t('Save support limits', 'حفظ حدود الدعم') }}</button>
+        </div>
+      </form>
+    } @else {
+      <button type="button" class="secondary" [disabled]="busy()" (click)="load()">{{ t('Reload support limits', 'إعادة تحميل حدود الدعم') }}</button>
+    }
+  </details>
+}
