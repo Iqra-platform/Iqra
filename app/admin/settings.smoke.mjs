@@ -233,7 +233,7 @@ try {
   await customerPages.getByRole('button', { name: 'Previous' }).click();
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
   await customers.getByRole('button', { name: 'View subscriptions' }).click();
-  await customers.getByText('manual', { exact: true }).waitFor();
+  await customers.locator('.plan').getByText('manual', { exact: true }).waitFor();
   await expect(customers.getByLabel('Account ID')).toHaveValue('ecbe1982-6c92-4262-97b6-87d423140770');
   const backups = page.getByRole('button', { name: 'Drive backups', exact: true });
   await backups.click();
