@@ -184,6 +184,26 @@ try {
   browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' });
   const page = await browser.newPage();
   await page.goto('http://127.0.0.1:' + server.address().port);
+  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
+  assert.equal(settingsReads, 0);
+  await page.getByRole('button', { name: 'Countries', exact: true }).click();
+  await page.getByRole('heading', { name: 'Countries', exact: true }).waitFor();
+  await page.getByLabel('Reporting period').selectOption('all');
+  await page.getByText('All time · available reporting history').waitFor();
+  await page.getByLabel('Reporting period').selectOption('custom');
+  await page.getByLabel('From', { exact: true }).fill('2025-02-04');
+  await page.getByLabel('Through', { exact: true }).fill('2025-02-01');
+  await page.getByRole('button', { name: 'Apply dates' }).click();
+  await page.getByRole('alert').getByText('Enter valid dates in order, through today.').waitFor();
+  await page.getByLabel('Through', { exact: true }).fill('2025-02-10');
+  await page.getByRole('button', { name: 'Apply dates' }).click();
+  await page.getByText('2025-02-10', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await page.getByRole('heading', { name: 'نظرة عامة', exact: true }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+  await page.getByRole('button', { name: 'English' }).click();
+  const backups = page.getByRole('button', { name: 'Drive backups', exact: true });
+  await backups.click();
   const cadence = page.getByLabel('Backup interval', { exact: true });
   await cadence.waitFor();
   assert.equal(settingsReads, 2);
@@ -206,6 +226,7 @@ try {
     free: { 'readingSync.checkpointIntervalDays': 3, 'readingSync.checkpointMaxBytes': 2097152 },
   } }]);
   await page.reload();
+  await backups.click();
   await cadence.waitFor();
   assert.equal(await cadence.inputValue(), '3');
   await page.getByLabel('Reader plan').selectOption('subscriber');
@@ -378,7 +399,22 @@ try {
   await send.click();
   await page.getByText('Added to 23 reader inboxes.').waitFor();
   assert.equal(campaignRequests.filter(item => item.path.endsWith('/send')).length, 1);
-  console.log('Legacy settings, dynamic plans, support and campaign preview passed against synthetic HTTP fixtures.');
+  catalog.plans.push(...Array.from({ length: 14 }, (_, index) => ({
+    code: 'fixture_' + (index + 1), nameEn: 'Fixture ' + (index + 1), nameAr: 'اختبار ' + (index + 1),
+    active: true, accounts: 0, archiveBlocked: false,
+  })));
+  await page.getByRole('button', { name: 'Plans', exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh plans' }).click();
+  const paging = page.getByRole('navigation', { name: 'Page navigation' });
+  await paging.getByRole('button', { name: 'Page 2', exact: true }).click();
+  assert.equal(await paging.getByRole('button', { name: 'Page 2', exact: true }).getAttribute('aria-current'), 'page');
+  await page.getByLabel('Go to page').fill('4');
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  assert.equal(await paging.getByRole('button', { name: 'Page 4', exact: true }).getAttribute('aria-current'), 'page');
+  await page.getByLabel('Rows per page').selectOption('25');
+  await paging.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('.plans-card .plan').count(), catalog.plans.length);
+  console.log('Admin V3 reporting controls, pagination, settings, plans, support and campaigns passed against synthetic HTTP fixtures.');
 } finally {
   await browser?.close();
   server.close();

@@ -2,6 +2,8 @@ import { Component, computed, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AdminCampaigns } from './campaigns';
 import { AdminSupport } from './support';
+import { AdminReports, type ReportPage } from './reports';
+import { AdminPagination } from './pagination';
 import { AdminRequestError, getPlans, legacyPlans, mutatePlan, savePlanLimits, validPlanCode, validPlanName,
   type PlanCatalog, type PlanEntry, type PlanOperation } from './plans';
 import { current, definitions, getSettings, helpFor, labelFor, parseValue, readWithRetry, saveSettings, sections, unitFor,
@@ -21,17 +23,23 @@ type PlanEdit = {
 @Component({
   selector: 'iqra-admin-settings',
   templateUrl: './settings.html',
-  imports: [AdminCampaigns, AdminSupport],
+  imports: [AdminCampaigns, AdminSupport, AdminReports, AdminPagination],
 })
 class AdminSettings {
   readonly language = signal<Language>('en');
   readonly settings = signal<Settings | null>(null);
   readonly catalog = signal<PlanCatalog | null>(null);
   readonly plan = signal('free');
-  readonly panel = signal<'settings' | 'plans' | 'support' | 'campaigns'>('settings');
+  readonly panel = signal<'settings' | 'plans' | 'support' | 'campaigns' | ReportPage>('overview');
   readonly settingIndex = signal(0);
   readonly settingSection = computed(() => sections[this.settingIndex()]);
   readonly navigation = [
+    { panel: 'overview', en: 'Overview', ar: 'نظرة عامة', path: 'M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z' },
+    { panel: 'customers', en: 'Customers', ar: 'العملاء', path: 'M15 21v-2a6 5 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4q6 4 0 7M17 15q5 1 4 6' },
+    { panel: 'payments', en: 'Payments', ar: 'المدفوعات', path: 'M2 5h20v14H2zM2 10h20M6 15h4' },
+    { panel: 'usage', en: 'Usage', ar: 'الاستخدام', path: 'M3 20V4m0 16h18M8 15V9m5 6V5m5 10v-3' },
+    { panel: 'coupons', en: 'Coupons', ar: 'القسائم', path: 'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM14 6v2m0 3v2m0 3v2' },
+    { panel: 'audit', en: 'Audit log', ar: 'سجل التغييرات', path: 'M3 12a9 9 0 1 0 2-6L3 9m0-6v6h6m3-2v6l4 2' },
     { panel: 'plans', en: 'Plans', ar: 'الباقات', path: 'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4' },
     { panel: 'settings', group: 0, en: 'Drive backups', ar: 'النسخ الاحتياطي', path: 'M5 17a4 4 0 0 1 0-8 7 7 0 0 1 14 1 4 4 0 0 1 0 8H5 M12 15V8m-3 3 3-3 3 3' },
     { panel: 'settings', group: 1, en: 'Reading sync', ar: 'مزامنة القراءة', path: 'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6' },
@@ -51,6 +59,18 @@ class AdminSettings {
   readonly busy = signal(false);
   readonly definitions = definitions;
   readonly plans = computed(() => this.catalog()?.plans ?? legacyPlans);
+  readonly planPage = signal(1);
+  readonly plansPerPage = signal(5);
+  readonly currentPlanPage = computed(() => Math.min(this.planPage(), Math.max(1, Math.ceil(this.plans().length / this.plansPerPage()))));
+  readonly visiblePlans = computed(() => {
+    const size = this.plansPerPage();
+    const start = (this.currentPlanPage() - 1) * size;
+    return this.plans().slice(start, start + size);
+  });
+  readonly reportPage = computed(() => {
+    const panel = this.panel();
+    return panel === 'settings' || panel === 'plans' || panel === 'support' || panel === 'campaigns' ? null : panel;
+  });
   readonly catalogWritable = computed(() => this.catalog()?.writable === true);
   readonly selected = computed(() => this.plans().find(entry => entry.code === this.plan()));
   readonly backupSummary = computed(() => {
@@ -98,7 +118,7 @@ class AdminSettings {
     this.editsInfo().changes.some(change => typeof change.value === 'boolean') &&
     this.editsInfo().changes.some(change => typeof change.value !== 'boolean'));
 
-  constructor() { void this.load(); }
+  private loaded = false;
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   label(key: string) { return labelFor(key, this.language()); }
@@ -110,6 +130,7 @@ class AdminSettings {
     if (item.panel === 'support') this.supportOpened.set(true);
     if (item.panel === 'campaigns') this.campaignsOpened.set(true);
     this.panel.set(item.panel);
+    if (!this.loaded && (item.panel === 'settings' || item.panel === 'plans' || item.panel === 'campaigns')) void this.load();
   }
   toggleLanguage() {
     const saved = this.status() === this.t('Settings saved.', 'تم حفظ الإعدادات.');
@@ -131,6 +152,7 @@ class AdminSettings {
     this.busy.set(true);
     try {
       await this.reload();
+      this.loaded = true;
       this.status.set('');
     } catch (error) {
       this.showError(error);

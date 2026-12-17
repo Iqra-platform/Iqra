@@ -28,3 +28,9 @@ After PR #142 passes CI and merges, move the V3 branch to the integrated develop
 
 - On the clean PR 142 checkout at 6cb8595f74d62c4c4c5d2567fc716cd175342539, the Admin Angular build and all six Admin edge tests passed locally on 17 December 2026. This verifies the existing Admin build and edge tests. V3 and Dev integration remain pending.
 - GitHub reports PR 142 is open, draft and mergeable. Event ingestion and reader projection PRs 49 and 54 are open drafts. Preserve the draft state pending the baseline owners and the outstanding approval.
+
+## First delivery
+
+- PR 142 passed the complete CI suite at 27296771625a6816f078bebe3c25b67600d20f2b and merged into develop at c162719c9904ca9e26870bc10e76b4182223146b.
+- Added the bilingual workspace, report periods and real plan-list pagination. Opening Overview does not load settings or plans. Existing settings and plans load on demand. V3 report views display an explicit unavailable state pending their endpoints.
+- Local Angular build, six edge tests, calendar boundary checks and smoke script syntax passed. CI still needs to exercise the updated browser regression suite, including the existing settings, support and campaign flows. Dev acceptance is pending integration.

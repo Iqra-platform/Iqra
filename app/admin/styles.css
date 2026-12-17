@@ -172,3 +172,16 @@ del { color: var(--muted-admin); margin-inline: .6rem; }
   .field { grid-template-columns: minmax(0, 1fr) minmax(5rem, 6rem); }
   .topbar-context > strong { display: none; }
 }
+
+.report-tabs, .report-filters, .admin-pager, .admin-pager nav, .admin-pager form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.report-tabs { border-block-end: 1px solid var(--line); padding-block-end: .75rem; margin-block-end: .75rem; }
+.report-filters input, .report-filters select { max-inline-size: 100%; min-inline-size: 0; }
+.report-period { margin-block-end: 0; }
+.admin-pager { margin-block-start: .75rem; }
+.admin-pager input { inline-size: 5rem; }
+.report-tabs [aria-current], .admin-pager [aria-current] { background: var(--sea); color: white; }
