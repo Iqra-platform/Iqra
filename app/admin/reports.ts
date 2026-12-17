@@ -1,5 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { cairoToday, periods, presetRange, validRange, type DateRange, type Period } from './report-dates';
+import { AdminCustomers } from './customers';
 import type { Language } from './settings';
 
 export type ReportPage = 'overview' | 'customers' | 'payments' | 'usage' | 'coupons' | 'audit';
@@ -21,6 +22,7 @@ const unavailable = {
 @Component({
   selector: 'iqra-admin-reports',
   templateUrl: './reports.html',
+  imports: [AdminCustomers],
 })
 export class AdminReports {
   readonly page = input.required<ReportPage>();

@@ -36,9 +36,14 @@
     }
   </p>
 </section>
+@if (page() === 'customers') {
+  <iqra-admin-customers [language]="language()" [subscriptions]="activeTab() === 1"
+    [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all'); selectTab(1)"></iqra-admin-customers>
+} @else {
 <section [attr.aria-label]="t('Data availability', 'توفر البيانات')">
   @if (activeTabs()[activeTab()]; as tab) {
     <h2>{{ t(tab[0], tab[1]) }}</h2>
   }
   <p>{{ unavailableMessage() }}</p>
 </section>
+}
