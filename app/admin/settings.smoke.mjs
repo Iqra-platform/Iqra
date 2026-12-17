@@ -9,6 +9,7 @@ const definitions = JSON.parse(await readFile(new URL('./settings-catalog.json',
 const state = { switches: {}, limits: { free: {}, subscriber: {} } };
 const saved = [];
 let settingsReads = 0;
+let customerReads = 0;
 const catalog = {
   revision: 0,
   writable: false,
@@ -102,6 +103,14 @@ const server = createServer(async (request, response) => {
       && (!reference || Number(reference) === ticketSummary.reference);
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       items: matches ? [{ ...ticketSummary, steps: null, diagnostics: null }] : [], nextCursor: null,
+    }));
+  }
+  if (url.pathname === '/admin/tickets/' + ticketSummary.id + '/customer' && request.method === 'GET') {
+    customerReads++;
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      accountId: 'ecbe1982-6c92-4262-97b6-87d423140770', planCode: 'subscriber', state: 'active',
+      joinedAt: '2026-11-01T06:00:00Z', hasMoreSubscriptions: false,
+      subscriptions: [{ planCode: 'subscriber', source: 'manual', status: 'active', periodEnd: null }],
     }));
   }
   if (url.pathname === '/admin/tickets/' + ticketSummary.id) {
@@ -335,6 +344,11 @@ try {
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('button', { name: 'Open ticket #123' }).click();
   await page.getByRole('heading', { name: 'Device details' }).waitFor();
+  assert.equal(customerReads, 0);
+  await page.getByRole('button', { name: 'View linked customer' }).click();
+  await page.getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).waitFor();
+  await page.locator('.ticket-subscriptions').getByText('manual', { exact: true }).waitFor();
+  assert.equal(customerReads, 1);
   await page.getByText('2.0.0', { exact: true }).waitFor();
   await page.getByLabel('Update status').selectOption('needs_details');
   assert.equal(await page.getByRole('button', { name: 'Save ticket update' }).isDisabled(), true);

@@ -34,3 +34,10 @@ After PR #142 passes CI and merges, move the V3 branch to the integrated develop
 - PR 142 passed the complete CI suite at 27296771625a6816f078bebe3c25b67600d20f2b and merged into develop at c162719c9904ca9e26870bc10e76b4182223146b.
 - Added the bilingual workspace, report periods and real plan-list pagination. Opening Overview does not load settings or plans. Existing settings and plans load on demand. V3 report views display an explicit unavailable state pending their endpoints.
 - Local Angular build, six edge tests, calendar boundary checks and smoke script syntax passed. CI still needs to exercise the updated browser regression suite, including the existing settings, support and campaign flows. Dev acceptance is pending integration.
+
+## Support to customer
+
+- A1 merged in PR #159 at 433e12d3224c9459be4a69425f8647bee3ff6814 after all CI passed on a2546a27f2c17e596b98f7ec7c3dd2984285fa1d. The browser smoke test now waits for rendered pagination state.
+- A2 uses codex/admin-v3-ticket-customer in both repositories. The ticket offers an explicit read of the linked customer and recent subscriptions. It forwards only an authenticated GET and displays unavailable and denied states. The service selects the account using the ticket relation and returns an allowlisted response. No migrations or provider calls.
+- Backend implementation depends on the support stack in Draft #54, which has not reached backend develop. Integrate the backend dependency and run PostgreSQL HTTP and Dev acceptance before promoting the UI. Local app build and edge tests cover the new boundary. Full Customers, usage, payment history, analytics and coupons remain in their planned slices.
+- Backend candidate commit ab54c5435b99d3146d8f13f26775b3e1ea2aa754 compiled, including its HTTP test. OpenAPI lint passed. Testcontainers marked the PostgreSQL HTTP test skipped because Docker's engine was unavailable locally. CI and Dev verification remain pending.

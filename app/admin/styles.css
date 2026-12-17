@@ -185,3 +185,8 @@ del { color: var(--muted-admin); margin-inline: .6rem; }
 .admin-pager { margin-block-start: .75rem; }
 .admin-pager input { inline-size: 5rem; }
 .report-tabs [aria-current], .admin-pager [aria-current] { background: var(--sea); color: white; }
+
+.ticket-customer { border-block: 1px solid var(--line); margin-block: 1rem; padding-block: .75rem; }
+.ticket-customer dd { margin-inline-start: 0; overflow-wrap: anywhere; }
+.ticket-subscriptions li { margin-block: .4rem; }
+.ticket-subscriptions span { margin-inline-start: .5rem; }
