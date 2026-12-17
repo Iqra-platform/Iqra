@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 
 const definitions = JSON.parse(await readFile(new URL('./settings-catalog.json', import.meta.url)));
 const state = { switches: {}, limits: { free: {}, subscriber: {} } };
@@ -407,13 +407,13 @@ try {
   await page.getByRole('button', { name: 'Refresh plans' }).click();
   const paging = page.getByRole('navigation', { name: 'Page navigation' });
   await paging.getByRole('button', { name: 'Page 2', exact: true }).click();
-  assert.equal(await paging.getByRole('button', { name: 'Page 2', exact: true }).getAttribute('aria-current'), 'page');
+  await expect(paging.getByRole('button', { name: 'Page 2', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.getByLabel('Go to page').fill('4');
   await page.getByRole('button', { name: 'Go', exact: true }).click();
-  assert.equal(await paging.getByRole('button', { name: 'Page 4', exact: true }).getAttribute('aria-current'), 'page');
+  await expect(paging.getByRole('button', { name: 'Page 4', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.getByLabel('Rows per page').selectOption('25');
   await paging.waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('.plans-card .plan').count(), catalog.plans.length);
+  await expect(page.locator('.plans-card .plan')).toHaveCount(catalog.plans.length);
   console.log('Admin V3 reporting controls, pagination, settings, plans, support and campaigns passed against synthetic HTTP fixtures.');
 } finally {
   await browser?.close();
