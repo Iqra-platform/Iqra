@@ -44,3 +44,5 @@ The first in-app campaigns use explicit per-account consent and a small capped a
 
 ## Acceptance and tests
 Verify only two filters, badge replay, RTL header and screen reader count, multi-device reads, stale mark-all, signed-out account switch, opted-out and denied permission paths, 7/30-day exact boundaries, renamed plan targeting, bilingual preview, stale confirmation, double send, permanent and transient provider failures, partial retry and account deletion during queue delay. Use synthetic fixtures, fake clock and a fake push adapter. See [handoff](communication-plan.md) for paths and dependencies.
+
+The reader bell opens an anchored inbox on the current screen. All and Unread share the existing feed logic. Rows show the title, source, relative age and a short preview. Escape, outside clicks and the close button dismiss the list. The standalone route still resolves existing links.

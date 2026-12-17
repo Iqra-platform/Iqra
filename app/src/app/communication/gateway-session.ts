@@ -33,7 +33,12 @@ export function gatewayReaderSession(options: GatewayReaderSessionOptions): Comm
       headers.set('Authorization', 'Bearer ' + token);
       headers.set('Iqra-Install-Id', options.installId());
       headers.set('Iqra-App-Version', APP_VERSION);
-      if (init.method && !['GET', 'HEAD'].includes(init.method)) headers.set('X-Iqra-Csrf', '1');
+      if (init.method && !['GET', 'HEAD'].includes(init.method)) {
+        headers.set('X-Iqra-Csrf', '1');
+        // Angular's service worker reports a rejected fetch as 504. Submit directly,
+        // without adding a header to the cross-origin preflight.
+        url.searchParams.set('ngsw-bypass', '1');
+      }
       return fetcher(url, { ...init, headers, credentials: options.includeAccessCredentials ? 'include' : 'omit', redirect: 'error', cache: 'no-store' });
     },
   };

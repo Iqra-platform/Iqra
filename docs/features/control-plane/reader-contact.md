@@ -49,3 +49,5 @@ Require perHour ≤ perDay. Count accepted operations in rolling 1h and 24h wind
 - Two devices submit concurrently with distinct keys at the final slot. Exactly one succeeds. Test same-key retry after lost response, conflict on key reuse, rollback, one second before and exactly at expiry, fourth hourly and sixth daily submissions, independent accounts, restarts and policy updates.
 - A different reader cannot list, open or reply to a ticket or see its update. A stale agent cannot overwrite a reply. Deletion racing a reply leaves no visible record. Offline retry preserves the draft.
 - Test targets: app/src/app/profile and settings, app/e2e, gateway/test and control-plane/src/test in [the implementation handoff](communication-plan.md).
+
+The web mutation transport bypasses the Angular service worker so the browser reports networking failures directly. Cross-origin submission requires both the Gateway and Cloudflare Access preflight to allow the existing Idempotency-Key header. Retrying uses the original key.
