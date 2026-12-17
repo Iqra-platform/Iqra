@@ -39,7 +39,7 @@ describe('Reader communication', () => {
       gatewayAccessToken: () => 'iqra-session-token', installId: () => 'install', fetch: fetcher });
     await session.request('/v1/me/tickets', { method: 'POST', headers: { 'Idempotency-Key': 'stable-key' } });
     const [url, request] = fetcher.mock.calls[0];
-    expect(String(url)).toBe('http://localhost:8080/v1/me/tickets');
+    expect(String(url)).toBe('http://localhost:8080/v1/me/tickets?ngsw-bypass=1');
     expect(request).toMatchObject({ credentials: 'omit', redirect: 'error' });
     expect(Object.fromEntries(new Headers(request?.headers))).toMatchObject({
       authorization: 'Bearer iqra-session-token', 'x-iqra-csrf': '1',
@@ -140,17 +140,27 @@ describe('Reader communication', () => {
 
   it('offers only All and Unread and marks through the reviewed server cutoff', async () => {
     const items = [{ id: 'notice', title: 'Support reply', body: 'Your request was updated', readAt: null,
-      createdAt: '2026-12-14T09:00:00Z', source: 'support' }];
+      createdAt: new Date(Date.now() - 3_600_000).toISOString(), source: 'support' }];
     const page = { items, nextCursor: null, unreadCount: 1, cutoff: 'known-cutoff' };
     request.mockResolvedValueOnce(response(page))
       .mockResolvedValueOnce(response(page))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(response({ ...page, items: [], unreadCount: 0 }));
     const fixture = TestBed.createComponent(NotificationsPage);
+    fixture.componentRef.setInput('embedded', true);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('time')?.textContent).toBe('1 hour ago');
+    });
+    expect(root.querySelector('.back')).toBeNull();
+    const close = vi.fn();
+    fixture.componentInstance.dismissed.subscribe(close);
+    root.querySelector<HTMLButtonElement>('button[aria-label="Close notifications"]')!.click();
+    expect(close).toHaveBeenCalledOnce();
     const filters = [...root.querySelectorAll<HTMLButtonElement>('.tabs button')];
     expect(filters.map(button => button.textContent?.trim())).toEqual(['All', 'Unread']);
     filters[1].click();

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { appLanguage, translate as t } from '../core/app-language';
 import { IconComponent } from '../ui/icon.component';
@@ -13,19 +13,36 @@ import { Communication, type Notice } from './communication';
     .item { display: flex; gap: 12px; align-items: flex-start; }
     .item f-icon { background: var(--surface-2); color: var(--accent); padding: 8px; border-radius: 50%; }
     .content { flex: 1; min-inline-size: 0; }
+    .meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-block: 4px; }
+    .meta time { white-space: nowrap; }
+    .sr-only { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+    .item.unread { background: var(--surface-2); }
+    .content p { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .embedded { padding: 14px; }
+    .embedded h2 { margin: 0; }
+    .close { display: grid; place-items: center; inline-size: 36px; padding: 0; }
+    .heading-actions { display: flex; align-items: center; gap: 4px; }
     .row[aria-expanded='true'] { background: var(--surface-2); }
     .detail { margin: 0; padding: 8px 16px 12px; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
   `,
   template: `
-    <section class="page" aria-labelledby="inbox-title">
-      <a class="back" routerLink="/library">{{ t('Back to library', 'الرجوع للمكتبة') }}</a>
+    <section class="page" [class.embedded]="embedded()" [attr.aria-label]="t('Notifications', 'الإشعارات')">
+      @if (!embedded()) { <a class="back" routerLink="/library">{{ t('Back to library', 'الرجوع للمكتبة') }}</a> }
       <div class="heading">
-        <h1 id="inbox-title">{{ t('Notifications', 'الإشعارات') }}</h1>
+        @if (embedded()) { <h2>{{ t('Notifications', 'الإشعارات') }}</h2> }
+        @else { <h1>{{ t('Notifications', 'الإشعارات') }}</h1> }
+        <div class="heading-actions">
         @if (api.notificationPreferences()) {
           <button type="button" class="plain" (click)="showPreferences()" [attr.aria-expanded]="!!prefs()">
             {{ t('Preferences', 'التفضيلات') }}
           </button>
         }
+        @if (embedded()) {
+          <button type="button" class="plain close" [attr.aria-label]="t('Close notifications', 'إغلاق الإشعارات')" (click)="dismissed.emit()">
+            <f-icon name="x" [size]="18" />
+          </button>
+        }
+        </div>
       </div>
       @if (api.notificationPreferences() ? prefs() : null; as current) {
         <section class="card padded stack">
@@ -50,11 +67,14 @@ import { Communication, type Notice } from './communication';
       @if (items().length) {
         <div class="card">
           @for (item of items(); track item.id) {
-            <button type="button" class="row item" [attr.aria-expanded]="expanded() === item.id" (click)="open(item)">
+            <button type="button" class="row item" [class.unread]="!item.readAt" [attr.aria-expanded]="expanded() === item.id" (click)="open(item)">
               <f-icon [name]="item.source === 'badge' ? 'checkCircle' : item.source === 'support' ? 'help' : 'bell'" [size]="18" />
               <div class="content">
-                <small>{{ source(item.source) }} · {{ date(item.createdAt) }} @if (!item.readAt) { · {{ t('New', 'جديد') }} }</small>
                 <strong dir="auto">{{ item.title }}</strong>
+                <small class="meta">
+                  <span>{{ source(item.source) }} @if (!item.readAt) { <span class="sr-only">{{ t('Unread', 'غير مقروءة') }}</span> }</span>
+                  <time [attr.datetime]="item.createdAt">{{ date(item.createdAt) }}</time>
+                </small>
                 @if (expanded() !== item.id) { <p dir="auto">{{ item.body }}</p> }
               </div>
             </button>
@@ -70,6 +90,8 @@ import { Communication, type Notice } from './communication';
   `,
 })
 export class NotificationsPage {
+  readonly embedded = input(false);
+  readonly dismissed = output<void>();
   protected readonly api = inject(Communication);
   private readonly router = inject(Router);
   protected readonly t = t;
@@ -96,7 +118,7 @@ export class NotificationsPage {
   private account: string | null = null;
   private badgeScope: string | null = null;
   private sequence = 0;
-  private readonly time = new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium', timeStyle: 'short' });
+  private readonly time = new Intl.RelativeTimeFormat(appLanguage, { numeric: 'always' });
 
   constructor() {
     effect(() => {
@@ -124,8 +146,14 @@ export class NotificationsPage {
   }
 
   protected date(value: string): string {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? '' : this.time.format(date);
+    const age = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
+    if (!Number.isFinite(age)) return '';
+    if (age < 60) return t('Just now', 'الآن');
+    if (age < 3600) return this.time.format(-Math.floor(age / 60), 'minute');
+    if (age < 86400) return this.time.format(-Math.floor(age / 3600), 'hour');
+    if (age < 30 * 86400) return this.time.format(-Math.floor(age / 86400), 'day');
+    if (age < 365 * 86400) return this.time.format(-Math.floor(age / (30 * 86400)), 'month');
+    return this.time.format(-Math.floor(age / (365 * 86400)), 'year');
   }
 
   protected async load(unread: boolean, more = false): Promise<void> {
@@ -167,12 +195,16 @@ export class NotificationsPage {
       else if (account) await this.mark({ ids: [item.id] });
     }
     if (this.api.account() !== account || this.api.badges.scope() !== scope) return;
-    if (item.target?.kind === 'badge' || item.target?.kind === 'badges') void this.router.navigate(['/profile/badges']);
-    if (item.target?.kind === 'contact' && this.api.contact()) void this.router.navigate(['/settings/contact']);
-    if (item.target?.kind === 'library') void this.router.navigate(['/library']);
+    if (item.target?.kind === 'badge' || item.target?.kind === 'badges') void this.navigate(['/profile/badges']);
+    if (item.target?.kind === 'contact' && this.api.contact()) void this.navigate(['/settings/contact']);
+    if (item.target?.kind === 'library') void this.navigate(['/library']);
     if (item.target?.kind === 'support' && item.target.ticketId && this.api.contact()) {
-      void this.router.navigate(['/settings/contact'], { queryParams: { ticket: item.target.ticketId } });
+      void this.navigate(['/settings/contact'], { queryParams: { ticket: item.target.ticketId } });
     }
+  }
+
+  private async navigate(path: string[], extras?: Parameters<Router['navigate']>[1]): Promise<void> {
+    if (await this.router.navigate(path, extras)) this.dismissed.emit();
   }
 
   protected async markAll(): Promise<void> {
