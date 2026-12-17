@@ -1,6 +1,6 @@
 # Android Dev Gateway session
 
-Status: Signed Dev APK and Gateway candidate ready for device acceptance. Agent: Codex. Branch: codex/android-dev-gateway-session. Estimate: 5/10.
+Status: Build 46 returned to Android after Access consent and showed a generic connection error. The follow-up APK exposes a non-sensitive failure stage and HTTP status for the next device check. Agent: Codex. Branch: codex/android-dev-gateway-session. Estimate: 5/10.
 
 ## Proposed scope
 

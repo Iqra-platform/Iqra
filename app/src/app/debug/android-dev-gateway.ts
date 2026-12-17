@@ -5,7 +5,7 @@ import { AuthApi, SCOPES } from '../auth/auth.service';
 import type { CommunicationSession } from '../communication/communication';
 import { APP_VERSION } from '../core/app-version';
 import { DEVICE_ID } from '../core/ids';
-import { androidAccessCallback, refreshAndroidAccess, startAndroidAccess, type AccessGrant } from './android-access-oauth';
+import { AccessOAuthHttpError, androidAccessCallback, refreshAndroidAccess, startAndroidAccess, type AccessGrant } from './android-access-oauth';
 import { DEBUG_TOOLS } from './debug-flag';
 
 const bridge = registerPlugin<{
@@ -48,6 +48,8 @@ export class AndroidDevGateway implements CommunicationSession {
   });
   readonly devPilotEnabled = () => this.accountId() !== null;
   readonly busy = signal(false);
+  private readonly failureCode = signal<string | null>(null);
+  readonly connectionFailure = this.failureCode.asReadonly();
 
   constructor() {
     if (!this.available) return;
@@ -71,15 +73,27 @@ export class AndroidDevGateway implements CommunicationSession {
     const email = this.email();
     if (!this.available || !email || this.busy()) return;
     this.busy.set(true);
+    this.failureCode.set(null);
+    let stage = 'access-start';
     const generation = ++this.generation;
     try {
       const attempt = await startAndroidAccess(request);
+      stage = 'access-return';
       const { callback } = await bridge.authorize({ url: attempt.url });
+      stage = 'access-exchange';
       const access = await attempt.complete(callback);
+      stage = 'google';
       const { code } = await google.authorize({ email, scopes: SCOPES.split(' '), serverClientId: DEV_GATEWAY_CHECK.clientId });
-      await this.accept(access, email, generation, await this.send(access, '/v1/auth/google', {
+      stage = 'gateway';
+      const response = await this.send(access, '/v1/auth/google', {
         method: 'POST', body: JSON.stringify({ code, platform: 'android', redirectUri: androidAccessCallback, appVersion: APP_VERSION }),
-      }));
+      });
+      stage = response.ok ? 'session' : 'gateway-' + response.status;
+      await this.accept(access, email, generation, response);
+    } catch (error) {
+      const status = error instanceof AccessOAuthHttpError ? '-' + error.status : '';
+      this.failureCode.set(stage + status);
+      throw error;
     } finally { this.busy.set(false); }
   }
 

@@ -7,6 +7,12 @@ const issuer = 'https://muddy-hat-6aaf.cloudflareaccess.com';
 type Json = Record<string, unknown>;
 export type AccessGrant = { clientId: string; accessToken: string; refreshToken: string; expiresAt: number };
 
+export class AccessOAuthHttpError extends Error {
+  constructor(readonly status: number) {
+    super('Cloudflare Access rejected the request.');
+  }
+}
+
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -16,13 +22,13 @@ async function post(url: string, body: URLSearchParams | Json, request: typeof f
   const response = await request(url, { method: 'POST', redirect: 'error',
     headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
     body: form ? body.toString() : JSON.stringify(body) });
-  if (!response.ok) throw new Error('Cloudflare Access rejected the request.');
+  if (!response.ok) throw new AccessOAuthHttpError(response.status);
   return await response.json() as Json;
 }
 
 export async function startAndroidAccess(request: typeof fetch = fetch) {
   const response = await request(resource + '/.well-known/oauth-authorization-server', { redirect: 'error' });
-  if (!response.ok) throw new Error('Cloudflare Access is unavailable.');
+  if (!response.ok) throw new AccessOAuthHttpError(response.status);
   const metadata = await response.json() as Json;
   const endpoint = (key: string, route: string) => {
     const expected = issuer + '/cdn-cgi/access/oauth/' + route;

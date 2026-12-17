@@ -47,7 +47,7 @@ import { SETTINGS_COPY } from './settings-copy';
 
     @if (androidGateway.available && !androidGateway.accountId()) {
       <button type="button" class="set-btn" [disabled]="androidGateway.busy()" (click)="connectGateway()">{{ gatewayLabel }}</button>
-      @if (gatewayFailed()) { <p role="status">{{ gatewayError }}</p> }
+      @if (gatewayFailed()) { <p role="status">{{ gatewayError }} <bdi>{{ androidGateway.connectionFailure() }}</bdi></p> }
     }
     <div class="set-list leave">
       <button type="button" class="set-row danger" data-testid="sign-out" (click)="confirming.set(true)">
