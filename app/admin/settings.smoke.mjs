@@ -95,6 +95,18 @@ const server = createServer(async (request, response) => {
     supportPolicy = { ...values, revision: revision + 1 };
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(supportPolicy));
   }
+  if (['/admin/customers', '/admin/customer-subscriptions'].includes(url.pathname)) {
+    const first = { id: 'ecbe1982-6c92-4262-97b6-87d423140770', planCode: 'subscriber', state: 'active',
+      joinedAt: '2026-11-01T06:00:00Z', maskedEmail: 'o•••@example.com' };
+    const second = { ...first, id: 'ecbe1982-6c92-4262-97b6-87d423140771', maskedEmail: 't•••@example.com' };
+    const account = url.searchParams.get('cursor') ? second : first;
+    const subscription = { id: 'ecbe1982-6c92-4262-97b6-87d423140772', account: first, planCode: 'subscriber',
+      source: 'manual', status: 'active', startedAt: '2026-11-15T00:00:00Z', periodEnd: null };
+    const subscriptions = url.pathname.endsWith('customer-subscriptions');
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      items: subscriptions ? [subscription] : [account], nextCursor: subscriptions || account === second ? null : first.id,
+    }));
+  }
   if (url.pathname === '/admin/tickets') {
     const kind = url.searchParams.get('kind');
     const status = url.searchParams.get('status');
@@ -211,6 +223,18 @@ try {
   await page.getByRole('heading', { name: 'نظرة عامة', exact: true }).waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Customers', exact: true }).click();
+  await page.getByLabel('Reporting period').selectOption('all');
+  const customers = page.locator('iqra-admin-customers');
+  await customers.getByText('o•••@example.com', { exact: true }).waitFor();
+  const customerPages = customers.getByRole('navigation', { name: 'Customer pages' });
+  await customerPages.getByRole('button', { name: 'Next' }).click();
+  await customers.getByText('t•••@example.com', { exact: true }).waitFor();
+  await customerPages.getByRole('button', { name: 'Previous' }).click();
+  await customers.getByText('o•••@example.com', { exact: true }).waitFor();
+  await customers.getByRole('button', { name: 'View subscriptions' }).click();
+  await customers.locator('.plan').getByText('manual', { exact: true }).waitFor();
+  await expect(customers.getByLabel('Account ID')).toHaveValue('ecbe1982-6c92-4262-97b6-87d423140770');
   const backups = page.getByRole('button', { name: 'Drive backups', exact: true });
   await backups.click();
   const cadence = page.getByLabel('Backup interval', { exact: true });
