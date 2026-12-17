@@ -1,0 +1,34 @@
+.page { margin-inline: auto; max-width: 680px; padding: 20px var(--gutter) 28px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-size: 24px; }
+h2 { font-size: 18px; }
+a { color: var(--accent); }
+button, input, textarea { font: inherit; color: var(--fg); }
+button { cursor: pointer; }
+button, .back { min-height: 44px; }
+.back { display: inline-grid; align-items: center; }
+button:disabled { opacity: .65; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-block: 16px; padding: 3px; width: fit-content; border-radius: var(--radius-control); background: var(--surface-2); }
+.tabs button, .plain { padding-inline: 14px; background: transparent; border: 0; border-radius: var(--radius-control); }
+.tabs button[aria-pressed='true'] { background: var(--surface); color: var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+.padded { padding: 18px; }
+.stack { display: grid; gap: 12px; }
+.status, small, .muted { color: var(--muted); }
+.error { color: var(--danger); }
+label, legend { font-weight: 600; }
+label:has(input[type='checkbox']) { display: flex; align-items: center; gap: 8px; }
+input:not([type='checkbox']), textarea { box-sizing: border-box; width: 100%; display: block; margin-block-start: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+textarea { resize: vertical; }
+.primary { justify-self: start; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); padding-inline: 16px; }
+.row { appearance: none; display: block; width: 100%; padding: 14px 16px; border: 0; border-block-end: 1px solid var(--line); background: var(--surface); text-align: start; }
+.row:hover { background: var(--surface-2); }
+.row:last-child { border-block-end: 0; }
+.row p { margin-block: 4px 0; }
+.row strong { display: block; }
+.row small, .row p { overflow-wrap: anywhere; }
+p { margin-block: 5px; }
+.status { margin-block: 10px; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.summary { background: var(--surface-2); padding: 10px; border-radius: var(--radius-control); }

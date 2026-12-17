@@ -48,6 +48,24 @@ async function expectPage(page: Page, n: number): Promise<void> {
   await expect(label(page)).toContainText(`p. ${n} / 12`);
 }
 
+test('PDF page zoom reaches 35% and resets to fit width', async ({ context }) => {
+  const page = await openDevice(context);
+  await page.evaluate(() => localStorage.setItem('iqra.device.readerGuideSeen', 'true'));
+  await openBook(page);
+  const currentPage = page.locator('iqra-pager [data-slot="cur"] .box');
+  await expect(currentPage).toBeVisible();
+  const width = () => currentPage.evaluate(element => element.getBoundingClientRect().width);
+  const fit = await width();
+
+  for (const zoom of [0.75, 0.5, 0.35, 0.35]) {
+    await page.keyboard.press('Control+-');
+    await expect.poll(async () => Math.abs((await width()) - fit * zoom)).toBeLessThan(2);
+  }
+
+  await page.keyboard.press('Control+0');
+  await expect.poll(async () => Math.abs((await width()) - fit)).toBeLessThan(2);
+});
+
 test('reader guide points to five live controls and can be replayed from settings', async ({ context }) => {
   const page = await openDevice(context);
   await page.setViewportSize({ width: 390, height: 844 });

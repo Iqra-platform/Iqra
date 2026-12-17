@@ -6,6 +6,7 @@ import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
 import { signedInGuard } from '../auth/auth.guard';
 import { routes } from '../app.routes';
+import { Communication } from '../communication/communication';
 import { DB, IqraDb } from '../core/db';
 import { newId } from '../core/ids';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
@@ -14,7 +15,7 @@ import { SettingsPage } from './settings.page';
 
 describe('settings routes', () => {
   it('has lazy Settings and Downloads pages behind the signed-in guard', () => {
-    for (const path of ['settings', 'settings/privacy', 'settings/downloads']) {
+    for (const path of ['settings', 'settings/privacy', 'settings/downloads', 'settings/contact']) {
       const route = routes.find((r) => r.path === path)!;
       expect(typeof route.loadComponent).toBe('function');
       expect(route.canActivate).toEqual([signedInGuard]);
@@ -22,6 +23,7 @@ describe('settings routes', () => {
   });
 
   it('keeps the old Profile links working by redirecting', () => {
+    expect(routes.find((r) => r.path === 'profile/contact')).toMatchObject({ redirectTo: 'settings/contact' });
     expect(routes.find((r) => r.path === 'profile/downloads')).toMatchObject({ redirectTo: 'settings/downloads', pathMatch: 'full' });
     expect(routes.find((r) => r.path === 'profile/privacy')).toMatchObject({ redirectTo: '/settings?legal=privacy' });
     expect(routes.find((r) => r.path === 'profile/terms')).toMatchObject({ redirectTo: '/settings?legal=terms' });
@@ -72,7 +74,7 @@ describe('SettingsPage', () => {
     const el = await create();
     const links = () => Array.from(el.querySelectorAll('a[data-settings-link]'));
     expect(links().map((link) => link.getAttribute('data-settings-link'))).toEqual([
-      'appearance', 'reading', 'reminders', 'account', 'privacy', 'storage', 'data', 'about',
+      'appearance', 'reading', 'review', 'reminders', 'account', 'privacy', 'storage', 'data', 'about',
     ]);
     expect(el.querySelector('[data-section="data"]')).toBeNull();
     const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
@@ -80,5 +82,12 @@ describe('SettingsPage', () => {
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(links().map((link) => link.getAttribute('data-settings-link'))).toEqual(['data']);
+  });
+  it('puts Contact us in Help for a connected reader', async () => {
+    TestBed.overrideProvider(Communication, { useValue: { contact: signal(true) } });
+    const el = await create();
+    const contact = el.querySelector('a[data-settings-link="contact"]')!;
+    expect(contact.getAttribute('href')).toBe('/settings/contact');
+    expect(contact.closest('.group')?.querySelector('h2')?.textContent).toBe('Help');
   });
 });

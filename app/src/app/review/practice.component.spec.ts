@@ -104,11 +104,11 @@ describe('PracticeComponent', () => {
     expect(q('[data-testid="front"]')?.textContent).toBe('w1');
     key(' ');
     key('3');
-    expect(q('[data-testid="front"]')?.textContent).toBe('w0');
+    await vi.waitFor(() => expect(q('[data-testid="front"]')?.textContent).toBe('w0'));
     expect(q('[data-testid="progress"]')?.textContent).toBe('1 of 2');
     key(' ');
     key('3');
-    expect(q('[data-testid="finished"]')).not.toBeNull();
+    await vi.waitFor(() => expect(q('[data-testid="finished"]')).not.toBeNull());
   });
 
   it('the grade buttons work with the pointer and the exit button emits exit', async () => {

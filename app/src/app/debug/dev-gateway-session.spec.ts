@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { DevGatewaySession } from './dev-gateway-session';
+import { matchingDevIdentity } from './dev-reader-session';
 
 const version = '2.0.0-dev';
 const settings = { ...DEV_GATEWAY_CHECK, appVersion: version, installId: 'synthetic-install' };
@@ -14,7 +15,7 @@ describe('Dev Gateway verification', () => {
   });
 
   it('exchanges a code, reads the reader, refreshes the cookie and signs out with the current bearer', async () => {
-    const profile = { account: { email: 'reader@example.test' } };
+    const profile = { account: { id: 'test-account-id', email: 'reader@example.test' } };
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ accessToken: 'first-iqra-token' }))
       .mockResolvedValueOnce(Response.json(profile))
@@ -24,12 +25,17 @@ describe('Dev Gateway verification', () => {
     const session = new DevGatewaySession(settings, fetcher);
 
     await expect(session.signIn('synthetic-code')).resolves.toBe(profile.account.email);
+    expect(matchingDevIdentity(session.verified(), 'READER@example.test', false)?.accountId).toBe('test-account-id');
+    expect(matchingDevIdentity(session.verified(), 'other@example.test', false)).toBeNull();
+    expect(matchingDevIdentity(session.verified(), profile.account.email, true)).toBeNull();
     await expect(session.refresh()).resolves.toBe(profile.account.email);
+    expect(session.verified()?.accessToken).toBe('second-iqra-token');
     await session.signOut();
+    expect(session.verified()).toBeNull();
     await expect(session.signOut()).rejects.toThrow('Refresh the Iqra session');
 
     const requests = fetcher.mock.calls;
-    expect(requests.map(([url]) => String(url).replace(settings.apiOrigin, ''))).toEqual([
+    expect(requests.map(([url]) => new URL(String(url)).pathname)).toEqual([
       '/v1/auth/google', '/v1/me', '/v1/auth/refresh', '/v1/me', '/v1/auth/signout',
     ]);
     for (const [, request] of requests) {
@@ -44,11 +50,56 @@ describe('Dev Gateway verification', () => {
     expect(new Headers(requests[4][1]?.headers).get('Authorization')).toBe('Bearer second-iqra-token');
   });
 
+  it('shares an in-flight refresh and reports a missing browser session', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 401 }));
+    const session = new DevGatewaySession(settings, fetcher);
+    const first = session.refresh();
+    expect(session.refresh()).toBe(first);
+    await expect(first).rejects.toThrow('Continue with Google');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toBe(settings.apiOrigin + '/v1/auth/refresh?ngsw-bypass=1');
+  });
+
   it('keeps unexpected response bodies and network failure details out of the diagnostic message', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('private value'))
       .mockRejectedValueOnce(new Error('private network value'));
     const session = new DevGatewaySession(settings, request);
     await expect(session.refresh()).rejects.toThrow('The Gateway returned an invalid response.');
     await expect(session.refresh()).rejects.toThrow('Cloudflare Access');
+  });
+
+  it('continues a snapshot before pulling changes with the applied cursor', async () => {
+    const page = (body: object, revision: number) => Response.json(body, {
+      headers: { 'X-Iqra-Sync-Revision': String(revision) },
+    });
+    const rk = 'F'.repeat(22);
+    const token = 'fixture.' + btoa(JSON.stringify({ rk, iid: 'test-device' })).replace(/=+$/, '') + '.fixture';
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ accessToken: token }))
+      .mockResolvedValueOnce(Response.json({ account: { email: 'reader@example.test' } }))
+      .mockResolvedValueOnce(page({ records: [{ privateContent: 'fixture text' }], nextCursor: 'p+1', hasMore: true }, 10))
+      .mockResolvedValueOnce(page({ records: [], nextCursor: 'after 10', hasMore: false }, 10))
+      .mockResolvedValueOnce(new Response(null, { status: 410 }))
+      .mockResolvedValueOnce(page({ records: [], nextCursor: 'after 12', hasMore: false }, 12));
+    const session = new DevGatewaySession(settings, fetcher);
+    await expect(session.checkReading()).rejects.toThrow('Sign in');
+    expect(() => session.readingPilotReference()).toThrow('Sign in');
+    await session.refresh();
+    expect(session.readingPilotReference()).toBe(rk);
+    await expect(session.checkReading()).resolves.toEqual({ count: 1, revision: 10, hasMore: true });
+    await expect(session.checkReading()).resolves.toEqual({ count: 0, revision: 10, hasMore: false });
+    await expect(session.checkReading()).rejects.toThrow('cursor expired');
+    await expect(session.checkReading(true)).resolves.toEqual({ count: 0, revision: 12, hasMore: false });
+
+    const checks = fetcher.mock.calls.slice(2);
+    expect(checks.map(([url]) => new URL(String(url)).pathname)).toEqual([
+      '/v1/sync/bootstrap', '/v1/sync/bootstrap', '/v1/sync/changes', '/v1/sync/bootstrap',
+    ]);
+    expect(new URL(String(checks[1][0])).searchParams.get('cursor')).toBe('p+1');
+    expect(new URL(String(checks[2][0])).searchParams.get('after')).toBe('after 10');
+    const headers = new Headers(checks[2][1]?.headers);
+    expect(headers.get('X-Iqra-Applied-Cursor')).toBe('after 10');
+    expect(headers.get('Authorization')).toBe('Bearer ' + token);
+    expect(new URL(String(checks[3][0])).search).toBe('');
   });
 });

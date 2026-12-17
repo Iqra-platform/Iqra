@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilesService } from '../books/files.service';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
+import { devicePrefKey } from '../core/device-prefs';
 import { newId } from '../core/ids';
 import type { Book } from '../core/models';
 import { ToastService } from '../ui/toast.service';
@@ -44,6 +45,7 @@ describe('ReviewPage', () => {
 
   beforeEach(() => {
     open.mockClear();
+    localStorage.removeItem(devicePrefKey('reviewDailyLimit'));
     db = new IqraDb(`iqra-test-${newId()}`);
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: CoverCache, useValue: { get: () => () => undefined } }, { provide: DB, useValue: db }, { provide: FilesService, useValue: { openBook: open } }, { provide: CLOCK, useValue: { now: () => NOW } }],
@@ -51,6 +53,7 @@ describe('ReviewPage', () => {
     reviews = TestBed.inject(ReviewService);
   });
   afterEach(async () => {
+    localStorage.removeItem(devicePrefKey('reviewDailyLimit'));
     TestBed.resetTestingModule();
     await db.delete();
   });
@@ -68,6 +71,17 @@ describe('ReviewPage', () => {
       expect(el().querySelector('[data-testid="review-empty"]')?.textContent).toContain('Save a word, highlight, or note to Review');
     });
     expect(el().querySelector('[data-testid="start-practice"]')).toBeNull();
+  });
+
+  it('shows the saved daily limit while keeping all due rows visible', async () => {
+    await seed();
+    await create();
+    await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(3); });
+    reviews.setDailyLimit(1);
+    await settle();
+    expect(el().querySelector('[data-testid="start-practice"]')?.textContent).toContain('1 due today');
+    expect(el().querySelector('[data-testid="review-deferred"]')?.textContent).toContain('2 due cards');
+    expect(rows()).toHaveLength(3);
   });
 
   it('keeps translation context collapsed until requested and shows it in place', async () => {
@@ -243,9 +257,12 @@ describe('ReviewPage', () => {
     const old = (await db.review.toArray()).find((r) => r.text === 'break the ice')!;
     await db.review.put({ ...old, srs: { ...old.srs, due: NOW - 3 * 86_400_000 } });
     await create();
-    await vi.waitFor(async () => { await settle(); expect(rows()).toHaveLength(3); });
     const headers = () => [...el().querySelectorAll('[data-testid="review-group"]')].map((h) => h.textContent!.trim());
-    expect(headers()).toEqual(['Overdue · 1', 'Due now · 1', 'Later · 1']);
+    await vi.waitFor(async () => {
+      await settle();
+      expect(rows()).toHaveLength(3);
+      expect(headers()).toEqual(['Overdue · 1', 'Due now · 1', 'Later · 1']);
+    });
     expect(rows()[0].textContent).toContain('break the ice');
     expect(el().querySelector('[data-testid="item-due"]')).toBeNull();
     expect(el().querySelector('[data-testid="review-sort"]')).toBeNull();

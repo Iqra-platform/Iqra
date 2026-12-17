@@ -13,6 +13,10 @@ Out of scope: any Drive call (Gateway only), any reader content.
 | Sub-feature | Status | Notes |
 | --- | --- | --- |
 | Account register (from Gateway `account.created` / `account.deleted`) | Proposed | Below |
+| [Agent implementation handoff](communication-plan.md) | Proposed | Scope, ordering, dependencies and acceptance gates |
+| [Configurable plans](plan-catalog.md) | Proposed | Bilingual tiers, lifecycle and per-plan limits |
+| [Reader notifications](reader-notifications.md) | Proposed | Inbox, achievements and campaigns |
+| [Contact us](reader-contact.md) | Proposed | Private tickets, automatic bug diagnostics and rate limits |
 | Plans and subscriptions (Google Play Billing, web payments later) | Planned | Designed when payments start |
 | Admin console: the "before launch" scope | Proposed | [ADR scope](../../system/decisions/adr-drive-gateway.md#minimum-admin-console-before-launch) |
 | Audit log | Proposed | Every admin action and every limits change |

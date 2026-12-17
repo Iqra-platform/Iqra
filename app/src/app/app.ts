@@ -12,8 +12,9 @@ import { OpenBookSheetComponent } from './books/open-book.sheet';
 import { RemoveBookSheetComponent } from './books/remove-book.sheet';
 import { ReviewService } from './review/review.service';
 import { loadNotesPage, loadReviewPage } from './app.routes';
-import { ANDROID_RELEASE, APP_VERSION } from './core/app-version';
+import { ANDROID_RELEASE } from './core/app-version';
 import { AccountMenuComponent } from './profile/account-menu.component';
+import { NotificationBellComponent } from './communication/notification-bell.component';
 import { translate } from './core/app-language';
 import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
@@ -33,8 +34,6 @@ interface Tab {
   icon: IconName;
   /** Drawn after a divider in the wide sidebar. */
   divider?: boolean;
-  /** Pinned to the bottom of the wide sidebar. */
-  pinned?: boolean;
 }
 
 // Welcome and the reader are full-screen: no tab bar there.
@@ -53,6 +52,7 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     SubjectPromptSheet,
     BadgeCelebrationComponent,
     AccountMenuComponent,
+    NotificationBellComponent,
     DebugPanelComponent,
   ],
   selector: 'app-root',
@@ -72,7 +72,6 @@ export class App {
   /** Items due now, shown as a badge on the Review tab. */
   protected readonly updates = inject(UpdateNotice);
   protected readonly androidRelease = ANDROID_RELEASE;
-  protected readonly version = APP_VERSION;
   protected readonly due = inject(ReviewService).dueCount();
   /** Dev builds only: shake, `?debug=1` or seven taps on the version open the debug screen. */
   protected readonly debug = inject(DebugTrigger);
@@ -109,14 +108,11 @@ export class App {
     { path: '/profile', label: COPY.nav.profileTab, icon: 'user' },
   ];
 
-  /**
-   * Wide screens list the reading places, then Stats, with Settings pinned at the bottom (a common desktop place for
-   * it). The header avatar menu holds Profile, Badges, Privacy and Sign out.
-   */
+  /** Wide screens place Settings next to the other sidebar destinations. */
   protected readonly desktopTabs: readonly Tab[] = [
     this.tabs[0], this.tabs[1], this.tabs[2], this.tabs[3],
     { path: '/profile/stats', label: COPY.nav.stats, icon: 'stats', divider: true },
-    { path: '/settings', label: COPY.nav.settings, icon: 'gear', pinned: true },
+    { path: '/settings', label: COPY.nav.settings, icon: 'gear' },
   ];
   protected readonly visibleTabs = computed(() => this.wideWeb() ? this.desktopTabs : this.tabs);
   protected readonly exactProfile = { exact: true };

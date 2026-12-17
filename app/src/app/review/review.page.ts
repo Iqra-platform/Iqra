@@ -77,17 +77,18 @@ import { canSpeak, speak } from './translation';
               </ol>
             </div>
             <div class="today-action">
-              <button type="button" class="go practice-btn" data-testid="start-practice" [disabled]="rows().length === 0"
-                [attr.aria-label]="due().length > 0 ? v.practiceLabel(due().length) : null" (click)="startPractice()">
+              <button type="button" class="go practice-btn" data-testid="start-practice" [disabled]="queue().length === 0"
+                [attr.aria-label]="availableDue().length > 0 ? v.practiceLabel(availableDue().length) : null" (click)="startPractice()">
                 <i class="play" aria-hidden="true"></i>
-                @if (due().length > 0) {
+                @if (availableDue().length > 0) {
                   <span class="practice-text">{{ p.start }}</span>
-                  <span class="due-pill" aria-hidden="true"><bdi>{{ due().length }}</bdi> {{ v.duePill }}</span>
+                  <span class="due-pill" aria-hidden="true"><bdi>{{ availableDue().length }}</bdi> {{ v.duePill }}</span>
                 } @else {
-                  <span class="practice-text">{{ filtered() ? p.practiceFiltered : p.practiceAll }}</span>
+                  <span class="practice-text">{{ practiceLabel() }}</span>
                 }
               </button>
-              @if (due().length === 0 && rows().length > 0 && !filtered()) {
+              <ng-container [ngTemplateOutlet]="practiceStatus" />
+              @if (due().length === 0 && queue().length > 0 && !filtered()) {
                 <p class="none">{{ e.practiceNone }}</p>
               }
             </div>
@@ -132,7 +133,7 @@ import { canSpeak, speak } from './translation';
                       @else { <span class="clip card-text" dir="auto" [class.ar]="r.sourceLang === 'ar'">{{ cardText(r) }}</span> }
                     </td>
                     <td class="c-ans"><span class="clip" dir="auto">{{ answerText(r) }}</span></td>
-                    <td class="c-src"><span class="clip">{{ titleOf(r.bookId) }} · {{ l.page(r.page) }}</span></td>
+                    <td class="c-src"><span class="clip">{{ titleOf(r.bookId) }} Â· {{ l.page(r.page) }}</span></td>
                     <td class="c-due" [class.overdue]="g.bucket === 'overdue'">{{ dueText(r) }}</td>
                     <td class="c-act">
                       <button type="button" class="icon-btn" [attr.aria-label]="l.edit" (click)="edit(r)"><f-icon name="edit" [size]="18" /></button>
@@ -194,7 +195,7 @@ import { canSpeak, speak } from './translation';
               @if (whole(r)) {
                 <span class="ico" aria-hidden="true" [innerHTML]="r.area ? itemIcons.area : itemIcons[r.kind === 'note' ? 'note' : 'highlight']"></span>
               }
-              <span class="book">{{ titleOf(r.bookId) }}</span><span class="sep" aria-hidden="true">·</span>
+              <span class="book">{{ titleOf(r.bookId) }}</span><span class="sep" aria-hidden="true">Â·</span>
               <span class="num">{{ l.page(r.page) }}</span>
               @for (tag of tagCatalog.tagsFor(r); track tag) {
                 <span class="tag" dir="auto">{{ tag }}</span>
@@ -250,12 +251,22 @@ import { canSpeak, speak } from './translation';
           </div>
         }
       </f-sheet>
+      <ng-template #practiceStatus>
+        @if (deferredDue(); as count) {
+          <p class="none" role="status" data-testid="review-deferred">{{ translate(
+            count + ' due cards are outside today’s batch.', 'بطاقات مستحقة خارج دفعة النهارده: ' + count) }}</p>
+        }
+        @if (reviews.remainingToday() === 0) {
+          <p class="none" role="status">{{ translate('Your daily limit resets at midnight.', 'سقف المراجعة بيتجدد عند منتصف الليل.') }}</p>
+        }
+      </ng-template>
       <ng-template #practiceAction>
         <div class="practice-row">
-          <button type="button" class="go" data-testid="start-practice" [disabled]="rows().length === 0" (click)="startPractice()">
-            {{ due().length > 0 ? p.start + ' · ' + p.dueBadge(due().length) : (filtered() ? p.practiceFiltered : p.practiceAll) }}
+          <button type="button" class="go" data-testid="start-practice" [disabled]="queue().length === 0" (click)="startPractice()">
+            {{ availableDue().length > 0 ? p.start + ' · ' + p.dueBadge(availableDue().length) : practiceLabel() }}
           </button>
-          @if (due().length === 0 && rows().length > 0 && !filtered()) {
+          <ng-container [ngTemplateOutlet]="practiceStatus" />
+          @if (due().length === 0 && queue().length > 0 && !filtered()) {
             <p class="none">{{ e.practiceNone }}</p>
           }
         </div>
@@ -365,7 +376,7 @@ export class ReviewPage {
     highlight: this.sanitizer.bypassSecurityTrustHtml(icon('highlighter', 18)),
   };
 
-  private readonly reviews = inject(ReviewService);
+  protected readonly reviews = inject(ReviewService);
   private readonly toast = inject(ToastService);
   private readonly files = inject(FilesService);
   private readonly clock = inject(CLOCK);
@@ -399,17 +410,25 @@ export class ReviewPage {
   protected readonly wide = inject(ViewportLayout).wideWeb;
   protected readonly helpOpen = signal(false);
   protected readonly menuItem = signal<ReviewItem | null>(null);
-  protected readonly dueGroups = computed(() => groupByDue(this.rows(), this.clock.now()));
+  protected readonly dueGroups = computed(() => groupByDue(this.rows(), this.reviews.currentTime()));
   /** Deleting moves the card toward the start of the line: right in Arabic, left in English. */
   protected readonly deleteSide = (): 'left' | 'right' => (getComputedStyle(document.documentElement).direction === 'rtl' ? 'right' : 'left');
-  protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.clock.now()));
+  protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.reviews.currentTime()));
   /** Wide Today panel: overdue cards, the 7-day forecast and an estimate of the time they take. */
   protected readonly overdueCount = computed(() => {
-    const today = new Date(this.clock.now()).setHours(0, 0, 0, 0);
+    const today = new Date(this.reviews.currentTime()).setHours(0, 0, 0, 0);
     return this.due().filter((r) => r.srs.due < today).length;
   });
-  protected readonly forecast = computed(() => dueForecast(this.rows(), this.clock.now()));
-  protected readonly minutes = computed(() => minutesFor(this.due().length));
+  protected readonly forecast = computed(() => dueForecast(this.rows(), this.reviews.currentTime()));
+  protected readonly availableDue = computed(() => this.reviews.dueForPractice(this.rows()));
+  protected readonly deferredDue = computed(() => this.due().length - this.availableDue().length);
+  protected readonly queue = computed(() => this.reviews.practiceQueue(this.rows()));
+  protected readonly minutes = computed(() => minutesFor(this.availableDue().length));
+  protected practiceLabel(): string {
+    return this.reviews.remainingToday() === 0
+      ? translate('Daily limit reached', 'وصلت لسقف المراجعة النهارده')
+      : this.filtered() ? this.p.practiceFiltered : this.p.practiceAll;
+  }
   /** Wide rows: Later starts collapsed, and rows are shown 50 at a time. */
   protected readonly collapsed = signal<ReadonlySet<DueBucket>>(new Set<DueBucket>(['later']));
   protected readonly limit = signal(50);
@@ -525,13 +544,13 @@ export class ReviewPage {
     return isWholeCard(r);
   }
 
-  /** Starts with due matches, or all matches when none are due. */
+  /** Starts the next batch from the same daily budget, even after changing filters. */
   protected startPractice(): void {
-    const due = this.due();
-    const pool = due.length > 0 ? due : this.rows();
+    this.reviews.refreshClock();
+    const pool = this.queue();
     if (pool.length === 0) return;
     featureUsed('practice');
-    this.practice.set([...pool].sort((a, b) => a.srs.due - b.srs.due));
+    this.practice.set(pool);
   }
 
   protected say(r: ReviewItem): void {

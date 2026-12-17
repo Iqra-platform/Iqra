@@ -151,26 +151,34 @@ test('wide web: reading places in the sidebar, the account in the avatar menu, R
   const menu = page.getByRole('menu', { name: 'Account menu' });
   await expect(root).toHaveAttribute('data-wide-web', '');
   await expect(nav.getByRole('link')).toHaveText(['Library', 'Notes', 'Review', 'Community', 'Stats', 'Settings']);
-  // Settings is pinned to the bottom of the sidebar.
   const settingsBox = (await nav.getByRole('link', { name: 'Settings' }).boundingBox())!;
   const statsBox = (await nav.getByRole('link', { name: 'Stats' }).boundingBox())!;
-  expect(settingsBox.y - (statsBox.y + statsBox.height)).toBeGreaterThan(100);
+  expect(settingsBox.y - (statsBox.y + statsBox.height)).toBeLessThan(24);
+  await expect(nav).not.toContainText(/Iqra.*web/);
   await nav.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await page.goto('/library');
 
   await account.click();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Reading stats', 'Badges', 'Privacy', 'Sign out']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Settings', 'Profile', 'Reading stats', 'Badges', /^Theme/, /^Language/, 'Sign out']);
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name: 'Reading stats' })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(account).toBeFocused();
 
   await account.click();
-  await menu.getByRole('menuitem', { name: 'Privacy' }).click();
-  await expect(page.getByRole('switch', { name: 'Share usage analytics' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: /^Theme/ }).click();
+  const themes = page.getByRole('menu', { name: 'Theme' });
+  await themes.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await menu.getByRole('menuitem', { name: /^Language/ }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'العربية' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu.getByRole('menuitem', { name: /^Language/ })).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
   await account.click();
   await menu.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByTestId('confirm-sign-out')).toBeVisible();

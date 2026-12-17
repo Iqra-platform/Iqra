@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Communication } from './communication/communication';
 import { signedInGuard, signedOutGuard } from './auth/auth.guard';
 import { LibraryPage } from './pages/library/library.page';
 import { EPUB_ID_PREFIX } from './books/book-format';
@@ -40,6 +42,11 @@ export const routes: Routes = [
   { path: 'stats', redirectTo: 'profile/stats', pathMatch: 'full' },
   { path: 'community', loadComponent: () => import('./community/community.page').then((m) => m.CommunityPage), canActivate: [signedInGuard] },
   { path: 'profile', loadComponent: () => import('./profile/profile.page').then((m) => m.ProfilePage), canActivate: [signedInGuard] },
+  { path: 'notifications', canMatch: [() => inject(Communication).notifications()], canActivate: [signedInGuard],
+    loadComponent: () => import('./communication/notifications.page').then(m => m.NotificationsPage) },
+  { path: 'profile/contact', redirectTo: 'settings/contact', pathMatch: 'full' },
+  { path: 'settings/contact', canMatch: [() => inject(Communication).contact()], canActivate: [signedInGuard],
+    loadComponent: () => import('./communication/contact.page').then(m => m.ContactPage) },
   { path: 'profile/badges', loadComponent: () => import('./badges/badges.page').then((m) => m.BadgesPage), canActivate: [signedInGuard] },
   { path: 'profile/stats', loadComponent: () => import('./stats/stats.page').then((m) => m.StatsPage), canActivate: [signedInGuard] },
   { path: 'profile/privacy', redirectTo: '/settings?legal=privacy', pathMatch: 'full' },

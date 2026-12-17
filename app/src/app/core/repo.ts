@@ -61,9 +61,10 @@ export class Repo {
   /**
    * Read-modify-write in one transaction, so concurrent updates cannot overwrite each other's fields.
    * The patcher returns the fields to change, or null for no change. Returns the stored record, or
-   * undefined when the record is missing, deleted, or left unchanged. Emits on changes$ after commit.
+   * undefined when the record is missing, deleted, or left unchanged. Async patchers may query the same
+   * IndexedDB store in this transaction. Emits on changes$ after commit.
    */
-  update<T extends SyncMeta>(table: TableName, id: ID, patcher: (current: T) => Partial<T> | null): Promise<T | undefined> {
+  update<T extends SyncMeta>(table: TableName, id: ID, patcher: (current: T) => Partial<T> | null | Promise<Partial<T> | null>): Promise<T | undefined> {
     return this.modify(table, id, patcher, false);
   }
 
@@ -93,14 +94,14 @@ export class Repo {
   private async modify<T extends SyncMeta>(
     table: TableName,
     id: ID,
-    patcher: (current: T) => Partial<T> | null,
+    patcher: (current: T) => Partial<T> | null | Promise<Partial<T> | null>,
     includeDeleted: boolean,
     initial?: T,
   ): Promise<T | undefined> {
     const store = this.table(table);
     const stored = await this.db.transaction('rw', store, async () => {
       const existing = (await store.get(id) as T | undefined) ?? initial;
-      const patch = existing && (includeDeleted || !existing.deleted) ? patcher(existing) : null;
+      const patch = existing && (includeDeleted || !existing.deleted) ? await patcher(existing) : null;
       if (!patch) return undefined;
       const rec = { ...existing, ...patch, updatedAt: this.clock.now(), deviceId: this.deviceId } as T;
       await store.put(rec);

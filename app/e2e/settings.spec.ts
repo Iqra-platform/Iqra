@@ -42,6 +42,21 @@ test('compact Settings search opens one section and Back returns to its index', 
   await expect(results.first()).toBeFocused();
 });
 
+test('the daily Review limit is saved in Settings and restored on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings');
+  await page.locator('[data-settings-link=review]').click();
+  const limit = page.getByLabel('Cards per day on this device');
+  await expect(limit).toHaveValue('30');
+  await limit.fill('23');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toHaveText('Daily limit saved.');
+  await page.reload();
+  await expect(limit).toHaveValue('23');
+  await page.goto('/review');
+  await expect(page.getByTestId('review-settings')).toHaveCount(0);
+});
+
 test('Android Back returns from Profile to the previous tab', async ({ page }) => {
   await page.goto('/library');
   await openProfile(page);

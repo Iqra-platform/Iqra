@@ -15,6 +15,7 @@ import { RecentCardComponent } from './recent-card.component';
 import { ResumeHeroComponent } from './resume-hero.component';
 import { ViewportLayout } from '../../core/viewport-layout';
 import { TOP_COPY } from './top-copy';
+import { NotificationBellComponent } from '../../communication/notification-bell.component';
 
 const ROTATE_MS = 3000;
 
@@ -25,11 +26,12 @@ const ROTATE_MS = 3000;
 @Component({
   selector: 'iqra-library-top',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RecentCardComponent, ResumeHeroComponent, SyncStatusComponent],
+  imports: [RecentCardComponent, ResumeHeroComponent, SyncStatusComponent, NotificationBellComponent],
   template: `
     <div class="brand" data-testid="brand">
       <img class="logo" src="icons/icon-192.png" width="28" height="28" alt="" />
       <span class="wordmark">Iqra</span>
+      <iqra-notification-bell />
     </div>
     <header class="hello card">
       <h1 data-testid="welcome">{{ welcomeText() }}</h1>

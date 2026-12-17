@@ -29,6 +29,9 @@ export const NUMBER_SPECS = {
   'sync.class.review.debounceSec': { def: 120, min: 5, max: 1800 },
   'sync.class.review.maxWaitSec': { def: 600, min: 60, max: 7200 },
   'sync.poll.visibleSec': { def: 300, min: 60, max: 3600 },
+  'sync.readingPilot.positionDelayMs': { def: 200, min: 0, max: 5000 },
+  'sync.readingPilot.annotationUndoMs': { def: 1000, min: 250, max: 5000 },
+  'sync.readingPilot.pollSec': { def: 30, min: 30, max: 3600 },
   'sync.poll.idleSec': { def: 900, min: 300, max: 7200 },
   'sync.poll.idlePasses': { def: 3, min: 1, max: 10 },
   'sync.staleSec': { def: 300, min: 30, max: 3600 },
@@ -50,6 +53,9 @@ export const FLAG_DEFAULTS = {
   /** Kill switches for book file transfers. */
   'transfer.uploads.enabled': true,
   'transfer.downloads.enabled': true,
+  'reader.notifications.enabled': false,
+  'reader.notifications.preferences.enabled': false,
+  'reader.contact.enabled': false,
 } satisfies Record<string, boolean>;
 
 export type NumberKey = keyof typeof NUMBER_SPECS;

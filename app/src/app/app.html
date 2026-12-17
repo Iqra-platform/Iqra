@@ -21,6 +21,7 @@
         <img src="icons/icon-192.png" width="32" height="32" alt="" />
         <span>Iqra</span>
       </a>
+      <iqra-notification-bell />
       <iqra-account-menu />
     </header>
   }
@@ -33,7 +34,7 @@
     <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
       @for (tab of visibleTabs(); track tab.path) {
         @if (tab.divider) { <hr class="nav-divider" aria-hidden="true" /> }
-        <a class="tab" [class.pinned]="tab.pinned" [routerLink]="tab.path"
+        <a class="tab" [routerLink]="tab.path"
           [attr.data-tour-target]="tab.path.slice(1)"
           [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
           (pointerdown)="preloadTab(tab.path)"
@@ -47,7 +48,6 @@
           }
         </a>
       }
-      @if (wideWeb()) { <p class="nav-version">Iqra {{ version }} · web</p> }
     </nav>
   }
 </div>

@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
+import { Communication } from '../communication/communication';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { translate } from '../core/app-language';
 import { ViewportLayout } from '../core/viewport-layout';
@@ -12,18 +13,20 @@ import { COPY } from '../ui/copy';
 import { icon, type IconName } from '../ui/icons';
 import { SETTINGS_COPY } from './settings-copy';
 
-interface SectionDef {
+interface SettingsEntry {
   id: string;
   title: string;
   description: string;
   keywords: string;
   icon: IconName;
-  load: () => Promise<Type<unknown>>;
 }
+
+type SectionDef = SettingsEntry & { load: () => Promise<Type<unknown>> };
+type SectionLink = SettingsEntry & { route: string };
 
 interface SectionGroup {
   title: string;
-  sections: readonly SectionDef[];
+  sections: readonly (SectionDef | SectionLink)[];
 }
 
 const GROUPS: readonly SectionGroup[] = [
@@ -37,6 +40,9 @@ const GROUPS: readonly SectionGroup[] = [
         description: translate('Defaults for new books', 'الإعدادات الافتراضية للكتب الجديدة'),
         keywords: 'pdf epub realistic page turn scroll progress page color layout view reading session summary stats ملخص جلسة القراءة تقليب صفحات تمرير تقدم لون العرض',
         icon: 'bookOpen', load: () => import('./reading.section').then((m) => m.ReadingSection) },
+      { id: 'review', title: translate('Review preferences', 'تفضيلات المراجعة'),
+        description: translate('Daily card limit', 'الحد اليومي للبطاقات'), keywords: 'practice cards daily مراجعة بطاقات حد يومي',
+        icon: 'checkCircle', load: () => import('./review.section').then((m) => m.ReviewSection) },
       { id: 'reminders', title: SETTINGS_COPY.sections.reminders,
         description: translate('Reading schedule and calendar', 'جدول القراءة والتقويم'), keywords: 'notification time إشعارات وقت تنبيه',
         icon: 'bell', load: () => import('./reminders.section').then((m) => m.RemindersSection) },
@@ -67,13 +73,16 @@ const GROUPS: readonly SectionGroup[] = [
   {
     title: translate('Help', 'المساعدة'),
     sections: [
+      { id: 'contact', title: translate('Contact us', 'تواصل معنا'),
+        description: translate('Report a bug or suggest an improvement', 'أبلغ عن مشكلة أو اقترح تحسينًا'),
+        keywords: 'support bug suggestion مساعدة بلاغ اقتراح', icon: 'help', route: '/settings/contact' },
       { id: 'about', title: translate('About Iqra', 'عن اقرأ'),
         description: translate('Version, updates and introduction', 'الإصدار والتحديثات والمقدمة'), keywords: 'version terms tour الشروط تحديث نسخة',
         icon: 'bookOpen', load: () => import('./about.section').then((m) => m.AboutSection) },
     ],
   },
 ];
-const SECTIONS = GROUPS.flatMap((group) => group.sections);
+const SECTIONS = GROUPS.flatMap((group) => group.sections).filter((entry): entry is SectionDef => 'load' in entry);
 
 function searchKey(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ـ/g, '');
@@ -117,8 +126,8 @@ class SectionHost implements OnInit {
             <section class="group">
               <h2>{{ group.title }}</h2>
               @for (item of group.sections; track item.id) {
-                <a class="entry" [routerLink]="item.id === 'privacy' ? '/settings/privacy' : '/settings'"
-                  [queryParams]="item.id === 'privacy' ? null : { section: item.id }"
+                <a class="entry" [routerLink]="sectionRoute(item)"
+                  [queryParams]="item.id === 'privacy' || item.id === 'contact' ? null : { section: item.id }"
                   [attr.data-settings-link]="item.id" [attr.aria-current]="active()?.id === item.id ? 'page' : null">
                   <span class="entry-icon" [innerHTML]="markup(item.icon)"></span>
                   <span class="entry-label"><strong>{{ item.title }}</strong><small>{{ item.description }}</small></span>
@@ -150,6 +159,7 @@ class SectionHost implements OnInit {
 })
 export class SettingsPage {
   private readonly route = inject(ActivatedRoute);
+  private readonly communication = inject(Communication);
   private readonly injector = inject(Injector);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly icons = new Map<IconName, ReturnType<DomSanitizer['bypassSecurityTrustHtml']>>();
@@ -180,6 +190,7 @@ export class SettingsPage {
     return GROUPS.map((group) => ({
       title: group.title,
       sections: group.sections.filter((item) => {
+        if (item.id === 'contact' && !this.communication.contact()) return false;
         const words = searchKey([item.title, item.description, item.keywords].join(' '));
         return terms.every((term) => words.includes(term));
       }),
@@ -201,6 +212,10 @@ export class SettingsPage {
         if (!this.wide()) target?.scrollIntoView({ block: 'nearest' });
       }, { injector: this.injector });
     });
+  }
+
+  protected sectionRoute(item: SectionDef | SectionLink): string {
+    return 'route' in item ? item.route : item.id === 'privacy' ? '/settings/privacy' : '/settings';
   }
 
   protected markup(name: IconName) {

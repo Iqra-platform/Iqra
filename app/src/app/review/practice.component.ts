@@ -11,7 +11,7 @@ import { cardFor, isWholeCard, type Grade } from './review-logic';
 import { askReversed, questionOf } from './review-view';
 import { REVIEW_COPY } from './review-copy';
 import { ReviewAreaComponent } from './review-area.component';
-import { ReviewService } from './review.service';
+import { ReviewDailyLimitReached, ReviewService } from './review.service';
 import { canSpeak, speak } from './translation';
 
 const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
@@ -34,6 +34,9 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
       <div class="bar" role="progressbar" [attr.aria-valuemin]="0" [attr.aria-valuemax]="total()" [attr.aria-valuenow]="done()">
         <span [style.width.%]="total() ? (done() / total()) * 100 : 0"></span>
       </div>
+      @if (gradeError(); as error) {
+        <p role="alert">{{ error }}</p>
+      }
       @if (card(); as k) {
         @if (whole() && question() && !flipped()) {
           <div class="card ask" data-testid="card" data-question="true">
@@ -85,7 +88,7 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
         } @else {
           <div class="grades" role="group" [attr.aria-label]="translate('Grade', 'التقييم')">
             @for (g of grades; track g; let i = $index) {
-              <button type="button" class="grade" [attr.data-grade]="g" (click)="grade(g)"><span>{{ c.grades[g] }}</span><kbd>{{ i + 1 }}</kbd></button>
+              <button type="button" class="grade" [attr.data-grade]="g" [disabled]="savingGrade()" (click)="grade(g)"><span>{{ c.grades[g] }}</span><kbd>{{ i + 1 }}</kbd></button>
             }
           </div>
         }
@@ -152,6 +155,8 @@ export class PracticeComponent {
   private fixed: ReviewItem[] | undefined;
   private readonly queue = computed(() => this.fixed ?? (this.cards().length > 0 ? (this.fixed = [...this.cards()]) : []));
   protected readonly flipped = signal(false);
+  protected readonly savingGrade = signal(false);
+  protected readonly gradeError = signal('');
   private readonly doneCount = signal(0);
   private readonly pos = signal(0);
   /** Cards returned by Again, appended to the queue. */
@@ -190,19 +195,31 @@ export class PracticeComponent {
 
   protected async grade(g: Grade): Promise<void> {
     const k = this.card();
-    if (!k || (this.needsFlip() && !this.flipped())) return;
-    this.flipped.set(false);
-    if (g === 'again') this.extra.update((e) => [...e, k]);
-    else this.doneCount.update((n) => n + 1);
-    this.pos.update((p) => p + 1);
-    const finished = !this.card();
+    if (!k || this.savingGrade() || (this.needsFlip() && !this.flipped())) return;
+    this.savingGrade.set(true);
+    this.gradeError.set('');
     operationStarted('practice');
     try {
-      await this.reviews.gradeItem(k.id, g);
-      if (finished) practiceCompleted();
+      if (!await this.reviews.gradeItem(k.id, g)) {
+        this.gradeError.set(translate('This card is no longer available. Go back to Review to refresh the batch.',
+          'البطاقة دي مش متاحة. ارجع للمراجعة عشان تحدّث الدفعة.'));
+        return;
+      }
+      this.flipped.set(false);
+      if (g === 'again') this.extra.update((extra) => [...extra, k]);
+      else this.doneCount.update((count) => count + 1);
+      this.pos.update((pos) => pos + 1);
+      if (!this.card()) practiceCompleted();
     } catch (error) {
-      operationFailed('practice', networkReason(error));
-      throw error;
+      if (error instanceof ReviewDailyLimitReached) {
+        this.gradeError.set(translate('Daily limit reached. Go back to Review for the current batch.',
+          'وصلت لسقف المراجعة النهارده. ارجع للمراجعة عشان تشوف الدفعة الحالية.'));
+      } else {
+        this.gradeError.set(translate('Could not save the grade. Try again.', 'التقييم ما اتحفظش. جرّب تاني.'));
+        operationFailed('practice', networkReason(error));
+      }
+    } finally {
+      this.savingGrade.set(false);
     }
   }
 
