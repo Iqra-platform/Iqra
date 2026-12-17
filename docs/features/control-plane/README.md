@@ -1,6 +1,6 @@
 # Control plane and admin console
 
-**Status:** Approved role ([ADR](../../system/decisions/adr-drive-gateway.md)); data model and API Proposed. Not built. · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`control-plane/`), admin UI in this repo (`admin/`) · **Runs on:** Spring Boot on Cloud Run, Neon Postgres · **Guidelines:** [backend guidelines](../../system/backend-guidelines.md)
+The Control Plane and admin dashboard run on Dev. Gateway integration is pending. Service code lives in [iqra-backend](https://github.com/Iqra-platform/iqra-backend) under `control-plane/`. The dashboard lives in this repository under `app/admin/`. See the [Dev deployment and verification](../../work-in-progress/admin-dashboard-dev.md) for the dashboard and [backend guidelines](../../system/backend-guidelines.md) for service changes.
 
 ## Purpose and scope
 
@@ -68,7 +68,7 @@ Calls are signed with HMAC in both directions (see [Gateway API › internal](..
 
 ## Admin console
 
-- A separate small Angular entry point in this repository (`admin/`), deployed as its own Worker at `admin.<domain>`. It shares tokens and components, not routes, with the reader app.
+- The separate Angular admin build serves [Admin Dev](https://iqra-admin-dev.ibrahim0diab.workers.dev/) on its own Worker. Its same-origin API proxy forwards allowed dashboard routes to private Cloud Run.
 - **Cloudflare Access** allows only listed Google accounts. The backend checks `admin_users` again on every call.
 - Before-launch screens: reader search, reader detail with actions, top consumers, abuse queue, switches and limits, audit log.
 
