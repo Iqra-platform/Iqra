@@ -60,3 +60,19 @@ test('rejects upstream redirects without forwarding their location', async () =>
   assert.equal(response.headers.get('Location'), null);
   assert.deepEqual(await response.json(), { error: 'unexpected_control_plane_redirect' });
 });
+
+test('forwards checkpoint status and the idempotent manual request over the existing owner-authenticated path', async () => {
+  const calls = [];
+  const worker = createAdminWorker(async (url, init) => {
+    calls.push({ url: String(url), method: init.method, key: init.headers.get('Idempotency-Key') });
+    return new Response('{"revision":6}', { status: init.method === 'POST' ? 202 : 200 });
+  }, async () => 'fixture');
+  assert.equal((await worker.fetch(new Request(origin + '/admin/checkpoint', { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/checkpoint', {
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': 'manual-fixture' }, body: '{"reason":"Fixture"}',
+  }), env)).status, 202);
+  assert.deepEqual(calls, [
+    { url: backend + '/admin/checkpoint', method: 'GET', key: null },
+    { url: backend + '/admin/checkpoint', method: 'POST', key: 'manual-fixture' },
+  ]);
+});
