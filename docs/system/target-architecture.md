@@ -1,6 +1,6 @@
 # Target architecture
 
-**Status:** the shape is *Approved* ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026), and the backend design was approved in principle on 10 December 2026. The details on this page and in the linked feature pages are *Proposed* and wait for owner approval before the proof of concept.
+**Status:** the shape is *Approved* ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026). PoC and Dev foundations (auth/sessions, Reader Ledger, Governor, Control Plane, Admin V3, communication, and the reading-sync pilot) are live on `develop`. Full Gateway sync cutover (shards, book transfers, and calendar proxy) is the next milestone. The project is still in the development phase with no production launch yet.
 
 ## Components
 
@@ -56,10 +56,10 @@ These are new decisions raised while detailing the approved ADR. Each links to t
 | # | Decision | Recommendation | Page |
 | --- | --- | --- | --- |
 | G1 | **Sync write model.** The Gateway merges records itself, or the device merges and the Gateway only does compare-and-swap on shard revisions | Device merges; Gateway does compare-and-swap. Keeps Worker CPU under the free plan's 10 ms limit and reuses the tested `merge.ts` | [Sync API](../features/drive-gateway/sync-api.md) |
-| G2 | **Domain.** Keep `*.workers.dev`, or buy a domain (about $10–15 a year) for `app.` and `api.` | Buy a domain before the PoC ends: same-site cookies for web sessions, a stable API host, OAuth verification needs a homepage on an owned domain | [Sign-in and sessions](../features/accounts/sign-in-and-sessions.md) |
-| G3 | **Web session storage.** Refresh token in an `HttpOnly` cookie, or in IndexedDB | Cookie (needs G2); IndexedDB only as a fallback | [Sign-in and sessions](../features/accounts/sign-in-and-sessions.md) |
-| G4 | **Drive Picker on web.** Google's Picker needs a Google access token in the browser | Allow a Picker-only issue of the reader's access token: rate-limited (5 a day), logged, flagged when unusual. The alternative is removing "Import from Drive" on web | [Book transfers](../features/drive-gateway/book-transfers.md#drive-picker) |
+| G2 | **Domain.** Keep `*.workers.dev`, or buy a domain (about $10–15 a year) for `app.` and `api.` | *Deferred until pre-launch* — continue on `*.workers.dev` during development until owner triggers custom domain setup | [Sign-in and sessions](../features/accounts/sign-in-and-sessions.md) |
+| G3 | **Web session storage.** Refresh token in an `HttpOnly` cookie, or in IndexedDB | *Deferred with G2* — cookie after custom domain; IndexedDB fallback during development | [Sign-in and sessions](../features/accounts/sign-in-and-sessions.md) |
+| G4 | **Drive Picker on web.** Google's Picker needs a Google access token in the browser | *Deferred for now* — revisit after full Gateway sync migration | [Book transfers](../features/drive-gateway/book-transfers.md#drive-picker) |
 | G5 | **Calendar reminders.** Calendar calls also use a Google token on the device today | Proxy them through the Gateway (`/v1/calendar/*`) with a small budget | [Gateway API](../features/drive-gateway/api.md#calendar) |
 | G6 | **Remote config host for Android.** Android does not fetch the config today (see [remote config](../features/platform/remote-config.md#delivery-today)) | Serve it from the production web Worker now, with CORS for the app's origin; move it to `api.<domain>/config/v1.json` with the Gateway | [Remote config](../features/platform/remote-config.md) |
 | G7 | **Account deletion.** What "Delete my account" removes | Ledger, sessions and Postgres account deleted; Google grant revoked; the reader chooses whether to wipe `appDataFolder`; book files in their Drive are never touched | [Account lifecycle](../features/accounts/account-lifecycle.md) |
-| G8 | **Backend language for the Gateway.** TypeScript (Workers native) | TypeScript, sharing `merge.ts` and shard code with the app as a small package | [Drive Gateway](../features/drive-gateway/README.md) |
+| G8 | **Backend language for the Gateway.** TypeScript (Workers native) | *Decided & implemented* — TypeScript in `iqra-backend/gateway/` | [Drive Gateway](../features/drive-gateway/README.md) |

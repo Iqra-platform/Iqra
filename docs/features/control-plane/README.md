@@ -1,6 +1,6 @@
 # Control plane and admin console
 
-The Control Plane and admin dashboard run on Dev. Gateway integration is pending. Service code lives in [iqra-backend](https://github.com/Iqra-platform/iqra-backend) under `control-plane/`. The dashboard lives in this repository under `app/admin/`. See the [Dev deployment and verification](../../work-in-progress/admin-dashboard-dev.md) for the dashboard and [backend guidelines](../../system/backend-guidelines.md) for service changes.
+The Control Plane and Admin V3 dashboard run on Dev. Signed Gateway outbox delivery, entitlements, reader communication, and audited settings are active on Dev; full production cutover and launch hardening are pending. Service code lives in [iqra-backend](https://github.com/Iqra-platform/iqra-backend) under `control-plane/`. The dashboard lives in this repository under `app/admin/`. See the [Dev deployment and verification](../../work-in-progress/admin-dashboard-dev.md) for the dashboard and [backend guidelines](../../system/backend-guidelines.md) for service changes.
 
 ## Purpose and scope
 
@@ -14,11 +14,11 @@ Out of scope: any Drive call (Gateway only), any reader content.
 | --- | --- | --- |
 | Account register (from Gateway `account.created` / `account.deleted`) | Proposed | Below |
 | [Agent implementation handoff](communication-plan.md) | Proposed | Scope, ordering, dependencies and acceptance gates |
-| [Configurable plans](plan-catalog.md) | Proposed | Bilingual tiers, lifecycle and per-plan limits |
-| [Reader notifications](reader-notifications.md) | Proposed | Inbox, achievements and campaigns |
-| [Contact us](reader-contact.md) | Proposed | Private tickets, automatic bug diagnostics and rate limits |
+| [Configurable plans](plan-catalog.md) | In progress on Dev | Bilingual tiers, lifecycle and per-plan limits |
+| [Reader notifications](reader-notifications.md) | In progress on Dev | Inbox, achievements and campaigns |
+| [Contact us](reader-contact.md) | In progress on Dev | Private tickets, automatic bug diagnostics and rate limits |
 | Plans and subscriptions (Google Play Billing, web payments later) | Planned | Designed when payments start |
-| Admin console: the "before launch" scope | Proposed | [ADR scope](../../system/decisions/adr-drive-gateway.md#minimum-admin-console-before-launch) |
+| Admin console: the "before launch" scope | In progress on Dev (Admin V3) | [ADR scope](../../system/decisions/adr-drive-gateway.md#minimum-admin-console-before-launch) |
 | Audit log | Proposed | Every admin action and every limits change |
 | Usage history and abuse cases | Proposed | Pulled from the Gateway on demand; daily totals from the governor |
 

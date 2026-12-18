@@ -16,7 +16,7 @@ Keeping a reader's data safe on the device and the same on every device: local s
 | Manual sync limits | Live | [Sync policy › limits](sync-policy.md#limits-that-never-lose-data) | `sync/manual-sync.ts`, `settings/account.section.ts` | `account.section.spec.ts` |
 | Sync status and errors | Live | Page pending | `sync/sync-status.component.ts`, `sync/sync-error.ts` | sync tests |
 | Backups (export and import files) | Live | Page pending | `data/backup.ts` | `data/backup.spec.ts` |
-| Sync through the Gateway | Proposed | [Gateway sync API](../drive-gateway/sync-api.md) | — | — |
+| Sync through the Gateway | In progress on Dev (reading-sync pilot live; full cutover next) | [Gateway sync API](../drive-gateway/sync-api.md), [Dev pilot](../../work-in-progress/dev-reading-sync-client/README.md) | `sync/reading-pilot-model.ts`, `sync/reading-pilot.service.ts` | `sync/reading-pilot.service.spec.ts` |
 
 ## Cross-cutting rules
 
