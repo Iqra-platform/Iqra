@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { AdminRequestError } from './plans';
+import { CustomerPrivateDetails } from './customer-private-details';
 import type { Language } from './settings';
 
 type Subscription = { planCode: string; source: string; status: string; periodEnd: string | null };
@@ -19,6 +20,7 @@ type State =
 
 @Component({
   selector: 'iqra-ticket-customer',
+  imports: [CustomerPrivateDetails],
   templateUrl: './ticket-customer.html',
 })
 export class TicketCustomer {

@@ -1,6 +1,15 @@
 <section aria-labelledby="customer-list-heading">
   <h2 id="customer-list-heading">{{ subscriptions() ? t('Subscription records', 'سجلات الاشتراكات') : t('Customer accounts', 'حسابات العملاء') }}</h2>
   <p>{{ subscriptions() ? t('Filtered by subscription start date.', 'التصفية بتاريخ بدء الاشتراك.') : t('Filtered by account join date.', 'التصفية بتاريخ انضمام الحساب.') }}</p>
+  <form class="report-filters" (submit)="$event.preventDefault(); findEmail()">
+    <label for="customer-email-search">{{ t("Exact email search", "البحث بالبريد الكامل") }}</label>
+    <input id="customer-email-search" type="email" required maxlength="254" autocomplete="off" dir="ltr" [value]="emailQuery()" (input)="emailQuery.set($any($event.target).value)">
+    <button type="submit" class="secondary" [disabled]="emailBusy()">{{ t("Find account", "البحث عن حساب") }}</button>
+  </form>
+  @if (emailMessage()) { <p role="status">{{ emailMessage() }}</p> }
+  @for (match of emailMatches(); track match.id) {
+    <button type="button" class="secondary" (click)="selectMatch(match.id)"><bdi>{{ match.maskedEmail ?? match.id }}</bdi> · <bdi>{{ match.id }}</bdi></button>
+  }
   <form class="report-filters" (submit)="$event.preventDefault(); apply()">
     <label for="customer-account-id">{{ t('Account ID', 'معرّف الحساب') }}</label>
     <input id="customer-account-id" maxlength="36" dir="ltr" [value]="id()" (input)="id.set($any($event.target).value)">
@@ -53,9 +62,11 @@
         </div>
         <div class="actions">
           <span class="badge"><bdi>{{ user.state }}</bdi></span>
+          <button type="button" class="secondary" (click)="selectedAccount.set(selectedAccount() === row.id ? null : row.id)">{{ selectedAccount() === row.id ? t('Hide details', 'إخفاء التفاصيل') : t('View account', 'عرض الحساب') }}</button>
           @if (!subscriptions()) { <button type="button" class="secondary" (click)="id.set(user.id); apply(); openSubscriptions.emit(user.id)">{{ t('View subscriptions', 'عرض الاشتراكات') }}</button> }
         </div>
       </div>
+      @if (selectedAccount() === row.id) { <iqra-customer-private-details [accountId]="user.id" [language]="language()" /> }
     }
     @if (cursors().length > 1) {
       <nav class="admin-pager" [attr.aria-label]="t('Customer pages', 'صفحات العملاء')">

@@ -21,6 +21,7 @@
       <dt>{{ t('Current plan', 'الباقة الحالية') }}</dt><dd><bdi>{{ result.planCode }}</bdi></dd>
       @if (result.accessSource === 'coupon') { <dt>{{ t('Coupon access', 'صلاحية قسيمة') }}</dt><dd><bdi>{{ result.accessExpiresAt?.slice(0, 10) ?? '—' }}</bdi></dd> }
     </dl>
+    <iqra-customer-private-details [accountId]="result.accountId" [language]="language()" />
     @if (result.subscriptions.length === 0) {
       <p>{{ t('No subscriptions are recorded for this account.', 'لا توجد اشتراكات مسجّلة لهذا الحساب.') }}</p>
     } @else {
