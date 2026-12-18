@@ -84,7 +84,7 @@ describe('SettingsPage', () => {
     expect(links().map((link) => link.getAttribute('data-settings-link'))).toEqual(['data']);
   });
   it('puts Contact us in Help for a connected reader', async () => {
-    TestBed.overrideProvider(Communication, { useValue: { contact: signal(true) } });
+    TestBed.overrideProvider(Communication, { useValue: { contact: signal(true), coupons: signal(false) } });
     const el = await create();
     const contact = el.querySelector('a[data-settings-link="contact"]')!;
     expect(contact.getAttribute('href')).toBe('/settings/contact');

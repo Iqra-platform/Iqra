@@ -1,0 +1,126 @@
+import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import type { DateRange } from './report-dates';
+import { CustomerPrivateDetails } from './customer-private-details';
+import type { Language } from './settings';
+
+type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; accessSource?: string; accessExpiresAt?: string | null };
+type Subscription = { id: string; account: Account; planCode: string; source: string; status: string; startedAt: string; periodEnd: string | null };
+type Row = Account | Subscription;
+type Page = { items: Row[]; nextCursor: string | null };
+type State = 'loading' | 'ready' | 'unavailable' | 'denied' | 'failed';
+
+@Component({
+  selector: 'iqra-admin-customers',
+  imports: [CustomerPrivateDetails],
+  templateUrl: './customers.html',
+})
+export class AdminCustomers {
+  readonly language = input.required<Language>();
+  readonly subscriptions = input.required<boolean>();
+  readonly dates = input<DateRange | null>(null);
+  readonly openSubscriptions = output<string>();
+  readonly emailQuery = signal('');
+  readonly emailMatches = signal<{id: string; maskedEmail: string | null}[]>([]);
+  readonly emailMessage = signal('');
+  readonly emailBusy = signal(false);
+  readonly selectedAccount = signal<string | null>(null);
+  readonly id = signal('');
+  readonly plan = signal('');
+  readonly accountState = signal('');
+  readonly source = signal('');
+  readonly filters = signal({ id: '', plan: '', state: '', source: '' });
+  readonly error = signal(false);
+  readonly state = signal<State>('loading');
+  readonly data = signal<Page | null>(null);
+  readonly number = signal(0);
+  readonly cursors = signal<(string | null)[]>([null]);
+  private request?: AbortController;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.request?.abort());
+    effect(() => {
+      this.dates();
+      this.subscriptions();
+      this.filters();
+      untracked(() => {
+        this.cursors.set([null]);
+        void this.open(0);
+      });
+    });
+  }
+
+  t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  account(row: Row): Account { return 'account' in row ? row.account : row; }
+  subscription(row: Row): Subscription | null { return 'account' in row ? row : null; }
+
+  async findEmail() {
+    if (this.emailBusy()) return;
+    this.emailBusy.set(true); this.emailMessage.set(''); this.emailMatches.set([]);
+    try {
+      const response = await fetch('/admin/customers/search', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ email: this.emailQuery().trim() }) });
+      if (!response.ok) throw new Error();
+      const matches = await response.json() as {id: string; maskedEmail: string | null}[];
+      this.emailMatches.set(matches);
+      if (!matches.length) this.emailMessage.set(this.t('No matching accounts.', 'لا توجد حسابات مطابقة.'));
+    } catch { this.emailMessage.set(this.t('Search unavailable or permission required.', 'البحث غير متاح أو يتطلب صلاحية.')); }
+    finally { this.emailQuery.set(''); this.emailBusy.set(false); }
+  }
+
+  selectMatch(id: string) {
+    this.emailMatches.set([]); this.id.set(id); this.apply();
+  }
+
+  apply() {
+    const id = this.id().trim();
+    const plan = this.plan().trim();
+    const invalid = (!!id && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))
+      || (!!plan && !/^[a-z0-9_]{1,40}$/.test(plan));
+    this.error.set(invalid);
+    if (!invalid) this.filters.set({ id, plan, state: this.accountState(), source: this.source() });
+  }
+
+  async open(index: number) {
+    const cursors = this.cursors();
+    if (index < 0 || index >= cursors.length) return;
+    this.selectedAccount.set(null);
+    this.request?.abort();
+    const request = new AbortController();
+    this.request = request;
+    this.number.set(index);
+    this.state.set('loading');
+    this.data.set(null);
+    try {
+      const query = new URLSearchParams({ limit: '20' });
+      const dates = this.dates();
+      const filters = this.filters();
+      if (dates) {
+        query.set('from', dates.start);
+        query.set('through', dates.end);
+      }
+      if (filters.id) query.set('accountId', filters.id);
+      if (filters.plan) query.set('plan', filters.plan);
+      if (filters.state) query.set('state', filters.state);
+      if (this.subscriptions() && filters.source) query.set('source', filters.source);
+      const cursor = cursors[index];
+      if (cursor) query.set('cursor', cursor);
+      const route = this.subscriptions() ? '/admin/customer-subscriptions' : '/admin/customers';
+      const response = await fetch(route + '?' + query, {
+        credentials: 'same-origin', cache: 'no-store', signal: request.signal,
+      });
+      if (request.signal.aborted) return;
+      if (!response.ok) {
+        this.state.set(response.status === 404 ? 'unavailable' : [401, 403].includes(response.status) ? 'denied' : 'failed');
+        return;
+      }
+      const data = await response.json() as Page;
+      if (request.signal.aborted) return;
+      this.cursors.set(data.nextCursor
+        ? [...cursors.slice(0, index + 1), data.nextCursor, ...(cursors[index + 1] === data.nextCursor ? cursors.slice(index + 2) : [])]
+        : cursors.slice(0, index + 1));
+      this.data.set(data);
+      this.state.set('ready');
+    } catch {
+      if (!request.signal.aborted) this.state.set('failed');
+    }
+  }
+}

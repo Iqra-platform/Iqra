@@ -34,3 +34,22 @@ After PR #142 passes CI and merges, move the V3 branch to the integrated develop
 - PR 142 passed the complete CI suite at 27296771625a6816f078bebe3c25b67600d20f2b and merged into develop at c162719c9904ca9e26870bc10e76b4182223146b.
 - Added the bilingual workspace, report periods and real plan-list pagination. Opening Overview does not load settings or plans. Existing settings and plans load on demand. V3 report views display an explicit unavailable state pending their endpoints.
 - Local Angular build, six edge tests, calendar boundary checks and smoke script syntax passed. CI still needs to exercise the updated browser regression suite, including the existing settings, support and campaign flows. Dev acceptance is pending integration.
+
+## Support to customer
+
+- A1 merged in PR #159 at 433e12d3224c9459be4a69425f8647bee3ff6814 after all CI passed on a2546a27f2c17e596b98f7ec7c3dd2984285fa1d. The browser smoke test now waits for rendered pagination state.
+- A2 uses codex/admin-v3-ticket-customer in both repositories. The ticket offers an explicit read of the linked customer and recent subscriptions. It forwards only an authenticated GET and displays unavailable and denied states. The service selects the account using the ticket relation and returns an allowlisted response. No migrations or provider calls.
+- Backend implementation depends on the support stack in Draft #54, which has not reached backend develop. Integrate the backend dependency and run PostgreSQL HTTP and Dev acceptance before promoting the UI. Local app build and edge tests cover the new boundary. Full Customers, usage, payment history, analytics and coupons remain in their planned slices.
+- Backend candidate commit ab54c5435b99d3146d8f13f26775b3e1ea2aa754 compiled, including its HTTP test. OpenAPI lint passed. Testcontainers marked the PostgreSQL HTTP test skipped because Docker's engine was unavailable locally. CI and Dev verification remain pending.
+
+## Customer lists and persistence approval
+
+- Owner approved continuing Customers, reporting, coupons and payments, including local additive schemas and PostgreSQL tests. See docs/design/admin-v3/PERSISTENCE.md for decisions. Dev database migration, secrets and rollout need separate approval.
+- App and backend branches for customer list: codex/admin-v3-customers. The read-only listing uses observed accounts, masked email, immutable ID, Cairo date filters, plan/state/source and indexed ID cursors. Subscriptions are stored records, not proof of payment. The global list and its Drill-down to subscriptions run without per-row calls. Country, historical usage and payments require their later data sources. Cursor navigation shows visited pages and can traverse all records; arbitrary deep page jumps require the approved bounded seek design.
+- Local PostgreSQL test passed with no skips. The Admin build passed; synthetic browser integration is in CI.
+## Persistence candidate and Dev customer delivery
+
+- Customers and linked subscriptions are deployed to Dev (`control-plane-dev-customer-list-983e4c1`, Admin Worker `d72bb2d2-fac0-48cf-a982-78e975bec313`). Readiness, unauthenticated rejection and Admin CI passed. Owner-authenticated acceptance is pending. No database migration was applied for this delivery.
+- Backend #58 and app #164 provide saved usage snapshots, flexible-month coupons, account entitlement delivery, customer email search/reveal, on-demand usage and payment history. Backend #59 provides generation-bound signed Gateway entitlement and usage routes. Data is private, email reveal is owner-only and audited, and payments use a test-only provider-neutral ledger.
+- Report refresh is explicit, bounded to 31 completed UTC days, globally rate-limited and reuses matching snapshots. Customer usage requires an explicit click and a single scoped Gateway request. Country, DAU/MAU, measured thresholds and live payment integrations need additional approved data sources. The deployment requires approval of the detailed migration and environment changes.
+- Latest app build and edge tests, backend Java compilation, and Gateway typecheck and contract lint passed locally. Full CI is pending on the updated PRs. Owner acceptance and Dev migration/release remain pending.

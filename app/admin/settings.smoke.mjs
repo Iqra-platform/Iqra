@@ -9,6 +9,10 @@ const definitions = JSON.parse(await readFile(new URL('./settings-catalog.json',
 const state = { switches: {}, limits: { free: {}, subscriber: {} } };
 const saved = [];
 let settingsReads = 0;
+let customerReads = 0;
+let usageReportWrites = 0;
+let couponCampaign = null;
+let couponInput = null;
 const catalog = {
   revision: 0,
   writable: false,
@@ -94,6 +98,45 @@ const server = createServer(async (request, response) => {
     supportPolicy = { ...values, revision: revision + 1 };
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(supportPolicy));
   }
+  if (url.pathname === '/admin/reports/usage') {
+    if (request.method === 'GET') return response.writeHead(204).end();
+    usageReportWrites++;
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      from: url.searchParams.get('from'), through: url.searchParams.get('through'), generatedAt: '2026-12-17T14:00:00Z',
+      coverage: { status: 'observed_only', requestedDays: 7, daysWithSamples: 2, dailyReports: 2 },
+      metrics: { observedAccounts: 1, observedDenials: [{ limitKey: 'books.up.bytesPerDay', window: 'day', deniedOperations: 2, deniedAccounts: 1 }] }
+    }));
+  }
+  if (url.pathname === '/admin/coupons') {
+    if (request.method === 'GET') return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ items: couponCampaign ? [couponCampaign] : [], nextCursor: null }));
+    let body = ''; for await (const chunk of request) body += chunk;
+    couponInput = JSON.parse(body);
+    couponCampaign = { id: 'c2e4d04c-714d-4984-907c-9ad8f75fd227', label: couponInput.label,
+      durationMonths: couponInput.durationMonths, claimBefore: couponInput.claimBefore, cap: couponInput.redemptionCap,
+      redeemed: 0, paused: false, revision: 1 };
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(couponCampaign));
+  }
+  if (url.pathname === '/admin/orders' || url.pathname === '/admin/orders/c2e4d04c-714d-4984-907c-9ad8f75fd228') {
+    const order = { id: 'c2e4d04c-714d-4984-907c-9ad8f75fd228', accountId: 'ecbe1982-6c92-4262-97b6-87d423140770',
+      amountMinor: '4900', currency: 'EGP', environment: 'test', createdAt: '2026-12-17T14:00:00Z', planCode: 'subscriber' };
+    const result = url.pathname.endsWith('orders') ? { items: [order], nextCursor: null } : {
+      order, attempts: [{ id: 'attempt-fixture', provider: 'sandbox', providerOrderRef: 'fixture-order', providerAttemptRef: null }],
+      effects: [{ id: 'effect-fixture', kind: 'capture', amountMinor: '4900', occurredAt: '2026-12-17T14:00:00Z' }], truncated: false
+    };
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
+  }
+  if (['/admin/customers', '/admin/customer-subscriptions'].includes(url.pathname)) {
+    const first = { id: 'ecbe1982-6c92-4262-97b6-87d423140770', planCode: 'subscriber', state: 'active',
+      joinedAt: '2026-11-01T06:00:00Z', maskedEmail: 'o•••@example.com' };
+    const second = { ...first, id: 'ecbe1982-6c92-4262-97b6-87d423140771', maskedEmail: 't•••@example.com' };
+    const account = url.searchParams.get('cursor') ? second : first;
+    const subscription = { id: 'ecbe1982-6c92-4262-97b6-87d423140772', account: first, planCode: 'subscriber',
+      source: 'manual', status: 'active', startedAt: '2026-11-15T00:00:00Z', periodEnd: null };
+    const subscriptions = url.pathname.endsWith('customer-subscriptions');
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      items: subscriptions ? [subscription] : [account], nextCursor: subscriptions || account === second ? null : first.id,
+    }));
+  }
   if (url.pathname === '/admin/tickets') {
     const kind = url.searchParams.get('kind');
     const status = url.searchParams.get('status');
@@ -102,6 +145,14 @@ const server = createServer(async (request, response) => {
       && (!reference || Number(reference) === ticketSummary.reference);
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       items: matches ? [{ ...ticketSummary, steps: null, diagnostics: null }] : [], nextCursor: null,
+    }));
+  }
+  if (url.pathname === '/admin/tickets/' + ticketSummary.id + '/customer' && request.method === 'GET') {
+    customerReads++;
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      accountId: 'ecbe1982-6c92-4262-97b6-87d423140770', planCode: 'subscriber', state: 'active',
+      joinedAt: '2026-11-01T06:00:00Z', hasMoreSubscriptions: false,
+      subscriptions: [{ planCode: 'subscriber', source: 'manual', status: 'active', periodEnd: null }],
     }));
   }
   if (url.pathname === '/admin/tickets/' + ticketSummary.id) {
@@ -202,6 +253,42 @@ try {
   await page.getByRole('heading', { name: 'نظرة عامة', exact: true }).waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Usage', exact: true }).click();
+  await page.getByLabel('Reporting period').selectOption('week');
+  assert.equal(usageReportWrites, 0);
+  await page.getByRole('button', { name: 'Run report', exact: true }).click();
+  await page.getByText('Book uploads to Drive / day (day)', { exact: true }).waitFor();
+  assert.equal(usageReportWrites, 1);
+  await page.getByRole('button', { name: 'Coupons', exact: true }).click();
+  const coupons = page.locator('iqra-admin-coupons');
+  await coupons.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  await coupons.getByLabel('Code', { exact: true }).fill('V3-18-FIXTURE');
+  await coupons.getByLabel('Campaign label').fill('Flexible duration');
+  await coupons.getByLabel('Duration (months)').fill('١٨');
+  await coupons.getByLabel('Redemption cap').fill('5');
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,16);
+  await coupons.getByLabel('Claim before (UTC)').fill(tomorrow);
+  await coupons.getByLabel('Reason').fill('Synthetic coupon');
+  await coupons.getByText('I reviewed the change.').click();
+  await coupons.getByRole('button', { name: 'Confirm change' }).click();
+  await coupons.getByText('Flexible duration', { exact: true }).waitFor();
+  assert.equal(couponInput.durationMonths,18);
+  await page.getByRole('button', { name: 'Payments', exact: true }).click();
+  const orders = page.locator('iqra-admin-orders');
+  await orders.getByRole('button', { name: 'Details', exact: true }).click();
+  await orders.getByText('fixture-order', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Customers', exact: true }).click();
+  await page.getByLabel('Reporting period').selectOption('all');
+  const customers = page.locator('iqra-admin-customers');
+  await customers.getByText('o•••@example.com', { exact: true }).waitFor();
+  const customerPages = customers.getByRole('navigation', { name: 'Customer pages' });
+  await customerPages.getByRole('button', { name: 'Next' }).click();
+  await customers.getByText('t•••@example.com', { exact: true }).waitFor();
+  await customerPages.getByRole('button', { name: 'Previous' }).click();
+  await customers.getByText('o•••@example.com', { exact: true }).waitFor();
+  await customers.getByRole('button', { name: 'View subscriptions' }).click();
+  await customers.locator('.plan').getByText('manual', { exact: true }).waitFor();
+  await expect(customers.getByLabel('Account ID')).toHaveValue('ecbe1982-6c92-4262-97b6-87d423140770');
   const backups = page.getByRole('button', { name: 'Drive backups', exact: true });
   await backups.click();
   const cadence = page.getByLabel('Backup interval', { exact: true });
@@ -335,6 +422,11 @@ try {
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('button', { name: 'Open ticket #123' }).click();
   await page.getByRole('heading', { name: 'Device details' }).waitFor();
+  assert.equal(customerReads, 0);
+  await page.getByRole('button', { name: 'View linked customer' }).click();
+  await page.getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).waitFor();
+  await page.locator('.ticket-subscriptions').getByText('manual', { exact: true }).waitFor();
+  assert.equal(customerReads, 1);
   await page.getByText('2.0.0', { exact: true }).waitFor();
   await page.getByLabel('Update status').selectOption('needs_details');
   assert.equal(await page.getByRole('button', { name: 'Save ticket update' }).isDisabled(), true);

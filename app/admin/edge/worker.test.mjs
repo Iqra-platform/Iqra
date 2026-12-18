@@ -13,6 +13,11 @@ test('rejects foreign origins, unauthenticated API calls, and routes outside the
     [new Request('https://preview.example.test/'), 403],
     [new Request(origin + '/admin/switches'), 403],
     [new Request(origin + '/admin/unimplemented', { headers }), 404],
+    [new Request(origin + '/admin/customers'), 403],
+    [new Request(origin + '/admin/customer-subscriptions', { method: 'POST', headers }), 405],
+    [new Request(origin + '/admin/tickets/c2e4d04c-714d-4984-907c-9ad8f75fd225/customer'), 403],
+    [new Request(origin + '/admin/tickets/c2e4d04c-714d-4984-907c-9ad8f75fd225/customer', { method: 'POST', headers }), 405],
+    [new Request(origin + '/admin/tickets/' + '-'.repeat(36) + '/customer', { headers }), 404],
     [new Request(origin + '/admin/switches', { method: 'POST', headers }), 405],
     [new Request(origin + '/admin/switches', { method: 'PUT', headers: { ...headers, Origin: backend } }), 403],
   ];

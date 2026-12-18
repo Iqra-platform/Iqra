@@ -1,5 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { AdminSupportPolicy } from './support-policy';
+import { TicketCustomer } from './ticket-customer';
 import { AdminRequestError } from './plans';
 import { type Language } from './settings';
 
@@ -35,7 +36,7 @@ const ticketPath = (id: string) => '/admin/tickets/' + encodeURIComponent(id);
 @Component({
   selector: 'iqra-admin-support',
   templateUrl: './support.html',
-  imports: [AdminSupportPolicy],
+  imports: [AdminSupportPolicy, TicketCustomer],
 })
 export class AdminSupport {
   readonly language = input.required<Language>();

@@ -51,6 +51,20 @@ describe('Reader communication', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('redeems a coupon through the authenticated reader session and isolates account changes', async () => {
+    const api = TestBed.inject(Communication);
+    request.mockResolvedValueOnce(response({ grantId: 'fixture', status: 'pending', expiresAt: '2030-01-01T00:00:00Z' }));
+    expect(await api.redeemCoupon('FIXTURE-5')).toMatchObject({ status: 'pending' });
+    expect(request.mock.calls[0][0]).toBe('/v1/me/coupons/redeem');
+    expect(request.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ code: 'FIXTURE-5' }) });
+    let reply!: (value: Response) => void;
+    request.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+    const pending = api.redeemCoupon('FIXTURE-5');
+    account.set('account-b');
+    reply(response({ grantId: 'fixture', status: 'applied', expiresAt: '2030-01-01T00:00:00Z' }));
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+  });
+
   it('normalizes the subject before counting code points, without accepting multiline input', () => {
     expect(codePointCount(' A\u0308 🌿 ')).toBe(3);
     expect(validSubject('ع'.repeat(80))).toBe(true);

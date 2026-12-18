@@ -72,6 +72,7 @@ export class Communication {
   readonly badges = inject(BadgeInbox);
   readonly account = computed(() => this.session?.accountId() ?? null);
   private readonly pilotEnabled = computed(() => this.account() !== null && this.session?.devPilotEnabled?.() === true);
+  readonly coupons = computed(() => this.account() !== null && this.config.flag('reader.coupons.enabled'));
   readonly contact = computed(() => this.account() !== null &&
     (this.pilotEnabled() || this.config.flag('reader.contact.enabled')));
   readonly notifications = computed(() => this.pilotEnabled() ||
@@ -118,6 +119,11 @@ export class Communication {
     const data = await response.json() as T;
     if (account !== this.account()) throw new CommunicationHttpError(401);
     return data;
+  }
+
+  redeemCoupon(code: string): Promise<{ grantId: string; expiresAt: string; status: 'applied' | 'pending' | 'expired' }> {
+    if (!this.coupons()) return Promise.reject(new CommunicationHttpError(404));
+    return this.request('coupons/redeem', 'POST', { code });
   }
 
   tickets(cursor?: string): Promise<Slice<Ticket>> {
