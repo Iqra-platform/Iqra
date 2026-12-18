@@ -1,4 +1,5 @@
 import { Injectable, OnDestroy, Signal, computed, inject, signal } from '@angular/core';
+import { DEBUG_TOOLS } from '../debug/debug-flag';
 import { androidArtifact } from '../../environments/deployment';
 import { APP_VERSION } from './app-version';
 import { CLOCK } from './clock';
@@ -57,7 +58,7 @@ export const FLAG_DEFAULTS = {
   'reader.notifications.preferences.enabled': false,
   'reader.contact.enabled': false,
   'reader.coupons.enabled': false,
-  'reader.activity.enabled': false,
+  'reader.activity.enabled': DEBUG_TOOLS,
 } satisfies Record<string, boolean>;
 
 export type NumberKey = keyof typeof NUMBER_SPECS;
