@@ -78,7 +78,7 @@ const GROUPS: readonly SectionGroup[] = [
     sections: [
       { id: 'contact', title: translate('Contact us', 'تواصل معنا'),
         description: translate('Report a bug or suggest an improvement', 'أبلغ عن مشكلة أو اقترح تحسينًا'),
-        keywords: 'support bug suggestion مساعدة بلاغ اقتراح', icon: 'help', route: '/settings/contact' },
+        keywords: 'support bug suggestion مساعدة بلاغ اقتراح', icon: 'help', load: () => import('../communication/contact.page').then(m => m.ContactPage) },
       { id: 'about', title: translate('About Iqra', 'عن اقرأ'),
         description: translate('Version, updates and introduction', 'الإصدار والتحديثات والمقدمة'), keywords: 'version terms tour الشروط تحديث نسخة',
         icon: 'bookOpen', load: () => import('./about.section').then((m) => m.AboutSection) },
@@ -130,7 +130,7 @@ class SectionHost implements OnInit {
               <h2>{{ group.title }}</h2>
               @for (item of group.sections; track item.id) {
                 <a class="entry" [routerLink]="sectionRoute(item)"
-                  [queryParams]="item.id === 'privacy' || item.id === 'contact' || item.id === 'coupon' ? null : { section: item.id }"
+                  [queryParams]="item.id === 'privacy' || item.id === 'coupon' ? null : { section: item.id }"
                   (click)="item.id === 'contact' && communication.connect()" [attr.data-settings-link]="item.id" [attr.aria-current]="active()?.id === item.id ? 'page' : null">
                   <span class="entry-icon" [innerHTML]="markup(item.icon)"></span>
                   <span class="entry-label"><strong>{{ item.title }}</strong><small>{{ item.description }}</small></span>
@@ -185,7 +185,7 @@ export class SettingsPage {
     const legal = params.get('legal');
     const section = legal === 'terms' ? 'about' : legal === 'privacy' ? 'privacy' :
       params.get('section') ?? this.route.snapshot.data['section'];
-    return SECTIONS.find((item) => item.id === (section === 'reading-session' ? 'reading' : section)) ?? (this.wide() ? SECTIONS[0] : undefined);
+    return SECTIONS.find((item) => (item.id !== 'contact' || this.communication.contact()) && item.id === (section === 'reading-session' ? 'reading' : section)) ?? (this.wide() ? SECTIONS[0] : undefined);
   });
 
   protected readonly filtered = computed(() => {

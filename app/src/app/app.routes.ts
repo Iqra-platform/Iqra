@@ -48,7 +48,7 @@ export const routes: Routes = [
     loadComponent: () => import('./communication/coupon.page').then(m => m.CouponPage) },
   { path: 'profile/contact', redirectTo: 'settings/contact', pathMatch: 'full' },
   { path: 'settings/contact', canMatch: [() => inject(Communication).contact()], canActivate: [signedInGuard],
-    loadComponent: () => import('./communication/contact.page').then(m => m.ContactPage) },
+    loadComponent: () => import('./settings/settings.page').then(m => m.SettingsPage), data: { section: 'contact' } },
   { path: 'profile/badges', loadComponent: () => import('./badges/badges.page').then((m) => m.BadgesPage), canActivate: [signedInGuard] },
   { path: 'profile/stats', loadComponent: () => import('./stats/stats.page').then((m) => m.StatsPage), canActivate: [signedInGuard] },
   { path: 'profile/privacy', redirectTo: '/settings?legal=privacy', pathMatch: 'full' },

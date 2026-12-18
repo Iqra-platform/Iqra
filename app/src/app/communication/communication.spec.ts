@@ -201,7 +201,9 @@ describe('Reader communication', () => {
     expect(close).toHaveBeenCalledOnce();
     const filters = [...root.querySelectorAll<HTMLButtonElement>('.tabs button')];
     expect(filters.map(button => button.textContent?.trim())).toEqual(['All', 'Unread']);
-    filters[1].click();
+    expect(filters[1].getAttribute('aria-pressed')).toBe('true');
+    expect(request.mock.calls[0][0]).toContain('unread=true');
+    filters[0].click();
     await fixture.whenStable();
     fixture.detectChanges();
     [...root.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Mark all as read'))!.click();

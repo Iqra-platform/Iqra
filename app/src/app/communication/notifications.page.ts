@@ -58,9 +58,9 @@ import { Communication, type Notice } from './communication';
       </div>
       @if (api.connectionRequired()) {
         <p class="status" role="status">{{ api.connecting() ? t('Connecting…', 'جاري الاتصال…') :
-          t('Connect to load new notifications.', 'اتصل عشان تشوف الإشعارات الجديدة.') }}</p>
+          t('Connect to load new notifications.', 'اتصل بالإنترنت لعرض الإشعارات الجديدة.') }}</p>
         @if (!api.connecting()) {
-          <button type="button" class="plain" (click)="api.connect()">{{ t('Retry', 'حاول تاني') }}</button>
+          <button type="button" class="plain" (click)="api.connect()">{{ t('Retry', 'حاول مجددًا') }}</button>
           @if (api.accessHelpUrl; as url) {
             <a [href]="url" target="_blank" rel="noopener">{{ t('Open secure sign-in', 'افتح تسجيل الدخول الآمن') }}</a>
           }
@@ -68,11 +68,11 @@ import { Communication, type Notice } from './communication';
       }
       @if (loading()) { <p role="status">{{ t('Loading notifications…', 'جاري تحميل الإشعارات…') }}</p> }
       @if (error()) {
-        <p class="status error" role="alert">{{ t('Could not update notifications. Try again when you’re connected.', 'ما قدرناش نحدّث الإشعارات. حاول تاني لما تكون متصل.') }}</p>
-        <button type="button" class="plain" (click)="load(unread())">{{ t('Retry', 'حاول تاني') }}</button>
+        <p class="status error" role="alert">{{ t('Could not update notifications. Try again when you’re connected.', 'تعذّر تحديث الإشعارات. حاول مجددًا عند الاتصال بالإنترنت.') }}</p>
+        <button type="button" class="plain" (click)="load(unread())">{{ t('Retry', 'حاول مجددًا') }}</button>
       }
       @if (!loading() && !error() && !api.connectionRequired() && !items().length) {
-        <p class="card padded muted">{{ unread() ? t('No unread notifications.', 'مفيش إشعارات غير مقروءة.') : t('No notifications yet.', 'مفيش إشعارات لسه.') }}</p>
+        <p class="card padded muted">{{ unread() ? t('No unread notifications.', 'لا توجد إشعارات غير مقروءة.') : t('No notifications yet.', 'لا توجد إشعارات بعد.') }}</p>
       }
       @if (items().length) {
         <div class="card">
@@ -105,7 +105,7 @@ export class NotificationsPage {
   protected readonly api = inject(Communication);
   private readonly router = inject(Router);
   protected readonly t = t;
-  protected readonly unread = signal(false);
+  protected readonly unread = signal(true);
   protected readonly loading = signal(false);
   protected readonly writing = signal(false);
   protected readonly error = signal(false);
@@ -146,7 +146,7 @@ export class NotificationsPage {
       this.prefs.set(null);
       this.writing.set(false);
       this.loading.set(false);
-      if (account || scope) void this.load(false);
+      if (account || scope) void this.load(this.unread());
     });
   }
 
