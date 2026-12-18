@@ -11,6 +11,7 @@ const routes = [
   [/^\/admin\/customers\/search$/, ['POST']],
   [/^\/admin\/customers\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/email$/i, ['POST']],
   [/^\/admin\/customers\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/usage$/i, ['GET']],
+  [/^\/admin\/customers\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/access$/i, ['GET', 'PUT']],
   [/^\/admin\/(switches|support\/policy)$/, ['GET', 'PUT']],
   [/^\/admin\/plans$/, ['GET', 'POST']],
   [/^\/admin\/plans\/[a-z0-9_-]+$/, ['PATCH', 'DELETE']],
