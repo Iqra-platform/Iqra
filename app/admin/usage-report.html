@@ -43,7 +43,7 @@
     <p>{{ t('Each account counts once per limit and window in the report. Denials do not establish threshold consumption.', 'يُحسب الحساب مرة لكل حد ونافذة في التقرير. رفض العمليات لا يثبت بلوغ عتبة الاستهلاك.') }}</p>
     @for (row of report.metrics.observedDenials; track row.limitKey + row.window) {
       <div class="plan between">
-        <strong>{{ label(row.limitKey) }} / <bdi>{{ row.window }}</bdi></strong>
+        <strong>{{ label(row.limitKey) }} <bdi>({{ row.window }})</bdi></strong>
         <span>{{ row.deniedOperations }} {{ t('denials', 'رفض عملية') }} · {{ row.deniedAccounts }} {{ t('accounts', 'حساب') }}</span>
       </div>
     } @empty { <p>{{ t('No denial events observed in saved data.', 'لا توجد أحداث رفض مرصودة في البيانات المحفوظة.') }}</p> }
