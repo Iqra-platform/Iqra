@@ -1,23 +1,28 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import type { DateRange } from './report-dates';
+import { AdminPagination } from './pagination';
 import type { Language } from './settings';
 
 type Denial = { limitKey: string; window: string; deniedOperations: number; deniedAccounts: number };
+type Threshold = { limitKey: string; threshold: number; observedAccounts: number; reachedAccounts: number; subscriberObserved: number; subscriberReached: number; freeObserved: number; freeReached: number };
 type Snapshot = {
   from: string; through: string; generatedAt: string;
   coverage: { status: string; requestedDays: number; daysWithSamples: number; dailyReports: number };
   metrics: { observedAccounts?: number; syncReadOperations?: number; syncWriteOperations?: number;
     syncCheckOperations?: number; bookUploadBytes?: number; bookDownloadBytes?: number; driveUnits?: number;
-    observedDenials: Denial[] };
+    settledThresholds?: Threshold[]; observedDenials: Denial[] };
 };
 
 @Component({
   selector: 'iqra-usage-report',
+  imports: [AdminPagination],
   templateUrl: './usage-report.html',
 })
 export class AdminUsageReport {
   readonly language = input.required<Language>();
   readonly dates = input<DateRange | null>(null);
+  readonly thresholdPage = signal(1);
+  readonly thresholdSize = signal(10);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly range = signal<DateRange | null>(null);
   readonly state = signal<'loading' | 'ready' | 'empty' | 'unavailable' | 'denied' | 'failed' | 'limited'>('loading');
@@ -33,11 +38,28 @@ export class AdminUsageReport {
     });
   }
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  percentage(numerator: number, denominator: number) {
+    return denominator ? new Intl.NumberFormat(this.language(), { style: 'percent', maximumFractionDigits: 1 }).format(numerator / denominator) : '—';
+  }
+  label(key: string) {
+    const labels: Record<string, [string, string]> = {
+      'drive.unitsPerDay': ['Drive units / day', 'وحدات Drive يوميًا'],
+      'sync.writes.perDay': ['Sync writes to Gateway / day', 'كتابة المزامنة إلى Gateway يوميًا'],
+      'sync.writes.perMinute': ['Sync writes to Gateway / minute', 'كتابة المزامنة إلى Gateway في الدقيقة'],
+      'books.down.bytesPerDay': ['Book downloads from Drive / day', 'تنزيل الكتب من Drive يوميًا'],
+      'books.down.bytesPer7Days': ['Book downloads from Drive / 7 days', 'تنزيل الكتب من Drive خلال ٧ أيام'],
+      'books.restore.bytesPer30Days': ['Book restore / 30 days per device', 'استعادة الكتب خلال ٣٠ يومًا لكل جهاز'],
+      'books.up.bytesPerDay': ['Book uploads to Drive / day', 'رفع الكتب إلى Drive يوميًا'],
+      'calendar.callsPerDay': ['Calendar requests / day', 'طلبات التقويم يوميًا'],
+    };
+    return labels[key] ? this.t(...labels[key]) : key;
+  }
   canRefresh() {
     const r = this.range();
     return !!r && (Date.parse(r.end) - Date.parse(r.start)) / 86400000 < 31;
   }
   async fetch(refresh: boolean) {
+    this.thresholdPage.set(1);
     this.controller?.abort();
     const range = this.range();
     if (!range) {
