@@ -1,6 +1,6 @@
 # Drive Gateway
 
-**Status:** In progress on Dev (auth/sessions, ledger, governor, communication, manual checkpoints, and reading-sync pilot live; full sync cutover, book transfers, and calendar proxy next). · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`gateway/`) · **Runs on:** Cloudflare Workers + Durable Objects
+**Status:** Live on `develop` (auth/sessions, ledger, governor, communication, manual checkpoints, shard sync API, book transfers, and calendar proxy). Web Drive Picker (G4) is deferred. · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`gateway/`) · **Runs on:** Cloudflare Workers + Durable Objects
 
 ## Purpose and scope
 
@@ -15,8 +15,9 @@ In scope: sign-in code exchange and Iqra sessions, sync reads and writes, book u
 | API contract: endpoints, errors, headers | In progress on Dev | [Gateway API](api.md) |
 | Sign-in exchange and sessions | Live on Dev | [Sign-in and sessions](../accounts/sign-in-and-sessions.md) |
 | Reader ledger (Durable Object data) | Live on Dev | [Reader ledger](reader-ledger.md) |
-| Sync API: revision checks, shard reads, compare-and-swap writes | Reading-sync pilot on Dev; full shard sync next | [Sync API](sync-api.md) |
-| Book uploads, downloads, covers, Drive Picker | Next (Picker deferred) | [Book transfers](book-transfers.md) |
+| Sync API: revision checks, shard reads, compare-and-swap writes | Live on `develop` | [Sync API](sync-api.md) |
+| Book uploads, downloads, covers, Drive Picker | Live on `develop` (Picker deferred) | [Book transfers](book-transfers.md) |
+| Calendar proxy | Live on `develop` | [Gateway API › calendar](api.md#calendar) |
 | Budgets, governor, protection ladder, kill switches | Live on Dev | [Limits and abuse](limits-and-abuse.md) |
 | Internal endpoints for the control plane | Live on Dev | [Gateway API › internal](api.md#internal) |
 

@@ -1,7 +1,7 @@
 import { RemoteConfig } from './core/remote-config';
 import { COMMUNICATION_SESSION } from './communication/communication';
 import { devCommunicationSession } from './debug/dev-reader-session';
-import { ApplicationConfig, Injector, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, Injector, effect, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { environment, FAKE_DRIVE } from '../environments/environment';
@@ -15,7 +15,10 @@ import { DRIVE_ADAPTER } from './sync/drive-adapter';
 import { SyncEngine } from './sync/sync-engine';
 import { SyncScheduler } from './sync/sync-scheduler';
 import { FakeDrive } from './sync/fake-drive';
+import { GatewayDrive } from './sync/gateway-drive';
 import { GoogleDrive } from './sync/google-drive';
+import { CALENDAR_API } from './reminders/calendar-api';
+import { GatewayCalendar } from './reminders/gateway-calendar';
 import { exposeE2eHandles } from './e2e-hooks';
 import { fillRemindersOnOpen } from './reminders/open-fill';
 import { CLOCK } from './core/clock';
@@ -49,6 +52,23 @@ export const appConfig: ApplicationConfig = {
       }
       const sync = inject(SyncEngine);
       const scheduler = inject(SyncScheduler);
+      const gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
+      if (gatewaySession && !FAKE_DRIVE) {
+        let lastGatewayAccount: string | null = null;
+        effect(
+          () => {
+            const accountId = gatewaySession.accountId();
+            if (accountId && accountId !== lastGatewayAccount) {
+              lastGatewayAccount = accountId;
+              scheduler.start();
+              void sync.sync({ flush: false });
+            } else if (!accountId) {
+              lastGatewayAccount = null;
+            }
+          },
+          { injector },
+        );
+      }
       if (isNativeApp() || 'launchQueue' in window) inject(OpenFromDevice);
       if (FAKE_DRIVE) {
         // e2e only: start signed in, and expose the engine and fake Drive to the tests.
@@ -77,7 +97,17 @@ export const appConfig: ApplicationConfig = {
       useFactory: () => {
         if (FAKE_DRIVE) return new FakeDrive();
         const config = inject(RemoteConfig);
+        const session = inject(COMMUNICATION_SESSION, { optional: true });
+        if (session) return new GatewayDrive(session, () => config.flag('transfer.downloads.enabled'));
         return new GoogleDrive(inject(AuthApi), undefined, undefined, () => config.flag('transfer.downloads.enabled'));
+      },
+    },
+    {
+      provide: CALENDAR_API,
+      useFactory: () => {
+        if (FAKE_DRIVE) return null;
+        const session = inject(COMMUNICATION_SESSION, { optional: true });
+        return session ? new GatewayCalendar(session) : null;
       },
     },
   ],
