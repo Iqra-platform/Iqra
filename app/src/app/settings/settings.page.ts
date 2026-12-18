@@ -54,6 +54,9 @@ const GROUPS: readonly SectionGroup[] = [
       { id: 'account', title: SETTINGS_COPY.sections.account,
         description: translate('Google Drive and sign out', 'Google Drive وتسجيل الخروج'), keywords: 'sync wifi logout مزامنة خروج',
         icon: 'cloud', load: () => import('./account.section').then((m) => m.AccountSection) },
+      { id: 'coupon', title: translate('Redeem coupon', 'استخدام قسيمة'),
+        description: translate('Apply complimentary subscriber access', 'تفعيل اشتراك مجاني'), keywords: 'coupon subscription قسيمة اشتراك',
+        icon: 'checkCircle', route: '/settings/coupon' },
       { id: 'privacy', title: COPY.welcome.privacy,
         description: translate('Usage analytics and privacy policy', 'إحصاءات الاستخدام وسياسة الخصوصية'), keywords: 'analytics consent permission الأذونات مشاركة',
         icon: 'lock', load: () => import('./about.section').then((m) => m.AboutSection) },
@@ -127,7 +130,7 @@ class SectionHost implements OnInit {
               <h2>{{ group.title }}</h2>
               @for (item of group.sections; track item.id) {
                 <a class="entry" [routerLink]="sectionRoute(item)"
-                  [queryParams]="item.id === 'privacy' || item.id === 'contact' ? null : { section: item.id }"
+                  [queryParams]="item.id === 'privacy' || item.id === 'contact' || item.id === 'coupon' ? null : { section: item.id }"
                   [attr.data-settings-link]="item.id" [attr.aria-current]="active()?.id === item.id ? 'page' : null">
                   <span class="entry-icon" [innerHTML]="markup(item.icon)"></span>
                   <span class="entry-label"><strong>{{ item.title }}</strong><small>{{ item.description }}</small></span>
@@ -191,6 +194,7 @@ export class SettingsPage {
       title: group.title,
       sections: group.sections.filter((item) => {
         if (item.id === 'contact' && !this.communication.contact()) return false;
+        if (item.id === 'coupon' && !this.communication.coupons()) return false;
         const words = searchKey([item.title, item.description, item.keywords].join(' '));
         return terms.every((term) => words.includes(term));
       }),

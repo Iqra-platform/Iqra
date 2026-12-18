@@ -1,8 +1,9 @@
 import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import type { DateRange } from './report-dates';
+import { CustomerPrivateDetails } from './customer-private-details';
 import type { Language } from './settings';
 
-type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null };
+type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; accessSource?: string; accessExpiresAt?: string | null };
 type Subscription = { id: string; account: Account; planCode: string; source: string; status: string; startedAt: string; periodEnd: string | null };
 type Row = Account | Subscription;
 type Page = { items: Row[]; nextCursor: string | null };
@@ -10,6 +11,7 @@ type State = 'loading' | 'ready' | 'unavailable' | 'denied' | 'failed';
 
 @Component({
   selector: 'iqra-admin-customers',
+  imports: [CustomerPrivateDetails],
   templateUrl: './customers.html',
 })
 export class AdminCustomers {
@@ -17,6 +19,11 @@ export class AdminCustomers {
   readonly subscriptions = input.required<boolean>();
   readonly dates = input<DateRange | null>(null);
   readonly openSubscriptions = output<string>();
+  readonly emailQuery = signal('');
+  readonly emailMatches = signal<{id: string; maskedEmail: string | null}[]>([]);
+  readonly emailMessage = signal('');
+  readonly emailBusy = signal(false);
+  readonly selectedAccount = signal<string | null>(null);
   readonly id = signal('');
   readonly plan = signal('');
   readonly accountState = signal('');
@@ -46,6 +53,23 @@ export class AdminCustomers {
   account(row: Row): Account { return 'account' in row ? row.account : row; }
   subscription(row: Row): Subscription | null { return 'account' in row ? row : null; }
 
+  async findEmail() {
+    if (this.emailBusy()) return;
+    this.emailBusy.set(true); this.emailMessage.set(''); this.emailMatches.set([]);
+    try {
+      const response = await fetch('/admin/customers/search', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ email: this.emailQuery().trim() }) });
+      if (!response.ok) throw new Error();
+      const matches = await response.json() as {id: string; maskedEmail: string | null}[];
+      this.emailMatches.set(matches);
+      if (!matches.length) this.emailMessage.set(this.t('No matching accounts.', 'لا توجد حسابات مطابقة.'));
+    } catch { this.emailMessage.set(this.t('Search unavailable or permission required.', 'البحث غير متاح أو يتطلب صلاحية.')); }
+    finally { this.emailQuery.set(''); this.emailBusy.set(false); }
+  }
+
+  selectMatch(id: string) {
+    this.emailMatches.set([]); this.id.set(id); this.apply();
+  }
+
   apply() {
     const id = this.id().trim();
     const plan = this.plan().trim();
@@ -58,6 +82,7 @@ export class AdminCustomers {
   async open(index: number) {
     const cursors = this.cursors();
     if (index < 0 || index >= cursors.length) return;
+    this.selectedAccount.set(null);
     this.request?.abort();
     const request = new AbortController();
     this.request = request;

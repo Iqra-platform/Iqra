@@ -2,7 +2,15 @@ import { getCloudRunIdentity } from './google-identity.mjs';
 
 const ticketId = '[0-9a-fA-F-]{36}';
 const routes = [
+  [/^\/admin\/reports\/usage$/, ['GET', 'POST']],
+  [/^\/admin\/coupons$/, ['GET', 'POST']],
+  [/^\/admin\/coupons\/deliveries\/retry$/, ['POST']],
+  [/^\/admin\/coupons\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/pause$/i, ['PUT']],
+  [/^\/admin\/orders(?:\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})?$/i, ['GET']],
   [/^\/admin\/(customers|customer-subscriptions)$/, ['GET']],
+  [/^\/admin\/customers\/search$/, ['POST']],
+  [/^\/admin\/customers\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/email$/i, ['POST']],
+  [/^\/admin\/customers\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/usage$/i, ['GET']],
   [/^\/admin\/(switches|support\/policy)$/, ['GET', 'PUT']],
   [/^\/admin\/plans$/, ['GET', 'POST']],
   [/^\/admin\/plans\/[a-z0-9_-]+$/, ['PATCH', 'DELETE']],

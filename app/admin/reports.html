@@ -36,7 +36,17 @@
     }
   </p>
 </section>
-@if (page() === 'customers') {
+@if (page() === 'usage' || (page() === 'overview' && (activeTab() === 0 || activeTab() === 3))) {
+  <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()"></iqra-usage-report>
+} @else if (page() === 'coupons') {
+  @for (range of [period() === 'all' ? null : applied()]; track range) {
+    <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>
+  }
+} @else if (page() === 'payments') {
+  @for (range of [period() === 'all' ? null : applied()]; track range) {
+    <iqra-admin-orders [language]="language()" [dates]="range"></iqra-admin-orders>
+  }
+} @else if (page() === 'customers') {
   <iqra-admin-customers [language]="language()" [subscriptions]="activeTab() === 1"
     [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all'); selectTab(1)"></iqra-admin-customers>
 } @else {

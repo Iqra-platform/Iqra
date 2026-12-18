@@ -10,6 +10,9 @@ const state = { switches: {}, limits: { free: {}, subscriber: {} } };
 const saved = [];
 let settingsReads = 0;
 let customerReads = 0;
+let usageReportWrites = 0;
+let couponCampaign = null;
+let couponInput = null;
 const catalog = {
   revision: 0,
   writable: false,
@@ -94,6 +97,33 @@ const server = createServer(async (request, response) => {
     supportPolicyWrites.push({ revision, reason, ...values });
     supportPolicy = { ...values, revision: revision + 1 };
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(supportPolicy));
+  }
+  if (url.pathname === '/admin/reports/usage') {
+    if (request.method === 'GET') return response.writeHead(204).end();
+    usageReportWrites++;
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      from: url.searchParams.get('from'), through: url.searchParams.get('through'), generatedAt: '2026-12-17T14:00:00Z',
+      coverage: { status: 'observed_only', requestedDays: 7, daysWithSamples: 2, dailyReports: 2 },
+      metrics: { observedAccounts: 1, observedDenials: [{ limitKey: 'books.up.bytesPerDay', window: 'day', deniedOperations: 2, deniedAccounts: 1 }] }
+    }));
+  }
+  if (url.pathname === '/admin/coupons') {
+    if (request.method === 'GET') return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ items: couponCampaign ? [couponCampaign] : [], nextCursor: null }));
+    let body = ''; for await (const chunk of request) body += chunk;
+    couponInput = JSON.parse(body);
+    couponCampaign = { id: 'c2e4d04c-714d-4984-907c-9ad8f75fd227', label: couponInput.label,
+      durationMonths: couponInput.durationMonths, claimBefore: couponInput.claimBefore, cap: couponInput.redemptionCap,
+      redeemed: 0, paused: false, revision: 1 };
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(couponCampaign));
+  }
+  if (url.pathname === '/admin/orders' || url.pathname === '/admin/orders/c2e4d04c-714d-4984-907c-9ad8f75fd228') {
+    const order = { id: 'c2e4d04c-714d-4984-907c-9ad8f75fd228', accountId: 'ecbe1982-6c92-4262-97b6-87d423140770',
+      amountMinor: '4900', currency: 'EGP', environment: 'test', createdAt: '2026-12-17T14:00:00Z', planCode: 'subscriber' };
+    const result = url.pathname.endsWith('orders') ? { items: [order], nextCursor: null } : {
+      order, attempts: [{ id: 'attempt-fixture', provider: 'sandbox', providerOrderRef: 'fixture-order', providerAttemptRef: null }],
+      effects: [{ id: 'effect-fixture', kind: 'capture', amountMinor: '4900', occurredAt: '2026-12-17T14:00:00Z' }], truncated: false
+    };
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
   }
   if (['/admin/customers', '/admin/customer-subscriptions'].includes(url.pathname)) {
     const first = { id: 'ecbe1982-6c92-4262-97b6-87d423140770', planCode: 'subscriber', state: 'active',
@@ -223,6 +253,30 @@ try {
   await page.getByRole('heading', { name: 'نظرة عامة', exact: true }).waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Usage', exact: true }).click();
+  await page.getByLabel('Reporting period').selectOption('week');
+  assert.equal(usageReportWrites, 0);
+  await page.getByRole('button', { name: 'Run report', exact: true }).click();
+  await page.getByText('books.up.bytesPerDay', { exact: true }).waitFor();
+  assert.equal(usageReportWrites, 1);
+  await page.getByRole('button', { name: 'Coupons', exact: true }).click();
+  const coupons = page.locator('iqra-admin-coupons');
+  await coupons.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  await coupons.getByLabel('Code', { exact: true }).fill('V3-18-FIXTURE');
+  await coupons.getByLabel('Campaign label').fill('Flexible duration');
+  await coupons.getByLabel('Duration (months)').fill('١٨');
+  await coupons.getByLabel('Redemption cap').fill('5');
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,16);
+  await coupons.getByLabel('Claim before (UTC)').fill(tomorrow);
+  await coupons.getByLabel('Reason').fill('Synthetic coupon');
+  await coupons.getByText('I reviewed the change.').click();
+  await coupons.getByRole('button', { name: 'Confirm change' }).click();
+  await coupons.getByText('Flexible duration', { exact: true }).waitFor();
+  assert.equal(couponInput.durationMonths,18);
+  await page.getByRole('button', { name: 'Payments', exact: true }).click();
+  const orders = page.locator('iqra-admin-orders');
+  await orders.getByRole('button', { name: 'Details', exact: true }).click();
+  await orders.getByText('fixture-order', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Customers', exact: true }).click();
   await page.getByLabel('Reporting period').selectOption('all');
   const customers = page.locator('iqra-admin-customers');

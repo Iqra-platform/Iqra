@@ -1,0 +1,34 @@
+<div class="ticket-customer">
+  @if (email(); as address) {
+    <p><bdi>{{ address }}</bdi> <button type="button" class="secondary" (click)="email.set(null)">{{ t('Hide email', 'إخفاء البريد') }}</button></p>
+  } @else {
+    <label>{{ t('Reason for email reveal', 'سبب كشف البريد') }}
+      <select [value]="reason()" (change)="reason.set($any($event.target).value)">
+        <option value="identity-review">{{ t('Identity review', 'مراجعة الهوية') }}</option>
+        <option value="support">{{ t('Support', 'الدعم') }}</option>
+        <option value="billing">{{ t('Billing', 'الفوترة') }}</option>
+      </select>
+    </label>
+    <button type="button" class="secondary" [disabled]="busy()" (click)="load('email')">{{ t('Reveal email', 'كشف البريد') }}</button>
+  }
+  <button type="button" class="secondary" [disabled]="busy()" (click)="load('usage')">{{ t('Load account usage', 'تحميل استخدام الحساب') }}</button>
+  <button type="button" class="secondary" (click)="showOrders.set(!showOrders())">{{ showOrders() ? t('Hide payment history', 'إخفاء سجل المدفوعات') : t('View payment history', 'عرض سجل المدفوعات') }}</button>
+  @if (showOrders()) { <iqra-admin-orders [language]="language()" [initialAccount]="accountId()" /> }
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  @if (usage(); as report) {
+    <h3>{{ t('Account usage', 'استخدام الحساب') }}</h3>
+    <p><bdi>{{ isoDate(report.asOf) }}</bdi> · {{ t('Metered counters include reservations; not settled quota percentages.', 'تشمل العدادات الحجوزات ولا تمثل نسب الاستهلاك المسوّى.') }}</p>
+    <label>{{ t('Quota window (UTC)', 'نافذة الاستخدام (UTC)') }}
+      <select [value]="window()" (change)="window.set($any($event.target).value)">
+        <option value="today">{{ t('Today', 'اليوم') }}</option>
+        <option value="week">{{ t('Last 7 days', 'آخر ٧ أيام') }}</option>
+        <option value="month">{{ t('This month', 'هذا الشهر') }}</option>
+      </select>
+    </label>
+    <dl class="ticket-device">
+      @for (metric of metrics; track metric.key) {
+        <dt>{{ t(metric.en, metric.ar) }}</dt><dd>{{ report[window()][metric.key] ?? '—' }}</dd>
+      }
+    </dl>
+  }
+</div>
