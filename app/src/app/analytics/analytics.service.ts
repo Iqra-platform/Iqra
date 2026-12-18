@@ -86,7 +86,7 @@ export class AnalyticsService {
       this.active = current;
       setEventSink((name, values) => {
         if (!this.isCurrent(current)) return;
-        if (name === 'iqra_activity') void this.recordDailyActivity(values.foreground_seconds);
+        if (name === 'iqra_activity') void this.recordDailyActivity(values['foreground_seconds']);
         this.capture(current, {
           name,
           values: { ...values, app_surface: this.surface, iqra_version: APP_VERSION },
