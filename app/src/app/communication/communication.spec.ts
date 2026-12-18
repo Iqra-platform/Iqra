@@ -46,9 +46,14 @@ describe('Reader communication', () => {
       'iqra-install-id': 'install', 'idempotency-key': 'stable-key',
     });
     expect(() => session.request('/v1/me/../../admin')).toThrow();
+    expect(() => session.request('/v1/admin/readers')).toThrow();
+    expect(() => session.request('/v1/internal/ingest')).toThrow();
+    await session.request('/v1/sync/state');
+    await session.request('/v1/books/files/abc');
+    await session.request('/v1/calendar/events');
     account.set(null);
     expect((await session.request('/v1/me/tickets')).status).toBe(401);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
   it('redeems a coupon through the authenticated reader session and isolates account changes', async () => {

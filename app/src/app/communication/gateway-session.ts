@@ -11,6 +11,9 @@ export interface GatewayReaderSessionOptions {
   includeAccessCredentials?: boolean;
 }
 
+const ALLOWED_PREFIXES = ['/v1/me/', '/v1/sync/', '/v1/books/', '/v1/calendar/'];
+const isAllowedGatewayPath = (value: string): boolean => ALLOWED_PREFIXES.some((prefix) => value.startsWith(prefix));
+
 /** Transport created by the app's Iqra auth provider after it has validated the reader identity. */
 export function gatewayReaderSession(options: GatewayReaderSessionOptions): CommunicationSession {
   const origin = new URL(options.apiOrigin);
@@ -23,9 +26,9 @@ export function gatewayReaderSession(options: GatewayReaderSessionOptions): Comm
   return {
     accountId: () => options.accountId(),
     request(path, init = {}) {
-      if (!path.startsWith('/v1/me/')) throw new Error('Expected an Iqra reader resource');
+      if (!isAllowedGatewayPath(path)) throw new Error('Expected an Iqra reader resource');
       const url = new URL(path, origin);
-      if (!url.pathname.startsWith('/v1/me/')) throw new Error('Expected an Iqra reader resource');
+      if (!isAllowedGatewayPath(url.pathname)) throw new Error('Expected an Iqra reader resource');
       const token = options.gatewayAccessToken();
       if (!options.accountId() || !token) return Promise.resolve(new Response(null, { status: 401 }));
 

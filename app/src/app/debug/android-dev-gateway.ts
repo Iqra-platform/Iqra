@@ -43,7 +43,7 @@ export function sendAndroidGateway(
   if (iqraToken) headers.set('Iqra-Native-Authorization', 'Bearer ' + iqraToken);
   headers.set('Iqra-Install-Id', install);
   headers.set('Iqra-App-Version', appVersion);
-  if (init?.body) headers.set('Content-Type', 'application/json');
+  if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   return fetcher(DEV_GATEWAY_CHECK.apiOrigin + path, { ...init, headers });
 }
 
@@ -164,7 +164,9 @@ export class AndroidDevGateway implements CommunicationSession {
     const accountId = this.accountId();
     const url = new URL(path, DEV_GATEWAY_CHECK.apiOrigin);
     if (!accountId || !this.saved) return new Response(null, { status: 401 });
-    if (url.origin !== DEV_GATEWAY_CHECK.apiOrigin || !url.pathname.startsWith('/v1/me/')) throw new Error('Invalid reader route.');
+    if (url.origin !== DEV_GATEWAY_CHECK.apiOrigin || !['/v1/me/', '/v1/sync/', '/v1/books/', '/v1/calendar/'].some((p) => url.pathname.startsWith(p))) {
+      throw new Error('Invalid reader route.');
+    }
     if (Math.min(this.active()?.until ?? 0, this.saved.access.expiresAt) <= Date.now() + 30_000) await this.refresh();
     if (!this.saved || this.accountId() !== accountId) return new Response(null, { status: 401 });
     const response = await this.send(this.saved.access, url.pathname + url.search, init, this.active()?.accessToken);

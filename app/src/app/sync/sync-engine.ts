@@ -4,6 +4,7 @@ import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import Dexie from 'dexie';
 import type { Subscription } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { CLOCK } from '../core/clock';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { RemoteConfig } from '../core/remote-config';
@@ -110,6 +111,7 @@ export class SyncEngine implements OnDestroy {
   private readonly repo = inject(Repo);
   private readonly drive = inject(DRIVE_ADAPTER);
   private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly clock = inject(CLOCK);
   private readonly uploads = inject(UploadQueue);
   private readonly config = inject(RemoteConfig);
@@ -155,12 +157,16 @@ export class SyncEngine implements OnDestroy {
     this.changesSub = this.repo.changes$.subscribe(({ table, rec }) => this.onLocalChange(table, rec));
   }
 
+  private hasSyncAuth(): boolean {
+    return this.gatewaySession ? this.gatewaySession.accountId() !== null : this.auth.token() !== null;
+  }
+
   /**
    * Tries a silent token renewal when the token has expired, then syncs. The state flips to
    * expired only inside token(), so the expiry check must run here, not read state() alone.
    */
   async resume(options: SyncOptions = {}): Promise<void> {
-    if (this.auth.state() !== 'signed-out' && this.auth.token() === null) {
+    if (!this.gatewaySession && this.auth.state() !== 'signed-out' && this.auth.token() === null) {
       // A renewal that GIS never answers must not hold every caller: the poll re-arms only after resume() ends.
       await withTimeout(this.auth.trySilent(), SILENT_WAIT_MS).catch(() => false);
     }
@@ -236,7 +242,7 @@ export class SyncEngine implements OnDestroy {
   /** What to show while changes wait: offline, signed out, held by the kill switch, or waiting for their sync time. */
   private idleStatus(): SyncStatus {
     if (!navigator.onLine) return 'offline';
-    if (this.auth.token() === null) return 'paused';
+    if (!this.hasSyncAuth()) return 'paused';
     if (!this.config.flag('sync.enabled')) return 'held';
     return 'pending';
   }
@@ -264,7 +270,7 @@ export class SyncEngine implements OnDestroy {
       this.statusSignal.set('offline');
       return;
     }
-    if (this.auth.token() === null) {
+    if (!this.hasSyncAuth()) {
       diag('sync', 'skipped: no token', { auth: this.auth.state() });
       this.statusSignal.set('paused');
       return;
