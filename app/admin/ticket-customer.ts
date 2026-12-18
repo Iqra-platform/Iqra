@@ -8,6 +8,8 @@ type Customer = {
   joinedAt: string;
   planCode: string;
   state: string;
+  accessSource?: string;
+  accessExpiresAt?: string | null;
   subscriptions: Subscription[];
   hasMoreSubscriptions: boolean;
 };

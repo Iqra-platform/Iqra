@@ -4,6 +4,7 @@ const ticketId = '[0-9a-fA-F-]{36}';
 const routes = [
   [/^\/admin\/reports\/usage$/, ['GET', 'POST']],
   [/^\/admin\/coupons$/, ['GET', 'POST']],
+  [/^\/admin\/coupons\/deliveries\/retry$/, ['POST']],
   [/^\/admin\/coupons\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/pause$/i, ['PUT']],
   [/^\/admin\/orders(?:\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})?$/i, ['GET']],
   [/^\/admin\/(customers|customer-subscriptions)$/, ['GET']],

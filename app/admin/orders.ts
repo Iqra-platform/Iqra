@@ -3,7 +3,7 @@ import type { Language } from './settings';
 import type { DateRange } from './report-dates';
 
 type Order = { id: string; accountId: string; planCode: string; environment: string; currency: string; amountMinor: string; createdAt: string };
-type Detail = { order: Order; attempts: { id: string; provider: string; providerOrderRef: string | null; providerAttemptRef: string | null }[];
+type Detail = { order: Order; attempts: { id: string; provider: string; merchant: string; environment: string; providerOrderRef: string | null; providerAttemptRef: string | null }[];
   effects: { id: string; attemptId: string; kind: string; amountMinor: string; occurredAt: string }[]; truncated: boolean };
 type Page = { items: Order[]; nextCursor: string | null };
 
@@ -13,13 +13,17 @@ export class AdminOrders {
   readonly dates = input<DateRange | null>(null);
   readonly account = signal('');
   readonly orderId = signal('');
+  readonly provider = signal('');
+  readonly merchant = signal('');
+  readonly environment = signal('test');
+  readonly providerRef = signal('');
   readonly page = signal<Page | null>(null);
   readonly detail = signal<Detail | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
   readonly cursors = signal<(string | null)[]>([null]);
   readonly current = signal(0);
-  private filters = { account: '', orderId: '' };
+  private filters = { account: '', orderId: '', provider: '', merchant: '', environment: '', providerRef: '' };
   private controller = new AbortController();
   constructor() {
     inject(DestroyRef).onDestroy(() => this.controller.abort());
@@ -41,7 +45,12 @@ export class AdminOrders {
     if (!isId(this.account().trim()) || !isId(this.orderId().trim())) {
       this.error.set(this.t('Enter valid order or account IDs.', 'أدخل معرّفات حساب أو طلب صحيحة.')); return;
     }
-    this.filters = { account: this.account().trim(), orderId: this.orderId().trim() };
+    const ref = this.providerRef().trim();
+    if (ref && (!this.provider().trim() || !this.merchant().trim())) {
+      this.error.set(this.t('Select a provider, merchant and environment for an external reference.', 'حدد البوابة والتاجر والبيئة للبحث بالمرجع الخارجي.')); return;
+    }
+    this.filters = { account: this.account().trim(), orderId: this.orderId().trim(),
+      provider: this.provider().trim(), merchant: this.merchant().trim(), environment: this.environment(), providerRef: ref };
     this.cursors.set([null]); void this.load(0);
   }
   async load(index: number) {
@@ -55,6 +64,10 @@ export class AdminOrders {
       if (range) { query.set('from', range.start); query.set('through', range.end); }
       if (this.filters.account) query.set('accountId', this.filters.account);
       if (this.filters.orderId) query.set('orderId', this.filters.orderId);
+      if (this.filters.providerRef) {
+        query.set('provider', this.filters.provider); query.set('merchant', this.filters.merchant);
+        query.set('environment', this.filters.environment); query.set('providerRef', this.filters.providerRef);
+      }
       if (cursor) query.set('cursor', cursor);
       const response = await fetch('/admin/orders?' + query, { credentials: 'same-origin', signal: this.controller.signal });
       if (!response.ok) { this.failure(response.status); return; }

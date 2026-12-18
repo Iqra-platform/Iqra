@@ -1,6 +1,7 @@
 <section>
   <div class="between">
     <h2>{{ t('Coupon campaigns', 'حملات القسائم') }}</h2>
+    <button type="button" class="secondary" [disabled]="busy()" (click)="retryDelivery()">{{ t('Retry due deliveries', 'إعادة محاولة التفعيل المستحقة') }}</button>
     <button type="button" [disabled]="busy()" (click)="beginCreate()">{{ t('Create coupon', 'إنشاء قسيمة') }}</button>
   </div>
   <p>{{ t('Subscriber access begins on redemption. Choose any supported whole number of calendar months.', 'تبدأ صلاحية الاشتراك عند الاسترداد. اختر عددًا صحيحًا من الشهور التقويمية.') }}</p>

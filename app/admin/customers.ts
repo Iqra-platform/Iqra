@@ -2,7 +2,7 @@ import { Component, DestroyRef, effect, inject, input, output, signal, untracked
 import type { DateRange } from './report-dates';
 import type { Language } from './settings';
 
-type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null };
+type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; accessSource?: string; accessExpiresAt?: string | null };
 type Subscription = { id: string; account: Account; planCode: string; source: string; status: string; startedAt: string; periodEnd: string | null };
 type Row = Account | Subscription;
 type Page = { items: Row[]; nextCursor: string | null };

@@ -44,6 +44,8 @@ export const routes: Routes = [
   { path: 'profile', loadComponent: () => import('./profile/profile.page').then((m) => m.ProfilePage), canActivate: [signedInGuard] },
   { path: 'notifications', canMatch: [() => inject(Communication).notifications()], canActivate: [signedInGuard],
     loadComponent: () => import('./communication/notifications.page').then(m => m.NotificationsPage) },
+  { path: 'settings/coupon', canMatch: [() => inject(Communication).coupons()], canActivate: [signedInGuard],
+    loadComponent: () => import('./communication/coupon.page').then(m => m.CouponPage) },
   { path: 'profile/contact', redirectTo: 'settings/contact', pathMatch: 'full' },
   { path: 'settings/contact', canMatch: [() => inject(Communication).contact()], canActivate: [signedInGuard],
     loadComponent: () => import('./communication/contact.page').then(m => m.ContactPage) },

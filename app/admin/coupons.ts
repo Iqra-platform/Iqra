@@ -106,6 +106,21 @@ export class AdminCoupons {
     finally { this.busy.set(false); }
     if (success) { await this.load(0); this.message.set(this.t('Campaign saved.', 'تم حفظ الحملة.')); }
   }
+  async retryDelivery() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      const response = await fetch('/admin/coupons/deliveries/retry', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: this.controller.signal,
+      });
+      if (!response.ok) { this.error(response.status); return; }
+      const result = await response.json() as { examined: number; applied: number; pending: number; expired: number };
+      this.message.set(this.t('Delivery attempts: ', 'محاولات التفعيل: ') + result.examined + ' · '
+        + this.t('Applied: ', 'تم التفعيل: ') + result.applied + ' · ' + this.t('Pending: ', 'قيد التفعيل: ') + result.pending);
+    } catch { if (!this.controller.signal.aborted) this.error(500); }
+    finally { this.busy.set(false); }
+  }
   error(status: number) {
     this.message.set(status === 403 ? this.t('Owner permission required.', 'يلزم إذن المالك.')
       : status === 404 || status === 503 ? this.t('Coupon capability is unavailable.', 'إدارة القسائم غير متاحة.')

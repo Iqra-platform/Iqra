@@ -6,6 +6,16 @@
     <input id="payment-account" dir="ltr" [value]="account()" (input)="account.set($any($event.target).value)">
     <label for="payment-order">{{ t('Internal order ID', 'رقم الطلب الداخلي') }}</label>
     <input id="payment-order" dir="ltr" [value]="orderId()" (input)="orderId.set($any($event.target).value)">
+    <label for="payment-ref">{{ t('Provider order or attempt reference', 'مرجع الطلب أو المحاولة بالبوابة') }}</label>
+    <input id="payment-ref" maxlength="256" dir="ltr" [value]="providerRef()" (input)="providerRef.set($any($event.target).value)">
+    <label for="payment-provider">{{ t('Provider', 'البوابة') }}</label>
+    <input id="payment-provider" maxlength="256" dir="ltr" [value]="provider()" (input)="provider.set($any($event.target).value)">
+    <label for="payment-merchant">{{ t('Merchant', 'التاجر') }}</label>
+    <input id="payment-merchant" maxlength="256" dir="ltr" [value]="merchant()" (input)="merchant.set($any($event.target).value)">
+    <label for="payment-environment">{{ t('Environment', 'البيئة') }}</label>
+    <select id="payment-environment" [value]="environment()" (change)="environment.set($any($event.target).value)">
+      <option value="test">{{ t('Test', 'اختبار') }}</option><option value="live">{{ t('Live', 'فعلي') }}</option>
+    </select>
     <button type="submit" [disabled]="busy()">{{ t('Filter', 'تصفية') }}</button>
   </form>
   @if (error()) { <p role="alert">{{ error() }}</p> }
@@ -16,7 +26,7 @@
     <h3>{{ t('Attempts', 'محاولات الدفع') }}</h3>
     @for (attempt of result.attempts; track attempt.id) {
       <div class="plan">
-        <strong><bdi>{{ attempt.provider }}</bdi></strong>
+        <strong><bdi>{{ attempt.provider }}</bdi> · <bdi>{{ attempt.merchant }}</bdi></strong>
         <small>{{ t('Provider order ID', 'رقم الطلب بالبوابة') }} <bdi>{{ attempt.providerOrderRef ?? '—' }}</bdi></small>
         <small>{{ t('Provider attempt ID', 'رقم المحاولة بالبوابة') }} <bdi>{{ attempt.providerAttemptRef ?? '—' }}</bdi></small>
       </div>

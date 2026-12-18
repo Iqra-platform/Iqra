@@ -42,6 +42,7 @@
           <strong><bdi>{{ user.maskedEmail ?? user.id }}</bdi></strong>
           <small><bdi>{{ user.id }}</bdi></small>
           <span>{{ t('Current plan', 'الباقة الحالية') }} <bdi>{{ user.planCode }}</bdi></span>
+          @if (user.accessSource === 'coupon') { <small>{{ t('Coupon access', 'صلاحية قسيمة') }} @if (user.accessExpiresAt) { · {{ t('Ends','تنتهي') }} <bdi>{{ user.accessExpiresAt.slice(0,10) }}</bdi> }</small> }
           <small>{{ t('Joined', 'تاريخ الانضمام') }} <bdi>{{ user.joinedAt.slice(0, 10) }}</bdi></small>
           @if (subscription(row); as item) {
             <div><bdi>{{ item.planCode }}</bdi> · <bdi>{{ item.source }}</bdi> · <bdi>{{ item.status }}</bdi></div>
