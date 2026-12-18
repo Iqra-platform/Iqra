@@ -14,6 +14,19 @@
   <button type="button" class="secondary" [disabled]="busy()" (click)="load('usage')">{{ t('Load account usage', 'تحميل استخدام الحساب') }}</button>
   <button type="button" class="secondary" (click)="showOrders.set(!showOrders())">{{ showOrders() ? t('Hide payment history', 'إخفاء سجل المدفوعات') : t('View payment history', 'عرض سجل المدفوعات') }}</button>
   @if (showOrders()) { <iqra-admin-orders [language]="language()" [initialAccount]="accountId()" /> }
+  <button type="button" class="secondary" [disabled]="accessBusy()" (click)="loadAccess()">{{ t('Account access controls', 'التحكم في الوصول للحساب') }}</button>
+  @if (accessMessage()) { <p role="status">{{ accessMessage() }}</p> }
+  @if (access(); as current) {
+    <div class="plan">
+      <strong>{{ t('Manual access restriction', 'تقييد الوصول اليدوي') }}</strong>
+      @if (current.confirmed) {
+        <p>{{ current.blocked ? t('Blocked by Admin', 'محظور من الإدارة') : t('No manual restriction', 'لا يوجد تقييد يدوي') }}</p>
+        <p>{{ t('A block stops cloud operations and new sign-ins. Local reading and existing support access are preserved.', 'الحظر يوقف عمليات السحابة وتسجيل الدخول الجديد. تظل القراءة المحلية والوصول الحالي للدعم متاحين.') }}</p>
+        <label>{{ t('Reason', 'السبب') }} <input maxlength="500" [value]="accessReason()" (input)="accessReason.set($any($event.target).value)"></label>
+      } @else { <p role="status">{{ t('Gateway confirmation pending. Retry the same command.', 'في انتظار تأكيد Gateway. أعد إرسال الأمر نفسه.') }}</p> }
+      <button type="button" class="secondary" [disabled]="accessBusy() || (current.confirmed && !accessReason().trim())" (click)="changeAccess()">{{ !current.confirmed ? t('Retry', 'إعادة المحاولة') : current.blocked ? t('Unblock account', 'رفع الحظر') : t('Block account', 'حظر الحساب') }}</button>
+    </div>
+  }
   @if (message()) { <p role="status">{{ message() }}</p> }
   @if (usage(); as report) {
     <h3>{{ t('Account usage', 'استخدام الحساب') }}</h3>
