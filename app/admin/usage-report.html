@@ -21,7 +21,7 @@
         <h3>{{ t('Account register at snapshot time', 'سجل الحسابات وقت إنشاء التقرير') }}</h3>
         <dl class="ticket-device">
           <dt>{{ t('Accounts', 'الحسابات') }}</dt><dd>{{ current.total }}</dd>
-          <dt>{{ t('Subscriber plans', 'باقات المشتركين') }}</dt><dd>{{ current.subscribers }} · {{ share(current.subscribers, current.total) }}</dd>
+          <dt>{{ t('Subscriber plans', 'باقات المشتركين') }}</dt><dd>{{ current.subscribers }} · {{ percentage(current.subscribers, current.total) }}</dd>
           <dt>{{ t('Confirmed coupon accounts', 'حسابات القسائم المؤكدة') }}</dt><dd>{{ current.couponAccounts }}</dd>
         </dl>
       }
@@ -31,8 +31,8 @@
         <dl class="ticket-device">
           <dt>DAU</dt><dd>{{ report.metrics.activity?.dau ?? '—' }}</dd>
           <dt>MAU</dt><dd>{{ report.metrics.activity?.mau ?? '—' }}</dd>
-          <dt>{{ t('DAU subscriber share', 'نسبة المشتركين يوميًا') }}</dt><dd>{{ share(report.metrics.activity?.dauSubscribers ?? 0, report.metrics.activity?.dau ?? 0) }}</dd>
-          <dt>{{ t('MAU subscriber share', 'نسبة المشتركين خلال ٣٠ يومًا') }}</dt><dd>{{ share(report.metrics.activity?.mauSubscribers ?? 0, report.metrics.activity?.mau ?? 0) }}</dd>
+          <dt>{{ t('DAU subscriber share', 'نسبة المشتركين يوميًا') }}</dt><dd>{{ percentage(report.metrics.activity?.dauSubscribers ?? 0, report.metrics.activity?.dau ?? 0) }}</dd>
+          <dt>{{ t('MAU subscriber share', 'نسبة المشتركين خلال ٣٠ يومًا') }}</dt><dd>{{ percentage(report.metrics.activity?.mauSubscribers ?? 0, report.metrics.activity?.mau ?? 0) }}</dd>
           <dt>{{ t('Days with activity samples', 'أيام بعينات نشاط') }}</dt><dd>{{ report.metrics.activity?.sampledDays ?? '—' }} / 30</dd>
         </dl>
       }
@@ -48,9 +48,9 @@
         @for (row of active.countries.slice((countryPage()-1)*countryPageSize(), countryPage()*countryPageSize()); track row.country) {
           <div class="plan between">
             <strong>{{ countryLabel(row.country) }}</strong>
-            <div>{{ row.accounts }} {{ t('accounts', 'حساب') }} · {{ share(row.accounts, countryTotal(report)) }}
-              <small>{{ row.subscribers }} {{ t('subscriber accounts', 'حساب مشترك') }} · {{ share(row.subscribers, countryTotal(report,true)) }} {{ t('of observed subscribers', 'من المشتركين المرصودين') }}</small>
-              <small>{{ share(row.subscribers, row.accounts) }} {{ t('subscriber share within country', 'نسبة المشتركين داخل الدولة') }}</small>
+            <div>{{ row.accounts }} {{ t('accounts', 'حساب') }} · {{ percentage(row.accounts, countryTotal(report)) }}
+              <small>{{ row.subscribers }} {{ t('subscriber accounts', 'حساب مشترك') }} · {{ percentage(row.subscribers, countryTotal(report,true)) }} {{ t('of observed subscribers', 'من المشتركين المرصودين') }}</small>
+              <small>{{ percentage(row.subscribers, row.accounts) }} {{ t('subscriber share within country', 'نسبة المشتركين داخل الدولة') }}</small>
             </div>
           </div>
         } @empty { <p>{{ t('No country samples available.', 'لا توجد عينات للدول.') }}</p> }
@@ -67,15 +67,30 @@
       <dt>{{ t('Book downloads (bytes)', 'تنزيل الكتب (بايت)') }}</dt><dd>{{ report.metrics.bookDownloadBytes ?? '—' }}</dd>
       <dt>{{ t('Drive units', 'وحدات Drive') }}</dt><dd>{{ report.metrics.driveUnits ?? '—' }}</dd>
     </dl>
+    <h3>{{ t('Measured threshold reaches', 'بلوغ عتبات الاستهلاك المقاسة') }}</h3>
+    <p>{{ t('Each percentage uses distinct accounts with settled usage for that limit and configured threshold. Coverage starts with measurement rollout. Subscriber includes coupon access; paid-only share requires a payment source.', 'كل نسبة تُحسب من الحسابات المميزة ذات استخدام مسوّى لهذا الحد والعتبة المحددة. تبدأ التغطية من تفعيل القياس. تشمل باقة المشترك القسائم، وتتطلب نسبة المدفوعين مصدر دفع.') }}</p>
+    @if (report.metrics.settledThresholds?.length) {
+      @for (row of report.metrics.settledThresholds!.slice((thresholdPage()-1)*thresholdSize(), thresholdPage()*thresholdSize()); track row.limitKey + ':' + row.threshold) {
+        <div class="plan between">
+          <div><strong>{{ label(row.limitKey) }} · <bdi>{{ row.threshold }}%</bdi></strong>
+            <small>{{ t('All observed', 'كل الحسابات المرصودة') }}: {{ row.reachedAccounts }} / {{ row.observedAccounts }} · {{ percentage(row.reachedAccounts, row.observedAccounts) }}</small>
+            <small>{{ t('Free', 'مجاني') }}: {{ row.freeReached }} / {{ row.freeObserved }} · {{ percentage(row.freeReached, row.freeObserved) }}</small>
+            <small>{{ t('Subscriber plan', 'باقة المشترك') }}: {{ row.subscriberReached }} / {{ row.subscriberObserved }} · {{ percentage(row.subscriberReached, row.subscriberObserved) }}</small>
+            <small>{{ t('Subscriber share of reached accounts', 'نسبة المشتركين ممن بلغوا العتبة') }}: {{ percentage(row.subscriberReached, row.reachedAccounts) }}</small>
+          </div>
+        </div>
+      }
+      <iqra-admin-pagination [count]="report.metrics.settledThresholds!.length" [page]="thresholdPage()" [size]="thresholdSize()" [language]="language()" (pageChange)="thresholdPage.set($event)" (sizeChange)="thresholdSize.set($event); thresholdPage.set(1)" />
+    } @else { <p>{{ t('No settled-threshold samples available for this period.', 'لا توجد عينات عتبات مسوّاة متاحة لهذه الفترة.') }}</p> }
     <h3>{{ t('Observed quota denials', 'رفض العمليات المرصود بسبب الحدود') }}</h3>
     <p>{{ t('Each account counts once per limit and window in the report. Denials do not establish threshold consumption.', 'يُحسب الحساب مرة لكل حد ونافذة في التقرير. رفض العمليات لا يثبت بلوغ عتبة الاستهلاك.') }}</p>
     @for (row of report.metrics.observedDenials; track row.limitKey + row.window) {
       <div class="plan between">
-        <strong><bdi>{{ row.limitKey }}</bdi> / <bdi>{{ row.window }}</bdi></strong>
+        <strong>{{ label(row.limitKey) }} <bdi>({{ row.window }})</bdi></strong>
         <span>{{ row.deniedOperations }} {{ t('denials', 'رفض عملية') }} · {{ row.deniedAccounts }} {{ t('accounts', 'حساب') }}</span>
       </div>
     } @empty { <p>{{ t('No denial events observed in saved data.', 'لا توجد أحداث رفض مرصودة في البيانات المحفوظة.') }}</p> }
     }
   }
-  @if (mode() === 'usage') { <p>{{ t('Threshold reaches, paid shares and route success are unavailable pending verified data.', 'بلوغ العتبات ونسب المدفوعين ونجاح مسارات المزامنة غير متاحة حتى التحقق من مصادرها.') }}</p> }
+  @if (mode() === 'usage') { <p>{{ t('Paid-only shares and route success are unavailable pending verified data.', 'نسب المدفوعين ونجاح مسارات المزامنة غير متاحة حتى التحقق من مصادرها.') }}</p> }
 </section>

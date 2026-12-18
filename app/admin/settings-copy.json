@@ -286,5 +286,41 @@
     "nameEn": "Changes per day",
     "helpAr": "أقصى عدد يومي لتعديلات القراءة المسجلة.",
     "helpEn": "Daily ceiling for recording reading changes."
+  },
+  "usage.overage.drive.unitsPerDay": {
+    "nameAr": "سماح إضافي: وحدات Drive يوميًا",
+    "nameEn": "Overage: Drive units / day",
+    "helpAr": "نسبة إضافية فوق حد الباقة المحدد. القيمة صفر توقف التجاوز، ويظل سقف الحماية مطبقًا.",
+    "helpEn": "Extra percentage above the configured plan limit. Zero disables overage; the safety ceiling still applies."
+  },
+  "usage.overage.sync.writes.perDay": {
+    "nameAr": "سماح إضافي: كتابة المزامنة يوميًا",
+    "nameEn": "Overage: Sync writes / day",
+    "helpAr": "نسبة إضافية فوق حد الباقة المحدد. القيمة صفر توقف التجاوز، ويظل سقف الحماية مطبقًا.",
+    "helpEn": "Extra percentage above the configured plan limit. Zero disables overage; the safety ceiling still applies."
+  },
+  "usage.overage.books.down.bytesPerDay": {
+    "nameAr": "سماح إضافي: تنزيل الكتب يوميًا",
+    "nameEn": "Overage: Book downloads / day",
+    "helpAr": "نسبة إضافية فوق حد الباقة المحدد. القيمة صفر توقف التجاوز، ويظل سقف الحماية مطبقًا.",
+    "helpEn": "Extra percentage above the configured plan limit. Zero disables overage; the safety ceiling still applies."
+  },
+  "usage.overage.books.down.bytesPer7Days": {
+    "nameAr": "سماح إضافي: تنزيل الكتب خلال ٧ أيام",
+    "nameEn": "Overage: Book downloads / 7 days",
+    "helpAr": "نسبة إضافية فوق حد الباقة المحدد. القيمة صفر توقف التجاوز، ويظل سقف الحماية مطبقًا.",
+    "helpEn": "Extra percentage above the configured plan limit. Zero disables overage; the safety ceiling still applies."
+  },
+  "usage.overage.books.up.bytesPerDay": {
+    "nameAr": "سماح إضافي: رفع الكتب يوميًا",
+    "nameEn": "Overage: Book uploads / day",
+    "helpAr": "نسبة إضافية فوق حد الباقة المحدد. القيمة صفر توقف التجاوز، ويظل سقف الحماية مطبقًا.",
+    "helpEn": "Extra percentage above the configured plan limit. Zero disables overage; the safety ceiling still applies."
+  },
+  "usage.overage.calendar.callsPerDay": {
+    "nameAr": "سماح إضافي: طلبات التقويم يوميًا",
+    "nameEn": "Overage: Calendar requests / day",
+    "helpAr": "نسبة إضافية فوق حد الباقة المحدد. القيمة صفر توقف التجاوز، ويظل سقف الحماية مطبقًا.",
+    "helpEn": "Extra percentage above the configured plan limit. Zero disables overage; the safety ceiling still applies."
   }
 }
