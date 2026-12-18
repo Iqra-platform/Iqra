@@ -24,12 +24,23 @@ type Saved = { email: string; access: AccessGrant; refreshToken: string };
 type Active = { accountId: string; email: string; accessToken: string; until: number };
 
 const request: typeof fetch = async (input, init) => {
+  const url = String(input);
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const binary = method === 'GET' && new URL(url).pathname.startsWith('/v1/books/files/');
   const response = await CapacitorHttp.request({
-    url: String(input), method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers)),
+    url, method, headers: Object.fromEntries(new Headers(init?.headers)),
     data: init?.body, disableRedirects: true, connectTimeout: 12000, readTimeout: 45000,
+    ...(binary ? { responseType: 'blob' as const } : {}),
   });
   if (response.status >= 300 && response.status < 400) throw new Error('Gateway redirected the native request.');
-  const body = response.status === 204 ? null : typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
+  if (response.status === 204) return new Response(null, { status: 204, headers: response.headers });
+  if (binary && response.status >= 200 && response.status < 300 && typeof response.data === 'string') {
+    const raw = atob(response.data.replace(/\s+/g, ''));
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return new Response(bytes, { status: response.status, headers: response.headers });
+  }
+  const body = typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
   return new Response(body, { status: response.status, headers: response.headers });
 };
 
@@ -125,8 +136,16 @@ export class AndroidDevGateway implements CommunicationSession {
     if (!email) return;
     this.busy.set(true);
     const generation = this.generation;
-    await this.resume(email, generation);
-    if (this.accountId() || generation !== this.generation || this.email() !== email) return;
+    let clearedStale = false;
+    try {
+      await this.resume(email, generation);
+    } catch (error) {
+      const status = error instanceof AccessOAuthHttpError ? '-' + error.status : '';
+      diag('gateway', 'Android session resume failed', { stage: 'resume' + status });
+      if (!this.saved && this.email() === email) clearedStale = true;
+      else throw error;
+    }
+    if (this.accountId() || (!clearedStale && generation !== this.generation) || this.email() !== email) return;
     await this.authorize(email);
   }
 
@@ -181,7 +200,13 @@ export class AndroidDevGateway implements CommunicationSession {
   private async resume(email: string, generation: number): Promise<void> {
     const result = await this.transport.bridge.read();
     if (!result.value || generation !== this.generation) return;
-    const saved = JSON.parse(result.value) as Saved;
+    let saved: Saved;
+    try {
+      saved = JSON.parse(result.value) as Saved;
+    } catch {
+      this.clear();
+      throw new Error('Corrupt saved Android Dev session.');
+    }
     if (saved.email !== email) return;
     this.saved = saved;
     await this.refresh();
@@ -228,6 +253,7 @@ export class AndroidDevGateway implements CommunicationSession {
     await this.transport.bridge.write({ value: JSON.stringify(this.saved) });
     if (generation !== this.generation || this.email() !== email) return;
     this.active.set({ accountId: account.id, email, accessToken: tokens.accessToken, until: Date.now() + tokens.expiresIn * 1000 });
+    diag('gateway', 'Android session connected');
   }
 
   private send(access: AccessGrant, path: string, init?: RequestInit, iqraToken?: string): Promise<Response> {

@@ -1,5 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { APP_VERSION } from '../core/app-version';
 import { DB } from '../core/db';
 import { DEVICE_ID } from '../core/ids';
@@ -53,6 +54,7 @@ export class DebugPanelComponent {
   protected readonly trigger = inject(DebugTrigger);
   private readonly db = inject(DB);
   private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly sync = inject(SyncEngine);
   private readonly deviceId = inject(DEVICE_ID);
   protected readonly version = APP_VERSION;
@@ -76,6 +78,13 @@ export class DebugPanelComponent {
         native: isNativeApp(),
         authState: this.auth.state(),
         authLapsed: this.auth.lapsed(),
+        gateway: !this.gatewaySession
+          ? 'none'
+          : this.gatewaySession.accountId()
+            ? 'connected'
+            : this.gatewaySession.connecting?.()
+              ? 'connecting'
+              : 'disconnected',
         syncStatus: this.sync.status(),
         syncError: this.sync.lastError(),
         lastSyncedAt: this.sync.lastSyncedAt(),
@@ -85,6 +94,12 @@ export class DebugPanelComponent {
 
   protected async syncNow(): Promise<void> {
     diag('debug', 'sync requested from debug screen');
+    if (this.gatewaySession && !this.gatewaySession.accountId()) {
+      diag('debug', 'connecting gateway session');
+      await this.gatewaySession.connect?.().catch((e) => {
+        diag('debug', 'gateway connect failed', { error: e instanceof Error ? e.message : String(e) });
+      });
+    }
     await this.sync.syncNow();
     await this.refresh();
   }
