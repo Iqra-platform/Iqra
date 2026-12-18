@@ -11,3 +11,5 @@ Owner approved automatic availability on Develop/Pilot with normal sign-in. The 
 - Verify normal sign-in, existing session reuse, account switch, failed connection/retry, offline availability, and a ticket/reply on an Android device and protected web. Local tests and CI first; owner-run live smoke.
 
 Focused Angular tests initially passed 20/20, including native automatic connection and resume, cancellation/retry, web sign-out during sign-in and feature visibility before verification. Owner device acceptance is pending.
+
+Browser CI revealed an offline reload race when a deferred chunk failed as network connectivity was removed. A guard now preserves the currently open page offline; a focused regression test verifies reload is still available after reconnecting.

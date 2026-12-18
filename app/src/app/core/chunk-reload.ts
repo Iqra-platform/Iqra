@@ -29,6 +29,8 @@ export function isChunkLoadError(err: unknown): boolean {
  * Returns whether it reloaded.
  */
 export function reloadOnce(now: number, reload: () => void): boolean {
+  // An offline import failure cannot be repaired by fetching a new index. Keep the current page available.
+  if (navigator.onLine === false) return false;
   try {
     const last = Number(sessionStorage.getItem(RELOAD_KEY));
     if (Number.isFinite(last) && last > 0 && now - last < RELOAD_GUARD_MS) return false;
