@@ -3,7 +3,7 @@ import type { DateRange } from './report-dates';
 import { CustomerPrivateDetails } from './customer-private-details';
 import type { Language } from './settings';
 
-type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; accessSource?: string; accessExpiresAt?: string | null };
+type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; accessSource?: string; accessExpiresAt?: string | null; country?: string | null; countryObservedOn?: string | null };
 type Subscription = { id: string; account: Account; planCode: string; source: string; status: string; startedAt: string; periodEnd: string | null };
 type Row = Account | Subscription;
 type Page = { items: Row[]; nextCursor: string | null };
@@ -50,6 +50,7 @@ export class AdminCustomers {
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  country(code: string | null | undefined) { return code ? new Intl.DisplayNames([this.language()], { type: 'region' }).of(code) ?? code : this.t('Country unknown', 'الدولة غير معروفة'); }
   account(row: Row): Account { return 'account' in row ? row.account : row; }
   subscription(row: Row): Subscription | null { return 'account' in row ? row : null; }
 

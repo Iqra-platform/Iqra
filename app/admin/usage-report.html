@@ -1,13 +1,14 @@
 <section>
   <div class="between">
     <div>
-      <h2>{{ t('Saved usage report', 'تقرير الاستخدام المحفوظ') }}</h2>
-      @if (range(); as dates) { <p><bdi>{{ dates.start }} – {{ dates.end }}</bdi> · {{ t('Complete UTC days', 'أيام UTC مكتملة') }}</p> }
+      <h2>{{ mode() === 'usage' ? t('Saved usage report', 'تقرير الاستخدام المحفوظ') : mode() === 'countries' ? t('Countries', 'الدول') : mode() === 'subscriptions' ? t('Subscriptions', 'الاشتراكات') : t('Saved overview', 'النظرة العامة المحفوظة') }}</h2>
+      @if (range(); as dates) { <p><bdi>{{ allTime() ? t('All time', 'كل الوقت') : dates.start }} – {{ dates.end }}</bdi> · {{ t('Complete UTC days', 'أيام UTC مكتملة') }}</p> }
     </div>
     <button type="button" class="secondary" [disabled]="!canRefresh() || state() === 'loading'" (click)="fetch(true)">{{ t('Run report', 'تشغيل التقرير') }}</button>
   </div>
+  @if (allTime()) { <p>{{ t('Wide reports may use more database quota and run only when requested.', 'قد تستخدم التقارير الواسعة حصة أكبر من قاعدة البيانات وتعمل عند الطلب فقط.') }}</p> }
   @if (state() === 'loading') { <p role="status">{{ t('Loading report…', 'جارٍ تحميل التقرير…') }}</p> }
-  @if (state() === 'empty') { <p role="status">{{ t('No saved report for these dates. Select up to 31 complete UTC days and run a report.', 'لا يوجد تقرير محفوظ لهذه الفترة. اختر حتى ٣١ يومًا مكتملًا بتوقيت UTC وشغّل التقرير.') }}</p> }
+  @if (state() === 'empty') { <p role="status">{{ t('No saved report for these dates. Run a report to generate a snapshot.', 'لا يوجد تقرير محفوظ لهذه الفترة. شغّل التقرير لإنشاء لقطة.') }}</p> }
   @if (state() === 'unavailable') { <p role="status">{{ t('Reports are unavailable in this environment.', 'التقارير غير متاحة في هذه البيئة.') }}</p> }
   @if (state() === 'denied') { <p role="status">{{ t('Permission is required for this request.', 'الطلب يتطلب صلاحية مناسبة.') }}</p> }
   @if (state() === 'limited') { <p role="status">{{ t('A refresh is in progress or temporarily limited. Try again later.', 'هناك تحديث جارٍ أو تقييد مؤقت. حاول لاحقًا.') }}</p> }
@@ -15,8 +16,53 @@
   @if (snapshot(); as report) {
     <p><bdi>{{ report.generatedAt }}</bdi> · {{ t('Observed records only', 'السجلات المرصودة فقط') }}</p>
     <p>{{ report.coverage.daysWithSamples }} / {{ report.coverage.requestedDays }} {{ t('days with samples; coverage may be incomplete.', 'أيام تحتوي على بيانات؛ قد تكون التغطية غير مكتملة.') }}</p>
+    @if (mode() === 'summary' || mode() === 'subscriptions') {
+      @if (report.metrics.currentAccounts; as current) {
+        <h3>{{ t('Account register at snapshot time', 'سجل الحسابات وقت إنشاء التقرير') }}</h3>
+        <dl class="ticket-device">
+          <dt>{{ t('Accounts', 'الحسابات') }}</dt><dd>{{ current.total }}</dd>
+          <dt>{{ t('Subscriber plans', 'باقات المشتركين') }}</dt><dd>{{ current.subscribers }} · {{ percentage(current.subscribers, current.total) }}</dd>
+          <dt>{{ t('Confirmed coupon accounts', 'حسابات القسائم المؤكدة') }}</dt><dd>{{ current.couponAccounts }}</dd>
+        </dl>
+      }
+      @if (mode() === 'summary') {
+        <h3>{{ t('Foreground activity', 'نشاط التطبيق في المقدمة') }}</h3>
+        <p>{{ t('Consenting signed-in Gateway accounts only; day and trailing 30 days ending on the selected end date.', 'حسابات Gateway المسجلة والموافقة فقط؛ اليوم وآخر ٣٠ يومًا حتى نهاية الفترة المحددة.') }}</p>
+        <dl class="ticket-device">
+          <dt>DAU</dt><dd>{{ report.metrics.activity?.dau ?? '—' }}</dd>
+          <dt>MAU</dt><dd>{{ report.metrics.activity?.mau ?? '—' }}</dd>
+          <dt>{{ t('DAU subscriber share', 'نسبة المشتركين يوميًا') }}</dt><dd>{{ percentage(report.metrics.activity?.dauSubscribers ?? 0, report.metrics.activity?.dau ?? 0) }}</dd>
+          <dt>{{ t('MAU subscriber share', 'نسبة المشتركين خلال ٣٠ يومًا') }}</dt><dd>{{ percentage(report.metrics.activity?.mauSubscribers ?? 0, report.metrics.activity?.mau ?? 0) }}</dd>
+          <dt>{{ t('Days with activity samples', 'أيام بعينات نشاط') }}</dt><dd>{{ report.metrics.activity?.sampledDays ?? '—' }} / 30</dd>
+        </dl>
+      }
+      <h3>{{ t('Subscription starts and coupon claims', 'بدايات الاشتراك والمطالبة بالقسائم') }}</h3>
+      @for (entry of report.metrics.subscriptionStarts ?? []; track entry.source) {
+        <div class="plan between"><strong><bdi>{{ entry.source }}</bdi></strong><span>{{ entry.records }} {{ t('records', 'سجل') }} · {{ entry.accounts }} {{ t('accounts', 'حساب') }}</span></div>
+      } @empty { <p>{{ t('No subscription source data for this snapshot.', 'لا توجد بيانات مصادر الاشتراك لهذه اللقطة.') }}</p> }
+      <p>{{ t('Paid revenue, trial and billing-cycle breakdowns await provider integration.', 'تنتظر الإيرادات المدفوعة وفترات التجربة ودورات الدفع تكامل بوابة الدفع.') }}</p>
+    }
+    @if (mode() === 'countries') {
+      <p>{{ t('Latest observed country per consenting active account in the selected period. Country is approximate and may reflect VPN or travel.', 'آخر دولة مرصودة لكل حساب نشط وموافق خلال الفترة المحددة. الدولة تقريبية وقد تعكس VPN أو السفر.') }}</p>
+      @if (report.metrics.activity; as active) {
+        @for (row of active.countries.slice((countryPage()-1)*countryPageSize(), countryPage()*countryPageSize()); track row.country) {
+          <div class="plan between">
+            <strong>{{ countryLabel(row.country) }}</strong>
+            <div>{{ row.accounts }} {{ t('accounts', 'حساب') }} · {{ percentage(row.accounts, countryTotal(report)) }}
+              <small>{{ row.subscribers }} {{ t('subscriber accounts', 'حساب مشترك') }} · {{ percentage(row.subscribers, countryTotal(report,true)) }} {{ t('of observed subscribers', 'من المشتركين المرصودين') }}</small>
+              <small>{{ percentage(row.subscribers, row.accounts) }} {{ t('subscriber share within country', 'نسبة المشتركين داخل الدولة') }}</small>
+            </div>
+          </div>
+        } @empty { <p>{{ t('No country samples available.', 'لا توجد عينات للدول.') }}</p> }
+        <iqra-admin-pagination [count]="active.countries.length" [page]="countryPage()" [size]="countryPageSize()" [language]="language()" (pageChange)="countryPage.set($event)" (sizeChange)="countryPageSize.set($event); countryPage.set(1)" />
+      } @else { <p>{{ t('Country data is unavailable in this snapshot.', 'بيانات الدول غير متاحة في هذه اللقطة.') }}</p> }
+    }
+    @if (mode() === 'usage') {
     <dl class="ticket-device">
       <dt>{{ t('Observed accounts', 'الحسابات المرصودة') }}</dt><dd>{{ report.metrics.observedAccounts ?? '—' }}</dd>
+      <dt>{{ t('Reading operations: app → Gateway', 'عمليات القراءة من التطبيق إلى Gateway') }}</dt><dd>{{ report.metrics.journalOps ?? '—' }}</dd>
+      <dt>{{ t('Checkpoint request attempts: Gateway → Google Drive', 'محاولات طلبات النسخ من Gateway إلى Google Drive') }}</dt><dd>{{ report.metrics.checkpointRequests ?? '—' }}</dd>
+      <dt>{{ t('Checkpoint Drive units', 'وحدات Drive للنسخ الاحتياطي') }}</dt><dd>{{ report.metrics.checkpointUnits ?? '—' }}</dd>
       <dt>{{ t('Sync reads', 'طلبات قراءة المزامنة') }}</dt><dd>{{ report.metrics.syncReadOperations ?? '—' }}</dd>
       <dt>{{ t('Sync writes', 'طلبات كتابة المزامنة') }}</dt><dd>{{ report.metrics.syncWriteOperations ?? '—' }}</dd>
       <dt>{{ t('Sync checks', 'فحوص المزامنة') }}</dt><dd>{{ report.metrics.syncCheckOperations ?? '—' }}</dd>
@@ -47,6 +93,7 @@
         <span>{{ row.deniedOperations }} {{ t('denials', 'رفض عملية') }} · {{ row.deniedAccounts }} {{ t('accounts', 'حساب') }}</span>
       </div>
     } @empty { <p>{{ t('No denial events observed in saved data.', 'لا توجد أحداث رفض مرصودة في البيانات المحفوظة.') }}</p> }
+    }
   }
-  <p>{{ t('Paid-only shares and route success are unavailable pending verified data.', 'نسب المدفوعين ونجاح مسارات المزامنة غير متاحة حتى التحقق من مصادرها.') }}</p>
+  @if (mode() === 'usage') { <p>{{ t('Paid-only shares and route success are unavailable pending verified data.', 'نسب المدفوعين ونجاح مسارات المزامنة غير متاحة حتى التحقق من مصادرها.') }}</p> }
 </section>

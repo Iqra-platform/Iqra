@@ -99,7 +99,16 @@ const server = createServer(async (request, response) => {
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(supportPolicy));
   }
   if (url.pathname === '/admin/reports/usage') {
-    if (request.method === 'GET') return response.writeHead(204).end();
+    if (request.method === 'GET') {
+      if (url.searchParams.get('from') !== '0001-01-01') return response.writeHead(204).end();
+      const countries = ['EG','US','FR','DE','IT','ES','GB','CA','AU','BR','JP','NZ']
+        .map(country => ({country, accounts: 2, subscribers: 1}));
+      return response.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({
+        from: '0001-01-01', through: url.searchParams.get('through'), generatedAt: '2026-12-17T14:00:00Z',
+        coverage: {status:'observed_only', requestedDays:2, daysWithSamples:2, dailyReports:2, allTime:true},
+        metrics: {activity:{dau:12,mau:24,sampledDays:2,countries}, observedDenials:[]}
+      }));
+    }
     usageReportWrites++;
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       from: url.searchParams.get('from'), through: url.searchParams.get('through'), generatedAt: '2026-12-17T14:00:00Z',
@@ -241,6 +250,8 @@ try {
   await page.getByRole('heading', { name: 'Countries', exact: true }).waitFor();
   await page.getByLabel('Reporting period').selectOption('all');
   await page.getByText('All time · available reporting history').waitFor();
+  await page.getByRole('button', { name: 'Page 2', exact: true }).click();
+  await page.getByText('New Zealand', { exact: true }).waitFor();
   await page.getByLabel('Reporting period').selectOption('custom');
   await page.getByLabel('From', { exact: true }).fill('2025-02-04');
   await page.getByLabel('Through', { exact: true }).fill('2025-02-01');
