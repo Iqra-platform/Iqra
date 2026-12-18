@@ -61,7 +61,7 @@ export const appConfig: ApplicationConfig = {
             if (accountId && accountId !== lastGatewayAccount) {
               lastGatewayAccount = accountId;
               scheduler.start();
-              void sync.sync({ flush: false });
+              void sync.syncNow({ flush: false });
             } else if (!accountId) {
               lastGatewayAccount = null;
             }
