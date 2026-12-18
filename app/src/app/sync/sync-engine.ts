@@ -271,7 +271,10 @@ export class SyncEngine implements OnDestroy {
       return;
     }
     if (!this.hasSyncAuth()) {
-      diag('sync', 'skipped: no token', { auth: this.auth.state() });
+      diag('sync', 'skipped: no token', {
+        auth: this.auth.state(),
+        gateway: this.gatewaySession ? (this.gatewaySession.accountId() ? 'connected' : 'disconnected') : 'none',
+      });
       this.statusSignal.set('paused');
       return;
     }
@@ -357,7 +360,7 @@ export class SyncEngine implements OnDestroy {
   private handleFailure(error: unknown): void {
     if (error instanceof DriveAuthError) {
       diag('sync', 'Drive rejected the token');
-      this.auth.markExpired(error.token);
+      if (!this.gatewaySession) this.auth.markExpired(error.token);
       this.statusSignal.set('paused');
       return;
     }

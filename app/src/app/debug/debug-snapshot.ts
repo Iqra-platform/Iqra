@@ -12,6 +12,7 @@ export interface SnapshotContext {
   native: boolean;
   authState: string;
   authLapsed: boolean;
+  gateway?: 'connected' | 'disconnected' | 'connecting' | 'none';
   syncStatus: string;
   syncError: string | null;
   lastSyncedAt: number | null;
@@ -28,7 +29,7 @@ export async function buildSnapshot(ctx: SnapshotContext): Promise<string> {
   lines.push(`version=${ctx.version} native=${ctx.native} device=${ctx.deviceId.slice(0, 8)} online=${navigator.onLine}`);
   lines.push(`ua=${navigator.userAgent}`);
   lines.push(`viewport=${innerWidth}x${innerHeight} dpr=${devicePixelRatio} standalone=${matchMedia?.('(display-mode: standalone)').matches ?? false}`);
-  lines.push(`auth=${ctx.authState} lapsed=${ctx.authLapsed} sync=${ctx.syncStatus} lastSynced=${ctx.lastSyncedAt ? new Date(ctx.lastSyncedAt).toISOString() : 'never'}`);
+  lines.push(`auth=${ctx.authState} lapsed=${ctx.authLapsed}${ctx.gateway ? ` gateway=${ctx.gateway}` : ''} sync=${ctx.syncStatus} lastSynced=${ctx.lastSyncedAt ? new Date(ctx.lastSyncedAt).toISOString() : 'never'}`);
   if (ctx.syncError) lines.push(`syncError=${ctx.syncError.slice(0, 200)}`);
   lines.push(`serviceWorker=${'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'controlling' : 'none') : 'unsupported'}`);
   try {

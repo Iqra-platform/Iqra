@@ -90,3 +90,21 @@ it('keeps the entry points available after cancellation and permits an explicit 
   expect(gateway.accountId()).toBe('account-fixture');
   expect(bridge.authorize).toHaveBeenCalledTimes(2);
 });
+
+it('clears a stale saved session on 401 refresh and falls through to fresh authorize', async () => {
+  bridge.read.mockResolvedValue({ value: JSON.stringify({ email: reader.email, access, refreshToken: 'expired-refresh' }) });
+  const baseHttp = http.getMockImplementation()!;
+  http.mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v1/auth/refresh') return new Response(null, { status: 401 });
+    return baseHttp(input, init);
+  });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  login();
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(bridge.authorize).toHaveBeenCalledOnce();
+  expect(google.authorize).toHaveBeenCalledOnce();
+  expect(http.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/v1/auth/refresh');
+  expect(http.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/v1/auth/google');
+});

@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { COPY } from '../ui/copy';
 import { SyncEngine } from './sync-engine';
 
@@ -48,6 +49,7 @@ import { SyncEngine } from './sync-engine';
 export class SyncStatusComponent {
   protected readonly sync = inject(SyncEngine);
   private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
 
   protected readonly busy = signal(false);
   protected readonly text = computed(() => COPY.sync[this.sync.status()]);
@@ -60,7 +62,12 @@ export class SyncStatusComponent {
   protected async act(): Promise<void> {
     this.busy.set(true);
     try {
-      if (this.sync.status() === 'paused') await this.auth.reconnect();
+      if (this.sync.status() === 'paused') {
+        if (this.auth.state() !== 'signed-in') await this.auth.reconnect();
+        if (this.gatewaySession && !this.gatewaySession.accountId()) {
+          await this.gatewaySession.connect?.();
+        }
+      }
       await this.sync.syncNow();
     } catch {
       // The reconnect popup was closed or failed: stay paused.

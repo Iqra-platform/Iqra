@@ -1,4 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { CLOCK } from '../core/clock';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { RemoteConfig } from '../core/remote-config';
@@ -14,6 +16,8 @@ export class ManualSync {
   private readonly clock = inject(CLOCK);
   private readonly config = inject(RemoteConfig);
   private readonly engine = inject(SyncEngine);
+  private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly window = new EventWindow(
     () => getDevicePref<number[]>('syncManualPresses', []),
     (times) => setDevicePref('syncManualPresses', times),
@@ -31,6 +35,9 @@ export class ManualSync {
     if (!allowance.allowed) return allowance;
     this.window.record(this.clock.now());
     this.pressed.update((n) => n + 1);
+    if (this.gatewaySession && !this.gatewaySession.accountId() && this.auth.state() === 'signed-in') {
+      await this.gatewaySession.connect?.().catch(() => undefined);
+    }
     await this.engine.syncNow({ flush: true });
     return allowance;
   }
