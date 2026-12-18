@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Notifications open on Unread by default; Contact us opens within Settings and uses standard Arabic copy.
+
 - Admin business screens follow the approved bilingual layout with KPI charts, detailed quota tables, linked customer records and numbered pagination. Reports use saved measured data and verified billing effects.
 
 - Dev notifications and Contact us are available after normal sign-in, with automatic Android session connection and in-context recovery.

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { appLanguage, translate as t } from '../core/app-language';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import {
@@ -21,18 +21,15 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
 
 @Component({
   selector: 'iqra-contact-page',
-  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './communication.css',
   template: `
-    <section class="page" aria-labelledby="contact-title">
-      <a class="back" routerLink="/settings">{{ t('Back to settings', 'الرجوع إلى الإعدادات') }}</a>
-      <h1 id="contact-title">{{ t('Contact us', 'تواصل معنا') }}</h1>
+    <section aria-label="{{ t('Contact us', 'تواصل معنا') }}">
       @if (api.connectionRequired()) {
         <p class="status" role="status">{{ api.connecting() ? t('Connecting…', 'جاري الاتصال…') :
-          t('Connect to send messages and view replies.', 'اتصل عشان تبعت الرسائل وتشوف الردود.') }}</p>
+          t('Connect to send messages and view replies.', 'اتصل بالإنترنت لإرسال الرسائل وعرض الردود.') }}</p>
         @if (!api.connecting()) {
-          <button class="plain" type="button" (click)="api.connect()">{{ t('Retry', 'حاول تاني') }}</button>
+          <button class="plain" type="button" (click)="api.connect()">{{ t('Retry', 'حاول مجددًا') }}</button>
           @if (api.accessHelpUrl; as url) {
             <a [href]="url" target="_blank" rel="noopener">{{ t('Open secure sign-in', 'افتح تسجيل الدخول الآمن') }}</a>
           }
@@ -55,7 +52,7 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
               aria-describedby="subject-count" [attr.aria-invalid]="subjectLength() > 80" />
           </label>
           <small id="subject-count" [class.error]="subjectLength() > 80">{{ subjectLength() }} / 80</small>
-          <label>{{ draft().kind === 'bug' ? t('What happened?', 'إيه اللي حصل؟') : t('What would you like?', 'إيه اللي تحب نضيفه؟') }}
+          <label>{{ draft().kind === 'bug' ? t('What happened?', 'ماذا حدث؟') : t('What would you like?', 'ما الذي ترغب في إضافته؟') }}
             <textarea dir="auto" required rows="4" [value]="draft().body" (input)="field('body', $event)" [readOnly]="locked()"></textarea>
           </label>
           <small [class.error]="bodyLength() > 2000">{{ bodyLength() }} / 2000</small>
@@ -65,11 +62,11 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
             </label>
             <small [class.error]="stepsLength() > 1000">{{ stepsLength() }} / 1000</small>
             <p class="summary">
-              {{ t('Your report includes the Iqra version, device type and OS version.', 'البلاغ بيبعت إصدار اقرأ ونوع الجهاز وإصدار النظام تلقائيًا.') }}
+              {{ t('Your report includes the Iqra version, device type and OS version.', 'يتضمن البلاغ إصدار اقرأ ونوع الجهاز وإصدار النظام تلقائيًا.') }}
               @if (outgoingDiagnostics(); as outgoing) { <bdi>{{ describe(outgoing) }}</bdi> }
             </p>
           }
-          <small>{{ t('Leave out passwords, book text and private notes.', 'ما تبعتش كلمات مرور أو نصوص الكتب أو ملاحظاتك الخاصة.') }}</small>
+          <small>{{ t('Leave out passwords, book text and private notes.', 'لا ترسل كلمات المرور أو نصوص الكتب أو ملاحظاتك الخاصة.') }}</small>
           @if (draft().pending) {
             <small>{{ t('Retry this same draft to confirm whether it was received.', 'جرّب إرسال نفس المسودة للتأكد من وصولها.') }}</small>
             @if (retryExpired()) {
@@ -83,7 +80,7 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
         </form>
       } @else if (detail(); as ticket) {
         <section class="card padded stack">
-          <button class="plain" type="button" (click)="loadRequests()">{{ t('Back to requests', 'الرجوع لطلباتي') }}</button>
+          <button class="plain" type="button" (click)="loadRequests()">{{ t('Back to requests', 'العودة إلى طلباتي') }}</button>
           <p class="muted"><bdi>#{{ ticket.reference }}</bdi> · {{ statuses[ticket.status] }}</p>
           <h2 dir="auto">{{ ticket.subject }}</h2>
           @for (message of ticket.messages; track message.id) {
@@ -101,7 +98,7 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
         </section>
       } @else {
         @if (loading()) { <p role="status">{{ t('Loading requests…', 'جاري تحميل الطلبات…') }}</p> }
-        @if (!loading() && !error() && !tickets().length) { <p class="padded card muted">{{ t('You haven’t sent any requests yet.', 'لسه ما بعتّش أي طلبات.') }}</p> }
+        @if (!loading() && !error() && !tickets().length) { <p class="padded card muted">{{ t('You haven’t sent any requests yet.', 'لم ترسل أي طلبات بعد.') }}</p> }
         @if (tickets().length) {
           <div class="card">
             @for (ticket of tickets(); track ticket.id) {
@@ -113,7 +110,7 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
           </div>
         }
         @if (cursor()) { <button class="plain" type="button" [disabled]="loading()" (click)="loadRequests(true)">{{ t('More requests', 'طلبات أقدم') }}</button> }
-        @if (error() && !tickets().length) { <button class="plain" type="button" (click)="loadRequests()">{{ t('Retry', 'حاول تاني') }}</button> }
+        @if (error() && !tickets().length) { <button class="plain" type="button" (click)="loadRequests()">{{ t('Retry', 'حاول مجددًا') }}</button> }
       }
       }
     </section>
@@ -225,10 +222,10 @@ export class ContactPage {
     if (error instanceof CommunicationHttpError) {
       if (error.status === 429) return error.retryAt ?
         t('Try again after ', 'جرّب بعد ') + this.date(error.retryAt.toISOString()) :
-        t('Too many requests. Wait a moment and try again.', 'وصلت للحد. استنى شوية وحاول تاني.');
-      if (error.status === 409) return t('This request changed. Open it again before trying.', 'الطلب اتغيّر. افتحه تاني قبل المحاولة.');
+        t('Too many requests. Wait a moment and try again.', 'لقد تجاوزت الحد المسموح. انتظر قليلًا وحاول مجددًا.');
+      if (error.status === 409) return t('This request changed. Open it again before trying.', 'تم تحديث الطلب. افتحه مجددًا قبل المحاولة.');
     }
-    return t('The action could not be completed. Try again when you’re connected.', 'العملية ما كملتش. حاول تاني لما تكون متصل.');
+    return t('The action could not be completed. Try again when you’re connected.', 'تعذّر إكمال العملية. حاول مجددًا عند الاتصال بالإنترنت.');
   }
 
   protected async send(): Promise<void> {
@@ -239,7 +236,7 @@ export class ContactPage {
     const pending = draft.pending ?? { key: crypto.randomUUID(), at: Date.now(), diagnostics };
     if (Date.now() - pending.at >= retryWindow) {
       this.error.set(t('Check My requests for this submission before starting a new message.',
-        'راجع طلباتي للتأكد من وصول الرسالة قبل ما تبدأ رسالة جديدة.'));
+        'راجع طلباتي للتأكد من وصول الرسالة قبل بدء رسالة جديدة.'));
       return;
     }
     this.save({ ...draft, pending });
@@ -253,7 +250,7 @@ export class ContactPage {
       }, pending.key);
       if (this.api.account() !== account) return;
       this.save(emptyDraft);
-      this.notice.set(t('Message received. Reference #', 'رسالتك وصلت. رقم الطلب #') + result.reference);
+      this.notice.set(t('Message received. Reference #', 'تم استلام رسالتك. رقم الطلب #') + result.reference);
       await this.loadRequests();
     } catch (error) {
       if (this.api.account() !== account) return;

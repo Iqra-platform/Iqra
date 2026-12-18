@@ -87,7 +87,8 @@ describe('SettingsPage', () => {
     TestBed.overrideProvider(Communication, { useValue: { contact: signal(true), coupons: signal(false) } });
     const el = await create();
     const contact = el.querySelector('a[data-settings-link="contact"]')!;
-    expect(contact.getAttribute('href')).toBe('/settings/contact');
+    expect(contact.getAttribute('href')).toBe('/settings?section=contact');
+    expect(routes.find(r => r.path === 'settings/contact')?.data).toEqual({ section: 'contact' });
     expect(contact.closest('.group')?.querySelector('h2')?.textContent).toBe('Help');
   });
 });
