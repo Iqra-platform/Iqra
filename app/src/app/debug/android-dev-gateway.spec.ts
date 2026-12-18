@@ -1,0 +1,92 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AuthApi, type AuthState, type Profile } from '../auth/auth.service';
+import { DEVICE_ID } from '../core/ids';
+import { ANDROID_GATEWAY_TRANSPORT, AndroidDevGateway } from './android-dev-gateway';
+import { androidAccessCallback } from './android-access-oauth';
+
+const bridge = { read: vi.fn(), write: vi.fn(), cancel: vi.fn(), authorize: vi.fn() };
+const google = { authorize: vi.fn() };
+const http = vi.fn<typeof fetch>();
+const access = {
+  clientId: 'fixture-client', accessToken: 'access-fixture', refreshToken: 'access-refresh', expiresAt: Date.now() + 600_000,
+};
+const issuer = 'https://muddy-hat-6aaf.cloudflareaccess.com';
+const oauth = issuer + '/cdn-cgi/access/oauth/';
+
+const state = signal<AuthState>('signed-out');
+const profile = signal<Profile | null>(null);
+const reader = { name: 'Reader', email: 'reader@example.test' };
+function login() { profile.set(reader); state.set('signed-in'); TestBed.tick(); }
+
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  state.set('signed-out');
+  profile.set(null);
+  bridge.read.mockResolvedValue({});
+  bridge.write.mockResolvedValue(undefined);
+  bridge.cancel.mockResolvedValue(undefined);
+  bridge.authorize.mockImplementation(({ url }: { url: string }) => Promise.resolve({
+    callback: androidAccessCallback + '?code=fixture&state=' + new URL(url).searchParams.get('state'),
+  }));
+  google.authorize.mockResolvedValue({ code: 'fixture-code' });
+  http.mockImplementation(async input => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/.well-known/oauth-authorization-server')) {
+      return Response.json({ issuer, authorization_endpoint: oauth + 'authorization',
+        token_endpoint: oauth + 'token', registration_endpoint: oauth + 'registration' });
+    }
+    if (url.href === oauth + 'registration') return Response.json({ client_id: access.clientId });
+    if (url.href === oauth + 'token') return Response.json({ access_token: access.accessToken,
+      refresh_token: access.refreshToken, expires_in: 900 });
+    if (url.pathname === '/v1/me') return Response.json({ account: { id: 'account-fixture', email: reader.email } });
+    return Response.json({ accessToken: 'iqra-fixture', refreshToken: 'iqra-refresh', expiresIn: 900 });
+  });
+  TestBed.configureTestingModule({ providers: [
+    { provide: AuthApi, useValue: { state, profile } }, { provide: DEVICE_ID, useValue: 'install-fixture' },
+    { provide: ANDROID_GATEWAY_TRANSPORT, useValue: { available: true, bridge, google, request: http } },
+  ] });
+});
+afterEach(() => TestBed.resetTestingModule());
+
+it('automatically connects after sign-in and shares the connection with an entry-point click', async () => {
+  const gateway = TestBed.inject(AndroidDevGateway);
+  expect(gateway.availableToReader()).toBe(false);
+  login();
+  expect(gateway.availableToReader()).toBe(true);
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(bridge.read).toHaveBeenCalledOnce();
+  expect(bridge.authorize).toHaveBeenCalledOnce();
+  expect(google.authorize).toHaveBeenCalledOnce();
+  expect(http.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/v1/auth/google');
+  expect(http.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/v1/me');
+  state.set('signed-out');
+  TestBed.tick();
+  expect(gateway.accountId()).toBeNull();
+  expect(gateway.availableToReader()).toBe(false);
+});
+
+it('resumes previously saved credentials without another OAuth consent', async () => {
+  bridge.read.mockResolvedValue({ value: JSON.stringify({ email: reader.email, access, refreshToken: 'iqra-refresh' }) });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  login();
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(bridge.authorize).not.toHaveBeenCalled();
+  expect(String(http.mock.calls[0][0])).toContain('/v1/auth/refresh');
+});
+
+it('keeps the entry points available after cancellation and permits an explicit retry', async () => {
+  bridge.authorize.mockRejectedValueOnce(new Error('cancelled'));
+  const gateway = TestBed.inject(AndroidDevGateway);
+  login();
+  await expect(gateway.connect()).rejects.toThrow('cancelled');
+  expect(gateway.availableToReader()).toBe(true);
+  expect(gateway.accountId()).toBeNull();
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(bridge.authorize).toHaveBeenCalledTimes(2);
+});

@@ -19,6 +19,7 @@ export class ReadingPilotHttpError extends Error {
 export class DevGatewaySession {
   private readingCursor: ReadingPilotCursor | null = null;
   private pendingRefresh?: Promise<string>;
+  private generation = 0;
   private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string } | null>(null);
   readonly verified = this.verifiedSession.asReadonly();
   readonly email = computed(() => this.verified()?.email ?? null);
@@ -26,6 +27,8 @@ export class DevGatewaySession {
   private get accessToken(): string | null { return this.verified()?.accessToken ?? null; }
 
   forget(): void {
+    this.generation++;
+    this.pendingRefresh = undefined;
     this.verifiedSession.set(null);
     this.readingCursor = null;
   }
@@ -53,15 +56,22 @@ export class DevGatewaySession {
     const body = JSON.stringify({
       code, platform: 'web', redirectUri: this.settings.appOrigin, appVersion: this.settings.appVersion,
     });
-    return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/google', 'POST', body)));
+    const generation = this.generation;
+    return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/google', 'POST', body)), generation);
   }
 
   refresh(): Promise<string> {
-    return this.pendingRefresh ??= this.refreshSession().finally(() => { this.pendingRefresh = undefined; });
+    if (this.pendingRefresh) return this.pendingRefresh;
+    const pending = this.refreshSession().finally(() => {
+      if (this.pendingRefresh === pending) this.pendingRefresh = undefined;
+    });
+    this.pendingRefresh = pending;
+    return pending;
   }
 
   private async refreshSession(): Promise<string> {
-    return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/refresh', 'POST')));
+    const generation = this.generation;
+    return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/refresh', 'POST')), generation);
   }
 
   async signOut(): Promise<void> {
@@ -108,7 +118,8 @@ export class DevGatewaySession {
     }
   }
 
-  private async accept(result: TokenResponse): Promise<string> {
+  private async accept(result: TokenResponse, generation: number): Promise<string> {
+    if (generation !== this.generation) throw new Error('The Dev Gateway session changed.');
     if (typeof result?.accessToken !== 'string' || !result.accessToken) {
       throw new Error('The Gateway did not return an Iqra session.');
     }
@@ -116,6 +127,7 @@ export class DevGatewaySession {
     if (typeof view?.account?.email !== 'string') {
       throw new Error('The Gateway did not return a reader profile.');
     }
+    if (generation !== this.generation) throw new Error('The Dev Gateway session changed.');
     this.readingCursor = null;
     this.verifiedSession.set({
       accountId: typeof view.account.id === 'string' ? view.account.id : null,
