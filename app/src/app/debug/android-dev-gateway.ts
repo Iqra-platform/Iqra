@@ -32,6 +32,20 @@ const request: typeof fetch = async (input, init) => {
   return new Response(body, { status: response.status, headers: response.headers });
 };
 
+export function sendAndroidGateway(
+  access: AccessGrant, install: string, appVersion: string, path: string,
+  init?: RequestInit, iqraToken?: string, fetcher: typeof fetch = request,
+): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  headers.set('Iqra-Native-Client', 'android');
+  headers.set('Authorization', 'Bearer ' + access.accessToken);
+  if (iqraToken) headers.set('Iqra-Native-Authorization', 'Bearer ' + iqraToken);
+  headers.set('Iqra-Install-Id', install);
+  headers.set('Iqra-App-Version', appVersion);
+  if (init?.body) headers.set('Content-Type', 'application/json');
+  return fetcher(DEV_GATEWAY_CHECK.apiOrigin + path, { ...init, headers });
+}
+
 @Injectable({ providedIn: 'root' })
 export class AndroidDevGateway implements CommunicationSession {
   private readonly auth = inject(AuthApi);
@@ -150,13 +164,7 @@ export class AndroidDevGateway implements CommunicationSession {
   }
 
   private send(access: AccessGrant, path: string, init?: RequestInit, iqraToken?: string): Promise<Response> {
-    const headers = new Headers(init?.headers);
-    headers.set('Authorization', 'Bearer ' + access.accessToken);
-    if (iqraToken) headers.set('Iqra-Native-Authorization', 'Bearer ' + iqraToken);
-    headers.set('Iqra-Install-Id', this.install);
-    headers.set('Iqra-App-Version', APP_VERSION);
-    if (init?.body) headers.set('Content-Type', 'application/json');
-    return request(DEV_GATEWAY_CHECK.apiOrigin + path, { ...init, headers });
+    return sendAndroidGateway(access, this.install, APP_VERSION, path, init, iqraToken);
   }
 
   private clear(): void {
