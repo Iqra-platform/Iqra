@@ -77,6 +77,23 @@ export class AdminCustomers {
     this.emailMatches.set([]); this.id.set(id); this.apply();
   }
 
+  updateAccountState(accountId: string, nextState: string) {
+    this.data.update(page => {
+      if (!page) return page;
+      return {
+        ...page,
+        items: page.items.map(item => {
+          if ('account' in item) {
+            return item.account.id === accountId
+              ? { ...item, account: { ...item.account, state: nextState } }
+              : item;
+          }
+          return item.id === accountId ? { ...item, state: nextState } : item;
+        }),
+      };
+    });
+  }
+
   apply() {
     const id = this.id().trim();
     const plan = this.plan().trim();

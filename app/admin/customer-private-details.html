@@ -15,6 +15,27 @@
   <button type="button" class="secondary" (click)="showOrders.set(!showOrders())">{{ showOrders() ? t('Hide payment history', 'إخفاء سجل المدفوعات') : t('View payment history', 'عرض سجل المدفوعات') }}</button>
   @if (showOrders()) { <iqra-admin-orders [language]="language()" [initialAccount]="accountId()" /> }
   <button type="button" class="secondary" [disabled]="accessBusy()" (click)="loadAccess()">{{ t('Account access controls', 'التحكم في الوصول للحساب') }}</button>
+  <div class="plan">
+    <strong>{{ t('Account suspension & status', 'حالة الحساب والإيقاف المؤقت') }}</strong>
+    <p>{{ t('Current status:', 'الحالة الحالية:') }} <span class="badge" [class.badge-alert]="accountState()==='blocked'||accountState()==='suspended'"><bdi>{{ accountState() }}</bdi></span></p>
+    <label>{{ t('Reason', 'السبب') }} <input maxlength="500" [value]="stateReason()" (input)="stateReason.set($any($event.target).value)"></label>
+    @if (accountState() !== 'active' && accountState() !== 'blocked') {
+      <button type="button" class="secondary" [disabled]="stateBusy() || !stateReason().trim()" (click)="changeState('active')">{{ t('Unsuspend / Activate', 'رفع الإيقاف / تفعيل الحساب') }}</button>
+    }
+    @if (accountState() !== 'blocked') {
+      <div class="table-actions">
+        <label>{{ t('Duration', 'المدة') }} <input type="number" min="1" [attr.max]="suspendUnit() === 'days' ? 90 : 2160" [value]="suspendDuration()" (input)="suspendDuration.set(+$any($event.target).value)"></label>
+        <label>{{ t('Unit', 'الوحدة') }}
+          <select [value]="suspendUnit()" (change)="suspendUnit.set($any($event.target).value)">
+            <option value="days">{{ t('Days', 'أيام') }}</option>
+            <option value="hours">{{ t('Hours', 'ساعات') }}</option>
+          </select>
+        </label>
+        <button type="button" class="secondary" [disabled]="stateBusy() || !stateReason().trim()" (click)="changeState('suspended')">{{ t('Suspend account', 'إيقاف مؤقت للحساب') }}</button>
+      </div>
+    }
+    @if (stateMessage()) { <p role="status">{{ stateMessage() }}</p> }
+  </div>
   @if (accessMessage()) { <p role="status">{{ accessMessage() }}</p> }
   @if (access(); as current) {
     <div class="plan">

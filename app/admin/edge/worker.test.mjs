@@ -14,6 +14,7 @@ test('rejects foreign origins, unauthenticated API calls, and routes outside the
     [new Request(origin + '/admin/switches'), 403],
     [new Request(origin + '/admin/unimplemented', { headers }), 404],
     [new Request(origin + '/admin/customers'), 403],
+    [new Request(origin + '/admin/customers/c2e4d04c-714d-4984-907c-9ad8f75fd225/state', { method: 'GET', headers }), 405],
     [new Request(origin + '/admin/customer-subscriptions', { method: 'POST', headers }), 405],
     [new Request(origin + '/admin/tickets/c2e4d04c-714d-4984-907c-9ad8f75fd225/customer'), 403],
     [new Request(origin + '/admin/tickets/c2e4d04c-714d-4984-907c-9ad8f75fd225/customer', { method: 'POST', headers }), 405],
@@ -61,4 +62,20 @@ test('rejects upstream redirects without forwarding their location', async () =>
   assert.equal(response.status, 502);
   assert.equal(response.headers.get('Location'), null);
   assert.deepEqual(await response.json(), { error: 'unexpected_control_plane_redirect' });
+});
+
+test('forwards POST /admin/customers/{uuid}/state to the control plane', async () => {
+  const seen = [];
+  const worker = createAdminWorker(async (url, init) => {
+    seen.push({ href: String(url), method: init.method });
+    return Response.json({ state: 'suspended', until: 1 });
+  }, async () => 'google-fixture');
+  const path = '/admin/customers/c2e4d04c-714d-4984-907c-9ad8f75fd225/state';
+  const res = await worker.fetch(new Request(origin + path, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state: 'suspended', durationHours: 72, reason: 'review' }),
+  }), env);
+  assert.equal(res.status, 200);
+  assert.deepEqual(seen, [{ href: backend + path, method: 'POST' }]);
 });
