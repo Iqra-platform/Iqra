@@ -1,16 +1,19 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { AdminPagination } from './pagination';
 import type { Language } from './settings';
 import type { DateRange } from './report-dates';
 
 type Campaign = { id: string; label: string; durationMonths: number; claimBefore: string; cap: number;
   redeemed: number; paused: boolean; revision: number };
-type Page = { items: Campaign[]; nextCursor: string | null };
+type Page = { items: Campaign[]; nextCursor: string | null; total?: number | null };
 
-@Component({ selector: 'iqra-admin-coupons', templateUrl: './coupons.html' })
+@Component({ selector: 'iqra-admin-coupons', imports: [AdminPagination], templateUrl: './coupons.html' })
 export class AdminCoupons {
   readonly language = input.required<Language>();
   readonly dates = input<DateRange | null>(null);
   readonly page = signal<Page | null>(null);
+  readonly pageSize = signal(10);
+  readonly total = signal<number|null>(null);
   readonly cursors = signal<(string | null)[]>([null]);
   readonly current = signal(0);
   readonly busy = signal(false);
@@ -28,7 +31,7 @@ export class AdminCoupons {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.controller.abort());
-    effect(() => { this.dates(); untracked(() => void this.load(0)); });
+    effect(() => { this.dates(); untracked(() => { this.total.set(null); this.cursors.set([null]); void this.load(0); }); });
   }
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   integer(raw: string): number | null {
@@ -56,19 +59,22 @@ export class AdminCoupons {
       && this.durationPreview() !== '—' && !!this.deadline()
       && Date.parse(this.deadline() + 'Z') > Date.now() && !!this.reason().trim();
   }
+  resize(size:number) { this.pageSize.set(size); this.total.set(null); this.cursors.set([null]); void this.load(0); }
   async load(index: number) {
     if (this.busy()) return;
     const cursor = this.cursors()[index];
-    if (cursor === undefined && index > 0) return;
+    if (index < 0 || (this.total() === null && cursor === undefined) || (this.total() !== null && index > 0 && index * this.pageSize() >= this.total()!)) return;
     this.busy.set(true); this.message.set('');
     try {
-      const query = new URLSearchParams({ limit: '20' });
+      const query = new URLSearchParams({ limit:String(this.pageSize()), page:String(index+1) });
       const range = this.dates();
       if (range) { query.set('from', range.start); query.set('through', range.end); }
-      if (cursor) query.set('cursor', cursor);
+      if(this.total()===null && index===0) query.set('includeTotal','true');
+      if(this.total()===null && cursor){query.delete('page'); query.set('cursor',cursor);}
       const result = await fetch('/admin/coupons?' + query, { credentials: 'same-origin', signal: this.controller.signal });
       if (!result.ok) { this.error(result.status); return; }
       const page = await result.json() as Page;
+      if(typeof page.total==="number") this.total.set(page.total);
       this.page.set(page); this.current.set(index);
       const visited = this.cursors().slice(0, index + 1);
       this.cursors.set(page.nextCursor ? [...visited, page.nextCursor] : visited);
@@ -104,7 +110,7 @@ export class AdminCoupons {
       success = true; this.cancel();
     } catch { if (!this.controller.signal.aborted) this.error(500); }
     finally { this.busy.set(false); }
-    if (success) { await this.load(0); this.message.set(this.t('Campaign saved.', 'تم حفظ الحملة.')); }
+    if (success) { this.total.set(null); this.cursors.set([null]); await this.load(0); this.message.set(this.t('Campaign saved.', 'تم حفظ الحملة.')); }
   }
   async retryDelivery() {
     if (this.busy()) return;

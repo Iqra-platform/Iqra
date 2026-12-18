@@ -35,7 +35,7 @@ class AdminSettings {
   readonly settingSection = computed(() => sections[this.settingIndex()]);
   readonly navigation = [
     { panel: 'overview', en: 'Overview', ar: 'نظرة عامة', path: 'M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z' },
-    { panel: 'customers', en: 'Customers', ar: 'العملاء', path: 'M15 21v-2a6 5 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4q6 4 0 7M17 15q5 1 4 6' },
+    { panel: 'customers', en: 'Users', ar: 'المستخدمون', path: 'M15 21v-2a6 5 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4q6 4 0 7M17 15q5 1 4 6' },
     { panel: 'payments', en: 'Payments', ar: 'المدفوعات', path: 'M2 5h20v14H2zM2 10h20M6 15h4' },
     { panel: 'usage', en: 'Usage', ar: 'الاستخدام', path: 'M3 20V4m0 16h18M8 15V9m5 6V5m5 10v-3' },
     { panel: 'coupons', en: 'Coupons', ar: 'القسائم', path: 'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM14 6v2m0 3v2m0 3v2' },
@@ -125,6 +125,11 @@ class AdminSettings {
   explanation(key: string) { return helpFor(key, this.language()); }
   unit(unit: string) { return unitFor(unit, this.language()); }
   planName(plan: PlanEntry) { return this.t(plan.nameEn, plan.nameAr); }
+  openReportDestination(destination: string) {
+    const item=this.navigation.find(entry=>destination==="usage-limits" ? entry.panel==="settings" && "group" in entry && entry.group===2 : entry.panel===destination);
+    if(item) this.openPage(item);
+  }
+
   openPage(item: typeof this.navigation[number]) {
     if ('group' in item) this.settingIndex.set(item.group);
     if (item.panel === 'support') this.supportOpened.set(true);

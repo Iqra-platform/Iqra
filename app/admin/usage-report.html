@@ -1,99 +1,126 @@
-<section>
-  <div class="between">
-    <div>
-      <h2>{{ mode() === 'usage' ? t('Saved usage report', 'تقرير الاستخدام المحفوظ') : mode() === 'countries' ? t('Countries', 'الدول') : mode() === 'subscriptions' ? t('Subscriptions', 'الاشتراكات') : t('Saved overview', 'النظرة العامة المحفوظة') }}</h2>
-      @if (range(); as dates) { <p><bdi>{{ allTime() ? t('All time', 'كل الوقت') : dates.start }} – {{ dates.end }}</bdi> · {{ t('Complete UTC days', 'أيام UTC مكتملة') }}</p> }
-    </div>
-    <button type="button" class="secondary" [disabled]="!canRefresh() || state() === 'loading'" (click)="fetch(true)">{{ t('Run report', 'تشغيل التقرير') }}</button>
+@let report = snapshot();
+<div class="report-context between">
+  <div>
+    @if (report) { <small>{{ t('Saved summary', 'ملخص محفوظ') }} · <bdi>{{ report.generatedAt.slice(0,16).replace('T',' ') }}</bdi> UTC · {{ num(report.coverage.daysWithSamples) }} / {{ num(report.coverage.requestedDays) }} {{ t('observed days', 'أيام مرصودة') }}</small> }
+    @else { <small>{{ t('No saved snapshot for this period', 'لا توجد لقطة محفوظة لهذه الفترة') }}</small> }
+    @if (state() === 'loading') { <small role="status">{{ t('Loading report…', 'جارٍ تحميل التقرير…') }}</small> }
+    @if (state() === 'denied') { <small role="alert">{{ t('Owner permission required to run reports.', 'يلزم إذن المالك لتشغيل التقارير.') }}</small> }
+    @if (state() === 'limited') { <small role="status">{{ t('Refresh temporarily limited. Try again later.', 'التحديث مقيّد مؤقتًا. حاول لاحقًا.') }}</small> }
+    @if (state() === 'failed' || state() === 'unavailable') { <small role="alert">{{ t('Report unavailable. Try again.', 'التقرير غير متاح. حاول مرة أخرى.') }}</small> }
   </div>
-  @if (allTime()) { <p>{{ t('Wide reports may use more database quota and run only when requested.', 'قد تستخدم التقارير الواسعة حصة أكبر من قاعدة البيانات وتعمل عند الطلب فقط.') }}</p> }
-  @if (state() === 'loading') { <p role="status">{{ t('Loading report…', 'جارٍ تحميل التقرير…') }}</p> }
-  @if (state() === 'empty') { <p role="status">{{ t('No saved report for these dates. Run a report to generate a snapshot.', 'لا يوجد تقرير محفوظ لهذه الفترة. شغّل التقرير لإنشاء لقطة.') }}</p> }
-  @if (state() === 'unavailable') { <p role="status">{{ t('Reports are unavailable in this environment.', 'التقارير غير متاحة في هذه البيئة.') }}</p> }
-  @if (state() === 'denied') { <p role="status">{{ t('Permission is required for this request.', 'الطلب يتطلب صلاحية مناسبة.') }}</p> }
-  @if (state() === 'limited') { <p role="status">{{ t('A refresh is in progress or temporarily limited. Try again later.', 'هناك تحديث جارٍ أو تقييد مؤقت. حاول لاحقًا.') }}</p> }
-  @if (state() === 'failed') { <p role="alert">{{ t('Unable to load the report.', 'تعذّر تحميل التقرير.') }}</p> }
-  @if (snapshot(); as report) {
-    <p><bdi>{{ report.generatedAt }}</bdi> · {{ t('Observed records only', 'السجلات المرصودة فقط') }}</p>
-    <p>{{ report.coverage.daysWithSamples }} / {{ report.coverage.requestedDays }} {{ t('days with samples; coverage may be incomplete.', 'أيام تحتوي على بيانات؛ قد تكون التغطية غير مكتملة.') }}</p>
-    @if (mode() === 'summary' || mode() === 'subscriptions') {
-      @if (report.metrics.currentAccounts; as current) {
-        <h3>{{ t('Account register at snapshot time', 'سجل الحسابات وقت إنشاء التقرير') }}</h3>
-        <dl class="ticket-device">
-          <dt>{{ t('Accounts', 'الحسابات') }}</dt><dd>{{ current.total }}</dd>
-          <dt>{{ t('Subscriber plans', 'باقات المشتركين') }}</dt><dd>{{ current.subscribers }} · {{ percentage(current.subscribers, current.total) }}</dd>
-          <dt>{{ t('Confirmed coupon accounts', 'حسابات القسائم المؤكدة') }}</dt><dd>{{ current.couponAccounts }}</dd>
-        </dl>
-      }
-      @if (mode() === 'summary') {
-        <h3>{{ t('Foreground activity', 'نشاط التطبيق في المقدمة') }}</h3>
-        <p>{{ t('Consenting signed-in Gateway accounts only; day and trailing 30 days ending on the selected end date.', 'حسابات Gateway المسجلة والموافقة فقط؛ اليوم وآخر ٣٠ يومًا حتى نهاية الفترة المحددة.') }}</p>
-        <dl class="ticket-device">
-          <dt>DAU</dt><dd>{{ report.metrics.activity?.dau ?? '—' }}</dd>
-          <dt>MAU</dt><dd>{{ report.metrics.activity?.mau ?? '—' }}</dd>
-          <dt>{{ t('DAU subscriber share', 'نسبة المشتركين يوميًا') }}</dt><dd>{{ percentage(report.metrics.activity?.dauSubscribers ?? 0, report.metrics.activity?.dau ?? 0) }}</dd>
-          <dt>{{ t('MAU subscriber share', 'نسبة المشتركين خلال ٣٠ يومًا') }}</dt><dd>{{ percentage(report.metrics.activity?.mauSubscribers ?? 0, report.metrics.activity?.mau ?? 0) }}</dd>
-          <dt>{{ t('Days with activity samples', 'أيام بعينات نشاط') }}</dt><dd>{{ report.metrics.activity?.sampledDays ?? '—' }} / 30</dd>
-        </dl>
-      }
-      <h3>{{ t('Subscription starts and coupon claims', 'بدايات الاشتراك والمطالبة بالقسائم') }}</h3>
-      @for (entry of report.metrics.subscriptionStarts ?? []; track entry.source) {
-        <div class="plan between"><strong><bdi>{{ entry.source }}</bdi></strong><span>{{ entry.records }} {{ t('records', 'سجل') }} · {{ entry.accounts }} {{ t('accounts', 'حساب') }}</span></div>
-      } @empty { <p>{{ t('No subscription source data for this snapshot.', 'لا توجد بيانات مصادر الاشتراك لهذه اللقطة.') }}</p> }
-      <p>{{ t('Paid revenue, trial and billing-cycle breakdowns await provider integration.', 'تنتظر الإيرادات المدفوعة وفترات التجربة ودورات الدفع تكامل بوابة الدفع.') }}</p>
-    }
-    @if (mode() === 'countries') {
-      <p>{{ t('Latest observed country per consenting active account in the selected period. Country is approximate and may reflect VPN or travel.', 'آخر دولة مرصودة لكل حساب نشط وموافق خلال الفترة المحددة. الدولة تقريبية وقد تعكس VPN أو السفر.') }}</p>
-      @if (report.metrics.activity; as active) {
-        @for (row of active.countries.slice((countryPage()-1)*countryPageSize(), countryPage()*countryPageSize()); track row.country) {
-          <div class="plan between">
-            <strong>{{ countryLabel(row.country) }}</strong>
-            <div>{{ row.accounts }} {{ t('accounts', 'حساب') }} · {{ percentage(row.accounts, countryTotal(report)) }}
-              <small>{{ row.subscribers }} {{ t('subscriber accounts', 'حساب مشترك') }} · {{ percentage(row.subscribers, countryTotal(report,true)) }} {{ t('of observed subscribers', 'من المشتركين المرصودين') }}</small>
-              <small>{{ percentage(row.subscribers, row.accounts) }} {{ t('subscriber share within country', 'نسبة المشتركين داخل الدولة') }}</small>
-            </div>
-          </div>
-        } @empty { <p>{{ t('No country samples available.', 'لا توجد عينات للدول.') }}</p> }
-        <iqra-admin-pagination [count]="active.countries.length" [page]="countryPage()" [size]="countryPageSize()" [language]="language()" (pageChange)="countryPage.set($event)" (sizeChange)="countryPageSize.set($event); countryPage.set(1)" />
-      } @else { <p>{{ t('Country data is unavailable in this snapshot.', 'بيانات الدول غير متاحة في هذه اللقطة.') }}</p> }
-    }
-    @if (mode() === 'usage') {
-    <dl class="ticket-device">
-      <dt>{{ t('Observed accounts', 'الحسابات المرصودة') }}</dt><dd>{{ report.metrics.observedAccounts ?? '—' }}</dd>
-      <dt>{{ t('Reading operations: app → Gateway', 'عمليات القراءة من التطبيق إلى Gateway') }}</dt><dd>{{ report.metrics.journalOps ?? '—' }}</dd>
-      <dt>{{ t('Checkpoint request attempts: Gateway → Google Drive', 'محاولات طلبات النسخ من Gateway إلى Google Drive') }}</dt><dd>{{ report.metrics.checkpointRequests ?? '—' }}</dd>
-      <dt>{{ t('Checkpoint Drive units', 'وحدات Drive للنسخ الاحتياطي') }}</dt><dd>{{ report.metrics.checkpointUnits ?? '—' }}</dd>
-      <dt>{{ t('Sync reads', 'طلبات قراءة المزامنة') }}</dt><dd>{{ report.metrics.syncReadOperations ?? '—' }}</dd>
-      <dt>{{ t('Sync writes', 'طلبات كتابة المزامنة') }}</dt><dd>{{ report.metrics.syncWriteOperations ?? '—' }}</dd>
-      <dt>{{ t('Sync checks', 'فحوص المزامنة') }}</dt><dd>{{ report.metrics.syncCheckOperations ?? '—' }}</dd>
-      <dt>{{ t('Book uploads (bytes)', 'رفع الكتب (بايت)') }}</dt><dd>{{ report.metrics.bookUploadBytes ?? '—' }}</dd>
-      <dt>{{ t('Book downloads (bytes)', 'تنزيل الكتب (بايت)') }}</dt><dd>{{ report.metrics.bookDownloadBytes ?? '—' }}</dd>
-      <dt>{{ t('Drive units', 'وحدات Drive') }}</dt><dd>{{ report.metrics.driveUnits ?? '—' }}</dd>
-    </dl>
-    <h3>{{ t('Measured threshold reaches', 'بلوغ عتبات الاستهلاك المقاسة') }}</h3>
-    <p>{{ t('Each percentage uses distinct accounts with settled usage for that limit and configured threshold. Coverage starts with measurement rollout. Subscriber includes coupon access; paid-only share requires a payment source.', 'كل نسبة تُحسب من الحسابات المميزة ذات استخدام مسوّى لهذا الحد والعتبة المحددة. تبدأ التغطية من تفعيل القياس. تشمل باقة المشترك القسائم، وتتطلب نسبة المدفوعين مصدر دفع.') }}</p>
-    @if (report.metrics.settledThresholds?.length) {
-      @for (row of report.metrics.settledThresholds!.slice((thresholdPage()-1)*thresholdSize(), thresholdPage()*thresholdSize()); track row.limitKey + ':' + row.threshold) {
-        <div class="plan between">
-          <div><strong>{{ label(row.limitKey) }} · <bdi>{{ row.threshold }}%</bdi></strong>
-            <small>{{ t('All observed', 'كل الحسابات المرصودة') }}: {{ row.reachedAccounts }} / {{ row.observedAccounts }} · {{ percentage(row.reachedAccounts, row.observedAccounts) }}</small>
-            <small>{{ t('Free', 'مجاني') }}: {{ row.freeReached }} / {{ row.freeObserved }} · {{ percentage(row.freeReached, row.freeObserved) }}</small>
-            <small>{{ t('Subscriber plan', 'باقة المشترك') }}: {{ row.subscriberReached }} / {{ row.subscriberObserved }} · {{ percentage(row.subscriberReached, row.subscriberObserved) }}</small>
-            <small>{{ t('Subscriber share of reached accounts', 'نسبة المشتركين ممن بلغوا العتبة') }}: {{ percentage(row.subscriberReached, row.reachedAccounts) }}</small>
-          </div>
-        </div>
-      }
-      <iqra-admin-pagination [count]="report.metrics.settledThresholds!.length" [page]="thresholdPage()" [size]="thresholdSize()" [language]="language()" (pageChange)="thresholdPage.set($event)" (sizeChange)="thresholdSize.set($event); thresholdPage.set(1)" />
-    } @else { <p>{{ t('No settled-threshold samples available for this period.', 'لا توجد عينات عتبات مسوّاة متاحة لهذه الفترة.') }}</p> }
-    <h3>{{ t('Observed quota denials', 'رفض العمليات المرصود بسبب الحدود') }}</h3>
-    <p>{{ t('Each account counts once per limit and window in the report. Denials do not establish threshold consumption.', 'يُحسب الحساب مرة لكل حد ونافذة في التقرير. رفض العمليات لا يثبت بلوغ عتبة الاستهلاك.') }}</p>
-    @for (row of report.metrics.observedDenials; track row.limitKey + row.window) {
-      <div class="plan between">
-        <strong>{{ label(row.limitKey) }} <bdi>({{ row.window }})</bdi></strong>
-        <span>{{ row.deniedOperations }} {{ t('denials', 'رفض عملية') }} · {{ row.deniedAccounts }} {{ t('accounts', 'حساب') }}</span>
+  <button type="button" [disabled]="!canRefresh() || state() === 'loading'" (click)="fetch(true)">{{ t('Run report', 'تشغيل التقرير') }}</button>
+</div>
+
+@if (mode() === 'summary') {
+  @let current = report?.metrics?.currentAccounts;
+  @let activity = report?.metrics?.activity;
+  @let totals = collectionTotals();
+  <section class="metric-strip" aria-label="Overview metrics">
+    <div><span>{{ t('Registered', 'المسجلون') }}</span><strong class="big-number">{{ num(current?.total) }}</strong><small>{{ t('New in period', 'الجدد خلال الفترة') }} {{ num(current?.newAccounts) }}</small></div>
+    <div><span>{{ t('Subscriber access', 'صلاحية المشتركين') }}</span><strong class="big-number">{{ num(current?.subscribers) }}</strong><small>{{ current ? percentage(current.subscribers,current.total) : '—' }} · {{ t('includes coupons', 'تشمل القسائم') }}</small></div>
+    <div><span>DAU / MAU</span><strong class="big-number"><bdi>{{ num(activity?.dau) }} / {{ num(activity?.mau) }}</bdi></strong><small>{{ activity?.mau ? percentage(activity?.dau ?? 0,activity.mau!) : '—' }} · {{ t('Foreground only', 'نشاط المقدمة') }}</small></div>
+    <div><span>{{ t('Net collections', 'صافي التحصيل') }}</span><strong class="big-number"><bdi>{{ totals && !totals.review ? money(totals.gross-totals.refunds,chartCurrency()) : '—' }}</bdi></strong><small>{{ totals ? t('Verified captures and refunds', 'التحصيل والاسترداد المتحقق منهما') : t('Live billing pending', 'الدفع الفعلي قيد الربط') }}</small></div>
+  </section>
+  <div class="overview-grid">
+    <section class="chart-card">
+      <div class="between compact-heading"><div><h2>{{ chart() === 'collections' ? t('Collections before refunds', 'التحصيل قبل الاسترداد') : t('Active accounts over time', 'الحسابات النشطة عبر الوقت') }}</h2><small>{{ chart() === 'collections' ? t('Verified live payments per interval', 'مدفوعات فعلية متحققة لكل فترة') : t('Distinct foreground accounts per interval', 'حسابات مقدمة فريدة لكل فترة') }}</small></div>
+        <div class="segmented"><button type="button" class="secondary" [attr.aria-pressed]="chart()==='collections'" (click)="chartSelection.set('collections')">{{ t('Collections', 'التحصيل') }}</button><button type="button" class="secondary" [attr.aria-pressed]="chart()==='activity'" (click)="chartSelection.set('activity')">{{ t('Activity', 'النشاط') }}</button></div></div>
+      @if (chart() === 'collections' && currencies().length > 1) { <label class="filter-field">{{ t('Currency', 'العملة') }} <select [value]="chartCurrency()" (change)="currency.set($any($event.target).value)">@for(code of currencies();track code){<option [value]="code">{{ code }}</option>}</select></label> }
+      <div class="chart-area" [class.empty-chart]="chart()==='collections' ? !collections().length : !activity?.trend?.length">
+        @if (chart()==='collections') {
+          @for(row of collections();track row.date){ <div class="chart-column" [title]="row.date + ' · ' + money(BigIntView(row.grossMinor),row.currency)"><div class="chart-bar" [style.height.%]="collectionBar(row)"></div></div> }
+          @empty { <div class="chart-empty"><strong>{{ t('No verified live collections', 'لا يوجد تحصيل فعلي متحقق منه') }}</strong><small>{{ t('Available once a live payment provider reports verified events.', 'يتاح بعد وصول حركات مؤكدة من بوابة دفع فعلية.') }}</small></div> }
+        } @else {
+          @for(row of activity?.trend ?? [];track row.date){ <div class="chart-column" [title]="row.date + ' · ' + num(row.accounts)"><div class="chart-bar" [style.height.%]="bar(row.accounts,activityMax())"></div></div> }
+          @empty { <div class="chart-empty"><strong>{{ t('No foreground samples yet', 'لا توجد عينات نشاط بعد') }}</strong><small>{{ t('Refresh after eligible accounts use Reader Dev.', 'حدّث التقرير بعد استخدام حسابات مؤهلة لتطبيق Dev.') }}</small></div> }
+        }
       </div>
-    } @empty { <p>{{ t('No denial events observed in saved data.', 'لا توجد أحداث رفض مرصودة في البيانات المحفوظة.') }}</p> }
-    }
-  }
-  @if (mode() === 'usage') { <p>{{ t('Paid-only shares and route success are unavailable pending verified data.', 'نسب المدفوعين ونجاح مسارات المزامنة غير متاحة حتى التحقق من مصادرها.') }}</p> }
-</section>
+      <div class="between chart-axis"><small><bdi>{{ (chart()==='collections' ? collections()[0]?.date : activity?.trend?.[0]?.date) ?? (allTime()?t('First observed','أول رصد'):range()?.start) ?? '—' }}</bdi></small><small><bdi>{{ range()?.end ?? '—' }}</bdi></small></div>
+      @if (chart()==='collections') { <div class="data-line"><span>{{ t('Gross','الإجمالي') }}</span><bdi>{{ money(totals?.gross,chartCurrency()) }}</bdi></div><div class="data-line"><span>{{ t('Refunds','الاسترداد') }}</span><bdi>{{ money(totals?.refunds,chartCurrency()) }}</bdi></div> }
+      @else { <div class="data-line"><span>{{ t('Sampled days in MAU window','أيام العينات في نافذة MAU') }}</span><bdi>{{ num(activity?.sampledDays) }} / 30</bdi></div> }
+    </section>
+    <section class="attention-card">
+      <h2>{{ t('Needs attention','تحتاج متابعة') }}</h2><small>{{ t('At snapshot generation','وقت إنشاء التقرير') }}</small>
+      <button class="attention-row" type="button" (click)="navigate.emit('payments')"><span>{{ t('Failed payment events','حركات الدفع الفاشلة') }}</span><strong>{{ num(totals?.failures) }}</strong><span class="arrow">›</span></button>
+      <button class="attention-row" type="button" (click)="navigate.emit('customers')"><span>{{ t('Past-due subscriptions','الاشتراكات المتأخرة') }}</span><strong>{{ num(report?.metrics?.attention?.pastDue) }}</strong><span class="arrow">›</span></button>
+      <button class="attention-row" type="button" (click)="navigate.emit('support')"><span>{{ t('Open reader messages','رسائل القرّاء المفتوحة') }}</span><strong>{{ num(report?.metrics?.attention?.openMessages) }}</strong><span class="arrow">›</span></button>
+      <button class="attention-row" type="button" (click)="navigate.emit('usage')"><span>{{ t('Accounts denied uploads today','حسابات مُنع رفعها اليوم') }}</span><strong>{{ num(report?.metrics?.attention?.uploadDenials) }}</strong><span class="arrow">›</span></button>
+    </section>
+  </div>
+}
+
+@if (mode() === 'subscriptions') {
+  @let counts=cohortCounts();
+  <section class="report-card">
+    <div class="between compact-heading"><h2>{{ t('Access mix','توزيع الصلاحيات') }}</h2><div class="segmented">@for(item of ['registered','dau','mau'];track item){<button type="button" class="secondary" [attr.aria-pressed]="cohort()===item" (click)="cohort.set($any(item))">{{ item==='registered'?t('Registered','المسجلون'):item.toUpperCase() }}</button>}</div></div>
+    <div class="metric-strip compact">
+      <div><small>{{ t('Accounts','الحسابات') }}</small><strong>{{ num(counts.total) }}</strong></div>
+      <div><small>{{ t('Subscriber access','صلاحية مشترك') }}</small><strong>{{ num(counts.subscriber) }}</strong><small>{{ counts.total!=null && counts.subscriber!=null?percentage(counts.subscriber,counts.total):'—' }}</small></div>
+      <div><small>{{ t('Coupon access','صلاحية قسيمة') }}</small><strong>{{ num(counts.coupon) }}</strong></div>
+      <div><small>{{ t('Free access','صلاحية مجانية') }}</small><strong>{{ counts.total!=null && counts.subscriber!=null ? num(counts.total-counts.subscriber) : '—' }}</strong></div>
+    </div>
+    @if(counts.total && counts.subscriber!=null){<div class="composition-track" aria-hidden="true"><div class="subscriber" [style.width.%]="bar(counts.subscriber,counts.total)"></div><div class="free" [style.width.%]="bar(counts.total-counts.subscriber,counts.total)"></div></div>}
+    <h3>{{ t('Starts and claims in period','بدايات الاشتراك والمطالبة بالقسائم') }}</h3>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Source','المصدر')}}</th><th class="numeric">{{t('Records','السجلات')}}</th><th class="numeric">{{t('Accounts','الحسابات')}}</th></tr></thead><tbody>@for(entry of report?.metrics?.subscriptionStarts ?? [];track entry.source){<tr><td [attr.data-label]="t('Source','المصدر')">{{entry.source}}</td><td class="numeric" [attr.data-label]="t('Records','السجلات')">{{num(entry.records)}}</td><td class="numeric" [attr.data-label]="t('Accounts','الحسابات')">{{num(entry.accounts)}}</td></tr>}@empty{<tr><td colspan="3" class="empty-cell">{{t('No saved subscription data','لا توجد بيانات اشتراكات محفوظة')}}</td></tr>}</tbody></table></div>
+    <small>{{t('Verified paid, trial and billing cadence data await live provider integration.','بيانات المدفوعين والتجارب ودورات الدفع تنتظر ربط البوابات الفعلية.') }}</small>
+    <button class="secondary" type="button" (click)="navigate.emit('customers')">{{t('Browse users & subscriptions','عرض المستخدمين والاشتراكات')}}</button>
+  </section>
+}
+
+@if (mode() === 'countries') {
+  <section class="report-card">
+    <h2>{{t('Countries','الدول')}}</h2><small>{{t('Latest observed country per consenting foreground account in the selected period.','آخر دولة مرصودة لكل حساب نشط موافق خلال الفترة المحددة.') }}</small>
+    <div class="data-table-wrap"><table class="data-table">
+      <thead><tr><th>{{t('Country','الدولة')}}</th><th class="numeric">{{t('Accounts','الحسابات')}}</th><th class="numeric">{{t('Share','نسبة المستخدمين')}}</th><th class="numeric">{{t('Subscriber accounts','المشتركون')}}</th><th class="numeric">{{t('Of subscribers','من المشتركين')}}</th><th class="numeric">{{t('Local subscriber rate','نسبة المشتركين داخل الدولة')}}</th></tr></thead>
+      <tbody>@if(report?.metrics?.activity;as active){@for(row of active.countries.slice((countryPage()-1)*countryPageSize(),countryPage()*countryPageSize());track row.country){<tr>
+        <td [attr.data-label]="t('Country','الدولة')"><strong>{{countryLabel(row.country)}}</strong></td><td class="numeric" [attr.data-label]="t('Accounts','الحسابات')">{{num(row.accounts)}}</td>
+        <td class="numeric" [attr.data-label]="t('Share','النسبة')">{{percentage(row.accounts,countryTotal(report!))}}</td><td class="numeric" [attr.data-label]="t('Subscriber accounts','المشتركون')">{{num(row.subscribers)}}</td>
+        <td class="numeric" [attr.data-label]="t('Of subscribers','من المشتركين')">{{percentage(row.subscribers,countryTotal(report!,true))}}</td><td class="numeric" [attr.data-label]="t('Local subscriber rate','نسبة المشتركين داخل الدولة')">{{percentage(row.subscribers,row.accounts)}}</td>
+      </tr>}@empty{<tr><td colspan="6" class="empty-cell">{{t('No country samples for this period','لا توجد عينات دول لهذه الفترة')}}</td></tr>}}@else{<tr><td colspan="6" class="empty-cell">{{t('Run a report to retrieve available country samples','شغّل التقرير لعرض عينات الدول المتاحة')}}</td></tr>}</tbody>
+    </table></div>
+    @if(report?.metrics?.activity;as active){<iqra-admin-pagination [count]="active.countries.length" [page]="countryPage()" [size]="countryPageSize()" [language]="language()" (pageChange)="countryPage.set($event)" (sizeChange)="countryPageSize.set($event);countryPage.set(1)" />}
+  </section>
+}
+
+@if(mode()==='usage'){
+  <section class="report-card">
+    <div class="between compact-heading"><h2>{{t('Where readers hit limits','أين يصل القرّاء للحدود؟')}}</h2><button class="secondary" type="button" (click)="navigate.emit('usage-limits')">{{t('Manage limits','ضبط الحدود')}}</button></div>
+    <div class="between threshold-toolbar"><span>{{t('Reached at least','وصلوا إلى')}} <strong><bdi>{{activeThreshold()}}%</bdi></strong></span><div class="segmented">@for(pct of thresholds();track pct){<button type="button" class="secondary" [attr.aria-pressed]="activeThreshold()===pct" (click)="chooseThreshold(pct)"><bdi>{{pct}}%</bdi></button>}</div></div>
+    <small>{{t('Distinct accounts reaching the configured threshold. Rates use observed measurements for that limit. Denials are counted independently.','حسابات فريدة بلغت العتبة المحددة. النسب من القياسات المرصودة لكل حد. الرفض محسوب بصورة مستقلة.') }}</small>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Limit / window','الحد / النافذة')}}</th><th class="numeric">{{t('Measured accounts','حسابات مقاسة')}}</th><th class="numeric">{{t('Reached','بلغوا')}}</th><th class="numeric">{{t('Of measured','من المقاسين')}}</th><th class="numeric">{{t('Subscribers among them','المشتركون منهم')}}</th><th class="numeric">{{t('Denied','مُنعوا')}}</th></tr></thead><tbody>
+      @for(key of limitKeys().slice((limitPage()-1)*limitPageSize(),limitPage()*limitPageSize());track key){
+        @let row=sample(key);
+        <tr><td [attr.data-label]="t('Limit / window','الحد / النافذة')"><button class="table-link" type="button" [attr.aria-pressed]="selectedLimit()===key" (click)="selectLimit(key)">{{ label(key) }}</button><small><bdi>{{key}}</bdi></small></td>
+        <td class="numeric" [attr.data-label]="t('Measured accounts','حسابات مقاسة')">{{num(row?.observedAccounts)}}</td><td class="numeric" [attr.data-label]="t('Reached','بلغوا')">{{num(row?.reachedAccounts)}}</td>
+        <td class="numeric" [attr.data-label]="t('Of measured','من المقاسين')">@if(row){<span class="badge" [class.badge-alert]="row.reachedAccounts>0 && activeThreshold()===100">{{percentage(row.reachedAccounts,row.observedAccounts)}}</span>}@else{—}</td>
+        <td class="numeric" [attr.data-label]="t('Subscribers among them','المشتركون منهم')">{{row ? num(row.subscriberReached)+' · '+percentage(row.subscriberReached,row.reachedAccounts):'—'}}</td>
+        <td class="numeric" [attr.data-label]="t('Denied','مُنعوا')">{{num(denies(key)?.deniedAccounts ?? (report ? 0 : undefined))}}</td></tr>
+      }
+    </tbody></table></div>
+    <iqra-admin-pagination [count]="limitKeys().length" [page]="limitPage()" [size]="limitPageSize()" [language]="language()" (pageChange)="limitPage.set($event)" (sizeChange)="limitPageSize.set($event);limitPage.set(1)" />
+  </section>
+  <section class="report-card">
+    @let selected=sample(selectedLimit());
+    <div class="between compact-heading"><div><h2>{{label(selectedLimit())}}</h2><small><bdi>{{selectedLimit()}}</bdi></small></div><select [attr.aria-label]="t('Limit','الحد')" [value]="selectedLimit()" (change)="selectLimit($any($event.target).value)">@for(key of limitKeys();track key){<option [value]="key">{{label(key)}}</option>}</select></div>
+    <div class="metric-strip compact">
+      <div><small>{{t('Reached','بلغوا')}} {{activeThreshold()}}%</small><strong>{{num(selected?.reachedAccounts)}}</strong><small>{{selected?percentage(selected.reachedAccounts,selected.observedAccounts):'—'}}</small></div>
+      <div><small>{{t('Subscribers among affected','المشتركون من المتأثرين')}}</small><strong>{{selected?percentage(selected.subscriberReached,selected.reachedAccounts):'—'}}</strong></div>
+      <div><small>{{t('Within subscriber cohort','داخل باقة المشتركين')}}</small><strong>{{selected?percentage(selected.subscriberReached,selected.subscriberObserved):'—'}}</strong></div>
+      <div><small>{{t('Denied an operation','رُفضت لهم عملية')}}</small><strong>{{num(denies(selectedLimit())?.deniedAccounts ?? (report?0:undefined))}}</strong></div>
+    </div>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Threshold','العتبة')}}</th><th class="numeric">{{t('Accounts reached','الحسابات التي بلغت')}}</th><th class="numeric">{{t('Of measured','من المقاسين')}}</th><th class="numeric">{{t('Subscriber accounts','المشتركون')}}</th><th class="numeric">{{t('Within subscriber cohort','داخل المشتركين')}}</th></tr></thead><tbody>
+      @for(row of selectedRows().slice((thresholdPage()-1)*thresholdSize(),thresholdPage()*thresholdSize());track row.threshold){<tr><td [attr.data-label]="t('Threshold','العتبة')"><button class="table-link" type="button" [attr.aria-pressed]="activeThreshold()===row.threshold" (click)="chooseThreshold(row.threshold)"><bdi>{{row.threshold}}%</bdi></button></td><td class="numeric" [attr.data-label]="t('Accounts reached','بلغوا')">{{num(row.reachedAccounts)}}</td><td class="numeric" [attr.data-label]="t('Of measured','من المقاسين')">{{percentage(row.reachedAccounts,row.observedAccounts)}}</td><td class="numeric" [attr.data-label]="t('Subscriber accounts','المشتركون')">{{num(row.subscriberReached)}}</td><td class="numeric" [attr.data-label]="t('Within subscriber cohort','داخل المشتركين')">{{percentage(row.subscriberReached,row.subscriberObserved)}}</td></tr>}@empty{<tr><td colspan="5" class="empty-cell">{{t('No settled samples for this limit and period','لا توجد قياسات مسوّاة لهذا الحد والفترة')}}</td></tr>}
+    </tbody></table></div>
+    <iqra-admin-pagination [count]="selectedRows().length" [page]="thresholdPage()" [size]="thresholdSize()" [language]="language()" (pageChange)="thresholdPage.set($event)" (sizeChange)="thresholdSize.set($event);thresholdPage.set(1)" />
+    <small>{{t('Thresholds overlap. Denials remain independent of threshold reaches.','العتبات تراكمية. رفض العمليات مستقل عن بلوغ العتبات.') }}</small>
+  </section>
+}
+
+@if(mode()==='summary'||mode()==='usage'){
+  <section class="report-card sync-card"><h2>{{t('Sync by route','المزامنة حسب المسار')}}</h2>
+    <div class="data-line"><span>{{t('App → Gateway','التطبيق إلى Gateway')}}</span><div><strong>{{num(report?.metrics?.journalOps)}}</strong> <small>{{t('Journal operations','عمليات سجل القراءة')}}</small></div></div>
+    <div class="data-line"><span>{{t('Gateway → device','Gateway إلى الجهاز')}}</span><div><strong>{{num(report?.metrics?.syncReadOperations)}}</strong> <small>{{t('Metered sync reads','طلبات قراءة مسجلة')}}</small></div></div>
+    <div class="data-line"><span>{{t('Gateway → user Drive','Gateway إلى Drive المستخدم')}}</span><div><strong>{{num(report?.metrics?.checkpointRequests)}}</strong> <small>{{t('Checkpoint attempts','محاولات النسخ')}}</small></div></div>
+    <small>{{t('Route success rates are not available yet. Counts shown come from measured operations.','نسب نجاح المسارات غير متاحة بعد. الأعداد من العمليات المقاسة.') }}</small>
+  </section>
+}

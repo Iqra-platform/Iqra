@@ -29,7 +29,7 @@
       </button>
     </header>
     <main>
-      <div class="page-heading between">
+      <div class="page-heading between" [hidden]="!!reportPage()">
         <div>
           <h1>{{ t(pageInfo().en, pageInfo().ar) }}</h1>
           @switch (pageInfo().en) {
@@ -54,7 +54,7 @@
           @if (settingIndex() === 3) { <span class="badge">{{ t('All plans', 'كل الباقات') }}</span> }
         }
       </div>
-  <iqra-admin-reports [page]="reportPage() ?? 'overview'" [language]="language()" [hidden]="!reportPage()"></iqra-admin-reports>
+  <iqra-admin-reports [page]="reportPage() ?? 'overview'" [language]="language()" (navigate)="openReportDestination($event)" [hidden]="!reportPage()"></iqra-admin-reports>
   <p role="status" aria-live="polite" [hidden]="!!reportPage() || panel() === 'support' || panel() === 'campaigns'">{{ status() }}</p>
   @if (supportOpened()) {
     <iqra-admin-support [language]="language()" [hidden]="panel() !== 'support'"></iqra-admin-support>

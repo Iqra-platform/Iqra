@@ -2,7 +2,7 @@
 <div class="communication-grid support-layout">
 <section aria-labelledby="ticket-list-heading">
   <h2 id="ticket-list-heading">{{ t('Reader messages', 'رسائل القرّاء') }}</h2>
-  <form class="filters" (submit)="$event.preventDefault(); load()">
+  <form class="filter-grid" (submit)="$event.preventDefault(); load()">
     <div><label for="ticket-kind">{{ t('Type', 'النوع') }}</label>
       <select id="ticket-kind" [value]="kind()" (change)="kind.set($any($event.target).value)">
         <option value="">{{ t('All types', 'كل الأنواع') }}</option>
@@ -20,23 +20,21 @@
       <input id="ticket-reference" dir="ltr" inputmode="numeric" maxlength="15" [value]="reference()"
         (input)="reference.set($any($event.target).value)">
     </div>
+    <label class="filter-field">{{t('From','من')}}<input type="date" [value]="from()" (input)="from.set($any($event.target).value)"></label>
+    <label class="filter-field">{{t('To','حتى')}}<input type="date" [value]="through()" (input)="through.set($any($event.target).value)"></label>
     <button type="submit" [disabled]="busy() || !canSearch()">{{ t('Filter', 'تصفية') }}</button>
   </form>
-  @if (busy()) { <p>{{ t('Loading…', 'جارٍ التحميل…') }}</p> }
-  @for (ticket of tickets(); track ticket.id) {
-    <div class="plan ticket-row between" [attr.aria-current]="detail()?.id === ticket.id ? 'true' : null">
-      <div>
-        <strong dir="auto">{{ ticket.subject }}</strong>
-        <small><bdi>#{{ ticket.reference }}</bdi> · {{ kindLabel(ticket.kind) }} · {{ statusLabel(ticket.status) }}</small>
-      </div>
-      <button type="button" class="secondary" [disabled]="busy() || hasDraft()" (click)="open(ticket.id)">
-        {{ t('Open ticket', 'فتح الطلب') }} <bdi>#{{ ticket.reference }}</bdi>
-      </button>
-    </div>
-  } @empty {
-    @if (!busy() && !message()) { <p>{{ t('No tickets match these filters.', 'لا توجد طلبات تطابق البحث.') }}</p> }
-  }
-  @if (cursor()) { <button type="button" [disabled]="busy()" (click)="load(true)">{{ t('More tickets', 'المزيد من الطلبات') }}</button> }
+  @if (busy()) { <small role="status">{{t('Loading…','جارٍ التحميل…')}}</small> }
+  <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Message','الرسالة')}}</th><th>{{t('Sender','المرسل')}}</th><th>{{t('Status','الحالة')}}</th><th>{{t('Review','مراجعة')}}</th></tr></thead><tbody>
+  @for(ticket of tickets();track ticket.id){<tr class="ticket-row" [attr.aria-current]="detail()?.id===ticket.id?'true':null">
+    <td [attr.data-label]="t('Message','الرسالة')"><button type="button" class="table-link wrap-text" [disabled]="busy()||hasDraft()" (click)="open(ticket.id)" dir="auto">{{ticket.subject}}</button><small><bdi>#{{ticket.reference}}</bdi> · {{kindLabel(ticket.kind)}} · <bdi>{{ticket.createdAt.slice(0,10)}}</bdi></small></td>
+    <td [attr.data-label]="t('Sender','المرسل')"><strong><bdi>{{ticket.maskedEmail??ticket.accountId??'—'}}</bdi></strong><small>{{country(ticket.country)}}</small>@if(ticket.accountId){<small class="record-id"><bdi>{{ticket.accountId}}</bdi></small>}</td>
+    <td [attr.data-label]="t('Status','الحالة')"><span class="badge">{{statusLabel(ticket.status)}}</span></td>
+    <td [attr.data-label]="t('Review','مراجعة')"><button type="button" class="secondary" [disabled]="busy()||hasDraft()" (click)="open(ticket.id)">{{t('Open ticket','فتح الطلب')}} <bdi>#{{ticket.reference}}</bdi></button></td>
+  </tr>}@empty{<tr><td colspan="4" class="empty-cell">{{t('No tickets match these filters.','لا توجد طلبات تطابق البحث.')}}</td></tr>}
+  </tbody></table></div>
+  @if(total()!==null){<iqra-admin-pagination [count]="total()!" [page]="currentPage()" [size]="pageSize()" [language]="language()" (pageChange)="load($event,false)" (sizeChange)="resize($event)"/>}
+  @else if(cursors().length>1){<nav class="admin-pager"><button class="secondary" type="button" [disabled]="currentPage()===1||busy()" (click)="load(currentPage()-1,false)">{{t('Previous','السابق')}}</button>@for(c of cursors();track $index){<button class="secondary" type="button" [attr.aria-current]="$index+1===currentPage()?'page':null" (click)="load($index+1,false)">{{$index+1}}</button>}<button class="secondary" type="button" [disabled]="!cursor()||busy()" (click)="load(currentPage()+1,false)">{{t('Next','التالي')}}</button></nav>}
 </section>
 @if (detail(); as ticket) {
   <section aria-labelledby="ticket-detail-heading">

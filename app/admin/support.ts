@@ -1,4 +1,5 @@
 import { Component, input, signal } from '@angular/core';
+import { AdminPagination } from './pagination';
 import { AdminSupportPolicy } from './support-policy';
 import { TicketCustomer } from './ticket-customer';
 import { AdminRequestError } from './plans';
@@ -17,6 +18,7 @@ type TicketSummary = {
   revision: number;
   createdAt: string;
   updatedAt: string;
+  accountId?: string; maskedEmail?: string|null; country?:string|null;
 };
 
 type TicketDetail = TicketSummary & {
@@ -36,7 +38,7 @@ const ticketPath = (id: string) => '/admin/tickets/' + encodeURIComponent(id);
 @Component({
   selector: 'iqra-admin-support',
   templateUrl: './support.html',
-  imports: [AdminSupportPolicy, TicketCustomer],
+  imports: [AdminSupportPolicy, TicketCustomer, AdminPagination],
 })
 export class AdminSupport {
   readonly language = input.required<Language>();
@@ -45,6 +47,12 @@ export class AdminSupport {
   readonly kind = signal('');
   readonly status = signal('');
   readonly reference = signal('');
+  readonly total = signal<number|null>(null);
+  readonly currentPage = signal(1);
+  readonly pageSize = signal(10);
+  readonly from = signal("");
+  readonly through = signal("");
+  readonly cursors = signal<(string|null)[]>([null]);
   readonly cursor = signal<string | null>(null);
   readonly nextStatus = signal<TicketStatus | null>(null);
   readonly body = signal('');
@@ -78,31 +86,35 @@ export class AdminSupport {
 
   canSearch() { return !this.reference() || /^[1-9][0-9]{0,14}$/.test(this.reference()); }
 
-  async load(append = false) {
-    if (this.busy() || !this.canSearch()) return;
-    this.busy.set(true);
-    this.message.set('');
+  async load(index=1, refresh=true) {
+    if(this.busy()||!this.canSearch()||this.hasDraft()) return;
+    if((!!this.from())!==(!!this.through()) || this.from()>this.through()) {this.message.set(this.t('Choose valid dates.','اختر تواريخ صحيحة.'));return;}
+    this.busy.set(true); this.message.set('');
     try {
-      const params = new URLSearchParams(append ? this.appliedQuery : 'limit=20');
-      if (!append) {
-        if (this.kind()) params.set('kind', this.kind());
-        if (this.status()) params.set('status', this.status());
-        if (this.reference()) params.set('reference', this.reference());
+      if(refresh){this.total.set(null);this.cursors.set([null]);index=1;}
+      const params=new URLSearchParams(refresh?'':this.appliedQuery);
+      if(refresh){
+        if(this.kind()) params.set('kind',this.kind());
+        if(this.status()) params.set('status',this.status());
+        if(this.reference()) params.set('reference',this.reference());
+        if(this.from()){params.set('from',this.from());params.set('through',this.through());}
+        this.appliedQuery=params.toString();
       }
-      const cursor = this.cursor();
-      if (append && cursor) params.set('cursor', cursor);
-      const page = await request<{ items: TicketSummary[]; nextCursor: string | null }>('/admin/tickets?' + params);
-      if (append) {
-        const shown = new Set(this.tickets().map(ticket => ticket.id));
-        this.tickets.update(list => list.concat(page.items.filter(ticket => !shown.has(ticket.id))));
-      } else {
-        this.tickets.set(page.items);
-        this.appliedQuery = params.toString();
-      }
-      this.cursor.set(page.nextCursor);
-    } catch (error) { this.showError(error); }
-    finally { this.busy.set(false); }
+      params.set('limit',String(this.pageSize()));
+      const cursor=this.cursors()[index-1];
+      if(this.total()===null && index>1 && cursor) params.set('cursor',cursor);
+      else params.set('page',String(index));
+      if(this.total()===null && index===1) params.set('includeTotal','true');
+      const page=await request<{items:TicketSummary[];nextCursor:string|null;total?:number|null}>('/admin/tickets?'+params);
+      this.tickets.set(page.items);this.currentPage.set(index);this.cursor.set(page.nextCursor);
+      if(typeof page.total==='number') this.total.set(page.total);
+      const visited=this.cursors().slice(0,index);
+      this.cursors.set(page.nextCursor?[...visited,page.nextCursor]:visited);
+    } catch(error){this.showError(error);}
+    finally{this.busy.set(false);}
   }
+  resize(size:number){this.pageSize.set(size);void this.load();}
+  country(code:string|null|undefined){return code?new Intl.DisplayNames([this.language()],{type:'region'}).of(code):this.t('Country unknown','الدولة غير معروفة');}
 
   private reset() {
     this.body.set('');

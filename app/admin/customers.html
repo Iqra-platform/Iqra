@@ -1,85 +1,46 @@
-<section aria-labelledby="customer-list-heading">
-  <h2 id="customer-list-heading">{{ subscriptions() ? t('Subscription records', 'سجلات الاشتراكات') : t('Customer accounts', 'حسابات العملاء') }}</h2>
-  <p>{{ subscriptions() ? t('Filtered by subscription start date.', 'التصفية بتاريخ بدء الاشتراك.') : t('Filtered by account join date.', 'التصفية بتاريخ انضمام الحساب.') }}</p>
-  <form class="report-filters" (submit)="$event.preventDefault(); findEmail()">
-    <label for="customer-email-search">{{ t("Exact email search", "البحث بالبريد الكامل") }}</label>
-    <input id="customer-email-search" type="email" required maxlength="254" autocomplete="off" dir="ltr" [value]="emailQuery()" (input)="emailQuery.set($any($event.target).value)">
-    <button type="submit" class="secondary" [disabled]="emailBusy()">{{ t("Find account", "البحث عن حساب") }}</button>
+<section class="report-card" aria-labelledby="customer-list-heading">
+  <div class="between compact-heading"><div><h2 id="customer-list-heading">{{ subscriptions() ? t('Subscription records', 'سجلات الاشتراكات') : t('User accounts', 'حسابات المستخدمين') }}</h2><small>{{ subscriptions() ? t('Filter by subscription start', 'التصفية بتاريخ بدء الاشتراك') : filters().limitKey ? t('Filter by measured usage period', 'التصفية بفترة الاستهلاك المقاس') : t('Filter by join date', 'التصفية بتاريخ الانضمام') }}</small></div></div>
+  <form class="filter-grid" (submit)="$event.preventDefault(); apply()">
+    <label class="filter-field search-field" for="customer-account-id">{{t('Account ID','معرّف الحساب')}}<input id="customer-account-id" type="search" maxlength="36" dir="ltr" [value]="id()" (input)="id.set($any($event.target).value)" [placeholder]="t('Search account ID','البحث بمعرف الحساب')"></label>
+    <label class="filter-field" for="customer-plan">{{t('Plan code','رمز الباقة')}}<input id="customer-plan" maxlength="40" dir="ltr" [value]="plan()" (input)="plan.set($any($event.target).value)" [placeholder]="t('All plans','كل الباقات')"></label>
+    <label class="filter-field" for="customer-state">{{t('Account state','حالة الحساب')}}<select id="customer-state" [value]="accountState()" (change)="accountState.set($any($event.target).value)">
+      <option value="">{{t('All states','كل الحالات')}}</option><option value="active">{{t('Active','نشط')}}</option><option value="throttled">{{t('Throttled','مقيّد')}}</option><option value="suspended">{{t('Suspended','موقوف')}}</option><option value="blocked">{{t('Blocked','محظور')}}</option></select></label>
+    @if(subscriptions()){<label class="filter-field" for="customer-source">{{t('Source','المصدر')}}<select id="customer-source" [value]="source()" (change)="source.set($any($event.target).value)"><option value="">{{t('All sources','كل المصادر')}}</option>@for(item of ['play','web','manual'];track item){<option [value]="item">{{item}}</option>}</select></label>}
+    @else {<label class="filter-field" for="customer-limit">{{t('Usage limit reached','حد الاستخدام الذي تم بلوغه')}}<select id="customer-limit" [value]="limitFilter()" (change)="limitFilter.set($any($event.target).value)"><option value="">{{t('Any limit','أي حد')}}</option>@for(key of usageLimits;track key){<option [value]="key">{{key}}</option>}</select></label>
+      @if(limitFilter()){<label class="filter-field" for="customer-threshold">{{t('Threshold (%)','العتبة (%)')}}<input id="customer-threshold" type="number" min="1" max="100" [value]="threshold()" (input)="threshold.set(+$any($event.target).value)"></label>}}
+    <div class="filter-actions"><button type="submit">{{t('Filter','تصفية')}}</button><button type="button" class="secondary" (click)="reset()">{{t('Reset','مسح')}}</button></div>
   </form>
-  @if (emailMessage()) { <p role="status">{{ emailMessage() }}</p> }
-  @for (match of emailMatches(); track match.id) {
-    <button type="button" class="secondary" (click)="selectMatch(match.id)"><bdi>{{ match.maskedEmail ?? match.id }}</bdi> · <bdi>{{ match.id }}</bdi></button>
-  }
-  <form class="report-filters" (submit)="$event.preventDefault(); apply()">
-    <label for="customer-account-id">{{ t('Account ID', 'معرّف الحساب') }}</label>
-    <input id="customer-account-id" maxlength="36" dir="ltr" [value]="id()" (input)="id.set($any($event.target).value)">
-    <label for="customer-plan">{{ t('Plan code', 'رمز الباقة') }}</label>
-    <input id="customer-plan" maxlength="40" dir="ltr" [value]="plan()" (input)="plan.set($any($event.target).value)">
-<label for="customer-state">{{ t('Account state', 'حالة الحساب') }}</label>
-    <select id="customer-state" [value]="accountState()" (change)="accountState.set($any($event.target).value)">
-      <option value="">{{ t('All states', 'كل الحالات') }}</option>
-      <option value="active">{{ t('Active', 'نشط') }}</option>
-      <option value="throttled">{{ t('Throttled', 'مقيّد') }}</option>
-      <option value="suspended">{{ t('Suspended', 'موقوف') }}</option>
-      <option value="blocked">{{ t('Blocked', 'محظور') }}</option>
-    </select>
-    @if (subscriptions()) {
-      <label for="customer-source">{{ t('Subscription source', 'مصدر الاشتراك') }}</label>
-      <select id="customer-source" [value]="source()" (change)="source.set($any($event.target).value)">
-        <option value="">{{ t('All sources', 'كل المصادر') }}</option>
-        @for (item of ['play','web','manual']; track item) { <option [value]="item">{{ item }}</option> }
-      </select>
-    }
-    <button type="submit">{{ t('Filter', 'تصفية') }}</button>
+  <form class="email-search" (submit)="$event.preventDefault();findEmail()">
+    <label class="filter-field" for="customer-email-search">{{t('Exact email search','البحث بالبريد الكامل')}}<input id="customer-email-search" required type="email" maxlength="254" autocomplete="off" dir="ltr" [value]="emailQuery()" (input)="emailQuery.set($any($event.target).value)" placeholder="name@example.com"></label>
+    <button type="submit" class="secondary" [disabled]="emailBusy()">{{t('Find account','البحث عن حساب')}}</button>
   </form>
-  @if (error()) { <p role="alert">{{ t('Enter a valid account ID or plan code.', 'أدخل معرّف حساب أو رمز باقة صحيحًا.') }}</p> }
-  @switch (state()) {
-    @case ('loading') { <p role="status">{{ t('Loading records…', 'جارٍ تحميل السجلات…') }}</p> }
-    @case ('unavailable') { <p role="status">{{ t('Customer records are unavailable in this environment.', 'سجلات العملاء غير متاحة في هذه البيئة.') }}</p> }
-    @case ('denied') { <p role="status">{{ t('You do not have access to these records.', 'ليست لديك صلاحية الاطلاع على هذه السجلات.') }}</p> }
-    @case ('failed') {
-      <p role="alert">{{ t('Could not load records.', 'تعذّر تحميل السجلات.') }}</p>
-      <button type="button" class="secondary" (click)="open(number())">{{ t('Retry', 'إعادة المحاولة') }}</button>
-    }
+  @if(emailMessage()){<small role="status">{{emailMessage()}}</small>}
+  @for(match of emailMatches();track match.id){<button class="secondary" type="button" (click)="selectMatch(match.id)"><bdi>{{match.maskedEmail ?? match.id}}</bdi></button>}
+  @if(error()){<p class="error" role="alert">{{t('Enter valid account, plan or usage threshold.','أدخل معرّف حساب أو باقة أو عتبة صالحة.') }}</p>}
+  @switch(state()){
+    @case('loading'){<p role="status">{{t('Loading records…','جارٍ تحميل السجلات…')}}</p>}
+    @case('unavailable'){<p role="status">{{t('Customer records are unavailable.','سجلات العملاء غير متاحة.')}}</p>}
+    @case('denied'){<p role="status">{{t('You do not have access to these records.','ليست لديك صلاحية الاطلاع على السجلات.')}}</p>}
+    @case('failed'){<p role="alert">{{t('Could not load records.','تعذّر تحميل السجلات.')}}</p><button type="button" class="secondary" (click)="open(number())">{{t('Retry','إعادة المحاولة')}}</button>}
   }
-  @if (data(); as page) {
-    @if (!page.items.length) { <p role="status">{{ t('No records match these filters.', 'لا توجد سجلات تطابق التصفية.') }}</p> }
-    @for (row of page.items; track row.id) {
-      @let user = account(row);
-      <div class="plan between">
-        <div>
-          <strong><bdi>{{ user.maskedEmail ?? user.id }}</bdi></strong>
-          <small><bdi>{{ user.id }}</bdi></small>
-          <span>{{ t('Current plan', 'الباقة الحالية') }} <bdi>{{ user.planCode }}</bdi></span>
-          @if (user.accessSource === 'coupon') { <small>{{ t('Coupon access', 'صلاحية قسيمة') }} @if (user.accessExpiresAt) { · {{ t('Ends','تنتهي') }} <bdi>{{ user.accessExpiresAt.slice(0,10) }}</bdi> }</small> }
-          <small>{{ country(user.country) }} @if (user.countryObservedOn) { · {{ t('Observed', 'مرصودة في') }} <bdi>{{ user.countryObservedOn }}</bdi> }</small>
-          <small>{{ t('Joined', 'تاريخ الانضمام') }} <bdi>{{ user.joinedAt.slice(0, 10) }}</bdi></small>
-          @if (subscription(row); as item) {
-            <div><bdi>{{ item.planCode }}</bdi> · <bdi>{{ item.source }}</bdi> · <bdi>{{ item.status }}</bdi></div>
-            <small>{{ t('Started', 'بدأ') }} <bdi>{{ item.startedAt.slice(0, 10) }}</bdi>
-              @if (item.periodEnd) { · {{ t('Period ends', 'نهاية الفترة') }} <bdi>{{ item.periodEnd.slice(0, 10) }}</bdi> }
-            </small>
-          }
-        </div>
-        <div class="actions">
-          <span class="badge"><bdi>{{ user.state }}</bdi></span>
-          <button type="button" class="secondary" (click)="selectedAccount.set(selectedAccount() === row.id ? null : row.id)">{{ selectedAccount() === row.id ? t('Hide details', 'إخفاء التفاصيل') : t('View account', 'عرض الحساب') }}</button>
-          @if (!subscriptions()) { <button type="button" class="secondary" (click)="id.set(user.id); apply(); openSubscriptions.emit(user.id)">{{ t('View subscriptions', 'عرض الاشتراكات') }}</button> }
-        </div>
-      </div>
-      @if (selectedAccount() === row.id) { <iqra-customer-private-details [accountId]="user.id" [language]="language()" /> }
-    }
-    @if (cursors().length > 1) {
-      <nav class="admin-pager" [attr.aria-label]="t('Customer pages', 'صفحات العملاء')">
-        <button class="secondary" type="button" [disabled]="number() === 0" (click)="open(number() - 1)">{{ t('Previous', 'السابق') }}</button>
-        @for (cursor of cursors().slice(0, number() + 1); track $index) {
-          @if ($index === 0 || $index >= number() - 2) {
-            <button class="secondary" type="button" [attr.aria-current]="$index === number() ? 'page' : null"
-              (click)="open($index)">{{ $index + 1 }}</button>
-          }
-        }
-        <button class="secondary" type="button" [disabled]="!page.nextCursor" (click)="open(number() + 1)">{{ t('Next', 'التالي') }}</button>
-      </nav>
-    }
+  <div class="data-table-wrap"><table class="data-table customer-table">
+    <thead><tr><th>{{t('User','المستخدم')}}</th><th>{{subscriptions()?t('Subscription / source','الاشتراك / المصدر'):t('Access / plan','الصلاحية / الباقة')}}</th><th>{{t('Status','الحالة')}}</th><th>{{subscriptions()?t('Period','الفترة'):t('Usage','الاستهلاك')}}</th><th>{{t('Actions','إجراءات')}}</th></tr></thead>
+    <tbody>
+      @if(data();as page){@for(row of page.items;track row.id){
+        @let user=account(row);@let item=subscription(row);
+        <tr>
+          <td [attr.data-label]="t('User','المستخدم')"><button class="table-link identity" type="button" (click)="selectedAccount.set(selectedAccount()===row.id?null:row.id)"><bdi>{{user.maskedEmail ?? user.id}}</bdi></button><small>{{country(user.country)}} · {{t('Joined','انضم')}} <bdi>{{user.joinedAt.slice(0,10)}}</bdi></small><small class="record-id"><bdi>{{user.id}}</bdi></small></td>
+          <td [attr.data-label]="t('Access / plan','الصلاحية / الباقة')"><strong><bdi>{{item?.planCode ?? user.planCode}}</bdi></strong>@if(item){<small><bdi>{{item.source}}</bdi></small>}@else if(user.accessSource==='coupon'){<small class="badge">{{t('Coupon','قسيمة')}}</small>}</td>
+          <td [attr.data-label]="t('Status','الحالة')"><span class="badge" [class.badge-alert]="user.state==='blocked'||user.state==='suspended'||item?.status==='past_due'"><bdi>{{item?.status ?? user.state}}</bdi></span></td>
+          <td [attr.data-label]="subscriptions()?t('Period','الفترة'):t('Usage','الاستهلاك')">@if(item){<small>{{t('Started','بدأ')}} <bdi>{{item.startedAt.slice(0,10)}}</bdi></small><small>{{t('Ends','ينتهي')}} <bdi>{{item.periodEnd?.slice(0,10) ?? '—'}}</bdi></small>}@else if(filters().limitKey){<span class="badge">{{t('Reached','بلغ')}} {{filters().threshold}}%</span>}@else{<small>{{t('On demand','عند الطلب')}}</small>}</td>
+          <td [attr.data-label]="t('Actions','إجراءات')"><div class="table-actions"><button type="button" class="secondary" (click)="selectedAccount.set(selectedAccount()===row.id?null:row.id)">{{selectedAccount()===row.id?t('Hide details','إخفاء التفاصيل'):t('View account','عرض الحساب')}}</button>@if(!subscriptions()){<button type="button" class="table-link" (click)="id.set(user.id);apply();openSubscriptions.emit(user.id)">{{t('View subscriptions','عرض الاشتراكات')}}</button>}</div></td>
+        </tr>
+        @if(selectedAccount()===row.id){<tr class="detail-row"><td colspan="5"><iqra-customer-private-details [accountId]="user.id" [language]="language()"/></td></tr>}
+      }@empty{<tr><td colspan="5" class="empty-cell">{{t('No records match these filters.','لا توجد سجلات تطابق التصفية.')}}</td></tr>}}
+    </tbody>
+  </table></div>
+  @if(data();as page){
+    @if(total()!==null){<iqra-admin-pagination [count]="total()!" [page]="number()+1" [size]="pageSize()" [language]="language()" (pageChange)="open($event-1)" (sizeChange)="resize($event)"/>}
+    @else if(cursors().length>1){<nav class="admin-pager" [attr.aria-label]="t('Customer pages','صفحات العملاء')"><button class="secondary" type="button" [disabled]="number()===0" (click)="open(number()-1)">{{t('Previous','السابق')}}</button>@for(cursor of cursors();track $index){<button class="secondary" type="button" [attr.aria-current]="$index===number()?'page':null" (click)="open($index)">{{$index+1}}</button>}<button class="secondary" type="button" [disabled]="!page.nextCursor" (click)="open(number()+1)">{{t('Next','التالي')}}</button></nav>}
   }
 </section>

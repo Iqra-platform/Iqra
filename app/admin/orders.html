@@ -1,59 +1,46 @@
-<section>
-  <h2>{{ t('Orders and payment history', 'الطلبات وسجل المدفوعات') }}</h2>
-  <p>{{ t('Provider-neutral records. Test orders are marked separately. Live payment integration is pending.', 'سجلات مستقلة عن بوابة الدفع. الطلبات التجريبية مميزة. تكامل الدفع الفعلي قيد الانتظار.') }}</p>
-  <form class="report-filters" (submit)="$event.preventDefault(); apply()">
-    <label for="payment-account">{{ t('Account ID', 'معرّف الحساب') }}</label>
-    <input id="payment-account" dir="ltr" [value]="account()" (input)="account.set($any($event.target).value)">
-    <label for="payment-order">{{ t('Internal order ID', 'رقم الطلب الداخلي') }}</label>
-    <input id="payment-order" dir="ltr" [value]="orderId()" (input)="orderId.set($any($event.target).value)">
-    <label for="payment-ref">{{ t('Provider order or attempt reference', 'مرجع الطلب أو المحاولة بالبوابة') }}</label>
-    <input id="payment-ref" maxlength="256" dir="ltr" [value]="providerRef()" (input)="providerRef.set($any($event.target).value)">
-    <label for="payment-provider">{{ t('Provider', 'البوابة') }}</label>
-    <input id="payment-provider" maxlength="256" dir="ltr" [value]="provider()" (input)="provider.set($any($event.target).value)">
-    <label for="payment-merchant">{{ t('Merchant', 'التاجر') }}</label>
-    <input id="payment-merchant" maxlength="256" dir="ltr" [value]="merchant()" (input)="merchant.set($any($event.target).value)">
-    <label for="payment-environment">{{ t('Environment', 'البيئة') }}</label>
-    <select id="payment-environment" [value]="environment()" (change)="environment.set($any($event.target).value)">
-      <option value="test">{{ t('Test', 'اختبار') }}</option><option value="live">{{ t('Live', 'فعلي') }}</option>
-    </select>
-    <button type="submit" [disabled]="busy()">{{ t('Filter', 'تصفية') }}</button>
+<section class="report-card">
+  <div class="between compact-heading"><div><h2>{{t('Orders and payment history','الطلبات وسجل المدفوعات')}}</h2><small>{{t('Verified payment ledger · test and live environments','سجل الدفع المتحقق منه · بيئة الاختبار والفعلية')}}</small></div></div>
+  <form class="filter-grid" (submit)="$event.preventDefault();apply()">
+    <label class="filter-field search-field" for="payment-order">{{t('Order ID','رقم الطلب')}}<input id="payment-order" type="search" dir="ltr" [value]="orderId()" (input)="orderId.set($any($event.target).value)" [placeholder]="t('Search order ID','البحث برقم الطلب')"></label>
+    <label class="filter-field" for="payment-status">{{t('Status','الحالة')}}<select id="payment-status" [value]="status()" (change)="status.set($any($event.target).value)"><option value="">{{t('All statuses','كل الحالات')}}</option>@for(item of ['paid','failed','refunded','partial_refund','pending','review'];track item){<option [value]="item">{{statusLabel(item)}}</option>}</select></label>
+    <label class="filter-field" for="payment-environment">{{t('Environment','البيئة')}}<select id="payment-environment" [value]="environment()" (change)="environment.set($any($event.target).value)"><option value="">{{t('All environments','كل البيئات')}}</option><option value="test">{{t('Test','اختبار')}}</option><option value="live">{{t('Live','فعلي')}}</option></select></label>
+    <div class="filter-actions"><button type="submit" [disabled]="busy()">{{t('Filter','تصفية')}}</button><button type="button" class="secondary" (click)="reset()">{{t('Reset','مسح')}}</button><button type="button" class="secondary" [attr.aria-expanded]="advanced()" (click)="advanced.set(!advanced())">{{t('Advanced filters','فلاتر إضافية')}}</button></div>
+    @if(advanced()){
+      <div class="advanced-filters">
+        <label class="filter-field" for="payment-account">{{t('Account ID','معرّف الحساب')}}<input id="payment-account" dir="ltr" [value]="account()" (input)="account.set($any($event.target).value)"></label>
+        <label class="filter-field" for="payment-provider">{{t('Provider','البوابة')}}<input id="payment-provider" maxlength="256" dir="ltr" [value]="provider()" (input)="provider.set($any($event.target).value)" [placeholder]="t('Provider code','رمز البوابة')"></label>
+        <label class="filter-field" for="payment-merchant">{{t('Merchant','التاجر')}}<input id="payment-merchant" maxlength="256" dir="ltr" [value]="merchant()" (input)="merchant.set($any($event.target).value)"></label>
+        <label class="filter-field" for="payment-ref">{{t('Provider order or attempt reference','مرجع الطلب أو المحاولة بالبوابة')}}<input id="payment-ref" maxlength="256" dir="ltr" [value]="providerRef()" (input)="providerRef.set($any($event.target).value)"></label>
+      </div>
+    }
   </form>
-  @if (error()) { <p role="alert">{{ error() }}</p> }
-  @if (detail(); as result) {
-    <h3>{{ t('Order detail', 'تفاصيل الطلب') }} <bdi>{{ result.order.id }}</bdi></h3>
-    <button type="button" class="secondary" (click)="detail.set(null)">{{ t('Back to orders', 'العودة للطلبات') }}</button>
-    <p>{{ t('Requested amount', 'مبلغ الطلب') }} <bdi>{{ formatMoney(result.order.amountMinor, result.order.currency) }}</bdi></p>
-    <h3>{{ t('Attempts', 'محاولات الدفع') }}</h3>
-    @for (attempt of result.attempts; track attempt.id) {
-      <div class="plan">
-        <strong><bdi>{{ attempt.provider }}</bdi> · <bdi>{{ attempt.merchant }}</bdi></strong>
-        <small>{{ t('Provider order ID', 'رقم الطلب بالبوابة') }} <bdi>{{ attempt.providerOrderRef ?? '—' }}</bdi></small>
-        <small>{{ t('Provider attempt ID', 'رقم المحاولة بالبوابة') }} <bdi>{{ attempt.providerAttemptRef ?? '—' }}</bdi></small>
-      </div>
-    } @empty { <p>{{ t('No attempts recorded.', 'لا توجد محاولات مسجلة.') }}</p> }
-    <h3>{{ t('Verified financial events', 'الحركات المالية المتحقّق منها') }}</h3>
-    @for (effect of result.effects; track effect.id) {
-      <div class="plan between">
-        <span><bdi>{{ effect.kind }}</bdi> <small><bdi>{{ effect.occurredAt }}</bdi></small></span>
-        <bdi>{{ formatMoney(effect.amountMinor, result.order.currency) }}</bdi>
-      </div>
-    } @empty { <p>{{ t('No financial effects recorded.', 'لا توجد حركات مالية مسجّلة.') }}</p> }
-    @if (result.truncated) { <small>{{ t('Showing latest 50 attempts and financial events.', 'عرض أحدث ٥٠ محاولة وحركة مالية.') }}</small> }
-  } @else if (page(); as result) {
-    @for (order of result.items; track order.id) {
-      <div class="plan between">
-        <div>
-          <strong><bdi>{{ order.id }}</bdi> <span class="badge">{{ order.environment === 'test' ? t('Test', 'اختبار') : t('Live', 'فعلي') }}</span></strong>
-          <small><bdi>{{ order.accountId }}</bdi> · <bdi>{{ order.createdAt.slice(0, 10) }}</bdi></small>
-          <bdi>{{ formatMoney(order.amountMinor, order.currency) }}</bdi>
-        </div>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="open(order.id)">{{ t('Details', 'التفاصيل') }}</button>
-      </div>
-    } @empty { <p>{{ t('No orders recorded.', 'لا توجد طلبات مسجّلة.') }}</p> }
-    <nav class="admin-pager" [attr.aria-label]="t('Order pages', 'صفحات الطلبات')">
-      <button type="button" class="secondary" [disabled]="busy() || current() === 0" (click)="load(current()-1)">{{ t('Previous', 'السابق') }}</button>
-      <span>{{ current()+1 }}</span>
-      <button type="button" class="secondary" [disabled]="busy() || !result.nextCursor" (click)="load(current()+1)">{{ t('Next', 'التالي') }}</button>
-    </nav>
+  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(busy()){<small role="status">{{t('Loading…','جارٍ التحميل…')}}</small>}
+  @if(detail();as result){
+    <div class="between compact-heading"><div><h3>{{t('Order detail','تفاصيل الطلب')}}</h3><small class="record-id"><bdi>{{result.order.id}}</bdi></small></div><button type="button" class="secondary" (click)="detail.set(null)">{{t('Back to orders','العودة للطلبات')}}</button></div>
+    <div class="data-line"><span>{{t('Requested amount','مبلغ الطلب')}}</span><strong><bdi>{{formatMoney(result.order.amountMinor,result.order.currency)}}</bdi></strong></div>
+    <h3>{{t('Attempts','محاولات الدفع')}}</h3>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Provider','البوابة')}}</th><th>{{t('Provider order ID','رقم الطلب بالبوابة')}}</th><th>{{t('Provider attempt ID','رقم المحاولة بالبوابة')}}</th></tr></thead><tbody>
+      @for(attempt of result.attempts;track attempt.id){<tr><td [attr.data-label]="t('Provider','البوابة')"><strong><bdi>{{attempt.provider}}</bdi></strong><small><bdi>{{attempt.merchant}}</bdi></small></td><td [attr.data-label]="t('Provider order ID','رقم الطلب بالبوابة')"><bdi>{{attempt.providerOrderRef ?? '—'}}</bdi></td><td [attr.data-label]="t('Provider attempt ID','رقم المحاولة بالبوابة')"><bdi>{{attempt.providerAttemptRef ?? '—'}}</bdi></td></tr>}@empty{<tr><td colspan="3" class="empty-cell">{{t('No attempts recorded.','لا توجد محاولات مسجلة.')}}</td></tr>}
+    </tbody></table></div>
+    <h3>{{t('Verified financial events','الحركات المالية المتحقق منها')}}</h3>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Event','الحركة')}}</th><th>{{t('Date','التاريخ')}}</th><th class="numeric">{{t('Amount','القيمة')}}</th></tr></thead><tbody>
+      @for(effect of result.effects;track effect.id){<tr><td [attr.data-label]="t('Event','الحركة')"><bdi>{{effect.kind}}</bdi></td><td [attr.data-label]="t('Date','التاريخ')"><bdi>{{effect.occurredAt}}</bdi></td><td class="numeric" [attr.data-label]="t('Amount','القيمة')"><bdi>{{formatMoney(effect.amountMinor,result.order.currency)}}</bdi></td></tr>}@empty{<tr><td colspan="3" class="empty-cell">{{t('No financial events recorded.','لا توجد حركات مالية مسجلة.')}}</td></tr>}
+    </tbody></table></div>
+    @if(result.truncated){<small>{{t('Showing latest 50 attempts and financial events.','عرض أحدث ٥٠ محاولة وحركة مالية.')}}</small>}
+  }@else{
+    <div class="data-table-wrap"><table class="data-table payment-table"><thead><tr><th>{{t('Order / provider','الطلب / البوابة')}}</th><th>{{t('Account','الحساب')}}</th><th>{{t('Status','الحالة')}}</th><th class="numeric">{{t('Amount','القيمة')}}</th><th>{{t('Action','إجراء')}}</th></tr></thead><tbody>
+      @for(order of page()?.items ?? [];track order.id){<tr>
+      <td [attr.data-label]="t('Order / provider','الطلب / البوابة')"><button class="table-link record-id" type="button" (click)="open(order.id)"><bdi>{{order.id}}</bdi></button><small><bdi>{{order.createdAt.slice(0,10)}}</bdi> · {{order.provider ?? '—'}}</small>@if(order.providerOrderRef){<small><bdi>{{order.providerOrderRef}}</bdi></small>}</td>
+      <td [attr.data-label]="t('Account','الحساب')"><strong><bdi>{{order.maskedEmail ?? order.accountId}}</bdi></strong><small>{{country(order.country)}}</small></td>
+      <td [attr.data-label]="t('Status','الحالة')"><span class="badge" [class.badge-alert]="order.status==='failed'||order.status==='review'">{{statusLabel(order.status)}}</span><small>{{order.environment==='test'?t('Test','اختبار'):t('Live','فعلي')}}</small></td>
+      <td class="numeric" [attr.data-label]="t('Amount','القيمة')"><bdi>{{formatMoney(order.amountMinor,order.currency)}}</bdi></td>
+      <td [attr.data-label]="t('Action','إجراء')"><button type="button" class="secondary" [disabled]="busy()" (click)="open(order.id)">{{t('Details','التفاصيل')}}</button></td>
+      </tr>}@empty{<tr><td colspan="5" class="empty-cell">{{busy()?t('Loading orders…','جارٍ تحميل الطلبات…'):t('No orders recorded for these filters.','لا توجد طلبات مسجلة لهذه التصفية.')}}</td></tr>}
+    </tbody></table></div>
+    @if(page();as result){
+      @if(total()!==null){<iqra-admin-pagination [count]="total()!" [page]="current()+1" [size]="pageSize()" [language]="language()" (pageChange)="load($event-1)" (sizeChange)="resize($event)"/>}
+      @else if(cursors().length>1){<nav class="admin-pager" [attr.aria-label]="t('Order pages','صفحات الطلبات')"><button class="secondary" type="button" [disabled]="busy()||current()===0" (click)="load(current()-1)">{{t('Previous','السابق')}}</button>@for(cursor of cursors();track $index){<button type="button" class="secondary" [attr.aria-current]="$index===current()?'page':null" (click)="load($index)">{{$index+1}}</button>}<button class="secondary" type="button" [disabled]="busy()||!result.nextCursor" (click)="load(current()+1)">{{t('Next','التالي')}}</button></nav>}
+    }
   }
 </section>

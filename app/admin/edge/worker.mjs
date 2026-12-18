@@ -2,6 +2,7 @@ import { getCloudRunIdentity } from './google-identity.mjs';
 
 const ticketId = '[0-9a-fA-F-]{36}';
 const routes = [
+  [/^\/admin\/audit$/, ['GET']],
   [/^\/admin\/reports\/usage$/, ['GET', 'POST']],
   [/^\/admin\/coupons$/, ['GET', 'POST']],
   [/^\/admin\/coupons\/deliveries\/retry$/, ['POST']],

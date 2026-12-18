@@ -1,17 +1,18 @@
 import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import type { DateRange } from './report-dates';
 import { CustomerPrivateDetails } from './customer-private-details';
+import { AdminPagination } from './pagination';
 import type { Language } from './settings';
 
 type Account = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; accessSource?: string; accessExpiresAt?: string | null; country?: string | null; countryObservedOn?: string | null };
 type Subscription = { id: string; account: Account; planCode: string; source: string; status: string; startedAt: string; periodEnd: string | null };
 type Row = Account | Subscription;
-type Page = { items: Row[]; nextCursor: string | null };
+type Page = { items: Row[]; nextCursor: string | null; total?: number | null };
 type State = 'loading' | 'ready' | 'unavailable' | 'denied' | 'failed';
 
 @Component({
   selector: 'iqra-admin-customers',
-  imports: [CustomerPrivateDetails],
+  imports: [CustomerPrivateDetails, AdminPagination],
   templateUrl: './customers.html',
 })
 export class AdminCustomers {
@@ -28,11 +29,16 @@ export class AdminCustomers {
   readonly plan = signal('');
   readonly accountState = signal('');
   readonly source = signal('');
-  readonly filters = signal({ id: '', plan: '', state: '', source: '' });
+  readonly limitFilter = signal('');
+  readonly threshold = signal(90);
+  readonly usageLimits = ['books.up.bytesPerDay','books.down.bytesPerDay','books.down.bytesPer7Days','drive.unitsPerDay','sync.writes.perDay','sync.writes.perMinute','sync.checks.perMinute','readingSync.appendOpsPerDay','readingSync.appendOpsPerMinute','books.restore.bytesPer30Days','calendar.callsPerDay'];
+  readonly filters = signal({ id: '', plan: '', state: '', source: '', limitKey:'', threshold:90 });
   readonly error = signal(false);
   readonly state = signal<State>('loading');
   readonly data = signal<Page | null>(null);
   readonly number = signal(0);
+  readonly pageSize = signal(10);
+  readonly total = signal<number|null>(null);
   readonly cursors = signal<(string | null)[]>([null]);
   private request?: AbortController;
 
@@ -43,7 +49,7 @@ export class AdminCustomers {
       this.subscriptions();
       this.filters();
       untracked(() => {
-        this.cursors.set([null]);
+        this.total.set(null); this.cursors.set([null]);
         void this.open(0);
       });
     });
@@ -75,14 +81,16 @@ export class AdminCustomers {
     const id = this.id().trim();
     const plan = this.plan().trim();
     const invalid = (!!id && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))
-      || (!!plan && !/^[a-z0-9_]{1,40}$/.test(plan));
+      || (!!plan && !/^[a-z0-9_]{1,40}$/.test(plan)) || (!!this.limitFilter() && (!Number.isInteger(this.threshold()) || this.threshold()<1 || this.threshold()>100));
     this.error.set(invalid);
-    if (!invalid) this.filters.set({ id, plan, state: this.accountState(), source: this.source() });
+    if (!invalid) this.filters.set({ id, plan, state: this.accountState(), source: this.source(), limitKey:this.subscriptions()?'':this.limitFilter(), threshold:this.threshold() });
   }
 
+  reset() { this.id.set(""); this.plan.set(""); this.accountState.set(""); this.source.set(""); this.limitFilter.set(""); this.threshold.set(90); this.emailQuery.set(""); this.emailMatches.set([]); this.apply(); }
+  resize(size:number) { this.pageSize.set(size); this.total.set(null); this.cursors.set([null]); void this.open(0); }
   async open(index: number) {
     const cursors = this.cursors();
-    if (index < 0 || index >= cursors.length) return;
+    if (index < 0 || (this.total()===null && index >= cursors.length) || (this.total()!==null && index>0 && index*this.pageSize()>=this.total()!)) return;
     this.selectedAccount.set(null);
     this.request?.abort();
     const request = new AbortController();
@@ -91,7 +99,7 @@ export class AdminCustomers {
     this.state.set('loading');
     this.data.set(null);
     try {
-      const query = new URLSearchParams({ limit: '20' });
+      const query = new URLSearchParams({ limit: String(this.pageSize()), page: String(index+1) });
       const dates = this.dates();
       const filters = this.filters();
       if (dates) {
@@ -102,8 +110,10 @@ export class AdminCustomers {
       if (filters.plan) query.set('plan', filters.plan);
       if (filters.state) query.set('state', filters.state);
       if (this.subscriptions() && filters.source) query.set('source', filters.source);
+      if (!this.subscriptions() && filters.limitKey) {query.set('limitKey',filters.limitKey);query.set('threshold',String(filters.threshold));}
       const cursor = cursors[index];
-      if (cursor) query.set('cursor', cursor);
+      if (this.total()===null && index===0) query.set('includeTotal','true');
+      if (this.total()===null && cursor) { query.delete('page'); query.set('cursor',cursor); }
       const route = this.subscriptions() ? '/admin/customer-subscriptions' : '/admin/customers';
       const response = await fetch(route + '?' + query, {
         credentials: 'same-origin', cache: 'no-store', signal: request.signal,
@@ -115,6 +125,7 @@ export class AdminCustomers {
       }
       const data = await response.json() as Page;
       if (request.signal.aborted) return;
+      if (typeof data.total==="number") this.total.set(data.total);
       this.cursors.set(data.nextCursor
         ? [...cursors.slice(0, index + 1), data.nextCursor, ...(cursors[index + 1] === data.nextCursor ? cursors.slice(index + 2) : [])]
         : cursors.slice(0, index + 1));
