@@ -4,7 +4,7 @@
     <label>{{ t('Rows per page', 'الصفوف في الصفحة') }}
       <select [value]="size()" (change)="sizeChange.emit(+$any($event.target).value)">
         @for (option of [5, 10, 25]; track option) {
-          <option [value]="option">{{ option }}</option>
+          <option [value]="option" [selected]="option === size()">{{ option }}</option>
         }
       </select>
     </label>

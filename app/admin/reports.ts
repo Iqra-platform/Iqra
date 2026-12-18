@@ -1,5 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { cairoToday, periods, presetRange, validRange, type DateRange, type Period } from './report-dates';
+import { AdminAudit } from './audit';
 import { AdminUsageReport } from './usage-report';
 import { AdminCoupons } from './coupons';
 import { AdminOrders } from './orders';
@@ -25,9 +26,10 @@ const unavailable = {
 @Component({
   selector: 'iqra-admin-reports',
   templateUrl: './reports.html',
-  imports: [AdminUsageReport, AdminCoupons, AdminOrders, AdminCustomers],
+  imports: [AdminAudit, AdminUsageReport, AdminCoupons, AdminOrders, AdminCustomers],
 })
 export class AdminReports {
+  readonly navigate = output<string>();
   readonly page = input.required<ReportPage>();
   readonly language = input.required<Language>();
   readonly periods = periods;
@@ -52,6 +54,7 @@ export class AdminReports {
     all: ['All time', 'كل الوقت'], custom: ['Custom range', 'فترة مخصصة'],
   };
 
+  title() { const labels:Record<ReportPage,[string,string]> = {overview:["Overview","نظرة عامة"],customers:["Users","المستخدمون"],payments:["Payments","المدفوعات"],usage:["Usage","الاستخدام"],coupons:["Coupons","القسائم"],audit:["Audit log","سجل التغييرات"]}; return this.t(...labels[this.page()]); }
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
 
   selectTab(index: number) {

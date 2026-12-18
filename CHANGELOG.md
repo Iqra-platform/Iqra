@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Admin business screens follow the approved bilingual layout with KPI charts, detailed quota tables, linked customer records and numbered pagination. Reports use saved measured data and verified billing effects.
+
 - Android Dev can connect its protected Gateway session from Settings to use notifications and Contact us.
 
 - Admin includes bilingual business navigation, reporting period controls and numbered plan paging. Reports without data show an availability message.

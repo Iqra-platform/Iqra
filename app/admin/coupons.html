@@ -1,4 +1,4 @@
-<section>
+<section class="report-card">
   <div class="between">
     <h2>{{ t('Coupon campaigns', 'حملات القسائم') }}</h2>
     <button type="button" class="secondary" [disabled]="busy()" (click)="retryDelivery()">{{ t('Retry due deliveries', 'إعادة محاولة التفعيل المستحقة') }}</button>
@@ -7,7 +7,7 @@
   <p>{{ t('Subscriber access begins on redemption. Choose any supported whole number of calendar months.', 'تبدأ صلاحية الاشتراك عند الاسترداد. اختر عددًا صحيحًا من الشهور التقويمية.') }}</p>
   @if (message()) { <p role="status">{{ message() }}</p> }
   @if (creating() || pause()) {
-    <form (submit)="$event.preventDefault(); save()">
+    <form class="coupon-editor" (submit)="$event.preventDefault(); save()">
       @if (creating()) {
         <h3>{{ t('New campaign', 'حملة جديدة') }}</h3>
         <label for="coupon-code">{{ t('Code', 'الرمز') }}</label>
@@ -35,19 +35,18 @@
       </div>
     </form>
   }
-  @if (page(); as result) {
-    @for (item of result.items; track item.id) {
-      <div class="plan between">
-        <div><strong>{{ item.label }}</strong><small>{{ item.durationMonths }} {{ t('months', 'شهور') }} · {{ item.redeemed }} / {{ item.cap }}</small>
-          <small>{{ t('Claim before', 'الاسترداد قبل') }} <bdi>{{ item.claimBefore }}</bdi></small>
-        </div>
-        <button type="button" class="secondary" [disabled]="busy() || creating() || !!pause()" (click)="beginPause(item)">{{ item.paused ? t('Resume', 'استئناف') : t('Pause', 'إيقاف') }}</button>
-      </div>
-    } @empty { <p>{{ t('No campaigns recorded.', 'لا توجد حملات مسجّلة.') }}</p> }
-    <nav class="admin-pager" [attr.aria-label]="t('Coupon pages', 'صفحات القسائم')">
-      <button type="button" class="secondary" [disabled]="busy() || current() === 0" (click)="load(current()-1)">{{ t('Previous', 'السابق') }}</button>
-      <span>{{ current()+1 }}</span>
-      <button type="button" class="secondary" [disabled]="busy() || !result.nextCursor" (click)="load(current()+1)">{{ t('Next', 'التالي') }}</button>
-    </nav>
-  }
+  <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Campaign','الحملة')}}</th><th>{{t('Duration','المدة')}}</th><th>{{t('Claims','الاستردادات')}}</th><th>{{t('Claim deadline','آخر موعد للاسترداد')}}</th><th>{{t('Status','الحالة')}}</th><th>{{t('Actions','إجراءات')}}</th></tr></thead><tbody>
+    @for(item of page()?.items??[];track item.id){<tr>
+      <td [attr.data-label]="t('Campaign','الحملة')"><strong>{{item.label}}</strong><small class="record-id"><bdi>{{item.id}}</bdi></small></td>
+      <td [attr.data-label]="t('Duration','المدة')">{{item.durationMonths}} {{t('months','شهور')}}</td>
+      <td [attr.data-label]="t('Claims','الاستردادات')"><bdi>{{item.redeemed}} / {{item.cap}}</bdi><progress [max]="item.cap" [value]="item.redeemed" [attr.aria-label]="t('Claim progress','تقدم الاسترداد')"></progress></td>
+      <td [attr.data-label]="t('Claim deadline','آخر موعد للاسترداد')"><bdi>{{item.claimBefore.slice(0,16).replace('T',' ')}}</bdi></td>
+      <td [attr.data-label]="t('Status','الحالة')"><span class="badge" [class.badge-alert]="item.paused">{{item.paused?t('Paused','متوقفة'):t('Enabled','مفعلة')}}</span></td>
+      <td [attr.data-label]="t('Actions','إجراءات')"><button class="secondary" type="button" [disabled]="busy()||creating()||!!pause()" (click)="beginPause(item)">{{item.paused?t('Resume','استئناف'):t('Pause','إيقاف')}}</button></td>
+    </tr>}@empty{<tr><td colspan="6" class="empty-cell">{{t('No campaigns recorded.','لا توجد حملات مسجلة.')}}</td></tr>}
+    </tbody></table></div>
+    @if(page();as result){
+      @if(total()!==null){<iqra-admin-pagination [count]="total()!" [page]="current()+1" [size]="pageSize()" [language]="language()" (pageChange)="load($event-1)" (sizeChange)="resize($event)"/>}
+      @else if(cursors().length>1){<nav class="admin-pager"><button class="secondary" type="button" [disabled]="current()===0||busy()" (click)="load(current()-1)">{{t('Previous','السابق')}}</button>@for(c of cursors();track $index){<button class="secondary" type="button" [attr.aria-current]="$index===current()?'page':null" (click)="load($index)">{{$index+1}}</button>}<button class="secondary" type="button" [disabled]="!result.nextCursor||busy()" (click)="load(current()+1)">{{t('Next','التالي')}}</button></nav>}
+    }
 </section>

@@ -1,0 +1,12 @@
+<section class="report-card"><h2>{{t('Audit history','سجل التغييرات')}}</h2>
+  <form class="filter-grid" (submit)="$event.preventDefault();apply()">
+    <label class="filter-field">{{t('Action','الإجراء')}}<input type="search" maxlength="100" [value]="action()" (input)="action.set($any($event.target).value)"></label>
+    <label class="filter-field">{{t('Target ID','معرّف الهدف')}}<input type="search" maxlength="256" [value]="target()" (input)="target.set($any($event.target).value)"></label>
+    <div class="filter-actions"><button type="submit">{{t('Filter','تصفية')}}</button><button type="button" class="secondary" (click)="reset()">{{t('Reset','مسح')}}</button></div>
+  </form>
+  @if(error()){<p role="alert">{{error()}}</p>}
+  <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Time','الوقت')}}</th><th>{{t('Actor','المسؤول')}}</th><th>{{t('Action','الإجراء')}}</th><th>{{t('Target','الهدف')}}</th><th>{{t('Reason','السبب')}}</th></tr></thead><tbody>
+  @for(row of rows();track row.id){<tr><td [attr.data-label]="t('Time','الوقت')"><bdi>{{row.at.slice(0,16).replace('T',' ')}}</bdi></td><td [attr.data-label]="t('Actor','المسؤول')"><bdi>{{row.actor}}</bdi></td><td [attr.data-label]="t('Action','الإجراء')"><bdi>{{row.action}}</bdi></td><td [attr.data-label]="t('Target','الهدف')"><small>{{row.targetType}}</small><bdi class="record-id">{{row.targetId}}</bdi></td><td [attr.data-label]="t('Reason','السبب')" class="wrap-text">{{row.reason}}</td></tr>}
+  @empty{<tr><td colspan="5" class="empty-cell">{{busy()?t('Loading…','جارٍ التحميل…'):t('No matching audit records.','لا توجد تغييرات مطابقة.')}}</td></tr>}</tbody></table></div>
+  @if(total()!==null){<iqra-admin-pagination [count]="total()!" [page]="page()" [size]="size()" [language]="language()" (pageChange)="load($event)" (sizeChange)="resize($event)"/>}
+</section>

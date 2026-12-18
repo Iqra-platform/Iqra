@@ -1,13 +1,14 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { AdminPagination } from './pagination';
 import type { Language } from './settings';
 import type { DateRange } from './report-dates';
 
-type Order = { id: string; accountId: string; planCode: string; environment: string; currency: string; amountMinor: string; createdAt: string };
+type Order = { id: string; accountId: string; planCode: string; environment: string; currency: string; amountMinor: string; createdAt: string; maskedEmail?: string|null; country?:string|null; provider?:string|null; providerOrderRef?:string|null; status?:string };
 type Detail = { order: Order; attempts: { id: string; provider: string; merchant: string; environment: string; providerOrderRef: string | null; providerAttemptRef: string | null }[];
   effects: { id: string; attemptId: string; kind: string; amountMinor: string; occurredAt: string }[]; truncated: boolean };
-type Page = { items: Order[]; nextCursor: string | null };
+type Page = { items: Order[]; nextCursor: string | null; total?: number | null };
 
-@Component({ selector: 'iqra-admin-orders', templateUrl: './orders.html' })
+@Component({ selector: 'iqra-admin-orders', imports: [AdminPagination], templateUrl: './orders.html' })
 export class AdminOrders {
   readonly language = input.required<Language>();
   readonly dates = input<DateRange | null>(null);
@@ -16,21 +17,25 @@ export class AdminOrders {
   readonly orderId = signal('');
   readonly provider = signal('');
   readonly merchant = signal('');
-  readonly environment = signal('test');
+  readonly environment = signal('');
+  readonly status = signal('');
   readonly providerRef = signal('');
+  readonly advanced = signal(false);
   readonly page = signal<Page | null>(null);
   readonly detail = signal<Detail | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
+  readonly pageSize = signal(10);
+  readonly total = signal<number|null>(null);
   readonly cursors = signal<(string | null)[]>([null]);
   readonly current = signal(0);
-  private filters = { account: '', orderId: '', provider: '', merchant: '', environment: '', providerRef: '' };
+  private filters = { account: '', orderId: '', provider: '', merchant: '', environment: '', providerRef: '', status: '' };
   private controller = new AbortController();
   constructor() {
     inject(DestroyRef).onDestroy(() => this.controller.abort());
     effect(() => {
       this.dates(); const account = this.initialAccount();
-      untracked(() => { if (account) { this.account.set(account); this.filters.account = account; } void this.load(0); });
+      untracked(() => { if (account) { this.account.set(account); this.filters.account = account; } this.total.set(null); this.cursors.set([null]); void this.load(0); });
     });
   }
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
@@ -50,32 +55,35 @@ export class AdminOrders {
       this.error.set(this.t('Enter valid order or account IDs.', 'أدخل معرّفات حساب أو طلب صحيحة.')); return;
     }
     const ref = this.providerRef().trim();
-    if (ref && (!this.provider().trim() || !this.merchant().trim())) {
+    if (ref && (!this.provider().trim() || !this.merchant().trim() || !this.environment())) {
       this.error.set(this.t('Select a provider, merchant and environment for an external reference.', 'حدد البوابة والتاجر والبيئة للبحث بالمرجع الخارجي.')); return;
     }
     this.filters = { account: this.account().trim(), orderId: this.orderId().trim(),
-      provider: this.provider().trim(), merchant: this.merchant().trim(), environment: this.environment(), providerRef: ref };
-    this.cursors.set([null]); void this.load(0);
+      provider: this.provider().trim(), merchant: this.merchant().trim(), environment: this.environment(), providerRef: ref, status:this.status() };
+    this.total.set(null); this.cursors.set([null]); void this.load(0);
   }
+  reset() { if(this.busy()) return; this.account.set(this.initialAccount()); this.orderId.set(''); this.provider.set(''); this.merchant.set(''); this.environment.set(''); this.providerRef.set(''); this.status.set(''); this.apply(); }
+  statusLabel(status: string | undefined) { const labels:Record<string,[string,string]>={paid:['Paid','مدفوع'],refunded:['Refunded','مسترد'],partial_refund:['Partial refund','استرداد جزئي'],failed:['Failed','فشل'],pending:['Pending','قيد الانتظار'],review:['Needs review','يحتاج مراجعة']}; return status && labels[status] ? this.t(...labels[status]):'—'; }
+  country(code: string | undefined|null) { return code ? new Intl.DisplayNames([this.language()],{type:'region'}).of(code) ?? code : this.t('Country unknown','الدولة غير معروفة'); }
+  resize(size:number) { this.pageSize.set(size); this.total.set(null); this.cursors.set([null]); void this.load(0); }
   async load(index: number) {
     if (this.busy()) return;
     const cursor = this.cursors()[index];
-    if (cursor === undefined) return;
+    if (index<0 || (this.total()===null && cursor===undefined) || (this.total()!==null && index>0 && index*this.pageSize()>=this.total()!)) return;
     this.busy.set(true); this.error.set(''); this.detail.set(null);
     try {
-      const query = new URLSearchParams({ limit: '20' });
+      const query = new URLSearchParams({ limit:String(this.pageSize()), page:String(index+1) });
       const range = this.dates();
       if (range) { query.set('from', range.start); query.set('through', range.end); }
       if (this.filters.account) query.set('accountId', this.filters.account);
       if (this.filters.orderId) query.set('orderId', this.filters.orderId);
-      if (this.filters.providerRef) {
-        query.set('provider', this.filters.provider); query.set('merchant', this.filters.merchant);
-        query.set('environment', this.filters.environment); query.set('providerRef', this.filters.providerRef);
-      }
-      if (cursor) query.set('cursor', cursor);
+      for(const name of ['provider','merchant','environment','providerRef','status'] as const) { if(this.filters[name]) query.set(name,this.filters[name]); }
+      if(this.total()===null && index===0) query.set('includeTotal','true');
+      if(this.total()===null && cursor){query.delete('page'); query.set('cursor',cursor);}
       const response = await fetch('/admin/orders?' + query, { credentials: 'same-origin', signal: this.controller.signal });
       if (!response.ok) { this.failure(response.status); return; }
       const result = await response.json() as Page;
+      if(typeof result.total==="number") this.total.set(result.total);
       this.page.set(result); this.current.set(index);
       const visited = this.cursors().slice(0, index + 1);
       this.cursors.set(result.nextCursor ? [...visited, result.nextCursor] : visited);

@@ -106,14 +106,17 @@ const server = createServer(async (request, response) => {
       return response.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({
         from: '0001-01-01', through: url.searchParams.get('through'), generatedAt: '2026-12-17T14:00:00Z',
         coverage: {status:'observed_only', requestedDays:2, daysWithSamples:2, dailyReports:2, allTime:true},
-        metrics: {activity:{dau:12,mau:24,sampledDays:2,countries}, observedDenials:[]}
+        metrics: {currentAccounts:{total:24,subscribers:12,couponAccounts:2,newAccounts:4},
+          attention:{openMessages:3,pastDue:1,uploadDenials:2},
+          activity:{dau:12,mau:24,dauSubscribers:6,mauSubscribers:12,sampledDays:2,countries,trend:[{date:'2026-12-15',accounts:8},{date:'2026-12-16',accounts:12}]},
+          collections:[{date:'2026-12-15',currency:'EGP',grossMinor:'10000',refundMinor:'0',review:0,failures:0},{date:'2026-12-16',currency:'EGP',grossMinor:'22000',refundMinor:'1000',review:0,failures:1}], observedDenials:[]}
       }));
     }
     usageReportWrites++;
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       from: url.searchParams.get('from'), through: url.searchParams.get('through'), generatedAt: '2026-12-17T14:00:00Z',
       coverage: { status: 'observed_only', requestedDays: 7, daysWithSamples: 2, dailyReports: 2 },
-      metrics: { observedAccounts: 1, observedDenials: [{ limitKey: 'books.up.bytesPerDay', window: 'day', deniedOperations: 2, deniedAccounts: 1 }] }
+      metrics: { observedAccounts: 10, settledThresholds:[{limitKey:'books.up.bytesPerDay',threshold:25,observedAccounts:10,reachedAccounts:6,subscriberObserved:4,subscriberReached:2,freeObserved:6,freeReached:4},{limitKey:'books.up.bytesPerDay',threshold:90,observedAccounts:10,reachedAccounts:2,subscriberObserved:4,subscriberReached:1,freeObserved:6,freeReached:1}], observedDenials: [{ limitKey: 'books.up.bytesPerDay', window: 'day', deniedOperations: 2, deniedAccounts: 1 }] }
     }));
   }
   if (url.pathname === '/admin/coupons') {
@@ -138,12 +141,12 @@ const server = createServer(async (request, response) => {
     const first = { id: 'ecbe1982-6c92-4262-97b6-87d423140770', planCode: 'subscriber', state: 'active',
       joinedAt: '2026-11-01T06:00:00Z', maskedEmail: 'o•••@example.com' };
     const second = { ...first, id: 'ecbe1982-6c92-4262-97b6-87d423140771', maskedEmail: 't•••@example.com' };
-    const account = url.searchParams.get('cursor') ? second : first;
+    const accounts = [first, ...Array.from({length:9}, (_,index)=>({...first,id:'fixture-user-'+index,maskedEmail:'fixture-'+index+'@example.com'})),second];
     const subscription = { id: 'ecbe1982-6c92-4262-97b6-87d423140772', account: first, planCode: 'subscriber',
       source: 'manual', status: 'active', startedAt: '2026-11-15T00:00:00Z', periodEnd: null };
     const subscriptions = url.pathname.endsWith('customer-subscriptions');
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
-      items: subscriptions ? [subscription] : [account], nextCursor: subscriptions || account === second ? null : first.id,
+      items: subscriptions ? [subscription] : accounts.slice((Number(url.searchParams.get('page')||1)-1)*10,Number(url.searchParams.get('page')||1)*10), nextCursor:null, total:subscriptions?1:accounts.length,
     }));
   }
   if (url.pathname === '/admin/tickets') {
@@ -250,6 +253,12 @@ try {
   await page.getByRole('heading', { name: 'Countries', exact: true }).waitFor();
   await page.getByLabel('Reporting period').selectOption('all');
   await page.getByText('All time · available reporting history').waitFor();
+  await page.getByRole('button', { name: 'Summary', exact: true }).click();
+  await expect(page.locator('.chart-bar')).toHaveCount(2);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-overview.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  await expect(page.locator('.chart-bar')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Countries', exact: true }).click();
   await page.getByRole('button', { name: 'Page 2', exact: true }).click();
   await page.getByText('New Zealand', { exact: true }).waitFor();
   await page.getByLabel('Reporting period').selectOption('custom');
@@ -268,8 +277,9 @@ try {
   await page.getByLabel('Reporting period').selectOption('week');
   assert.equal(usageReportWrites, 0);
   await page.getByRole('button', { name: 'Run report', exact: true }).click();
-  await page.getByText('Book uploads to Drive / day (day)', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Book uploads to Drive / day', exact: true }).waitFor();
   assert.equal(usageReportWrites, 1);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-usage.png'), fullPage:true });
   await page.getByRole('button', { name: 'Coupons', exact: true }).click();
   const coupons = page.locator('iqra-admin-coupons');
   await coupons.getByRole('button', { name: 'Create coupon', exact: true }).click();
@@ -288,17 +298,20 @@ try {
   const orders = page.locator('iqra-admin-orders');
   await orders.getByRole('button', { name: 'Details', exact: true }).click();
   await orders.getByText('fixture-order', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Customers', exact: true }).click();
+  await page.getByRole('button', { name: 'Users', exact: true }).click();
   await page.getByLabel('Reporting period').selectOption('all');
   const customers = page.locator('iqra-admin-customers');
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
-  const customerPages = customers.getByRole('navigation', { name: 'Customer pages' });
-  await customerPages.getByRole('button', { name: 'Next' }).click();
+  await expect(customers.getByLabel('Rows per page')).toHaveValue('10');
+  const customerPages = customers.getByRole('navigation', { name: 'Page navigation' });
+  await customers.getByLabel('Go to page').fill('2');
+  await customers.getByRole('button', { name: 'Go', exact: true }).click();
   await customers.getByText('t•••@example.com', { exact: true }).waitFor();
   await customerPages.getByRole('button', { name: 'Previous' }).click();
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
-  await customers.getByRole('button', { name: 'View subscriptions' }).click();
-  await customers.locator('.plan').getByText('manual', { exact: true }).waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-users.png'), fullPage: true });
+  await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
+  await customers.getByRole('table').getByText('manual', { exact: true }).waitFor();
   await expect(customers.getByLabel('Account ID')).toHaveValue('ecbe1982-6c92-4262-97b6-87d423140770');
   const backups = page.getByRole('button', { name: 'Drive backups', exact: true });
   await backups.click();
