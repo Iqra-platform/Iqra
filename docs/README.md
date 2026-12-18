@@ -18,18 +18,18 @@ One place for how Iqra works: product scope, architecture, data model, APIs, flo
 
 | Mega feature | Status | Kind |
 | --- | --- | --- |
-| [Accounts and sessions](features/accounts/README.md) | Live (device tokens); server sessions designed | App + backend |
+| [Accounts and sessions](features/accounts/README.md) | Live (direct Drive tokens); Gateway Dev sessions live on Dev | App + backend |
 | [Library](features/library/README.md) | Live | App |
 | [Reading](features/reading/README.md) | Live | App |
 | [Notes](features/notes/README.md) | Live | App |
 | [Review](features/review/README.md) | Live | App |
 | [Progress: stats, goals, badges, profile](features/progress/README.md) | Live | App |
 | [Settings and reminders](features/settings/README.md) | Live | App |
-| [Storage, sync and backups](features/sync/README.md) | Live | App (+ Gateway later) |
+| [Storage, sync and backups](features/sync/README.md) | Live (direct Drive); Gateway reading-sync pilot on Dev, full migration next | App (+ Gateway) |
 | [Platform: config, navigation, layout, i18n, themes, updates](features/platform/README.md) | Live | App |
 | [Community: Circles and Leaderboard](features/community/README.md) | Coming soon | App + backend |
-| [Drive Gateway](features/drive-gateway/README.md) | Designed, not built | Backend (Cloudflare) |
-| [Control plane and admin console](features/control-plane/README.md) | Designed, not built | Backend (Cloud Run + Neon) |
+| [Drive Gateway](features/drive-gateway/README.md) | In progress on Dev (auth, ledger, governor, communication & reading-sync pilot live; full sync cutover next) | Backend (Cloudflare) |
+| [Control plane and admin console](features/control-plane/README.md) | In progress on Dev (Admin V3, communication & audited settings live) | Backend (Cloud Run + Neon) |
 
 ### Runbooks
 

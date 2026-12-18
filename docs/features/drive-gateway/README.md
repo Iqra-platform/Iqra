@@ -1,6 +1,6 @@
 # Drive Gateway
 
-**Status:** Approved shape ([ADR](../../system/decisions/adr-drive-gateway.md)); details on these pages are Proposed. Not built. · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`gateway/`) · **Runs on:** Cloudflare Workers + Durable Objects
+**Status:** In progress on Dev (auth/sessions, ledger, governor, communication, manual checkpoints, and reading-sync pilot live; full sync cutover, book transfers, and calendar proxy next). · **Repo:** [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (`gateway/`) · **Runs on:** Cloudflare Workers + Durable Objects
 
 ## Purpose and scope
 
@@ -12,13 +12,13 @@ In scope: sign-in code exchange and Iqra sessions, sync reads and writes, book u
 
 | Sub-feature | Status | Page |
 | --- | --- | --- |
-| API contract: endpoints, errors, headers | Proposed | [Gateway API](api.md) |
-| Sign-in exchange and sessions | Proposed | [Sign-in and sessions](../accounts/sign-in-and-sessions.md) |
-| Reader ledger (Durable Object data) | Proposed | [Reader ledger](reader-ledger.md) |
-| Sync API: revision checks, shard reads, compare-and-swap writes | Proposed | [Sync API](sync-api.md) |
-| Book uploads, downloads, covers, Drive Picker | Proposed | [Book transfers](book-transfers.md) |
-| Budgets, governor, protection ladder, kill switches | Approved defaults; mechanics Proposed | [Limits and abuse](limits-and-abuse.md) |
-| Internal endpoints for the control plane | Proposed | [Gateway API › internal](api.md#internal) |
+| API contract: endpoints, errors, headers | In progress on Dev | [Gateway API](api.md) |
+| Sign-in exchange and sessions | Live on Dev | [Sign-in and sessions](../accounts/sign-in-and-sessions.md) |
+| Reader ledger (Durable Object data) | Live on Dev | [Reader ledger](reader-ledger.md) |
+| Sync API: revision checks, shard reads, compare-and-swap writes | Reading-sync pilot on Dev; full shard sync next | [Sync API](sync-api.md) |
+| Book uploads, downloads, covers, Drive Picker | Next (Picker deferred) | [Book transfers](book-transfers.md) |
+| Budgets, governor, protection ladder, kill switches | Live on Dev | [Limits and abuse](limits-and-abuse.md) |
+| Internal endpoints for the control plane | Live on Dev | [Gateway API › internal](api.md#internal) |
 
 ## Code layout (proposed)
 
@@ -50,4 +50,4 @@ iqra-backend/
 
 ## Open questions
 
-G1, G4, G5, G8 in [target architecture](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+G1, G5 in [target architecture](../../system/target-architecture.md#decisions-waiting-for-the-owner). G8 (TypeScript) is decided and implemented in `iqra-backend/gateway/`. G2/G3 (custom domain and cookies) stay on `*.workers.dev` during development. G4 (web Drive Picker) is deferred for now.
