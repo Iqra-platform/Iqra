@@ -69,12 +69,12 @@ export class AdminUsageReport {
   readonly range = signal<DateRange | null>(null);
   readonly state = signal<'loading' | 'ready' | 'empty' | 'unavailable' | 'denied' | 'failed' | 'limited'>('loading');
   private controller?: AbortController;
-  private yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  private today = new Date().toISOString().slice(0, 10);
   constructor() {
     inject(DestroyRef).onDestroy(() => this.controller?.abort());
     effect(() => {
-      const dates = this.allTime() ? { start: '0001-01-01', end: this.yesterday } : this.dates();
-      const end = dates && dates.end < this.yesterday ? dates.end : this.yesterday;
+      const dates = this.allTime() ? { start: '0001-01-01', end: this.today } : this.dates();
+      const end = dates && dates.end < this.today ? dates.end : this.today;
       this.range.set(dates && dates.start <= end ? { start: dates.start, end } : null);
       untracked(() => void this.fetch(false));
     });

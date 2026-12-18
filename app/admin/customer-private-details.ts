@@ -1,4 +1,4 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { Component, effect, input, output, signal } from '@angular/core';
 import { AdminOrders } from './orders';
 import type { Language } from './settings';
 
@@ -12,7 +12,14 @@ type Usage = { accountId: string; asOf: number; today: Record<string, number>; w
 })
 export class CustomerPrivateDetails {
   readonly accountId = input.required<string>();
+  readonly accountState = input<string>('active');
+  readonly stateChanged = output<string>();
   readonly language = input.required<Language>();
+  readonly stateReason = signal('');
+  readonly suspendDuration = signal(3);
+  readonly suspendUnit = signal<'days' | 'hours'>('days');
+  readonly stateBusy = signal(false);
+  readonly stateMessage = signal('');
   readonly access = signal<Access | null>(null);
   readonly accessReason = signal('');
   readonly accessMessage = signal('');
@@ -36,7 +43,20 @@ export class CustomerPrivateDetails {
   ];
 
   constructor() {
-    effect(() => { this.accountId(); this.access.set(null); this.accessReason.set(''); this.accessMessage.set(''); this.showOrders.set(false); this.email.set(null); this.usage.set(null); this.message.set(''); });
+    effect(() => {
+      this.accountId();
+      this.access.set(null);
+      this.accessReason.set('');
+      this.accessMessage.set('');
+      this.stateReason.set('');
+      this.stateMessage.set('');
+      this.suspendDuration.set(3);
+      this.suspendUnit.set('days');
+      this.showOrders.set(false);
+      this.email.set(null);
+      this.usage.set(null);
+      this.message.set('');
+    });
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
@@ -99,6 +119,62 @@ export class CustomerPrivateDetails {
       this.access.set(null);
       this.accessMessage.set(this.t('Could not confirm the change. Reload account controls before retrying.', 'تعذّر تأكيد التغيير. أعد تحميل التحكم في الحساب قبل المحاولة.'));
     } } finally { this.accessBusy.set(false); }
+  }
+
+  async changeState(target: 'active' | 'suspended') {
+    const reason = this.stateReason().trim();
+    if (this.stateBusy() || !reason) return;
+    let durationHours: number | undefined;
+    if (target === 'suspended') {
+      const value = Math.floor(Number(this.suspendDuration()));
+      durationHours = this.suspendUnit() === 'days' ? value * 24 : value;
+      if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 2160) {
+        this.stateMessage.set(this.t('Enter a valid duration between 1 hour and 90 days.', 'أدخل مدة صالحة بين ساعة واحدة و٩٠ يومًا.'));
+        return;
+      }
+    }
+    const id = this.accountId();
+    this.stateBusy.set(true);
+    this.stateMessage.set('');
+    try {
+      const response = await fetch('/admin/customers/' + encodeURIComponent(id) + '/state', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          state: target,
+          ...(target === 'suspended' ? { durationHours } : {}),
+          reason,
+        }),
+      });
+      if (id !== this.accountId()) return;
+      if (!response.ok) {
+        if (response.status === 403) {
+          this.stateMessage.set(this.t('Owner permission required.', 'يلزم إذن المالك.'));
+        } else if (response.status === 409) {
+          this.stateMessage.set(this.t('Unblock the account first before changing state.', 'ارفع الحظر عن الحساب أولًا قبل تغيير حالته.'));
+        } else {
+          this.stateMessage.set(this.t('Could not update account state.', 'تعذّر تحديث حالة الحساب.'));
+        }
+        return;
+      }
+      const result = await response.json() as { state: string; until: number | null };
+      if (id !== this.accountId()) return;
+      this.stateReason.set('');
+      this.stateMessage.set(
+        result.state === 'suspended' && result.until
+          ? this.t(`Account suspended until ${this.isoDate(result.until)}.`, `تم إيقاف الحساب مؤقتًا حتى ${this.isoDate(result.until)}.`)
+          : this.t('Account reactivated.', 'تم رفع الإيقاف وتفعيل الحساب.'),
+      );
+      this.stateChanged.emit(result.state);
+    } catch {
+      if (id === this.accountId()) {
+        this.stateMessage.set(this.t('Could not update account state.', 'تعذّر تحديث حالة الحساب.'));
+      }
+    } finally {
+      this.stateBusy.set(false);
+    }
   }
 
   isoDate(value: number) { return new Date(value).toISOString(); }
