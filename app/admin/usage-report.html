@@ -24,7 +24,7 @@
   <div class="overview-grid">
     <section class="chart-card">
       <div class="between compact-heading"><div><h2>{{ chart() === 'collections' ? t('Collections before refunds', 'التحصيل قبل الاسترداد') : t('Active accounts over time', 'الحسابات النشطة عبر الوقت') }}</h2><small>{{ chart() === 'collections' ? t('Verified live payments per interval', 'مدفوعات فعلية متحققة لكل فترة') : t('Distinct foreground accounts per interval', 'حسابات مقدمة فريدة لكل فترة') }}</small></div>
-        <div class="segmented"><button type="button" class="secondary" [attr.aria-pressed]="chart()==='collections'" (click)="chart.set('collections')">{{ t('Collections', 'التحصيل') }}</button><button type="button" class="secondary" [attr.aria-pressed]="chart()==='activity'" (click)="chart.set('activity')">{{ t('Activity', 'النشاط') }}</button></div></div>
+        <div class="segmented"><button type="button" class="secondary" [attr.aria-pressed]="chart()==='collections'" (click)="chartSelection.set('collections')">{{ t('Collections', 'التحصيل') }}</button><button type="button" class="secondary" [attr.aria-pressed]="chart()==='activity'" (click)="chartSelection.set('activity')">{{ t('Activity', 'النشاط') }}</button></div></div>
       @if (chart() === 'collections' && currencies().length > 1) { <label class="filter-field">{{ t('Currency', 'العملة') }} <select [value]="chartCurrency()" (change)="currency.set($any($event.target).value)">@for(code of currencies();track code){<option [value]="code">{{ code }}</option>}</select></label> }
       <div class="chart-area" [class.empty-chart]="chart()==='collections' ? !collections().length : !activity?.trend?.length">
         @if (chart()==='collections') {
