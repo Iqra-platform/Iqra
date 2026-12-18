@@ -257,7 +257,7 @@ try {
   await page.getByLabel('Reporting period').selectOption('week');
   assert.equal(usageReportWrites, 0);
   await page.getByRole('button', { name: 'Run report', exact: true }).click();
-  await page.getByText('books.up.bytesPerDay', { exact: true }).waitFor();
+  await page.getByText('Book uploads to Drive / day (day)', { exact: true }).waitFor();
   assert.equal(usageReportWrites, 1);
   await page.getByRole('button', { name: 'Coupons', exact: true }).click();
   const coupons = page.locator('iqra-admin-coupons');

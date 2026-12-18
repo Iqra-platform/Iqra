@@ -1,0 +1,8 @@
+# Admin V3 measured usage
+
+Owner approved the local measurement and account-policy direction. Branch `codex/admin-v3-metrics` in both repositories. Issue #158.
+
+- Record settled contributions per quota key and actual quota window. Keep reservation-time plan, configured thresholds and limit value, with legacy reservations and denied operations excluded. Measurements are lower bounds from rollout forward, including rolling windows that predate rollout. Subscriber-plan records include coupon entitlement and are not payment attribution. Report distinct accounts per configured threshold and plan, with overlapping plan cohorts possible across a period.
+- Piggyback bounded daily samples on Gateway daily reports. Opening Admin reads only saved snapshots, refresh remains explicit and bounded. No Drive calls or per-account Gateway fan-out. Explicitly show missing historical coverage. Limits measured in this delivery: Drive units, sync writes/day and minute, book download/day and 7 days, restore/30 days per device, upload/day and calendar/day. Sync checks and reading operations require their own measurement instrumentation.
+- Verify reservation estimate above threshold with actual below, replayed commit, changed plan, repeated days, denied event distinct, API build, PostgreSQL integration and Arabic pagination. Measure the incremental SQLite writes before live rollout. Apply additive migration 014 and deploy the Control Plane before Gateway starts emitting the optional daily measurement field.
+- Foreground activity and countries should reuse consented analytics. Live GA4 Data API access and cohort source still need environment setup and verification. No real data has been queried.
