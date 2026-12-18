@@ -11,6 +11,8 @@ type Customer = {
   state: string;
   accessSource?: string;
   accessExpiresAt?: string | null;
+  country?: string | null;
+  countryObservedOn?: string | null;
   subscriptions: Subscription[];
   hasMoreSubscriptions: boolean;
 };
@@ -43,6 +45,8 @@ export class TicketCustomer {
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+
+  country(code: string | null | undefined) { return code ? new Intl.DisplayNames([this.language()], {type: 'region'}).of(code) ?? code : this.t('Country unknown', 'الدولة غير معروفة'); }
 
   async load() {
     this.request?.abort();

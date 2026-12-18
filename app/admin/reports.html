@@ -36,8 +36,9 @@
     }
   </p>
 </section>
-@if (page() === 'usage' || (page() === 'overview' && (activeTab() === 0 || activeTab() === 3))) {
-  <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()"></iqra-usage-report>
+@if (page() === 'usage' || page() === 'overview') {
+  <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()" [allTime]="period() === 'all'"
+    [mode]="page() === 'usage' || activeTab() === 3 ? 'usage' : activeTab() === 0 ? 'summary' : activeTab() === 1 ? 'subscriptions' : 'countries'"></iqra-usage-report>
 } @else if (page() === 'coupons') {
   @for (range of [period() === 'all' ? null : applied()]; track range) {
     <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>

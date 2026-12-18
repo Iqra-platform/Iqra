@@ -1,23 +1,32 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import type { DateRange } from './report-dates';
+import { AdminPagination } from './pagination';
 import type { Language } from './settings';
 
 type Denial = { limitKey: string; window: string; deniedOperations: number; deniedAccounts: number };
 type Snapshot = {
   from: string; through: string; generatedAt: string;
-  coverage: { status: string; requestedDays: number; daysWithSamples: number; dailyReports: number };
+  coverage: { status: string; requestedDays: number; daysWithSamples: number; dailyReports: number; allTime?: boolean; firstObservedDay?: string };
   metrics: { observedAccounts?: number; syncReadOperations?: number; syncWriteOperations?: number;
     syncCheckOperations?: number; bookUploadBytes?: number; bookDownloadBytes?: number; driveUnits?: number;
+    activity?: {dau?: number; dauSubscribers?: number; mau?: number; mauSubscribers?: number; sampledDays: number; countries: {country: string | null; accounts: number; subscribers: number}[]};
+    currentAccounts?: {total: number; subscribers: number; couponAccounts: number};
+    subscriptionStarts?: {source: string; records: number; accounts: number}[];
     observedDenials: Denial[] };
 };
 
 @Component({
   selector: 'iqra-usage-report',
+  imports: [AdminPagination],
   templateUrl: './usage-report.html',
 })
 export class AdminUsageReport {
   readonly language = input.required<Language>();
   readonly dates = input<DateRange | null>(null);
+  readonly allTime = input(false);
+  readonly mode = input<'usage' | 'summary' | 'subscriptions' | 'countries'>('usage');
+  readonly countryPage = signal(1);
+  readonly countryPageSize = signal(10);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly range = signal<DateRange | null>(null);
   readonly state = signal<'loading' | 'ready' | 'empty' | 'unavailable' | 'denied' | 'failed' | 'limited'>('loading');
@@ -26,7 +35,7 @@ export class AdminUsageReport {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.controller?.abort());
     effect(() => {
-      const dates = this.dates();
+      const dates = this.allTime() ? { start: '0001-01-01', end: this.yesterday } : this.dates();
       const end = dates && dates.end < this.yesterday ? dates.end : this.yesterday;
       this.range.set(dates && dates.start <= end ? { start: dates.start, end } : null);
       untracked(() => void this.fetch(false));
@@ -35,9 +44,20 @@ export class AdminUsageReport {
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   canRefresh() {
     const r = this.range();
-    return !!r && (Date.parse(r.end) - Date.parse(r.start)) / 86400000 < 31;
+    return !!r;
+  }
+  countryLabel(code: string | null) {
+    if (!code) return this.t('Unknown country', 'الدولة غير معروفة');
+    return new Intl.DisplayNames([this.language()], { type: 'region' }).of(code) ?? code;
+  }
+  countryTotal(report: Snapshot, subscribers = false) {
+    return report.metrics.activity?.countries.reduce((total, row) => total + (subscribers ? row.subscribers : row.accounts), 0) ?? 0;
+  }
+  share(numerator: number, denominator: number) {
+    return denominator ? new Intl.NumberFormat(this.language(), { style: 'percent', maximumFractionDigits: 1 }).format(numerator / denominator) : '—';
   }
   async fetch(refresh: boolean) {
+    this.countryPage.set(1);
     this.controller?.abort();
     const range = this.range();
     if (!range) {

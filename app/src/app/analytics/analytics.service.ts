@@ -1,5 +1,8 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
+import { RemoteConfig } from '../core/remote-config';
+import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { APP_VERSION } from '../core/app-version';
 import { isNativeApp } from '../core/platform';
 import { analyticsUserId } from './account-id';
@@ -41,6 +44,9 @@ export function appSurface(native: boolean): 'android' | 'pwa' | 'web' {
 @Injectable({ providedIn: 'root' })
 export class AnalyticsService {
   private readonly auth = inject(AuthApi);
+  private readonly activitySession = inject(COMMUNICATION_SESSION, { optional: true });
+  private readonly config = inject(RemoteConfig);
+  private activityAttempt = '';
   private readonly email = computed(() => this.auth.profile()?.email);
   private readonly subject = computed(() => this.auth.profile()?.subject);
   private readonly signedOut = computed(() => this.auth.state() === 'signed-out');
@@ -80,6 +86,7 @@ export class AnalyticsService {
       this.active = current;
       setEventSink((name, values) => {
         if (!this.isCurrent(current)) return;
+        if (name === 'iqra_activity') void this.recordDailyActivity(values.foreground_seconds);
         this.capture(current, {
           name,
           values: { ...values, app_surface: this.surface, iqra_version: APP_VERSION },
@@ -210,6 +217,22 @@ export class AnalyticsService {
     if (!current || !navigator.onLine || !this.isCurrent(current)) return;
     if (current.ready) this.deliverPending(current);
     else this.prepare(current);
+  }
+
+  private async recordDailyActivity(seconds: string | number): Promise<void> {
+    const session = this.activitySession;
+    const account = session?.accountId();
+    if (!session || !account || !analyticsConsent() || !this.config.flag('reader.activity.enabled') || !navigator.onLine
+        || typeof seconds !== 'number' || seconds < 10) return;
+    const day = new Date().toISOString().slice(0, 10);
+    const key = account + ':' + day;
+    if (this.activityAttempt === key || getDevicePref('daily-activity', '') === key) return;
+    // One transmission attempt per account/device/day. Do not queue history offline.
+    this.activityAttempt = key;
+    try {
+      const response = await session.request('/v1/me/activity', { method: 'POST' });
+      if (response.status === 204 && session.accountId() === account && analyticsConsent()) setDevicePref('daily-activity', key);
+    } catch { /* Foreground analytics never interrupt reading. */ }
   }
 
   private capture(current: Collection, event: CapturedEvent): void {

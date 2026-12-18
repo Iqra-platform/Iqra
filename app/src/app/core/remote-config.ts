@@ -57,6 +57,7 @@ export const FLAG_DEFAULTS = {
   'reader.notifications.preferences.enabled': false,
   'reader.contact.enabled': false,
   'reader.coupons.enabled': false,
+  'reader.activity.enabled': false,
 } satisfies Record<string, boolean>;
 
 export type NumberKey = keyof typeof NUMBER_SPECS;
