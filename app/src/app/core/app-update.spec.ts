@@ -39,6 +39,20 @@ describe('reloadOnce', () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the open page offline and leaves the reload available after reconnecting', () => {
+    const reload = vi.fn();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      expect(reloadOnce(1_000_000, reload)).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      expect(reloadOnce(1_000_001, reload)).toBe(true);
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it('does not reload when the guard cannot be stored', () => {
     const reload = vi.fn();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

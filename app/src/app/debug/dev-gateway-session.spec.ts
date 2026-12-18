@@ -60,6 +60,18 @@ describe('Dev Gateway verification', () => {
     expect(fetcher.mock.calls[0][0]).toBe(settings.apiOrigin + '/v1/auth/refresh?ngsw-bypass=1');
   });
 
+  it('discards an authorization response after the reader signs out', async () => {
+    let finish!: (response: Response) => void;
+    const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const session = new DevGatewaySession(settings, fetcher);
+    const pending = session.signIn('fixture-code');
+    session.forget();
+    finish(Response.json({ accessToken: 'old-iqra-token' }));
+    await expect(pending).rejects.toThrow('session changed');
+    expect(session.verified()).toBeNull();
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it('keeps unexpected response bodies and network failure details out of the diagnostic message', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('private value'))
       .mockRejectedValueOnce(new Error('private network value'));

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dev notifications and Contact us are available after normal sign-in, with automatic Android session connection and in-context recovery.
+
 - Android Dev can connect its protected Gateway session from Settings to use notifications and Contact us.
 
 - Admin includes bilingual business navigation, reporting period controls and numbered plan paging. Reports without data show an availability message.
