@@ -37,7 +37,8 @@ export class AdminUsageReport {
   readonly selectedThreshold = signal(90);
   readonly selectedLimit = signal('books.up.bytesPerDay');
   readonly cohort = signal<'registered'|'dau'|'mau'>('registered');
-  readonly chart = signal<'collections'|'activity'>('collections');
+  readonly chartSelection = signal<'collections'|'activity' | null>(null);
+  readonly chart = computed(() => this.chartSelection() ?? (this.snapshot()?.metrics.collections?.length ? 'collections' : 'activity'));
   readonly currency = signal('');
   readonly limitKeys = computed(() => [...new Set([
     'books.up.bytesPerDay', 'books.down.bytesPerDay', 'books.down.bytesPer7Days', 'books.restore.bytesPer30Days',
