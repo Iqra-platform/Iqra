@@ -10,6 +10,7 @@ type Snapshot = {
   coverage: { status: string; requestedDays: number; daysWithSamples: number; dailyReports: number; allTime?: boolean; firstObservedDay?: string };
   metrics: { observedAccounts?: number; syncReadOperations?: number; syncWriteOperations?: number;
     syncCheckOperations?: number; bookUploadBytes?: number; bookDownloadBytes?: number; driveUnits?: number;
+    journalOps?: number; checkpointRequests?: number; checkpointUnits?: number;
     activity?: {dau?: number; dauSubscribers?: number; mau?: number; mauSubscribers?: number; sampledDays: number; countries: {country: string | null; accounts: number; subscribers: number}[]};
     currentAccounts?: {total: number; subscribers: number; couponAccounts: number};
     subscriptionStarts?: {source: string; records: number; accounts: number}[];
@@ -52,6 +53,9 @@ export class AdminUsageReport {
     const labels: Record<string, [string, string]> = {
       'drive.unitsPerDay': ['Drive units / day', 'وحدات Drive يوميًا'],
       'sync.writes.perDay': ['Sync writes to Gateway / day', 'كتابة المزامنة إلى Gateway يوميًا'],
+      'sync.checks.perMinute': ['Gateway sync checks / minute', 'فحوص المزامنة في Gateway بالدقيقة'],
+      'readingSync.appendOpsPerMinute': ['Reading journal app → Gateway / minute', 'عمليات سجل القراءة من التطبيق إلى Gateway في الدقيقة'],
+      'readingSync.appendOpsPerDay': ['Reading journal app → Gateway / day', 'عمليات سجل القراءة من التطبيق إلى Gateway يوميًا'],
       'sync.writes.perMinute': ['Sync writes to Gateway / minute', 'كتابة المزامنة إلى Gateway في الدقيقة'],
       'books.down.bytesPerDay': ['Book downloads from Drive / day', 'تنزيل الكتب من Drive يوميًا'],
       'books.down.bytesPer7Days': ['Book downloads from Drive / 7 days', 'تنزيل الكتب من Drive خلال ٧ أيام'],

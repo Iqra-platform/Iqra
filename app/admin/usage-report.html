@@ -60,6 +60,9 @@
     @if (mode() === 'usage') {
     <dl class="ticket-device">
       <dt>{{ t('Observed accounts', 'الحسابات المرصودة') }}</dt><dd>{{ report.metrics.observedAccounts ?? '—' }}</dd>
+      <dt>{{ t('Reading operations: app → Gateway', 'عمليات القراءة من التطبيق إلى Gateway') }}</dt><dd>{{ report.metrics.journalOps ?? '—' }}</dd>
+      <dt>{{ t('Checkpoint request attempts: Gateway → Google Drive', 'محاولات طلبات النسخ من Gateway إلى Google Drive') }}</dt><dd>{{ report.metrics.checkpointRequests ?? '—' }}</dd>
+      <dt>{{ t('Checkpoint Drive units', 'وحدات Drive للنسخ الاحتياطي') }}</dt><dd>{{ report.metrics.checkpointUnits ?? '—' }}</dd>
       <dt>{{ t('Sync reads', 'طلبات قراءة المزامنة') }}</dt><dd>{{ report.metrics.syncReadOperations ?? '—' }}</dd>
       <dt>{{ t('Sync writes', 'طلبات كتابة المزامنة') }}</dt><dd>{{ report.metrics.syncWriteOperations ?? '—' }}</dd>
       <dt>{{ t('Sync checks', 'فحوص المزامنة') }}</dt><dd>{{ report.metrics.syncCheckOperations ?? '—' }}</dd>
