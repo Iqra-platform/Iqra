@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android Dev can connect its protected Gateway session from Settings to use notifications and Contact us.
+
 - Admin includes bilingual business navigation, reporting period controls and numbered plan paging. Reports without data show an availability message.
 
 - The notification bell opens an inbox without leaving the current screen. Notifications show their relative age. The daily card limit is under Review preferences.

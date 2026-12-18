@@ -17,3 +17,5 @@ Build 47 device acceptance returned gateway-502. Temporary sanitized Gateway Dev
 Build 48 reached Google native authorization but failed before the Gateway request. Owner relocated the Dev Android registration into the Gateway OAuth project. Future Dev builds use the same public Web OAuth client ID for native sign-in and Gateway authorization when provided. Build 49 adds safe Google API status codes for further device verification. Production uses its existing registration.
 
 Build 49 completed Google exchange but failed at session acceptance. The Android HTTP adapter omitted the required Iqra-Native-Client header. Added it to all Android Gateway requests and a regression test for the distinct authorization headers. Device acceptance pending.
+
+Owner confirmed build 50 works on Android Dev and requested merge. Temporary Gateway diagnostics disabled and all 29 binding names/types verified. Latest develop integration includes unrelated Admin improvements; rerun CI before merging. The live Gateway remains the owner-tested Dev candidate with diagnostics disabled.
