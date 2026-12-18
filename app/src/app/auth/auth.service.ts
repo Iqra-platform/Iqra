@@ -112,6 +112,7 @@ declare global {
             client_id: string;
             scope: string;
             ux_mode: 'popup';
+            login_hint?: string;
             callback: (response: { code?: string; error?: string }) => void;
             error_callback: (error: { type: string }) => void;
           }): { requestCode(): void };

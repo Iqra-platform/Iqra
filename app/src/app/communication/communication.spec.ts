@@ -65,6 +65,30 @@ describe('Reader communication', () => {
     await expect(pending).rejects.toMatchObject({ status: 401 });
   });
 
+  it('shows both Dev features during connection but protects reader requests until verified', async () => {
+    const available = signal(true);
+    const connect = vi.fn().mockResolvedValue(undefined);
+    account.set(null);
+    TestBed.overrideProvider(COMMUNICATION_SESSION, { useValue: {
+      accountId: account, request, availableToReader: available, connect,
+    } });
+    TestBed.overrideProvider(RemoteConfig, { useValue: { flag: () => false } });
+    const api = TestBed.inject(Communication);
+    expect(api.contact()).toBe(true);
+    expect(api.notifications()).toBe(true);
+    expect(api.connectionRequired()).toBe(true);
+    await expect(api.tickets()).rejects.toMatchObject({ status: 401 });
+    expect(request).not.toHaveBeenCalled();
+    await api.connect();
+    expect(connect).toHaveBeenCalledOnce();
+    account.set('account-a');
+    expect(api.connectionRequired()).toBe(false);
+    available.set(false);
+    account.set(null);
+    expect(api.contact()).toBe(false);
+    expect(api.notifications()).toBe(false);
+  });
+
   it('normalizes the subject before counting code points, without accepting multiline input', () => {
     expect(codePointCount(' A\u0308 🌿 ')).toBe(3);
     expect(validSubject('ع'.repeat(80))).toBe(true);

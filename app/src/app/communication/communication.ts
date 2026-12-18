@@ -37,6 +37,10 @@ export type Inbox = Slice<Notice> & { unreadCount: number; cutoff: string };
 export interface CommunicationSession {
   accountId(): string | null;
   devPilotEnabled?(): boolean;
+  availableToReader?(): boolean;
+  connecting?(): boolean;
+  connect?(): Promise<void>;
+  accessHelpUrl?: string;
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
@@ -72,10 +76,19 @@ export class Communication {
   readonly badges = inject(BadgeInbox);
   readonly account = computed(() => this.session?.accountId() ?? null);
   private readonly pilotEnabled = computed(() => this.account() !== null && this.session?.devPilotEnabled?.() === true);
+  private readonly devAvailable = computed(() => this.session?.availableToReader?.() === true);
+  readonly connectionRequired = computed(() => this.devAvailable() && this.account() === null);
+  readonly accessHelpUrl = this.session?.accessHelpUrl;
+  readonly connecting = computed(() => this.session?.connecting?.() === true);
+  async connect(): Promise<void> {
+    if (!this.connectionRequired()) return;
+    try { await this.session?.connect?.(); }
+    catch { /* Feature stays visible; the reader can retry. */ }
+  }
   readonly coupons = computed(() => this.account() !== null && this.config.flag('reader.coupons.enabled'));
-  readonly contact = computed(() => this.account() !== null &&
-    (this.pilotEnabled() || this.config.flag('reader.contact.enabled')));
-  readonly notifications = computed(() => this.pilotEnabled() ||
+  readonly contact = computed(() => this.devAvailable() || (this.account() !== null &&
+    (this.pilotEnabled() || this.config.flag('reader.contact.enabled'))));
+  readonly notifications = computed(() => this.devAvailable() || this.pilotEnabled() ||
     ((this.account() !== null || this.badges.scope() !== null) && this.config.flag('reader.notifications.enabled')));
   readonly notificationPreferences = computed(() => this.account() !== null && this.notifications() &&
     this.config.flag('reader.notifications.preferences.enabled'));
@@ -95,7 +108,7 @@ export class Communication {
       }
       // The reader may sign out while the contact page is closed.
       const draft = getDevicePref<{ account: string } | null>(supportDraftKey, null);
-      if (this.session && draft && draft.account !== account) setDevicePref(supportDraftKey, null);
+      if (this.session && draft && !this.connectionRequired() && draft.account !== account) setDevicePref(supportDraftKey, null);
     });
   }
 

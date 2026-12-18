@@ -56,12 +56,22 @@ import { Communication, type Notice } from './communication';
         <button type="button" [attr.aria-pressed]="!unread()" (click)="load(false)">{{ t('All', 'الكل') }}</button>
         <button type="button" [attr.aria-pressed]="unread()" (click)="load(true)">{{ t('Unread', 'غير مقروءة') }}</button>
       </div>
+      @if (api.connectionRequired()) {
+        <p class="status" role="status">{{ api.connecting() ? t('Connecting…', 'جاري الاتصال…') :
+          t('Connect to load new notifications.', 'اتصل عشان تشوف الإشعارات الجديدة.') }}</p>
+        @if (!api.connecting()) {
+          <button type="button" class="plain" (click)="api.connect()">{{ t('Retry', 'حاول تاني') }}</button>
+          @if (api.accessHelpUrl; as url) {
+            <a [href]="url" target="_blank" rel="noopener">{{ t('Open secure sign-in', 'افتح تسجيل الدخول الآمن') }}</a>
+          }
+        }
+      }
       @if (loading()) { <p role="status">{{ t('Loading notifications…', 'جاري تحميل الإشعارات…') }}</p> }
       @if (error()) {
         <p class="status error" role="alert">{{ t('Could not update notifications. Try again when you’re connected.', 'ما قدرناش نحدّث الإشعارات. حاول تاني لما تكون متصل.') }}</p>
         <button type="button" class="plain" (click)="load(unread())">{{ t('Retry', 'حاول تاني') }}</button>
       }
-      @if (!loading() && !error() && !items().length) {
+      @if (!loading() && !error() && !api.connectionRequired() && !items().length) {
         <p class="card padded muted">{{ unread() ? t('No unread notifications.', 'مفيش إشعارات غير مقروءة.') : t('No notifications yet.', 'مفيش إشعارات لسه.') }}</p>
       }
       @if (items().length) {

@@ -131,7 +131,7 @@ class SectionHost implements OnInit {
               @for (item of group.sections; track item.id) {
                 <a class="entry" [routerLink]="sectionRoute(item)"
                   [queryParams]="item.id === 'privacy' || item.id === 'contact' || item.id === 'coupon' ? null : { section: item.id }"
-                  [attr.data-settings-link]="item.id" [attr.aria-current]="active()?.id === item.id ? 'page' : null">
+                  (click)="item.id === 'contact' && communication.connect()" [attr.data-settings-link]="item.id" [attr.aria-current]="active()?.id === item.id ? 'page' : null">
                   <span class="entry-icon" [innerHTML]="markup(item.icon)"></span>
                   <span class="entry-label"><strong>{{ item.title }}</strong><small>{{ item.description }}</small></span>
                   <span class="chevron" [innerHTML]="chevronIcon"></span>
@@ -162,7 +162,7 @@ class SectionHost implements OnInit {
 })
 export class SettingsPage {
   private readonly route = inject(ActivatedRoute);
-  private readonly communication = inject(Communication);
+  protected readonly communication = inject(Communication);
   private readonly injector = inject(Injector);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly icons = new Map<IconName, ReturnType<DomSanitizer['bypassSecurityTrustHtml']>>();

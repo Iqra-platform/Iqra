@@ -14,7 +14,7 @@ let nextInboxId = 0;
     @if (api.notifications()) {
       <button #trigger type="button" class="bell" [attr.popovertarget]="panelId"
         [attr.aria-expanded]="isOpen()" [attr.aria-controls]="panelId" [attr.aria-label]="label()"
-        (click)="position(trigger, panel)" data-testid="notification-bell">
+        (click)="position(trigger, panel); api.connect()" data-testid="notification-bell">
         <f-icon name="bell" [size]="21" />
         @if (api.unreadCount() > 0) { <span class="dot" aria-hidden="true"></span> }
       </button>

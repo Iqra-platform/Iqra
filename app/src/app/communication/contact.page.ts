@@ -28,6 +28,16 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
     <section class="page" aria-labelledby="contact-title">
       <a class="back" routerLink="/settings">{{ t('Back to settings', 'الرجوع إلى الإعدادات') }}</a>
       <h1 id="contact-title">{{ t('Contact us', 'تواصل معنا') }}</h1>
+      @if (api.connectionRequired()) {
+        <p class="status" role="status">{{ api.connecting() ? t('Connecting…', 'جاري الاتصال…') :
+          t('Connect to send messages and view replies.', 'اتصل عشان تبعت الرسائل وتشوف الردود.') }}</p>
+        @if (!api.connecting()) {
+          <button class="plain" type="button" (click)="api.connect()">{{ t('Retry', 'حاول تاني') }}</button>
+          @if (api.accessHelpUrl; as url) {
+            <a [href]="url" target="_blank" rel="noopener">{{ t('Open secure sign-in', 'افتح تسجيل الدخول الآمن') }}</a>
+          }
+        }
+      } @else {
       <div class="tabs" role="group" [attr.aria-label]="t('Contact options', 'خيارات التواصل')">
         <button type="button" [attr.aria-pressed]="mode() === 'compose'" (click)="mode.set('compose')">{{ t('New message', 'رسالة جديدة') }}</button>
         <button type="button" [attr.aria-pressed]="mode() === 'requests'" (click)="loadRequests()">{{ t('My requests', 'طلباتي') }}</button>
@@ -105,11 +115,12 @@ const emptyDraft: Draft = { kind: 'idea', subject: '', body: '', steps: '' };
         @if (cursor()) { <button class="plain" type="button" [disabled]="loading()" (click)="loadRequests(true)">{{ t('More requests', 'طلبات أقدم') }}</button> }
         @if (error() && !tickets().length) { <button class="plain" type="button" (click)="loadRequests()">{{ t('Retry', 'حاول تاني') }}</button> }
       }
+      }
     </section>
   `,
 })
 export class ContactPage {
-  private readonly api = inject(Communication);
+  protected readonly api = inject(Communication);
   private readonly route = inject(ActivatedRoute);
   private owner: string | null = null;
   private viewRequest = 0;
@@ -150,7 +161,7 @@ export class ContactPage {
   protected readonly locked = computed(() => this.busy() || !!this.draft().pending);
   protected readonly ready = computed(() => {
     const { kind, subject, body, steps } = this.draft();
-    return this.api.contact() && validSubject(subject) && this.bodyLength() > 0 &&
+    return this.api.account() !== null && this.api.contact() && validSubject(subject) && this.bodyLength() > 0 &&
       validParagraph(body, 2000) && (kind === 'idea' || (!!this.outgoingDiagnostics() && validParagraph(steps, 1000)));
   });
   protected readonly replyReady = computed(() => !!normalizedText(this.reply()) && validParagraph(this.reply(), 2000));
@@ -173,7 +184,7 @@ export class ContactPage {
       this.notice.set('');
       const stored = getDevicePref<{ account: string; draft: Draft } | null>(draftKey, null);
       this.draft.set(account && stored?.account === account ? stored.draft : emptyDraft);
-      if (stored && stored.account !== account) setDevicePref(draftKey, null);
+      if (stored && !this.api.connectionRequired() && stored.account !== account) setDevicePref(draftKey, null);
       const ticket = this.route.snapshot.queryParamMap.get('ticket');
       if (account && ticket) void this.open(ticket);
     });
