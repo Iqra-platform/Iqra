@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       gateway_google_client_id:
-        description: Optional public Google OAuth client ID for the Dev Gateway
+        description: Public Google OAuth client ID shared by Android Dev and the Dev Gateway
         type: string
         required: false
 
@@ -27,7 +27,7 @@ jobs:
       run:
         working-directory: app
     env:
-      IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
+      IQRA_GOOGLE_CLIENT_ID: ${{ inputs.gateway_google_client_id || vars.IQRA_DEV_GATEWAY_CLIENT_ID || vars.IQRA_GOOGLE_CLIENT_ID }}
       # Includes the Dev-only debug screen (shake to open).
       IQRA_CHANNEL: dev
       IQRA_DEV_GATEWAY_CLIENT_ID: ${{ inputs.gateway_google_client_id || vars.IQRA_DEV_GATEWAY_CLIENT_ID }}

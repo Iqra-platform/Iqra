@@ -91,7 +91,9 @@ export class AndroidDevGateway implements CommunicationSession {
       stage = response.ok ? 'session' : 'gateway-' + response.status;
       await this.accept(access, email, generation, response);
     } catch (error) {
-      const status = error instanceof AccessOAuthHttpError ? '-' + error.status : '';
+      const code = (error as { code?: unknown } | null)?.code;
+      const googleStatus = stage === 'google' && typeof code === 'string' && /^GOOGLE_(STATUS_\d+|SCOPE|NO_CODE)$/.test(code);
+      const status = error instanceof AccessOAuthHttpError ? '-' + error.status : googleStatus ? '-' + code : '';
       this.failureCode.set(stage + status);
       throw error;
     } finally { this.busy.set(false); }
