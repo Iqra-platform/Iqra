@@ -53,3 +53,10 @@ After PR #142 passes CI and merges, move the V3 branch to the integrated develop
 - Backend #58 and app #164 provide saved usage snapshots, flexible-month coupons, account entitlement delivery, customer email search/reveal, on-demand usage and payment history. Backend #59 provides generation-bound signed Gateway entitlement and usage routes. Data is private, email reveal is owner-only and audited, and payments use a test-only provider-neutral ledger.
 - Report refresh is explicit, bounded to 31 completed UTC days, globally rate-limited and reuses matching snapshots. Customer usage requires an explicit click and a single scoped Gateway request. Country, DAU/MAU, measured thresholds and live payment integrations need additional approved data sources. The deployment requires approval of the detailed migration and environment changes.
 - Latest app build and edge tests, backend Java compilation, and Gateway typecheck and contract lint passed locally. Full CI is pending on the updated PRs. Owner acceptance and Dev migration/release remain pending.
+
+## Admin V3 follow-up
+
+- [Measured quota usage](MEASURED-USAGE.md) uses settled contributions, exact distinct accounts and plan-at-reservation. Additional Gateway sync-check and reading-journal quota measurements are included in the activity follow-up. Journal app-to-Gateway operations and Gateway-to-Drive checkpoint attempts have distinct report counters.
+- [Account controls](ACCOUNT-CONTROLS.md) covers reasoned reversible restrictions and per-plan overage percentages.
+- [Activity and countries](ACTIVITY-AND-COUNTRIES.md) covers consented DAU/MAU, country paging, current observed subscriber counts, custom and all-history reports. Paid-only attribution and trials await a verified billing source.
+- The current customer-list Dev deployment remains the owner test environment. Additive migrations 013–016, service rollout and flag validation are required for the newer features. The 013 Cloud Run image built and pushed successfully; Neon migration requires an authenticated migration identity. No reader data was accessed in the tests.
