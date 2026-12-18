@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
 import { COMMUNICATION_SESSION } from '../communication/communication';
 import { RemoteConfig } from '../core/remote-config';
@@ -44,7 +44,7 @@ export function appSurface(native: boolean): 'android' | 'pwa' | 'web' {
 @Injectable({ providedIn: 'root' })
 export class AnalyticsService {
   private readonly auth = inject(AuthApi);
-  private readonly activitySession = inject(COMMUNICATION_SESSION, { optional: true });
+  private readonly activityInjector = inject(Injector);
   private readonly config = inject(RemoteConfig);
   private activityAttempt = '';
   private readonly email = computed(() => this.auth.profile()?.email);
@@ -71,6 +71,8 @@ export class AnalyticsService {
     effect((cleanup) => {
       if (!analyticsConsent()) {
         this.hasOpened = false;
+        this.activityAttempt = '';
+        setDevicePref('daily-activity', '');
         this.disable();
         return;
       }
@@ -220,10 +222,11 @@ export class AnalyticsService {
   }
 
   private async recordDailyActivity(seconds: string | number): Promise<void> {
-    const session = this.activitySession;
-    const account = session?.accountId();
-    if (!session || !account || !analyticsConsent() || !this.config.flag('reader.activity.enabled') || !navigator.onLine
+    if (!analyticsConsent() || !this.config.flag('reader.activity.enabled') || !navigator.onLine
         || typeof seconds !== 'number' || seconds < 10) return;
+    const session = this.activityInjector.get(COMMUNICATION_SESSION, null);
+    const account = session?.accountId();
+    if (!session || !account) return;
     const day = new Date().toISOString().slice(0, 10);
     const key = account + ':' + day;
     if (this.activityAttempt === key || getDevicePref('daily-activity', '') === key) return;
