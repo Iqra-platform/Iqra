@@ -44,10 +44,16 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
             }
             scopes.add(new Scope(value));
         }
-        var request = AuthorizationRequest.builder()
+        String serverClient = call.getString("serverClientId");
+        if (serverClient != null && !getContext().getPackageName().endsWith(".dev")) {
+            call.reject("Server authorization is available on Dev only");
+            return;
+        }
+        var builder = AuthorizationRequest.builder()
             .setAccount(new Account(email, "com.google"))
-            .setRequestedScopes(scopes)
-            .build();
+            .setRequestedScopes(scopes);
+        if (serverClient != null) builder.requestOfflineAccess(serverClient);
+        var request = builder.build();
         var client = Identity.getAuthorizationClient(getActivity());
         String previousToken = call.getString("previousToken");
         var task = previousToken == null
@@ -67,7 +73,15 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
                     launchResolution(call, result.getPendingIntent().getIntentSender());
                 }
             })
-            .addOnFailureListener(error -> call.reject("Could not authorize Google access", error));
+            .addOnFailureListener(error -> rejectAuthorization(call, error));
+    }
+
+    private static void rejectAuthorization(PluginCall call, Exception error) {
+        if (error instanceof ApiException && call.getString("serverClientId") != null) {
+            call.reject("Could not authorize Google access", "GOOGLE_STATUS_" + ((ApiException) error).getStatusCode());
+        } else {
+            call.reject("Could not authorize Google access", error);
+        }
     }
 
     private void launchResolution(PluginCall call, IntentSender sender) {
@@ -88,7 +102,7 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
                     try {
                         resolve(pending, Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData()));
                     } catch (ApiException error) {
-                        pending.reject("Could not authorize Google access", error);
+                        rejectAuthorization(pending, error);
                     }
                 }
             );
@@ -107,9 +121,15 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
         var scopes = call.getArray("scopes", new JSArray());
         for (int i = 0; i < scopes.length(); i++) {
             if (!result.getGrantedScopes().contains(scopes.optString(i))) {
-                call.reject("Google did not grant the requested scopes");
+                call.reject("Google did not grant the requested scopes", "GOOGLE_SCOPE");
                 return;
             }
+        }
+        if (call.getString("serverClientId") != null) {
+            String code = result.getServerAuthCode();
+            if (code == null || code.isEmpty()) call.reject("Google did not return a server authorization code", "GOOGLE_NO_CODE");
+            else call.resolve(new JSObject().put("code", code));
+            return;
         }
         if (token == null || token.isEmpty()) {
             call.reject("Google did not return an access token");

@@ -1,4 +1,5 @@
-import { appLanguage } from '../core/app-language';
+import { AndroidDevGateway } from '../debug/android-dev-gateway';
+import { appLanguage, translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
@@ -44,6 +45,10 @@ import { SETTINGS_COPY } from './settings-copy';
       </label>
     </div>
 
+    @if (androidGateway.available && !androidGateway.accountId()) {
+      <button type="button" class="set-btn" [disabled]="androidGateway.busy()" (click)="connectGateway()">{{ gatewayLabel }}</button>
+      @if (gatewayFailed()) { <p role="status">{{ gatewayError }} <bdi>{{ androidGateway.connectionFailure() }}</bdi></p> }
+    }
     <div class="set-list leave">
       <button type="button" class="set-row danger" data-testid="sign-out" (click)="confirming.set(true)">
         <span class="set-icon"><f-icon name="signOut" /></span>
@@ -86,6 +91,17 @@ import { SETTINGS_COPY } from './settings-copy';
   `,
 })
 export class AccountSection {
+  protected readonly androidGateway = inject(AndroidDevGateway);
+  protected readonly gatewayFailed = signal(false);
+  protected readonly gatewayLabel = translate('Connect Dev notifications and support', 'ربط إشعارات ودعم النسخة التجريبية');
+  protected readonly gatewayError = translate('Could not connect. Check Access and try again.', 'تعذّر الربط. تحقق من تسجيل الدخول وحاول مرة أخرى.');
+
+  protected async connectGateway(): Promise<void> {
+    this.gatewayFailed.set(false);
+    try { await this.androidGateway.connect(); }
+    catch { this.gatewayFailed.set(true); }
+  }
+
   protected readonly auth = inject(AuthApi);
   protected readonly sync = inject(SyncEngine);
   private readonly manual = inject(ManualSync);
