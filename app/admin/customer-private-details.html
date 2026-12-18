@@ -12,6 +12,8 @@
     <button type="button" class="secondary" [disabled]="busy()" (click)="load('email')">{{ t('Reveal email', 'كشف البريد') }}</button>
   }
   <button type="button" class="secondary" [disabled]="busy()" (click)="load('usage')">{{ t('Load account usage', 'تحميل استخدام الحساب') }}</button>
+  <button type="button" class="secondary" (click)="showOrders.set(!showOrders())">{{ showOrders() ? t('Hide payment history', 'إخفاء سجل المدفوعات') : t('View payment history', 'عرض سجل المدفوعات') }}</button>
+  @if (showOrders()) { <iqra-admin-orders [language]="language()" [initialAccount]="accountId()" /> }
   @if (message()) { <p role="status">{{ message() }}</p> }
   @if (usage(); as report) {
     <h3>{{ t('Account usage', 'استخدام الحساب') }}</h3>

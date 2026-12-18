@@ -1,15 +1,18 @@
 import { Component, effect, input, signal } from '@angular/core';
+import { AdminOrders } from './orders';
 import type { Language } from './settings';
 
 type Usage = { accountId: string; asOf: number; today: Record<string, number>; week: Record<string, number>; month: Record<string, number> };
 
 @Component({
   selector: 'iqra-customer-private-details',
+  imports: [AdminOrders],
   templateUrl: './customer-private-details.html',
 })
 export class CustomerPrivateDetails {
   readonly accountId = input.required<string>();
   readonly language = input.required<Language>();
+  readonly showOrders = signal(false);
   readonly email = signal<string | null>(null);
   readonly usage = signal<Usage | null>(null);
   readonly reason = signal('identity-review');
@@ -28,7 +31,7 @@ export class CustomerPrivateDetails {
   ];
 
   constructor() {
-    effect(() => { this.accountId(); this.email.set(null); this.usage.set(null); this.message.set(''); });
+    effect(() => { this.accountId(); this.showOrders.set(false); this.email.set(null); this.usage.set(null); this.message.set(''); });
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }

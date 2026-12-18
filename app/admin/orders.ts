@@ -11,6 +11,7 @@ type Page = { items: Order[]; nextCursor: string | null };
 export class AdminOrders {
   readonly language = input.required<Language>();
   readonly dates = input<DateRange | null>(null);
+  readonly initialAccount = input('');
   readonly account = signal('');
   readonly orderId = signal('');
   readonly provider = signal('');
@@ -27,7 +28,10 @@ export class AdminOrders {
   private controller = new AbortController();
   constructor() {
     inject(DestroyRef).onDestroy(() => this.controller.abort());
-    effect(() => { this.dates(); untracked(() => void this.load(0)); });
+    effect(() => {
+      this.dates(); const account = this.initialAccount();
+      untracked(() => { if (account) { this.account.set(account); this.filters.account = account; } void this.load(0); });
+    });
   }
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   formatMoney(value: string, currency: string) {
