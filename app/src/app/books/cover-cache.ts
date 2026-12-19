@@ -1,5 +1,6 @@
 import { Injectable, Signal, WritableSignal, inject, signal, untracked } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { DB } from '../core/db';
 import type { Book, ID } from '../core/models';
 import { DRIVE_ADAPTER, DriveAuthError } from '../sync/drive-adapter';
@@ -13,6 +14,7 @@ export class CoverCache {
   private readonly db = inject(DB);
   private readonly drive = inject(DRIVE_ADAPTER);
   private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
 
   private readonly urls = new Map<ID, WritableSignal<string | null>>();
   private readonly loading = new Set<ID>();
@@ -44,12 +46,15 @@ export class CoverCache {
         url.set(URL.createObjectURL(local.blob));
         return;
       }
-      if (!coverFileId || !navigator.onLine || this.auth.token() === null) return;
+      const hasAuth = this.gatewaySession ? this.gatewaySession.accountId() !== null : this.auth.token() !== null;
+      if (!coverFileId || !navigator.onLine || !hasAuth) return;
       const blob = await this.drive.downloadBlob(coverFileId);
       await this.db.covers.put({ bookId, blob });
       url.set(URL.createObjectURL(blob));
     } catch (error) {
-      if (error instanceof DriveAuthError) this.auth.markExpired(error.token);
+      if (error instanceof DriveAuthError) {
+        if (!this.gatewaySession) this.auth.markExpired(error.token);
+      }
       else {
         this.failed.add(bookId);
         console.error('Cover download failed', error);

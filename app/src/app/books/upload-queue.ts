@@ -1,6 +1,7 @@
 import { RemoteConfig } from '../core/remote-config';
 import { Injectable, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { CLOCK } from '../core/clock';
 import { DB, type PendingUpload } from '../core/db';
 import type { Book, ID } from '../core/models';
@@ -24,6 +25,7 @@ export class UploadQueue {
   private readonly drive = inject(DRIVE_ADAPTER);
   private readonly config = inject(RemoteConfig);
   private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly clock = inject(CLOCK);
   private readonly toast = inject(ToastService);
 
@@ -71,7 +73,8 @@ export class UploadQueue {
   }
 
   private async drain(): Promise<void> {
-    if (!navigator.onLine || this.auth.token() === null) return;
+    const hasAuth = this.gatewaySession ? this.gatewaySession.accountId() !== null : this.auth.token() !== null;
+    if (!navigator.onLine || !hasAuth) return;
     // Uploads wait for Wi-Fi when the owner turned off mobile data. A failed load of the check never blocks.
     if (await import('../core/network-gate').then((g) => g.blockedOnMobile(this.toast, true), () => false)) return;
     for (;;) {
@@ -81,7 +84,9 @@ export class UploadQueue {
         await this.process(next);
       } catch (error) {
         await this.db.pendingUploads.update(next.id, { attempts: next.attempts + 1 });
-        if (error instanceof DriveAuthError) this.auth.markExpired(error.token);
+        if (error instanceof DriveAuthError) {
+          if (!this.gatewaySession) this.auth.markExpired(error.token);
+        }
         else if (error instanceof DriveQuotaError) this.quotaSignal.set(true);
         else console.error('Upload failed', error);
         return;
