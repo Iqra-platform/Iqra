@@ -1,13 +1,13 @@
 # Unified Sync Architecture & Tier Continuity — Task Tracker
 
-- **Status:** Architecture & phased plan approved by owner (20 December 2026) · S0 in progress
+- **Status:** Architecture & phased plan approved by owner (20 December 2026) · S0 benchmark verified · PR integration pending
 - **Approved ADR:** [Unified Sync, Live Continuity & Tier Strategy](../../system/decisions/adr-unified-sync-and-monetization.md) (`DR-01`–`DR-07`)
 - **Coding Agent Prompt:** [docs/design/sync-v2/GOAL.md](../../design/sync-v2/GOAL.md)
 - **Engineering Specification:** [docs/design/sync-v2/IMPLEMENTATION.md](../../design/sync-v2/IMPLEMENTATION.md)
 - **Live Sync Feature Spec:** [docs/features/drive-gateway/live-sync.md](../../features/drive-gateway/live-sync.md)
 - **Repositories:** `Iqra-platform/Iqra` (`app/`) and `Iqra-platform/iqra-backend` (`gateway/`, `packages/contracts/`, `control-plane/`)
 - **Current Assignee / Branch:** Codex · `codex/sync-v2-s0` · [#184](https://github.com/Iqra-platform/Iqra/issues/184) · `G:/Projects/Iqra-sync-v2-s0`
-- **Next Concrete Action:** Run the S0 Gateway benchmark, record baseline counts, then push and review the S0 PR. S1 and S2 may start after S0 integration.
+- **Next Concrete Action:** Finish [PR #191](https://github.com/Iqra-platform/Iqra/pull/191) checks and merge to `develop`. Start S1 (#185) and/or S2 (#186) from the integrated `develop`; record their worktrees, assignees and branch names before moving either issue.
 
 ---
 
@@ -15,7 +15,7 @@
 
 | Phase | Title | Depends on | Repo(s) | Effort (1–10) | Status | Issue / PR | Tested SHA |
 | --- | --- | --- | --- | :---: | --- | --- | --- |
-| **S0** | Baseline check, issue setup & repro benchmark | — | `Iqra`, `iqra-backend` | `2` | `In progress` | [#184](https://github.com/Iqra-platform/Iqra/issues/184) | — |
+| **S0** | Baseline check, issue setup & repro benchmark | — | `Iqra`, `iqra-backend` | `2` | `Verified; integration pending` | [#184](https://github.com/Iqra-platform/Iqra/issues/184) / [PR #191](https://github.com/Iqra-platform/Iqra/pull/191) | `bbb17a550ad8ef24da989b206b2a21b503c3862e` |
 | **S1** | Client sync efficiency & focus latency fixes (`P1`–`P4`) | `S0` | `Iqra` | `4` | `Backlog` | [#185](https://github.com/Iqra-platform/Iqra/issues/185) | — |
 | **S2** | Android Remote Config delivery (`G6`) | `S0` | `Iqra` | `2` | `Backlog` | [#186](https://github.com/Iqra-platform/Iqra/issues/186) | — |
 | **S3** | Decouple `positions.json` / `epub-positions.json` shard (`DR-03`) | `S1` | `iqra-backend` → `Iqra` | `4` | `Backlog` | [#187](https://github.com/Iqra-platform/Iqra/issues/187) | — |
@@ -28,9 +28,9 @@
 ## Detailed Task Checklist
 
 ### Phase S0 — Baseline Check, Issue Setup & Repro Benchmark
-- [ ] **S0.1** Fetch latest `origin/develop` in `Iqra` and `iqra-backend`; run baseline unit/typecheck suites and record current HEAD SHAs below.
+- [x] **S0.1** Fetch latest `origin/develop` in `Iqra` and `iqra-backend`; run baseline unit/typecheck suites and record current HEAD SHAs below.
 - [x] **S0.2** Create/update GitHub Project backlog items for `S1`–`S6` with issue type, labels, effort (`1–10`), dependencies, assignee, and branch name per `AGENTS.md`.
-- [ ] **S0.3** Add realistic 30-minute forward-reading benchmark test (`PositionService` → `Repo` → `SyncEngine` → `GatewayDrive`) capturing pre-fix `library.json` write count and pre-`PUT` `readText` count.
+- [x] **S0.3** Add realistic 30-minute forward-reading benchmark test (`PositionService` → `Repo` → `SyncEngine` → `GatewayDrive`) capturing pre-fix `library.json` write count and pre-`PUT` `readText` count.
 
 ### Phase S1 — Client Sync Efficiency & Sequential Handoff Fixes (`Iqra`)
 - [ ] **S1.1 (`P1` fix)** Classify active-reading progress mutations on `Book` (`lastPageReached` / automatic `startedAt` in `position.service.ts` / `sync-policy.ts`) as `readingState` instead of `library`, preserving `10 s / 2 s` timing for real library edits.
@@ -84,3 +84,19 @@
 - S1: `SessionService` sets automatic `startedAt` and reading status; classify this update as reading state along with `PositionService` updates. Preserve deliberate status edits. The 15-minute checkpoint is intentional.
 - S3: ensure migrating a legacy position marks the new positions shard dirty before any old book shard rewrite drops it. Test fresh-device and existing-device upgrades and mixed-version clients.
 - S4: pilot-only local records and encrypted/pending journal entries require a zero-loss migration to standard Drive shards before deleting the routes. Confirm migration and upload success before contract; client removal alone does not mark old pilot records dirty.
+### S0 benchmark results (2026-12-20)
+
+Fixture: `app/src/app/sync/sync-engine.spec.ts`, `reproduces the Sync v2 baseline using real page turns through the Gateway`. Uses real `PositionService.schedule/flush`, `Repo`, `SyncEngine`, `GatewayDrive`, `SyncScheduler.start/afterReader`, and an in-memory CAS HTTP fixture. Import is synced before counting; the newly imported 100-page book starts at progress 0. Bundled config and automatic pass budget remain active. There is no competing writer. Sixty forward page turns occur at 30-second intervals, highlights occur in three bursts, and the exit records and flushes one reading session.
+
+| Metric | S0 measured in CI | S1 target |
+| --- | ---: | ---: |
+| Mid-session `library.json` writes | 27 | At most 1 (15-minute safety checkpoint) |
+| Total shard writes, including exit | 31 | At most 7 (5 non-library, 2 library) |
+| Pre-write shard GETs in an unconflicted session | 29 | 0 |
+
+S0 asserts that P1/P2 are reproduced and that the final local position, 60-page progress, and all 15 highlights are preserved on the synthetic Gateway. S1 should update this fixture to support conditional state reads and batch writes, count individual successful shard writes inside batches, and replace the baseline assertions with the owner-adjusted targets above. Keep the same workload and bundled config so results are comparable. The earlier direct-`Repo.put('positions')` fixture is retained as an independent regression.
+
+- **Verified app commit:** `bbb17a550ad8ef24da989b206b2a21b503c3862e`, [PR #191](https://github.com/Iqra-platform/Iqra/pull/191), [CI](https://github.com/Iqra-platform/Iqra/actions/runs/50680252736). Unit suite: 169 files, 1,828 tests passed. Production build, admin verification, and Cloudflare preview build passed. Browser shards pending at time of recording.
+- **Local app checks:** `npm ci` from `app/`; `npx --no-install tsc --noEmit -p tsconfig.app.json` passed; `node node_modules/@angular/cli/bin/ng.js test --watch=false --include=src/app/sync/sync-engine.spec.ts --filter='reproduces the Sync v2 baseline'` passed (1 test, 43 skipped by filter).
+- **Local backend checks:** Detached baseline worktree `G:/Projects/iqra-backend-sync-v2-baseline` at `ff27e40d58567666df99b466d75d8d8299d38c36`: `npm ci`, `npm run typecheck`, `npm test` passed (layer check and 24 Gateway test files, 130 tests). Backend CI at this SHA also verified the control plane. No backend source changes.
+- **Remaining:** Check the final PR CI and merge to `develop`. No deployment settings were changed. Backend Dev deployment authentication remains an external dependency before S3 migration. Runtime behavior is unchanged by S0; S1 is the next implementation slice.
