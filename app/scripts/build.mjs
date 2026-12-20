@@ -5,19 +5,22 @@ const args = process.argv.slice(2);
 const defines = {
   IQRA_GOOGLE_CLIENT_ID: process.env.IQRA_GOOGLE_CLIENT_ID,
   IQRA_ANDROID_ORIGIN: process.env.IQRA_ANDROID_ORIGIN,
+  IQRA_CONFIG_ORIGIN: process.env.IQRA_CONFIG_ORIGIN,
 };
 
 if (defines.IQRA_GOOGLE_CLIENT_ID &&
     !/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(defines.IQRA_GOOGLE_CLIENT_ID)) {
   throw new Error('IQRA_GOOGLE_CLIENT_ID must be a Google OAuth client ID.');
 }
-if (defines.IQRA_ANDROID_ORIGIN) {
-  const url = new URL(defines.IQRA_ANDROID_ORIGIN);
-  if (url.protocol !== 'https:' || url.origin !== defines.IQRA_ANDROID_ORIGIN) {
-    throw new Error('IQRA_ANDROID_ORIGIN must be an HTTPS origin without a path or trailing slash.');
+for (const key of ['IQRA_ANDROID_ORIGIN', 'IQRA_CONFIG_ORIGIN']) {
+  const origin = defines[key];
+  if (origin) {
+    const url = new URL(origin);
+    if (url.protocol !== 'https:' || url.origin !== origin) {
+      throw new Error(`${key} must be an HTTPS origin without a path or trailing slash.`);
+    }
   }
 }
-
 for (const [key, value] of Object.entries(defines)) {
   if (value) args.push('--define', `${key}=${JSON.stringify(value)}`);
 }

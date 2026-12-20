@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy, Signal, computed, inject, signal } from '@angular/core';
 import { DEBUG_TOOLS } from '../debug/debug-flag';
-import { androidArtifact } from '../../environments/deployment';
+import { androidConfigUrl } from '../../environments/deployment';
 import { APP_VERSION } from './app-version';
 import { CLOCK } from './clock';
 import { getDevicePref, setDevicePref } from './device-prefs';
@@ -87,6 +87,7 @@ interface Stored {
 
 const STORE_KEY = 'remoteConfig';
 const FETCH_TIMEOUT_MS = 3000;
+const HINT_REFRESH_INTERVAL_MS = 30_000;
 
 /** Reads one value from a document: known key, right type, numbers clamped. Anything else is dropped. */
 function accept(values: Values, key: string, raw: unknown): void {
@@ -135,8 +136,8 @@ export function resolveConfig(doc: ConfigDoc, ctx: ConfigContext): Values {
 }
 
 /** Where the app reads its config: the web origin itself, or the deployed origin from the Android app. */
-export function configUrl(): string | null {
-  return isNativeApp() ? androidArtifact('/config/v1.json') : '/config/v1.json';
+export function configUrl(): string {
+  return isNativeApp() ? androidConfigUrl() : '/config/v1.json';
 }
 
 /**
@@ -158,6 +159,10 @@ export class RemoteConfig implements OnDestroy {
 
   private fetchedAt = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private hintTimer: ReturnType<typeof setTimeout> | undefined;
+  private pendingHint: string | null = null;
+  private lastRefreshStartedAt: number | null = null;
+  private refreshInFlight: Promise<void> | null = null;
   private started = false;
   private readonly onVisible = (): void => {
     if (document.visibilityState === 'visible' && this.clock.now() - this.fetchedAt >= this.refreshMs()) void this.refresh();
@@ -190,14 +195,62 @@ export class RemoteConfig implements OnDestroy {
     void this.refresh();
   }
 
+  /** A Gateway may announce a newer config. Coalesce hints and never await a config fetch in a sync request. */
+  observeVersionHint(version: string): void {
+    const hint = version.trim();
+    if (!hint || hint === this.version()) return;
+    this.pendingHint = hint;
+    this.refreshFromHint();
+  }
+
+  private refreshFromHint(): void {
+    if (this.pendingHint === null || this.pendingHint === this.version()) {
+      this.pendingHint = null;
+      clearTimeout(this.hintTimer);
+      this.hintTimer = undefined;
+      return;
+    }
+    if (this.hintTimer !== undefined) return;
+    const elapsed = this.lastRefreshStartedAt === null ? Infinity : performance.now() - this.lastRefreshStartedAt;
+    if (elapsed < HINT_REFRESH_INTERVAL_MS) {
+      this.hintTimer = setTimeout(() => {
+        this.hintTimer = undefined;
+        this.refreshFromHint();
+      }, HINT_REFRESH_INTERVAL_MS - elapsed);
+      return;
+    }
+    this.pendingHint = null;
+    void this.refresh();
+  }
+
+  /** Reuse an outstanding fetch so startup, focus and Gateway hints cannot race or overwrite one another. */
+  refresh(): Promise<void> {
+    if (this.refreshInFlight) return this.refreshInFlight;
+    this.lastRefreshStartedAt = performance.now();
+    const pending = this.fetchConfig().finally(() => {
+      if (this.refreshInFlight === pending) this.refreshInFlight = null;
+    });
+    this.refreshInFlight = pending;
+    return pending;
+  }
+
   /** Fetches the document. Offline, unreachable or invalid: the current document stays. */
-  async refresh(): Promise<void> {
+  private async fetchConfig(): Promise<void> {
     const url = configUrl();
-    if (!url) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const res = await fetch(url, { cache: 'no-cache', signal: controller.signal });
+      const native = isNativeApp();
+      const res = await fetch(url, {
+        cache: 'no-cache', signal: controller.signal,
+        credentials: native ? 'omit' : 'same-origin',
+        ...(native && { redirect: 'error' as const }),
+      });
+      if (res.status === 304) {
+        const current = this.doc();
+        if (current) this.apply(current);
+        return;
+      }
       if (!res.ok) return;
       const doc: unknown = await res.json();
       if (!isConfigDoc(doc)) {
@@ -216,11 +269,19 @@ export class RemoteConfig implements OnDestroy {
   apply(doc: ConfigDoc): void {
     this.fetchedAt = this.clock.now();
     this.doc.set(doc);
+    if (this.pendingHint === doc.version) {
+      this.pendingHint = null;
+      clearTimeout(this.hintTimer);
+      this.hintTimer = undefined;
+    }
     setDevicePref<Stored>(STORE_KEY, { version: doc.version, fetchedAt: this.fetchedAt, doc });
   }
 
   ngOnDestroy(): void {
     clearTimeout(this.timer);
+    clearTimeout(this.hintTimer);
+    this.hintTimer = undefined;
+    this.pendingHint = null;
     this.started = false;
     document.removeEventListener('visibilitychange', this.onVisible);
   }

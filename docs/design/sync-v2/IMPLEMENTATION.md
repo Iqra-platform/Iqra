@@ -87,7 +87,7 @@ Effort is on the repository's `1–10` relative planning scale (`AGENTS.md`). Ea
 
 **Repository:** `Iqra` (`app/public/_headers`, `app/src/environments/`, `app/src/app/core/remote-config.ts`, `app/src/app/sync/gateway-drive.ts`, `.github/workflows/`)
 
-1. **Origin wiring:** Introduce/wire `IQRA_CONFIG_ORIGIN` (or `IQRA_ANDROID_ORIGIN` per `deployment.ts`) pointing native Android builds at the public web origin serving `/config/v1.json` (never behind Cloudflare Access interactive login).
+1. **Origin wiring:** Wire `IQRA_CONFIG_ORIGIN` pointing native Android builds at the public web origin serving `/config/v1.json` (never behind Cloudflare Access interactive login). Keep the existing download origin `IQRA_ANDROID_ORIGIN` independent. Deploy public CORS headers through the approved production release process.
 2. **CORS & caching headers:** Update `app/public/_headers` for `/config/*` to include:
    - `Cache-Control: no-cache`
    - `Access-Control-Allow-Origin: https://localhost` (verify exact Capacitor Android WebView origin in `capacitor.config.ts`; if multiple origins are needed, handle via Worker asset headers or `_headers`)
