@@ -7,7 +7,7 @@
 - Step 1 done: the Drive OAuth project has no billing account.
 - Step 2 done: per-user Drive quota lowered to **10,000 units per minute**, lower than the 20,000 proposed.
 - Step 3: publishing status is In production; brand verification is still pending and the owner will do it later.
-**Builds on:** the accepted [Drive Gateway ADR](decisions/adr-drive-gateway.md).
+**Builds on:** the accepted [Drive Gateway ADR](decisions/adr-drive-gateway.md) and the [Unified Sync, Live Continuity & Tier Strategy ADR](decisions/adr-unified-sync-and-monetization.md) (20 December 2026, covering SQLite row-write/storage economics, WebSocket hibernation vs. SSE, sensitivity analysis, and tier differentiation).
 **Owner rule:** no spending before the first paying subscriber, and no growth stage at which more readers means a loss.
 
 Every number below is a planning estimate derived from usage assumptions and dated official prices. Nothing is measured from production. The Gateway proof of concept replaces the assumptions with measurements.

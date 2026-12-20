@@ -1,6 +1,6 @@
 # Target architecture
 
-**Status:** the shape is *Approved* ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026). PoC and Dev foundations (auth/sessions, Reader Ledger, Governor, Control Plane, Admin V3, communication, and the reading-sync pilot) are live on `develop`. Full Gateway sync cutover (shards, book transfers, and calendar proxy) is the next milestone. The project is still in the development phase with no production launch yet.
+**Status:** the shape is *Approved* ([Drive Gateway ADR](decisions/adr-drive-gateway.md), 9 December 2026; [Unified Sync ADR](decisions/adr-unified-sync-and-monetization.md), 20 December 2026). PoC and Dev foundations (auth/sessions, Reader Ledger, Governor, Control Plane, Admin V3, communication, shard sync, book transfers, and calendar proxy) are live on `develop`. The isolated single-book reading-journal pilot is approved for retirement in favor of unified shard CAS plus [presence-activated live sync](../features/drive-gateway/live-sync.md) ([execution plan](../design/sync-v2/IMPLEMENTATION.md)). The project is still in the development phase with no production launch yet.
 
 ## Components
 
@@ -55,11 +55,11 @@ These are new decisions raised while detailing the approved ADR. Each links to t
 
 | # | Decision | Recommendation | Page |
 | --- | --- | --- | --- |
-| G1 | **Sync write model.** The Gateway merges records itself, or the device merges and the Gateway only does compare-and-swap on shard revisions | Device merges; Gateway does compare-and-swap. Keeps Worker CPU under the free plan's 10 ms limit and reuses the tested `merge.ts` | [Sync API](../features/drive-gateway/sync-api.md) |
+| G1 | **Sync write model.** The Gateway merges records itself, or the device merges and the Gateway only does compare-and-swap on shard revisions | *Approved (20 Dec 2026, `DR-01`/`DR-05`)* — Device merges; Gateway does compare-and-swap (`If-Match` / `/v1/sync/batch`) without storing reader content in DOs | [Sync API](../features/drive-gateway/sync-api.md) |
 | G2 | **Domain.** Keep `*.workers.dev`, or buy a domain (about $10–15 a year) for `app.` and `api.` | *Deferred until pre-launch* — continue on `*.workers.dev` during development until owner triggers custom domain setup | [Sign-in and sessions](../features/accounts/sign-in-and-sessions.md) |
 | G3 | **Web session storage.** Refresh token in an `HttpOnly` cookie, or in IndexedDB | *Deferred with G2* — cookie after custom domain; IndexedDB fallback during development | [Sign-in and sessions](../features/accounts/sign-in-and-sessions.md) |
 | G4 | **Drive Picker on web.** Google's Picker needs a Google access token in the browser | *Deferred for now* — revisit after full Gateway sync migration | [Book transfers](../features/drive-gateway/book-transfers.md#drive-picker) |
 | G5 | **Calendar reminders.** Calendar calls also use a Google token on the device today | Proxy them through the Gateway (`/v1/calendar/*`) with a small budget | [Gateway API](../features/drive-gateway/api.md#calendar) |
-| G6 | **Remote config host for Android.** Android does not fetch the config today (see [remote config](../features/platform/remote-config.md#delivery-today)) | Serve it from the production web Worker now, with CORS for the app's origin; move it to `api.<domain>/config/v1.json` with the Gateway | [Remote config](../features/platform/remote-config.md) |
+| G6 | **Remote config host for Android.** Android does not fetch the config today (see [remote config](../features/platform/remote-config.md#delivery-today)) | *Approved (20 Dec 2026, `DR-07`)* — Serve from the production web Worker with CORS (`Access-Control-Allow-Origin: https://localhost`), and react to `Iqra-Config-Version` on Gateway responses | [Remote config](../features/platform/remote-config.md) |
 | G7 | **Account deletion.** What "Delete my account" removes | Ledger, sessions and Postgres account deleted; Google grant revoked; the reader chooses whether to wipe `appDataFolder`; book files in their Drive are never touched | [Account lifecycle](../features/accounts/account-lifecycle.md) |
 | G8 | **Backend language for the Gateway.** TypeScript (Workers native) | *Decided & implemented* — TypeScript in `iqra-backend/gateway/` | [Drive Gateway](../features/drive-gateway/README.md) |

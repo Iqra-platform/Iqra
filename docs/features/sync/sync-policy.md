@@ -1,6 +1,6 @@
 # Sync policy by data class
 
-**Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`).
+**Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`); architectural refinements (`DR-03` through `DR-06`) approved on 20 December 2026 in the [Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md) and scheduled in the [Sync v2 implementation plan](../../design/sync-v2/IMPLEMENTATION.md).
 **Goal:** cut Drive writes to about 3 per active reader per day without losing edits, and make every timing remote-configurable within safe bounds. The 3-writes target keeps Drive free to about 11M MAU; see the [cost model](../../system/cost-model-and-billing-protection.md).
 
 ## How sync works today (code at `develop`, December 2026)
@@ -41,7 +41,7 @@
 | Class | Tables (shard) | Saved locally | Debounce / max wait (default) | Pushed at once when | Original or derived |
 |---|---|---|---|---|---|
 | **Annotations**: highlights, notes, summaries | `annotations` (`book-<id>.json`) | Immediately on save | 2 min / **10 min** | Flush events | Original |
-| **Reading state**: position, read marks, sessions | `positions`, `readMarks` (`book-<id>.json`); `sessions` (`sessions-YYYY-MM.json`) | Position 800 ms after a turn; marks immediately; a session when it ends | **No timer while reading** / 15 min | Flush events. Leaving the reader is the normal path, so a crash loses at most 15 minutes of position. | Original |
+| **Reading state**: position, read marks, sessions, and forward-reading book progress (`Book.lastPageReached` / automatic `startedAt`) | `positions` (`positions.json` / `epub-positions.json` once `S3` lands; `book-<id>.json` today), `readMarks` (`book-<id>.json`); `sessions` (`sessions-YYYY-MM.json`); progress-only `books` updates (`library.json`) | Position 800 ms after a turn; marks immediately; a session when it ends | **No timer while reading** / 15 min (`5 s` position settle in subscriber [live mode](../drive-gateway/live-sync.md) when `>= 2` devices are open) | Flush events. Leaving the reader is the normal path, so a crash loses at most 15 minutes of position, and forward page turns never trigger `10 s` library uploads (`DR-03`). | Original |
 | **Library**: books (including ratings and written reviews), categories, Up Next | `books`, `categories`, `upNext` (`library.json`, `epub-library.json`) | Immediately | 10 s / 2 min | Book import or deletion: a 2 s debounce, so other devices stop downloading a deleted book | Original |
 | **Settings and goals** | `settings`, `goals` (`library.json`) | Immediately | 5 s / 30 s | Flush events | Original |
 | **Review queue**: spaced-repetition grades | `review` (`review.json`, `epub-review.json`) | Immediately after each grade | 2 min / 10 min | Leaving the Review screen; flush events | Original |
@@ -76,7 +76,9 @@ All values come from the [remote configuration](../platform/remote-config.md). T
 | `sync.class.settings.debounceSec` / `.maxWaitSec` | 5 / 30 | 2 / 10 | 300 / 900 |
 | `sync.class.review.debounceSec` / `.maxWaitSec` | 120 / 600 | 5 / 60 | 1,800 / 7,200 |
 | `sync.poll.visibleSec` / `.idleSec` / `.idlePasses` | 300 / 900 / 3 | 60 / 300 / 1 | 3,600 / 7,200 / 10 |
-| `sync.staleSec` | 300 | 30 | 3,600 |
+| `sync.staleSec` (direct-Drive fallback) | 300 | 30 | 3,600 |
+| `sync.focusStaleSec` (Gateway zero-Drive-cost check on focus, `DR-04`) | 15 | 5 | 300 |
+| `sync.live.annotationDebounceSec` / `.positionSettleSec` / `.fallbackPollSec` (`DR-04`) | 2 / 5 / 20 | 1 / 2 / 10 | 60 / 120 / 300 |
 | `sync.manual.cooldownSec` | 30 | 10 | 600 |
 | `sync.manual.perHour` / `.perDay` | 6 / 30 | 1 / 5 | 60 / 500 |
 | `sync.auto.passesPerHour` / `.perDay` | 30 / 200 | 5 / 30 | 120 / 2,000 |

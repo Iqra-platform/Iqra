@@ -43,7 +43,7 @@
 
 ## Sync
 
-Details and edge cases: [Sync API](sync-api.md).
+Details and edge cases: [Sync API](sync-api.md) and [Presence-activated live sync](live-sync.md). Approved for S6: every authenticated `/v1/sync/*` response will carry `X-Iqra-Sync-Revision` and `X-Iqra-Active-Peers` (exposed via CORS).
 
 | Method and path | Request | Response |
 | --- | --- | --- |
@@ -51,6 +51,8 @@ Details and edge cases: [Sync API](sync-api.md).
 | `GET /sync/shards/{name}` | — | Shard JSON streamed from Drive, `ETag: "<rev>"`; `404` if the shard does not exist |
 | `PUT /sync/shards/{name}` | Shard JSON; `If-Match: "<rev>"` (`"0"` to create) | `{rev, revision}`; `409 {rev}`; `413`; `429` |
 | `POST /sync/batch` | `{writes: [{name, baseRev, content}]}`, up to 10 shards, 8 MB total | `{results: [{name, status, rev?}], revision}` |
+| `POST /sync/live-ticket` (Approved, S6) | Subscriber session (`sync.live.enabled`) | `200 {ticket, expiresInSec: 60}`; `403 plan_upgrade_required` on Free |
+| `GET /sync/live?ticket=…` (Approved, S6) | `Upgrade: websocket` (single-use ticket) | `101` Hibernatable WebSocket broadcasting `{type: "sync.changed", revision, shards}` ([Live sync](live-sync.md)) |
 
 ## Books
 

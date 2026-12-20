@@ -1,0 +1,86 @@
+# Unified Sync Architecture & Tier Continuity — Task Tracker
+
+- **Status:** Architecture & phased plan approved by owner (20 December 2026) · S0 in progress
+- **Approved ADR:** [Unified Sync, Live Continuity & Tier Strategy](../../system/decisions/adr-unified-sync-and-monetization.md) (`DR-01`–`DR-07`)
+- **Coding Agent Prompt:** [docs/design/sync-v2/GOAL.md](../../design/sync-v2/GOAL.md)
+- **Engineering Specification:** [docs/design/sync-v2/IMPLEMENTATION.md](../../design/sync-v2/IMPLEMENTATION.md)
+- **Live Sync Feature Spec:** [docs/features/drive-gateway/live-sync.md](../../features/drive-gateway/live-sync.md)
+- **Repositories:** `Iqra-platform/Iqra` (`app/`) and `Iqra-platform/iqra-backend` (`gateway/`, `packages/contracts/`, `control-plane/`)
+- **Current Assignee / Branch:** Codex · `codex/sync-v2-s0` · [#184](https://github.com/Iqra-platform/Iqra/issues/184) · `G:/Projects/Iqra-sync-v2-s0`
+- **Next Concrete Action:** Run the S0 Gateway benchmark, record baseline counts, then push and review the S0 PR. S1 and S2 may start after S0 integration.
+
+---
+
+## Phase Summary Tracker
+
+| Phase | Title | Depends on | Repo(s) | Effort (1–10) | Status | Issue / PR | Tested SHA |
+| --- | --- | --- | --- | :---: | --- | --- | --- |
+| **S0** | Baseline check, issue setup & repro benchmark | — | `Iqra`, `iqra-backend` | `2` | `In progress` | [#184](https://github.com/Iqra-platform/Iqra/issues/184) | — |
+| **S1** | Client sync efficiency & focus latency fixes (`P1`–`P4`) | `S0` | `Iqra` | `4` | `Backlog` | [#185](https://github.com/Iqra-platform/Iqra/issues/185) | — |
+| **S2** | Android Remote Config delivery (`G6`) | `S0` | `Iqra` | `2` | `Backlog` | [#186](https://github.com/Iqra-platform/Iqra/issues/186) | — |
+| **S3** | Decouple `positions.json` / `epub-positions.json` shard (`DR-03`) | `S1` | `iqra-backend` → `Iqra` | `4` | `Backlog` | [#187](https://github.com/Iqra-platform/Iqra/issues/187) | — |
+| **S4** | Retire isolated `ReadingPilot` journal (`DR-02`) | `S1`, `S3` | `Iqra` → `iqra-backend` | `4` | `Backlog` | [#188](https://github.com/Iqra-platform/Iqra/issues/188) | — |
+| **S5** | Free vs. Subscriber continuity limits & UX (`DR-06`, `DR-07`) | `S4` | `iqra-backend` → `Iqra` | `4` | `Backlog` | [#189](https://github.com/Iqra-platform/Iqra/issues/189) | — |
+| **S6** | Presence-Activated Hibernatable WebSockets (`/v1/sync/live`, `DR-04`) | `S5`, `S2` | `iqra-backend` → `Iqra` | `7` | `Backlog` | [#190](https://github.com/Iqra-platform/Iqra/issues/190) | — |
+
+---
+
+## Detailed Task Checklist
+
+### Phase S0 — Baseline Check, Issue Setup & Repro Benchmark
+- [ ] **S0.1** Fetch latest `origin/develop` in `Iqra` and `iqra-backend`; run baseline unit/typecheck suites and record current HEAD SHAs below.
+- [x] **S0.2** Create/update GitHub Project backlog items for `S1`–`S6` with issue type, labels, effort (`1–10`), dependencies, assignee, and branch name per `AGENTS.md`.
+- [ ] **S0.3** Add realistic 30-minute forward-reading benchmark test (`PositionService` → `Repo` → `SyncEngine` → `GatewayDrive`) capturing pre-fix `library.json` write count and pre-`PUT` `readText` count.
+
+### Phase S1 — Client Sync Efficiency & Sequential Handoff Fixes (`Iqra`)
+- [ ] **S1.1 (`P1` fix)** Classify active-reading progress mutations on `Book` (`lastPageReached` / automatic `startedAt` in `position.service.ts` / `sync-policy.ts`) as `readingState` instead of `library`, preserving `10 s / 2 s` timing for real library edits.
+- [ ] **S1.2 (`P2` fix)** Implement optimistic CAS shard pushes on `GatewayDrive` / `SyncEngine.pushShard()` (skip pre-`PUT` `GET` when `rev` is known; pull + `mergeIntoLocal()` + retry on `409 Conflict`).
+- [ ] **S1.3 (`P3` fix)** Send `If-None-Match: "<revision>"` on `GET /v1/sync/state` (caching `304 Not Modified`) and batch multi-shard pushes via `POST /v1/sync/batch` (max `10` shards / `7.5 MB` per batch, handling per-shard `200`/`409`/error outcomes).
+- [ ] **S1.4 (`P4` fix)** Add `sync.focusStaleSec` (`def: 15`, `min: 5`, `max: 300`) to `RemoteConfig` and use it in `SyncScheduler` when Gateway sync is active.
+- [ ] **S1.5 (Verify)** Prove `<= 5` non-library shard writes plus at most two library writes (one 15-minute checkpoint and one reader-exit flush), `0` library pushes triggered by the 10 s reading-progress debounce, and `0` unconflicted pre-`PUT` `GET`s in the 30-minute `PositionService` session spec; merge PR to `develop` after CI passes.
+
+### Phase S2 — Android Remote Config Delivery — Decision `G6` (`Iqra`)
+- [ ] **S2.1** Wire `IQRA_CONFIG_ORIGIN` / `androidArtifact('/config/v1.json')` for native Android builds to the public web origin.
+- [ ] **S2.2** Add CORS (`Access-Control-Allow-Origin: https://localhost`) to `/config/*` in `app/public/_headers` alongside `Cache-Control: no-cache`.
+- [ ] **S2.3** Trigger debounced `RemoteConfig.refresh()` whenever `GatewayDrive` observes a changed `Iqra-Config-Version` response header.
+- [ ] **S2.4 (Verify)** Pass `remote-config.spec.ts` native URL, header trigger, and clamping tests; update `docs/features/platform/remote-config.md` status to *Live on `develop`*.
+
+### Phase S3 — Decouple `positions.json` / `epub-positions.json` Shard (`expand → migrate`)
+- [ ] **S3.1 (Backend expand first — `iqra-backend`)** Allow `positions.json` and `epub-positions.json` in `gateway/src/core/shards.ts` (`isValidShardName`) and OpenAPI contract; pass workerd tests; merge and deploy to Dev Gateway **before** `S3.2`.
+- [ ] **S3.2 (Client migrate — `Iqra`)** Route `positions` to `positions.json` / `epub-positions.json` in `shards.ts` and `SHARD_NAME` in `sync-engine.ts`.
+- [ ] **S3.3 (Legacy fallback & clean migration)** Verify `mergeIntoLocal()` reads legacy `positions` from existing `book-<id>.json` files without re-writing `positions` back into `book-<id>.json`, and verify `data/backup.ts` export/import compatibility.
+- [ ] **S3.4 (Verify)** Pass two-device upgrade simulation spec and `backup.spec.ts`; update `docs/system/data-model.md` and `docs/features/drive-gateway/reader-ledger.md`.
+
+### Phase S4 — Retire Isolated `ReadingPilot` Journal (`contract` order)
+- [ ] **S4.1 (Client contract first — `Iqra`)** Remove `ReadingPilotService`, `reading-pilot-model.ts`, `gatewayOwnsReadingRecord` exclusions in `SyncEngine`, `sync.readingPilot.*` specs, and Dev pilot book selector UI while preserving safe Dexie DB opening on existing profiles.
+- [ ] **S4.2 (Backend contract — `iqra-backend`)** Gracefully ignore legacy `readingSync.*` keys in stored control snapshots first, then remove `/v1/sync/changes`, `/v1/sync/bootstrap`, `manual-checkpoint.ts`, `SqliteReadingJournal`, `CheckpointAlarm`, `EncryptedCheckpointFile`, and `reading-content.ts`.
+- [ ] **S4.3 (Docs & index)** Remove `ReadingPilot` entry from `docs/features.md`, mark `docs/work-in-progress/dev-reading-sync-client/README.md` retired, and verify full `Iqra` + `iqra-backend` CI.
+
+### Phase S5 — Free vs. Subscriber Continuity Limits & UX
+- [ ] **S5.1 (`iqra-backend`)** Update `@iqra/contracts/limits.ts`, Gateway enforcement, and Admin V3 catalog defaults (`session.maxDevices`: `2` Free / `6` Subscriber; `books.down.bytesPerDay`: `300 MB` / `1.5 GB`; `books.down.bytesPer7Days`: `1 GB` / `6 GB`; `books.restore.bytesPer30Days`: `2 GB` / `5 GB`; `sync.live.switch`: `true`; `sync.live.maxSocketsPerReader`: `0` Free / `6` Subscriber; `sync.live.peerTtlSec`: `600`).
+- [ ] **S5.2 (`Iqra`)** Preserve full automatic safe background sync on Free; consume effective plan limits from `/v1/me`; add bilingual (Arabic RTL / English LTR) device-limit & reconnect guidance in Settings › Account when a session is evicted (`device_limit`).
+- [ ] **S5.3 (Verify)** Pass contract lint, Spring control-plane catalog tests, Gateway workerd limit tests, and `account.section.spec.ts`.
+
+### Phase S6 — Presence-Activated Hibernatable WebSockets (`/v1/sync/live`)
+- [ ] **S6.1 (`iqra-backend` presence & ticket)** Track active distinct `installId`s in `ReaderLedger`, emit CORS-exposed `X-Iqra-Active-Peers` on `/v1/sync/*`, and implement `POST /v1/sync/live-ticket` (60 s single-use opaque `<rk>.<random>` ticket in memory; `403 plan_upgrade_required` on Free; zero SQLite writes).
+- [ ] **S6.2 (`iqra-backend` Hibernatable WS)** Implement `GET /v1/sync/live?ticket=…` using `ctx.acceptWebSocket()`, `ws.serializeAttachment()`, `ctx.setWebSocketAutoResponse` (`ping` → `pong` with zero DO wakeups), `commitShardWrite` invalidation broadcast (`sync.changed`), `peers.changed` lifecycle, and `4401`/`4403` revocation close codes.
+- [ ] **S6.3 (`Iqra` `LiveSyncService`)** Implement Solo Mode (`0` sockets when `activePeers === 0` or hidden or Free), Live Mode WS upgrade + tightened `2 s` annotation / `5 s` position timers + targeted shard pulls + background flush-and-close + `120 s` solo-grace close + silent `20 s` adaptive-poll fallback after 2 WS failures.
+- [ ] **S6.4 (`Iqra` Calm Open-Reader UX)** Render live incoming annotations in place and display non-jumping bilingual (Arabic RTL / English LTR) accessible *"Reached page X on another device — Jump"* chip when a newer remote position arrives for an open PDF/EPUB book (pushing jump history on tap).
+- [ ] **S6.5 (End-to-End Verification & Handoff)** Pass `gateway/test/sync-live.test.ts` (including hibernation rehydration and zero SQLite row writes), `live-sync.service.spec.ts`, reader jump-chip specs, and Playwright scenario; update `docs/features/drive-gateway/live-sync.md` and `docs/features.md`; prepare integrated `develop` walkthrough report for owner acceptance.
+
+---
+
+## Execution Log & Checkpoints
+
+*(Coding agents: append one dated checkpoint entry per completed phase with branch name, PR number, tested commit SHA, verification commands run, and any remaining checks.)*
+
+- **2026-12-20 — Architecture & Plan Approved:** Owner approved `DR-01` through `DR-07`. ADR, updated KB specifications, `GOAL.md`, `IMPLEMENTATION.md`, and this task tracker prepared in the local `synchronization_architecture_review` worktree.
+
+- **2026-12-20 — S0 started (Codex):** Copied the approved design and all related KB amendments to a fresh `codex/sync-v2-s0` worktree from `origin/develop`. The design-review checkout contained uncommitted files; it was preserved. Baselines: app `02b48c72c55c80623a78aa1367e0a920cfbb88e6`; backend `ff27e40d58567666df99b466d75d8d8299d38c36`. [App verification](https://github.com/Iqra-platform/Iqra/actions/runs/50429104928) and [backend verification](https://github.com/Iqra-platform/iqra-backend/actions/runs/50428725332) succeeded. [Backend Dev deployment](https://github.com/Iqra-platform/iqra-backend/actions/runs/50428725373) failed Cloudflare `/settings` authentication (code 9106); confirm normal Dev deployment before S3 client migration. Any Cloudflare settings change requires owner approval. Existing app design PRs #115 and #125 and backend synthetic workload PRs #43 and #45 are open; #125 concerns the superseded pilot, and #43/#45 cover separate recovery infrastructure. No duplicate open Sync v2 phase issue existed. All seven issues are linked to the Planning Dashboard with type, existing label and estimate; S0 is In progress, remaining phases Backlog. Upcoming agents must record their assigned branch and name before moving their issue.
+- **2026-12-20 — S1 acceptance clarification (owner):** Preserve the 15-minute reading-state safety checkpoint, including a library write when reading progress is dirty. A 30-minute reading benchmark may have this checkpoint and a final library flush, so the S1 target is at most five non-library shard writes plus two library writes (at most seven total), zero 10-second reading-progress library writes and zero unconflicted pre-write shard GETs. Keep local data and annotations intact.
+
+### Dependencies to verify before later phases
+
+- S1: `SessionService` sets automatic `startedAt` and reading status; classify this update as reading state along with `PositionService` updates. Preserve deliberate status edits. The 15-minute checkpoint is intentional.
+- S3: ensure migrating a legacy position marks the new positions shard dirty before any old book shard rewrite drops it. Test fresh-device and existing-device upgrades and mixed-version clients.
+- S4: pilot-only local records and encrypted/pending journal entries require a zero-loss migration to standard Drive shards before deleting the routes. Confirm migration and upload success before contract; client removal alone does not mark old pilot records dirty.

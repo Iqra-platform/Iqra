@@ -16,7 +16,8 @@ Keeping a reader's data safe on the device and the same on every device: local s
 | Manual sync limits | Live | [Sync policy › limits](sync-policy.md#limits-that-never-lose-data) | `sync/manual-sync.ts`, `settings/account.section.ts` | `account.section.spec.ts` |
 | Sync status and errors | Live | Page pending | `sync/sync-status.component.ts`, `sync/sync-error.ts` | sync tests |
 | Backups (export and import files) | Live | Page pending | `data/backup.ts` | `data/backup.spec.ts` |
-| Sync through the Gateway | Live on `develop` | [Gateway sync API](../drive-gateway/sync-api.md), [Dev pilot](../../work-in-progress/dev-reading-sync-client/README.md) | `sync/gateway-drive.ts`, `sync/reading-pilot-model.ts`, `sync/reading-pilot.service.ts` | `sync/gateway-drive.spec.ts`, `sync/reading-pilot.service.spec.ts` |
+| Sync through the Gateway | Live on `develop` (unified shard cutover & `ReadingPilot` retirement Approved) | [Gateway sync API](../drive-gateway/sync-api.md), [Execution plan](../../design/sync-v2/IMPLEMENTATION.md) | `sync/gateway-drive.ts`, `sync/sync-engine.ts` | `sync/gateway-drive.spec.ts`, `sync/sync-engine.spec.ts` |
+| Presence-activated live sync | Approved (20 Dec 2026, `DR-04`) | [Live sync](../drive-gateway/live-sync.md) | `sync/live-sync.service.ts` (planned `S6`) | `sync/live-sync.service.spec.ts` |
 
 ## Cross-cutting rules
 

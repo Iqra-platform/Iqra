@@ -1,6 +1,8 @@
-# Dev reading sync client
+# Dev reading sync client (Retirement approved — Superseded design 20 December 2026)
 
-Codex is working on `codex/dev-reader-sync-outbox`. The [reading changes design](https://github.com/Iqra-platform/Iqra/blob/152481b/docs/features/drive-gateway/reading-changes.md) and [Gateway implementation](https://github.com/Iqra-platform/iqra-backend/pull/47) define the existing API. Use two Dev browsers with the approved pilot account and a fresh synthetic PDF.
+> **Superseded:** By owner decision `DR-02` ([Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md)), this isolated single-book reading-journal PoC is scheduled for retirement in favor of unified Gateway shard sync (`positions.json` + optimistic CAS + [Presence-Activated Hibernatable WebSockets](../../features/drive-gateway/live-sync.md)). **Do not resume this branch.** Follow the active plan and task tracker in [docs/work-in-progress/unified-sync-architecture/README.md](../unified-sync-architecture/README.md) (`Phase S4` removes the remaining PoC code cleanly).
+
+Codex worked on `codex/dev-reader-sync-outbox`. The [reading changes design](https://github.com/Iqra-platform/Iqra/blob/152481b/docs/features/drive-gateway/reading-changes.md) and [Gateway implementation](https://github.com/Iqra-platform/iqra-backend/pull/47) defined the PoC API.
 
 ## Dev acceptance
 

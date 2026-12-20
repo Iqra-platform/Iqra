@@ -1,6 +1,6 @@
 # Data model
 
-**Status:** Live for the app (IndexedDB schema version 5, Drive shard schema 1). Server data is Approved in the [Drive Gateway ADR](decisions/adr-drive-gateway.md); field-level design is in the linked feature pages and still *Proposed*.
+**Status:** Live for the app (IndexedDB schema version 5, Drive shard schema 1). Server data is Approved in the [Drive Gateway ADR](decisions/adr-drive-gateway.md) and refined in the [Unified Sync ADR](decisions/adr-unified-sync-and-monetization.md) (20 December 2026).
 
 Iqra keeps a reader's data in four places. Each has one owner and one job.
 
@@ -8,7 +8,7 @@ Iqra keeps a reader's data in four places. Each has one owner and one job.
 | --- | --- | --- | --- |
 | **Device** (IndexedDB via Dexie, `core/db.ts`) | Every synced record, book files, covers, sync bookkeeping | Nothing alone: it is a full working copy, editable offline | App |
 | **Reader's Google Drive** | `appDataFolder` shards (JSON) and the reader's book files | Synced records and books | The reader; written by the app today, by the Gateway later |
-| **Gateway ledger** (one Durable Object per reader) | Encrypted Google refresh token, shard revisions, usage counters, budgets, block state, sessions | Who may call Drive, how much, and the latest revision | [Drive Gateway](../features/drive-gateway/reader-ledger.md) |
+| **Gateway ledger** (one Durable Object per reader) | Encrypted Google refresh token, shard revisions, usage counters, budgets, block state, sessions, ephemeral active-peer presence | Who may call Drive, how much, the latest revision, and whether sibling devices are currently active | [Drive Gateway](../features/drive-gateway/reader-ledger.md) |
 | **Control-plane Postgres** (Neon) | Accounts, plans, entitlements, admin actions, audit log, daily usage summaries | Billing and administration | [Control plane](../features/control-plane/README.md) |
 
 Iqra never stores book files or reading data on its own servers. The ledger and Postgres hold only account, usage and security data.
@@ -32,7 +32,7 @@ Every synced record carries `SyncMeta`:
 | `goals` | UUID | Time, pages or books target per period, optionally per category | `library.json` | [Progress](../features/progress/README.md) |
 | `settings` | `'settings'` | Reading defaults, themes, week start, reminders, intro and badge markers | `library.json` | [Settings](../features/settings/README.md) |
 | `annotations` | UUID | Highlight, note, area, side-note, summary, bookmark, with PDF or EPUB anchors | `book-<bookId>.json` / `epub-book-…` | [Notes](../features/notes/README.md) |
-| `positions` | `<bookId>:<deviceId>` | Last place in a book, one per device | `book-<bookId>.json` | [Reading](../features/reading/README.md) |
+| `positions` | `<bookId>:<deviceId>` | Last place in a book, one per device | `book-<bookId>.json` (Live) → `positions.json` / `epub-positions.json` (Approved `DR-03`, with legacy read fallback from `book-<bookId>.json`) | [Reading](../features/reading/README.md) |
 | `readMarks` | `<bookId>:<page>` | Pages marked read (marked-progress mode) | `book-<bookId>.json` | Reading |
 | `sessions` | UUID | Reading sessions: start, end, active time, pages read. Written once by one device | `sessions-YYYY-MM.json` (UTC month) | Reading / Progress |
 | `review` | UUID | Saved words, phrases, sentences, highlights and notes with SM-2 state and review days | `review.json` / `epub-review.json` | [Review](../features/review/README.md) |
