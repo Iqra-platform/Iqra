@@ -109,8 +109,8 @@ function parseShardDoc(text: string): ShardDoc | null {
 /**
  * Keeps local records and the Drive appDataFolder in step (spec section 8).
  * Local writes arrive through Repo.changes$; each pass pulls changed files, removes duplicate
- * books, then pushes the dirty shards. Local changes are never dropped: a shard's dirty flag is
- * cleared only before its push starts, and set again if the push fails.
+ * books, then pushes the dirty shards. Gateway acknowledgements clear only the dirty version uploaded;
+ * direct Drive retains its original read/merge and restore-on-failure flow.
  */
 @Injectable({ providedIn: 'root' })
 export class SyncEngine implements OnDestroy {
@@ -646,7 +646,8 @@ export class SyncEngine implements OnDestroy {
       // A failed pull must never be acknowledged by writing local records over unmerged remote data.
       if (baseRev === undefined) continue;
       try {
-        const preserveRemote = baseRev > 0 && (state.requiresMergeRead === true || this.readingPilot() !== null);
+        const pilot = this.readingPilot();
+        const preserveRemote = baseRev > 0 && (state.requiresMergeRead === true || (pilot !== null && state.shard === `book-${pilot.bookId}.json`));
         const item = await this.prepareCas(drive, state.shard, baseRev, preserveRemote);
         if (item) prepared.push(item);
         else errors.push(COPY.sync.unreadable(state.shard));
