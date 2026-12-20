@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## Configuration
 
-- **Server limits (`@iqra/contracts/limits.ts`):** `sync.live.switch` (`true`, global kill switch), `sync.live.enabled` (`free: false`, `subscriber: true`), `sync.live.maxSocketsPerReader` (`free: 0`, `subscriber: 6`, range `0–20`), `sync.live.peerTtlSec` (`600`, range `60–3600`).
+- **Server limits (`@iqra/contracts/limits.ts`):** `sync.live.switch` (`true`, global kill switch), `sync.live.enabled` (`free: false`, `subscriber: true`), `sync.live.maxSocketsPerReader` (`free: 0`, `subscriber: 10`, range `0–20`), `sync.live.peerTtlSec` (`600`, range `60–3600`).
 - **App remote config (`core/remote-config.ts`):** `sync.focusStaleSec` (`def: 15`, `min: 5`, `max: 300`), `sync.live.annotationDebounceSec` (`def: 2`, `min: 1`, `max: 60`), `sync.live.positionSettleSec` (`def: 5`, `min: 2`, `max: 120`), `sync.live.fallbackPollSec` (`def: 20`, `min: 10`, `max: 300`).
 
 ## Code and tests

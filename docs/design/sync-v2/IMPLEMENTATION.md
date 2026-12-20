@@ -24,7 +24,7 @@ Effort is on the repository's `1–10` relative planning scale (`AGENTS.md`). Ea
 | **S2** | `S0` | `Iqra` | `2` | Enable Android Remote Config delivery (`G6`: production config origin, CORS for `https://localhost`, and `Iqra-Config-Version` trigger). |
 | **S3** | `S1` | `iqra-backend` → `Iqra` | `4` | Decouple `positions.json` and `epub-positions.json` shards (`S3.1` Gateway allowlist first, then `S3.2` client routing + legacy `book-<id>.json` read fallback + `backup.ts` check). |
 | **S4** | `S1`, `S3` | `Iqra` → `iqra-backend` | `4` | Retire `ReadingPilot` cleanly (`S4.1` remove client pilot & exclusion filters; `S4.2` remove `/v1/sync/changes`, `/v1/sync/bootstrap`, `SqliteReadingJournal`, and `EncryptedCheckpointFile`). |
-| **S5** | `S4` | `iqra-backend` → `Iqra` | `4` | Free vs. Subscriber plan limits & continuity UX (`session.maxDevices` `2` vs `6`, transfer caps, `sync.live.*` catalog keys, `/v1/me` capability exposure, bilingual 3rd-device prompt). |
+| **S5** | `S4` | `iqra-backend` → `Iqra` | `4` | Free vs. Subscriber plan limits & continuity UX (transfer caps, `sync.live.*` catalog keys, `session.maxDevices` kept at `5` Free / `10` Subscriber safety cap, `/v1/me` capability exposure, bilingual eviction guidance). |
 | **S6** | `S5`, `S2` | `iqra-backend` → `Iqra` | `7` | Presence-Activated Hibernatable WebSockets (`/v1/sync/live-ticket` + `/v1/sync/live`, `X-Iqra-Active-Peers`, edge ping/pong auto-response, `LiveSyncService`, calm open-reader position jump chip, adaptive-poll fallback, and two-device acceptance). |
 
 ---
@@ -152,22 +152,22 @@ Update `packages/contracts/limits.ts`, regenerated OpenAPI/JSON artifacts, Gatew
 
 | Limit / Switch Key | Type & Range | `free` Default | `subscriber` Default | Enforcement Point |
 | --- | --- | ---: | ---: | --- |
-| `session.maxDevices` | integer `1..20` | `2` | `6` | `ReaderLedger.signIn()` (evicts oldest beyond max, `revoke_reason = 'device_limit'`; or returns device list info in `/v1/me`) |
+| `session.maxDevices` | integer `1..20` | `5` | `10` | `ReaderLedger.signIn()` (anti-sharing safety cap only, preserving existing `5` default on Free so multi-browser/reinstall readers are not unnecessarily evicted; evicts oldest beyond max with `revoke_reason = 'device_limit'`) |
 | `books.down.bytesPerDay` | integer `1..10B` | `300_000_000` | `1_500_000_000` | `ReaderLedger.reserve('book.download')` |
 | `books.down.bytesPer7Days` | integer `1..50B` | `1_000_000_000` | `6_000_000_000` | `ReaderLedger.reserve('book.download')` |
 | `books.restore.bytesPer30Days` | integer `1..20B` | `2_000_000_000` | `5_000_000_000` | `ReaderLedger.reserve('book.restore')` |
 | `sync.live.switch` | global boolean | `true` | `true` | Global emergency kill switch for `/v1/sync/live*` |
 | `sync.live.enabled` | per-plan boolean | `false` | `true` | Plan entitlement checked by `POST /v1/sync/live-ticket` and exposed in `/v1/me` `limits` |
-| `sync.live.maxSocketsPerReader` | integer `0..20` | `0` | `6` | Concurrent open WebSockets cap in `ReaderLedger` |
+| `sync.live.maxSocketsPerReader` | integer `0..20` | `0` | `10` | Concurrent open WebSockets cap in `ReaderLedger` (`0` disables live WS on Free) |
 | `sync.live.peerTtlSec` | integer `60..3600` | `600` | `600` | Active peer presence window (`10 min`) |
 
-*(Check whether `ControlPatch.java` and `packages/contracts/limits.ts` already support per-plan booleans; if booleans are currently global-only per `plan-catalog.md`, represent `sync.live.maxSocketsPerReader` as `integer('sockets', 0, 20, 0, 6)` where `0` disables live WebSockets on Free without inventing a new boolean category! Verify and prefer reusing `integer` if it avoids cross-service schema churn.)*
+*(Check whether `ControlPatch.java` and `packages/contracts/limits.ts` already support per-plan booleans; if booleans are currently global-only per `plan-catalog.md`, represent `sync.live.maxSocketsPerReader` as `integer('sockets', 0, 20, 0, 10)` where `0` disables live WebSockets on Free without inventing a new boolean category! Verify and prefer reusing `integer` if it avoids cross-service schema churn.)*
 
 #### S5.2 — Client continuity & honest Free experience (`Iqra`)
 
-1. **Preserve full automatic safe sync on Free:** Confirm Free accounts execute all automatic flushes (reader exit, app hide, import/delete, class timers, `15 s` Gateway focus check, and rate-limited manual `Sync Now`).
+1. **Preserve full automatic safe sync & generous device access on Free:** Confirm Free accounts execute all automatic flushes (reader exit, app hide, import/delete, class timers, `15 s` Gateway focus check, and rate-limited manual `Sync Now`) across up to `5` active installs without artificial 2-device friction; resource protection relies on daily/weekly byte and Drive unit budgets (all remote-configurable via Admin V3).
 2. **Entitlement reading:** Cache the account's effective `plan` and `limits` (`maxSocketsPerReader > 0` / `maxDevices`) from `/v1/me` / `/v1/auth/google` in memory/session state.
-3. **Clear signed-in devices & session-eviction UX:** When a device receives `401 session_revoked` (e.g., evicted because the Free reader signed in on a 3rd device), keep all local books and notes intact, transition sync cleanly to `paused`, and show clear bilingual guidance in Settings › Account (Arabic & English) explaining the active-device limit (`2` on Free, `6` on Plus) and allowing one-tap reconnect.
+3. **Clear signed-in devices & session-eviction UX:** When a device receives `401 session_revoked` (e.g., evicted because the account exceeded its `session.maxDevices` safety ceiling), keep all local books and notes intact, transition sync cleanly to `paused`, and show clear bilingual guidance in Settings › Account (Arabic & English) explaining the active-session ceiling and allowing one-tap reconnect.
 
 ---
 
@@ -257,4 +257,4 @@ Update `packages/contracts/limits.ts`, regenerated OpenAPI/JSON artifacts, Gatew
 2. **Fast sequential handoff:** Close the reader on Phone, unlock Laptop 5 seconds later and focus the Iqra tab. Confirm `GET /v1/sync/state` runs immediately (`focusStaleSec = 15 s`), pulls `positions.json`, and opens the book directly at the Phone's final page.
 3. **Live dual-device study (`< 3 s`):** With a test Subscriber account open on both Phone (inside a book) and Laptop (Notes Hub), highlight a passage on Phone. Confirm the highlight appears on Laptop within `2–3 s` with no manual refresh.
 4. **Calm open-reader jump chip:** Open the same book on both devices. Advance 10 pages on Phone and pause 5 seconds. Confirm Laptop does **not** jump pages automatically, shows the Arabic/English *"Reached page X on another device"* chip, and jumps cleanly when tapped.
-5. **Free tier safety & gating:** With a test Free account, close a book after adding a note and confirm automatic background sync saves it to Drive. Confirm `LiveSyncService` stays in Solo Mode (`0` WebSockets) even with 2 tabs open, and signing in a 3rd install cleanly evicts the oldest session while keeping all local books and notes safe.
+5. **Free tier safety & gating:** With a test Free account, close a book after adding a note and confirm automatic background sync saves it to Drive. Confirm `LiveSyncService` stays in Solo Mode (`0` WebSockets) even with 2+ tabs/devices open, and signing in past the `session.maxDevices` (`5`) safety ceiling cleanly evicts the oldest session while keeping all local books and notes safe.
