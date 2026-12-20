@@ -113,7 +113,8 @@ export class SyncScheduler implements OnDestroy {
   private syncIfStale(): void {
     if (!this.started || !this.canTry()) return;
     const last = this.engine.lastSyncedAt();
-    if (last === null || this.clock.now() - last >= this.config.num('sync.staleSec') * 1000) {
+    const staleKey = this.engine.usesGateway ? 'sync.focusStaleSec' : 'sync.staleSec';
+    if (last === null || this.clock.now() - last >= this.config.num(staleKey) * 1000) {
       void this.engine.resume({ flush: false }).catch(() => undefined);
     }
   }

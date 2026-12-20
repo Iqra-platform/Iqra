@@ -45,7 +45,7 @@ The `epub-` shard prefix keeps EPUB records away from app versions that predate 
 | Table | Purpose |
 | --- | --- |
 | `bookFiles`, `covers` | Downloaded book bytes and cover images (re-downloadable from Drive) |
-| `syncState` | Per shard: Drive file ID, last pulled modified time, dirty and error flags |
+| `syncState` | Per shard: Drive file ID, last merged modified time/revision, dirty and error flags; optional `dirtyVersion` for acknowledging exact local snapshots and `requiresMergeRead` for legacy/pilot compatibility (S1, no IndexedDB migration required) |
 | `pendingUploads` | Book uploads waiting for the network |
 | `pendingDriveDeletes` | Drive files to delete when online |
 

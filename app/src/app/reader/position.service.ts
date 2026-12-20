@@ -119,7 +119,7 @@ export class PositionService {
       await this.repo.update<Book>('books', book.id, (current) => ({
         lastOpenedAt: this.clock.now(),
         ...(current.status === 'to-read' ? { status: 'reading' as const } : {}),
-      }));
+      }), { syncClass: 'readingState' });
     });
     this.writes = run.catch(() => undefined);
     return run;
@@ -144,6 +144,6 @@ export class PositionService {
     await this.repo.update<Book>('books', w.bookId, (book) => {
       const reached = book.format === 'epub' ? Math.min(book.pageCount, w.epubProgress ?? 0) : w.page;
       return reached > book.lastPageReached ? { lastPageReached: reached } : null;
-    });
+    }, { syncClass: 'readingState' });
   }
 }

@@ -25,6 +25,7 @@ function fakeEngine() {
     status: signal<SyncStatus>('synced'),
     lastSyncedAt: signal<number | null>(null),
     lastPassChanged: false,
+    usesGateway: false,
   };
   return e;
 }
@@ -97,6 +98,19 @@ describe('SyncScheduler', () => {
       expect(engine.resume).toHaveBeenCalledTimes(1);
     });
 
+    it('checks Gateway state after 15 seconds on focus, while direct Drive keeps its longer threshold', () => {
+      engine.usesGateway = true;
+      scheduler.start();
+      engine.resume.mockClear();
+      engine.lastSyncedAt.set(now - 14_999);
+      setVisible(false);
+      setVisible(true);
+      expect(engine.resume).not.toHaveBeenCalled();
+      engine.lastSyncedAt.set(now - 15_000);
+      setVisible(false);
+      setVisible(true);
+      expect(engine.resume).toHaveBeenCalledTimes(1);
+    });
     it('syncs when it has never synced', () => {
       scheduler.start();
       engine.resume.mockClear();

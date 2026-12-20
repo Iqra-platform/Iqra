@@ -2,9 +2,12 @@ import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import type { CommunicationSession } from '../communication/communication';
 import {
   DriveAuthError,
+  DriveConflictError,
   DriveTimeoutError,
   DriveTransientError,
-  type DriveAdapter,
+  type CasDriveAdapter,
+  type DriveShardWrite,
+  type DriveShardWriteResult,
   type DriveFileInfo,
 } from './drive-adapter';
 
@@ -28,8 +31,11 @@ async function sha256Hex(blob: Blob): Promise<string> {
  * DriveAdapter backed by the Iqra Drive Gateway (`/v1/sync/*` and `/v1/books/*`).
  * Never holds a Google token and never calls `googleapis.com` directly.
  */
-export class GatewayDrive implements DriveAdapter {
+export class GatewayDrive implements CasDriveAdapter {
+  readonly supportsCas = true;
   private readonly shardRevs = new Map<string, number>();
+  private account: string | null = null;
+  private cachedState: { revision: number; listing: DriveFileInfo[] } | null = null;
 
   constructor(
     private readonly session: CommunicationSession,
@@ -38,8 +44,19 @@ export class GatewayDrive implements DriveAdapter {
     private readonly fetchFn: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
-  private requireSession(): void {
-    if (!this.session.accountId()) throw new DriveAuthError(null);
+  private requireSession(): string {
+    const account = this.session.accountId();
+    if (account !== this.account) {
+      this.account = account;
+      this.clearSyncCache();
+    }
+    if (!account) throw new DriveAuthError(null);
+    return account;
+  }
+
+  clearSyncCache(): void {
+    this.cachedState = null;
+    this.shardRevs.clear();
   }
 
   private async mapError(res: Response): Promise<never> {
@@ -57,9 +74,11 @@ export class GatewayDrive implements DriveAdapter {
   }
 
   private async call(path: string, init?: RequestInit): Promise<Response> {
-    this.requireSession();
+    const account = this.requireSession();
     try {
-      return await this.session.request(path, init);
+      const response = await this.session.request(path, init);
+      if (account !== this.requireSession()) throw new DriveAuthError(null);
+      return response;
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError') throw new DriveTimeoutError();
       throw error;
@@ -67,48 +86,148 @@ export class GatewayDrive implements DriveAdapter {
   }
 
   async listAppData(): Promise<DriveFileInfo[]> {
-    const res = await this.call('/v1/sync/state', { method: 'GET' });
+    const account = this.requireSession();
+    const cached = this.cachedState;
+    const res = await this.call('/v1/sync/state', {
+      method: 'GET',
+      ...(cached && { headers: { 'If-None-Match': `"${cached.revision}"` } }),
+    });
+    if (res.status === 304 && cached) return cached.listing;
     if (!res.ok) await this.mapError(res);
     const data = (await res.json()) as { revision: number; shards: Record<string, { rev: number; size: number }> };
-    const out: DriveFileInfo[] = [];
+    if (account !== this.requireSession()) throw new DriveAuthError(null);
+    const listing: DriveFileInfo[] = [];
+    this.shardRevs.clear();
     for (const [name, meta] of Object.entries(data.shards ?? {})) {
       this.shardRevs.set(name, meta.rev);
-      out.push({ id: name, name, modifiedTime: String(meta.rev), size: meta.size });
+      listing.push({ id: name, name, modifiedTime: String(meta.rev), size: meta.size });
     }
-    return out;
+    this.cachedState = { revision: data.revision, listing };
+    return listing;
   }
 
   async readText(fileId: string): Promise<string> {
+    return (await this.readShard(fileId)).text;
+  }
+
+  async readShard(fileId: string): Promise<{ text: string; rev: number }> {
+    const account = this.requireSession();
     const res = await this.call(`/v1/sync/shards/${encodeURIComponent(fileId)}`, { method: 'GET' });
     if (!res.ok) await this.mapError(res);
     const rev = parseEtagRev(res.headers.get('ETag'));
-    if (rev !== null) this.shardRevs.set(fileId, rev);
-    return res.text();
+    if (rev === null) throw new DriveTransientError('Missing shard revision');
+    const text = await res.text();
+    if (account !== this.requireSession()) throw new DriveAuthError(null);
+    this.shardRevs.set(fileId, rev);
+    return { text, rev };
   }
 
   async writeAppDataJson(name: string, json: string): Promise<DriveFileInfo> {
-    const expectedRev = this.shardRevs.get(name) ?? 0;
+    this.requireSession();
+    return this.writeShard({ name, json, baseRev: this.shardRevs.get(name) ?? 0 });
+  }
+
+  async writeShard(write: DriveShardWrite): Promise<DriveFileInfo> {
+    const account = this.requireSession();
+    const { name, json, baseRev } = write;
     const res = await this.call(`/v1/sync/shards/${encodeURIComponent(name)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'If-Match': `"${expectedRev}"` },
+      headers: { 'Content-Type': 'application/json', 'If-Match': `"${baseRev}"` },
       body: json,
     });
     if (res.status === 409) {
       const conflict = (await res.json().catch(() => null)) as { rev?: number } | null;
-      if (typeof conflict?.rev === 'number') this.shardRevs.set(name, conflict.rev);
-      throw new DriveTransientError('Sync conflict, retrying');
+      throw this.shardError(409, conflict?.rev);
     }
     if (!res.ok) await this.mapError(res);
     const data = (await res.json()) as { rev: number; revision: number };
-    this.shardRevs.set(name, data.rev);
-    return {
-      id: name,
-      name,
-      modifiedTime: String(data.rev),
-      size: new TextEncoder().encode(json).byteLength,
-    };
+    if (account !== this.requireSession()) throw new DriveAuthError(null);
+    return this.written(write, data.rev);
   }
 
+  /** Bound the complete UTF-8 JSON request, including the envelope, and preserve individual outcomes. */
+  async writeBatch(writes: DriveShardWrite[]): Promise<DriveShardWriteResult[]> {
+    const account = this.requireSession();
+    const maxBytes = 7_500_000;
+    const encoder = new TextEncoder();
+    const results: DriveShardWriteResult[] = [];
+    let chunk: DriveShardWrite[] = [];
+    let entries: string[] = [];
+    let bytes = encoder.encode('{"writes":[]}').byteLength;
+    const sendChunk = async () => {
+      if (!chunk.length) return;
+      if (account !== this.requireSession()) throw new DriveAuthError(null);
+      results.push(...await this.sendBatch(chunk, `{"writes":[${entries.join(',')}]}`));
+      chunk = [];
+      entries = [];
+      bytes = encoder.encode('{"writes":[]}').byteLength;
+    };
+    for (const write of writes) {
+      const entry = JSON.stringify({ name: write.name, baseRev: write.baseRev, content: JSON.parse(write.json) });
+      const size = encoder.encode(entry).byteLength;
+      if (chunk.length === 10 || bytes + size + (chunk.length ? 1 : 0) > maxBytes) await sendChunk();
+      if (bytes + size > maxBytes) {
+        if (account !== this.requireSession()) throw new DriveAuthError(null);
+        // A single valid 8 MB shard may exceed the batch safety margin. Use its ordinary CAS PUT.
+        try {
+          results.push({ name: write.name, info: await this.writeShard(write) });
+        } catch (error) {
+          results.push({ name: write.name, error });
+        }
+        continue;
+      }
+      bytes += size + (chunk.length ? 1 : 0);
+      chunk.push(write);
+      entries.push(entry);
+    }
+    await sendChunk();
+    return results;
+  }
+
+  private async sendBatch(writes: DriveShardWrite[], body: string): Promise<DriveShardWriteResult[]> {
+    const account = this.requireSession();
+    try {
+      const res = await this.call('/v1/sync/batch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+      });
+      if (!res.ok) await this.mapError(res);
+      const data = await res.json() as { results: { name: string; status: number; rev?: number }[] };
+      if (account !== this.requireSession()) throw new DriveAuthError(null);
+      return writes.map((write) => {
+        const result = data.results.find((entry) => entry.name === write.name);
+        try {
+          if (result?.status === 200) return { name: write.name, info: this.written(write, result.rev) };
+          return { name: write.name, error: this.shardError(result?.status, result?.rev) };
+        } catch (error) {
+          return { name: write.name, error };
+        }
+      });
+    } catch (error) {
+      // A request failure may hide successful earlier writes. Keep all unacknowledged shards dirty;
+      // the next state check will discover their actual revisions before retrying.
+      return writes.map((write) => ({ name: write.name, error }));
+    }
+  }
+
+  private written(write: DriveShardWrite, rev: number | undefined): DriveFileInfo {
+    if (rev === undefined || !Number.isSafeInteger(rev) || rev <= write.baseRev) {
+      throw new DriveTransientError('Missing or invalid committed shard revision');
+    }
+    this.shardRevs.set(write.name, rev);
+    // Leave the state cache at the revision of its complete listing, rather than guessing the
+    // account revision from a write which may have raced changes to unrelated shards.
+    return { id: write.name, name: write.name, modifiedTime: String(rev), size: new TextEncoder().encode(write.json).byteLength };
+  }
+
+  private shardError(status?: number, rev?: number): Error {
+    if (status === 409 && rev !== undefined && Number.isSafeInteger(rev) && rev >= 0) return new DriveConflictError(rev);
+    if (status === 401) return new DriveAuthError(null);
+    if (status === 429) return new DriveTransientError('Drive Gateway rate limit reached', true);
+    if (status === 409 || status === 403 || status === undefined || status >= 500) {
+      return new DriveTransientError('Drive Gateway is busy, try again later');
+    }
+    return new Error(`Drive Gateway shard write failed: ${status}`);
+  }
   async writeAppDataBlob(name: string, blob: Blob): Promise<DriveFileInfo> {
     return this.uploadViaGateway(blob, name, 'cover');
   }

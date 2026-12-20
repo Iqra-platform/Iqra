@@ -36,6 +36,10 @@ export interface SyncState {
   shard: string;
   remoteId?: string;
   remoteModified?: string;
+  /** Optional on legacy rows. Incremented whenever a shard becomes dirty. */
+  dirtyVersion?: number;
+  /** Whether the merged remote shard contains records which need the original document preserved. */
+  requiresMergeRead?: boolean;
   dirty: boolean;
   error?: string;
 }

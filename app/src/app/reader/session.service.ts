@@ -77,7 +77,7 @@ class Run {
       this.started = true;
       if (book.startedAt !== undefined) return null;
       return { startedAt, status: book.status === 'to-read' ? 'reading' : book.status };
-    });
+    }, { syncClass: 'readingState' });
   }
 }
 
