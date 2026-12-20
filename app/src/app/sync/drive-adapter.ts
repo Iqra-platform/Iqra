@@ -34,6 +34,22 @@ export class DriveTransientError extends Error {
   }
 }
 
+/** A CAS write raced another device. Read and merge that shard before retrying. */
+export class DriveConflictError extends DriveTransientError {
+  constructor(readonly currentRev: number) {
+    super('Sync conflict, retrying');
+    this.name = 'DriveConflictError';
+  }
+}
+
+export interface DriveShardWrite {
+  name: string;
+  json: string;
+  baseRev: number;
+}
+
+export type DriveShardWriteResult = { name: string; info: DriveFileInfo } | { name: string; error: unknown };
+
 /** A Drive step got no answer within its deadline. Retry on a later pass. */
 export class DriveTimeoutError extends Error {
   constructor() {
@@ -43,6 +59,7 @@ export class DriveTimeoutError extends Error {
 }
 
 export interface DriveAdapter {
+  readonly supportsCas?: true;
   listAppData(): Promise<DriveFileInfo[]>;
   readText(fileId: string): Promise<string>;
   writeAppDataJson(name: string, json: string, fileId?: string): Promise<DriveFileInfo>;
@@ -61,6 +78,19 @@ export interface DriveAdapter {
   deleteFile(fileId: string): Promise<void>;
   storageQuota(): Promise<{ limit: number; usage: number }>;
   mediaRequest(fileId: string): { url: string; httpHeaders: Record<string, string> };
+}
+
+/** Gateway shard operations bind a write to the revision actually merged by the caller. */
+export interface CasDriveAdapter extends DriveAdapter {
+  readonly supportsCas: true;
+  clearSyncCache(): void;
+  readShard(fileId: string): Promise<{ text: string; rev: number }>;
+  writeShard(write: DriveShardWrite): Promise<DriveFileInfo>;
+  writeBatch(writes: DriveShardWrite[]): Promise<DriveShardWriteResult[]>;
+}
+
+export function isCasDrive(drive: DriveAdapter | null): drive is CasDriveAdapter {
+  return drive?.supportsCas === true;
 }
 
 export const DRIVE_ADAPTER = new InjectionToken<DriveAdapter>('drive');

@@ -11,7 +11,7 @@ import { isNativeApp } from './core/platform';
 import { OpenFromDevice } from './books/import/open-from-device';
 import { FakeAuthService } from './auth/fake-auth.service';
 import { routes } from './app.routes';
-import { DRIVE_ADAPTER } from './sync/drive-adapter';
+import { DRIVE_ADAPTER, isCasDrive } from './sync/drive-adapter';
 import { SyncEngine } from './sync/sync-engine';
 import { SyncScheduler } from './sync/sync-scheduler';
 import { FakeDrive } from './sync/fake-drive';
@@ -55,9 +55,11 @@ export const appConfig: ApplicationConfig = {
       const gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
       if (gatewaySession && !FAKE_DRIVE) {
         let lastGatewayAccount: string | null = null;
+        const drive = inject(DRIVE_ADAPTER);
         effect(
           () => {
             const accountId = gatewaySession.accountId();
+            if (accountId !== lastGatewayAccount && isCasDrive(drive)) drive.clearSyncCache();
             if (accountId && accountId !== lastGatewayAccount) {
               lastGatewayAccount = accountId;
               scheduler.start();

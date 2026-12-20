@@ -8,6 +8,7 @@ import { CLOCK } from './clock';
 import { DB } from './db';
 import { DEVICE_ID } from './ids';
 import type { ID, SyncMeta, SyncRecord, TableName } from './models';
+import type { SyncClass } from '../sync/sync-policy';
 
 /** A live query that reports failure instead of throwing when read. */
 export interface LiveResult<T> {
@@ -25,6 +26,7 @@ export const LIVE_RETRY_MS: number[] = [1000, 3000, 8000];
 export interface RepoChange {
   table: TableName;
   rec: SyncRecord;
+  syncClass?: SyncClass;
 }
 
 /**
@@ -64,8 +66,8 @@ export class Repo {
    * undefined when the record is missing, deleted, or left unchanged. Async patchers may query the same
    * IndexedDB store in this transaction. Emits on changes$ after commit.
    */
-  update<T extends SyncMeta>(table: TableName, id: ID, patcher: (current: T) => Partial<T> | null | Promise<Partial<T> | null>): Promise<T | undefined> {
-    return this.modify(table, id, patcher, false);
+  update<T extends SyncMeta>(table: TableName, id: ID, patcher: (current: T) => Partial<T> | null | Promise<Partial<T> | null>, options: { syncClass?: SyncClass } = {}): Promise<T | undefined> {
+    return this.modify(table, id, patcher, false, undefined, options.syncClass);
   }
 
   /** Updates a single settings record atomically, using the given initial record when absent. */
@@ -97,6 +99,7 @@ export class Repo {
     patcher: (current: T) => Partial<T> | null | Promise<Partial<T> | null>,
     includeDeleted: boolean,
     initial?: T,
+    syncClass?: SyncClass,
   ): Promise<T | undefined> {
     const store = this.table(table);
     const stored = await this.db.transaction('rw', store, async () => {
@@ -107,7 +110,7 @@ export class Repo {
       await store.put(rec);
       return rec;
     });
-    if (stored) this.changes.next({ table, rec: stored as unknown as SyncRecord });
+    if (stored) this.changes.next({ table, rec: stored as unknown as SyncRecord, ...(syncClass && { syncClass }) });
     return stored;
   }
 

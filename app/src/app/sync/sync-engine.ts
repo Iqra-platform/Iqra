@@ -14,11 +14,11 @@ import type { Annotation, Book, ID, Position, ReadMark, ReadingImport, ReadingSe
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { COPY } from '../ui/copy';
-import { DRIVE_ADAPTER, DriveAuthError, DriveFileInfo } from './drive-adapter';
+import { DRIVE_ADAPTER, DriveAuthError, DriveConflictError, DriveTransientError, isCasDrive, type CasDriveAdapter, type DriveFileInfo, type DriveShardWrite, type DriveShardWriteResult } from './drive-adapter';
 import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
-import { EventWindow, ShardDeadlines, autoAllowance, retryDelayMs, syncClassOf, timingFor } from './sync-policy';
+import { EventWindow, ShardDeadlines, autoAllowance, retryDelayMs, syncClassOf, timingFor, type SyncClass } from './sync-policy';
 import { canOpenGatewayCheck } from '../../environments/dev-gateway';
 import { DEBUG_TOOLS } from '../debug/debug-flag';
 import { gatewayOwnsReadingRecord, selectedReadingPilot } from './reading-pilot-model';
@@ -68,6 +68,13 @@ interface PullResult {
   extras: Map<string, DriveFileInfo[]>;
   /** The Drive file each shard is written to: the oldest copy. */
   primaryIds: Map<string, string>;
+  /** Exact revisions of Gateway shards whose remote content has been merged. */
+  casBases: Map<string, number>;
+}
+
+interface PreparedCasWrite {
+  write: DriveShardWrite;
+  dirtyVersion: number;
 }
 
 function groupByName(listing: DriveFileInfo[]): Map<string, DriveFileInfo[]> {
@@ -102,8 +109,8 @@ function parseShardDoc(text: string): ShardDoc | null {
 /**
  * Keeps local records and the Drive appDataFolder in step (spec section 8).
  * Local writes arrive through Repo.changes$; each pass pulls changed files, removes duplicate
- * books, then pushes the dirty shards. Local changes are never dropped: a shard's dirty flag is
- * cleared only before its push starts, and set again if the push fails.
+ * books, then pushes the dirty shards. Gateway acknowledgements clear only the dirty version uploaded;
+ * direct Drive retains its original read/merge and restore-on-failure flow.
  */
 @Injectable({ providedIn: 'root' })
 export class SyncEngine implements OnDestroy {
@@ -130,6 +137,10 @@ export class SyncEngine implements OnDestroy {
   /** Whether the last finished pass pulled or pushed anything. The scheduler's poll backs off after idle passes. */
   lastPassChanged = false;
 
+  get usesGateway(): boolean {
+    return isCasDrive(this.drive);
+  }
+
   /** Called after a pass that dropped duplicate books, so the app can clean up local copies. */
   onAfterPull: ((dropped: { keep: ID; drop: ID }[]) => Promise<void>) | null = null;
 
@@ -154,7 +165,7 @@ export class SyncEngine implements OnDestroy {
   start(): void {
     if (this.started) return;
     this.started = true;
-    this.changesSub = this.repo.changes$.subscribe(({ table, rec }) => this.onLocalChange(table, rec));
+    this.changesSub = this.repo.changes$.subscribe(({ table, rec, syncClass }) => this.onLocalChange(table, rec, syncClass));
   }
 
   private hasSyncAuth(): boolean {
@@ -228,10 +239,10 @@ export class SyncEngine implements OnDestroy {
     this.started = false;
   }
 
-  private onLocalChange(table: TableName, rec: SyncRecord): void {
+  private onLocalChange(table: TableName, rec: SyncRecord, syncClass?: SyncClass): void {
     if (gatewayOwnsReadingRecord(this.readingPilot(), table, rec)) return;
     const shard = shardFor(table, rec);
-    const cls = syncClassOf(table);
+    const cls = syncClass ?? syncClassOf(table);
     this.deadlines.note(shard, cls, timingFor(cls, table, rec, (key) => this.config.num(key)), this.clock.now());
     this.statusSignal.set(this.idleStatus());
     // The change event fires inside the caller's Dexie transaction; marking runs in its own.
@@ -297,7 +308,8 @@ export class SyncEngine implements OnDestroy {
     clearTimeout(this.retryTimer);
     operationStarted('sync');
     const id = ++this.runId;
-    const current = (): boolean => id === this.runId;
+    const account = this.gatewaySession?.accountId();
+    const current = (): boolean => id === this.runId && account === this.gatewaySession?.accountId();
     let authStopped = false;
     this.changed = false;
     try {
@@ -310,7 +322,7 @@ export class SyncEngine implements OnDestroy {
       if (!current()) return;
       await this.removeDuplicateBooks();
       if (!current()) return;
-      const errors = [...pulled.errors, ...(await this.push(pulled.primaryIds, flush))];
+      const errors = [...pulled.errors, ...(await this.push(pulled, flush, current))];
       await this.deleteMergedExtras(pulled.extras);
       if (!current()) return;
       await this.sweepLocalFiles();
@@ -379,7 +391,7 @@ export class SyncEngine implements OnDestroy {
    * becomes its remote file, and the others are removed after a successful push.
    */
   private async pull(listing: DriveFileInfo[]): Promise<PullResult> {
-    const result: PullResult = { errors: [], extras: new Map(), primaryIds: new Map() };
+    const result: PullResult = { errors: [], extras: new Map(), primaryIds: new Map(), casBases: new Map() };
     const groups = groupByName(listing.filter((f) => SHARD_NAME.test(f.name)));
     // A shard whose file is gone forgets its remote id; the next push recreates the file.
     for (const state of await this.db.syncState.toArray()) {
@@ -396,7 +408,17 @@ export class SyncEngine implements OnDestroy {
           continue;
         }
         const state = await this.db.syncState.get(name);
-        if (state?.remoteId === primary.id && state.remoteModified === primary.modifiedTime && !state.error) continue;
+        const unchanged = state?.remoteId === primary.id && state.remoteModified === primary.modifiedTime && !state.error;
+        if (unchanged && !isCasDrive(this.drive)) continue;
+        // Older bookkeeping does not prove that every incoming record belonged to the shard.
+        // Establish that once before enabling local-only CAS serialization on existing profiles.
+        if (unchanged && state.requiresMergeRead !== undefined) {
+          const rev = Number(primary.modifiedTime);
+          if (Number.isSafeInteger(rev) && rev >= 0) {
+            result.casBases.set(name, rev);
+            continue;
+          }
+        }
         await this.pullOne(primary, result);
       } catch (error) {
         if (error instanceof DriveAuthError) throw error;
@@ -408,7 +430,8 @@ export class SyncEngine implements OnDestroy {
   }
 
   private async pullOne(file: DriveFileInfo, result: PullResult): Promise<void> {
-    const doc = parseShardDoc(await this.drive.readText(file.id));
+    const gatewayRead = isCasDrive(this.drive) ? await this.drive.readShard(file.id) : null;
+    const doc = parseShardDoc(gatewayRead ? gatewayRead.text : await this.drive.readText(file.id));
     if (!doc) {
       const message = COPY.sync.unreadable(file.name);
       await this.patchState(file.name, { error: message });
@@ -419,11 +442,13 @@ export class SyncEngine implements OnDestroy {
       const { needsPush } = await this.mergeIntoLocal(file.name, doc);
       await this.patchState(file.name, {
         remoteId: file.id,
-        remoteModified: file.modifiedTime,
+        remoteModified: gatewayRead ? String(gatewayRead.rev) : file.modifiedTime,
+        ...(gatewayRead && { requiresMergeRead: this.requiresRemoteMerge(file.name, doc) }),
         error: undefined,
         ...(needsPush ? { dirty: true } : {}),
       });
     });
+    if (gatewayRead) result.casBases.set(file.name, gatewayRead.rev);
   }
 
   /** Merges every copy of a duplicated shard. Dirty is set so the push writes the merged result. */
@@ -583,15 +608,16 @@ export class SyncEngine implements OnDestroy {
   }
 
   /** Writes the shards that changed locally. Returns the unreadable-file messages. */
-  private async push(primaryIds: Map<string, string>, flush: boolean): Promise<string[]> {
+  private async push(pulled: PullResult, flush: boolean, current: () => boolean): Promise<string[]> {
     const errors: string[] = [];
     const now = this.clock.now();
     const dirty = await this.db.syncState
       .filter((s) => s.dirty && !s.error && (flush || this.deadlines.isDue(s.shard, now)))
       .toArray();
+    if (isCasDrive(this.drive)) return this.pushCas(this.drive, dirty, pulled, current);
     for (const state of dirty) {
       try {
-        const message = await this.pushShard(state, primaryIds.get(state.shard));
+        const message = await this.pushShard(state, pulled.primaryIds.get(state.shard));
         if (message) errors.push(message);
       } catch (error) {
         // One shard's failure must not stop the others. Its dirty flag is already restored.
@@ -603,6 +629,112 @@ export class SyncEngine implements OnDestroy {
     return errors;
   }
 
+  /** Preserve the old merge path for pilot records or records already stored under a legacy shard name. */
+  private requiresRemoteMerge(shard: string, remote: ShardDoc): boolean {
+    const pilot = this.readingPilot();
+    return TABLES.some((table) => (remote.tables[table] ?? []).some((record) =>
+      shardFor(table, record) !== shard || gatewayOwnsReadingRecord(pilot, table, record),
+    ));
+  }
+
+  private async pushCas(drive: CasDriveAdapter, dirty: SyncState[], pulled: PullResult, current: () => boolean): Promise<string[]> {
+    const errors: string[] = [];
+    const prepared: PreparedCasWrite[] = [];
+    for (const state of dirty) {
+      if (!current()) return errors;
+      const baseRev = pulled.casBases.get(state.shard) ?? (pulled.primaryIds.has(state.shard) ? undefined : 0);
+      // A failed pull must never be acknowledged by writing local records over unmerged remote data.
+      if (baseRev === undefined) continue;
+      try {
+        const pilot = this.readingPilot();
+        const preserveRemote = baseRev > 0 && (state.requiresMergeRead === true || (pilot !== null && state.shard === `book-${pilot.bookId}.json`));
+        const item = await this.prepareCas(drive, state.shard, baseRev, preserveRemote);
+        if (item) prepared.push(item);
+        else errors.push(COPY.sync.unreadable(state.shard));
+      } catch (error) {
+        if (error instanceof DriveAuthError) throw error;
+        errors.push(syncErrorMessage(error));
+      }
+    }
+    if (!current() || prepared.length === 0) return errors;
+    let outcomes: DriveShardWriteResult[];
+    try {
+      outcomes = prepared.length === 1
+        ? [{ name: prepared[0].write.name, info: await drive.writeShard(prepared[0].write) }]
+        : await drive.writeBatch(prepared.map((item) => item.write));
+    } catch (error) {
+      outcomes = prepared.map((item) => ({ name: item.write.name, error }));
+    }
+    let authError: DriveAuthError | undefined;
+    for (const item of prepared) {
+      if (!current()) return errors;
+      const name = item.write.name;
+      const outcome = outcomes.find((result) => result.name === name);
+      try {
+        if (outcome && 'info' in outcome) {
+          await this.commitCas(item, outcome.info, current);
+        } else if (outcome?.error instanceof DriveConflictError) {
+          // A 409 revision is evidence of a conflict, not a revision of merged local content.
+          const retry = await this.prepareCas(drive, name, outcome.error.currentRev, true);
+          if (!retry) {
+            errors.push(COPY.sync.unreadable(name));
+          } else if (current()) {
+            await this.commitCas(retry, await drive.writeShard(retry.write), current);
+          }
+        } else {
+          throw outcome?.error ?? new DriveTransientError('Missing batch shard result');
+        }
+      } catch (error) {
+        // No dirty flag was cleared. A second conflict or failed/unknown outcome retries on a later pass.
+        if (error instanceof DriveAuthError) authError = error;
+        else errors.push(syncErrorMessage(error));
+        diag('push', `${name} failed`, { error: errorText(error) });
+      }
+    }
+    if (authError) throw authError;
+    return errors;
+  }
+
+  /** Serialize from the local transaction, merging a fresh remote document only when needed. */
+  private async prepareCas(drive: CasDriveAdapter, name: string, baseRev: number, needsRead: boolean): Promise<PreparedCasWrite | null> {
+    const read = needsRead ? await drive.readShard(name) : null;
+    const remote = read ? parseShardDoc(read.text) : { schemaVersion: SCHEMA_VERSION, tables: {} };
+    if (!remote) {
+      await this.patchState(name, { error: COPY.sync.unreadable(name) });
+      return null;
+    }
+    this.deadlines.clear(name);
+    return this.db.transaction('rw', this.syncTables(), async () => {
+      const { merged } = await this.mergeIntoLocal(name, remote);
+      if (read) await this.patchState(name, {
+        remoteId: name, remoteModified: String(read.rev), requiresMergeRead: this.requiresRemoteMerge(name, remote), error: undefined,
+      });
+      const state = await this.db.syncState.get(name);
+      return {
+        write: { name, json: JSON.stringify({ schemaVersion: SCHEMA_VERSION, tables: merged } satisfies ShardDoc), baseRev: read?.rev ?? baseRev },
+        dirtyVersion: state?.dirtyVersion ?? 0,
+      };
+    });
+  }
+
+  /** Keep the dirty bit durable until acknowledgement and retain any edit that arrived during the upload. */
+  private async commitCas(item: PreparedCasWrite, info: DriveFileInfo, current: () => boolean): Promise<void> {
+    if (!current()) return;
+    await this.db.transaction('rw', this.db.syncState, async () => {
+      const state = await this.db.syncState.get(item.write.name);
+      if (!state || !current()) return;
+      await this.db.syncState.put({
+        ...state,
+        remoteId: info.id,
+        remoteModified: info.modifiedTime,
+        requiresMergeRead: state.requiresMergeRead ?? false,
+        error: undefined,
+        dirty: (state.dirtyVersion ?? 0) !== item.dirtyVersion,
+      });
+    });
+    this.changed = true;
+    diag('push', item.write.name, { created: item.write.baseRev === 0, bytes: item.write.json.length });
+  }
   /** fileId comes only from the fresh listing; undefined creates the file. */
   private async pushShard(state: SyncState, listedId: string | undefined): Promise<string | null> {
     const shard = state.shard;
@@ -704,7 +836,10 @@ export class SyncEngine implements OnDestroy {
   private patchState(shard: string, patch: Partial<SyncState>): Promise<void> {
     return this.db.transaction('rw', this.db.syncState, async () => {
       const existing = await this.db.syncState.get(shard);
-      await this.db.syncState.put({ dirty: existing?.dirty ?? false, ...existing, shard, ...patch });
+      await this.db.syncState.put({
+        dirty: existing?.dirty ?? false, ...existing, shard, ...patch,
+        ...(patch.dirty === true && { dirtyVersion: (existing?.dirtyVersion ?? 0) + 1 }),
+      });
     });
   }
 

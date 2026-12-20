@@ -18,6 +18,13 @@ describe('remote config', () => {
     expect(values).toEqual({ 'sync.manual.perHour': NUMBER_SPECS['sync.manual.perHour'].max, 'sync.poll.visibleSec': 60 });
   });
 
+  it('clamps the Gateway focus staleness independently of direct Drive', () => {
+    expect(resolveConfig({ schema: 1, version: 'v', values: { 'sync.focusStaleSec': 1, 'sync.staleSec': 120 } }, web))
+      .toEqual({ 'sync.focusStaleSec': 5, 'sync.staleSec': 120 });
+    expect(resolveConfig({ schema: 1, version: 'v', values: { 'sync.focusStaleSec': 1000 } }, web))
+      .toEqual({ 'sync.focusStaleSec': 300 });
+    expect(NUMBER_SPECS['sync.focusStaleSec'].def).toBe(15);
+  });
   it('applies rules in order by platform and app version', () => {
     const doc = {
       schema: 1 as const,

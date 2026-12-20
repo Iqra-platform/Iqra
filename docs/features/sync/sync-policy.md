@@ -1,30 +1,15 @@
 # Sync policy by data class
 
-**Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`); architectural refinements (`DR-03` through `DR-06`) approved on 20 December 2026 in the [Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md) and scheduled in the [Sync v2 implementation plan](../../design/sync-v2/IMPLEMENTATION.md).
+**Status:** approved by the owner on 9 December 2026 and implemented in deliverable 4 (`sync/sync-policy.ts`, `core/remote-config.ts`); S1 client efficiency changes implemented (reading-progress class, optimistic Gateway CAS, batch/304 and faster focus checks); further architectural refinements (`DR-03` through `DR-06`) approved on 20 December 2026 in the [Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md) and scheduled in the [Sync v2 implementation plan](../../design/sync-v2/IMPLEMENTATION.md).
 **Goal:** cut Drive writes to about 3 per active reader per day without losing edits, and make every timing remote-configurable within safe bounds. The 3-writes target keeps Drive free to about 11M MAU; see the [cost model](../../system/cost-model-and-billing-protection.md).
 
-## How sync works today (code at `develop`, December 2026)
+## How sync works
 
-- **Local save.** Every change is written to IndexedDB at once. The change marks its **shard** (one Drive JSON file) dirty.
-- **Debounce.** A pass runs **5 s after the latest change** (`DEBOUNCE_MS`).
-  - Each new change restarts the timer. There is no maximum wait, so steady editing postpones the upload.
-  - The visible-tab poll eventually picks it up.
-- **What a pass does:**
-  1. Lists `appDataFolder` (`files.list`, Plus, 100 units).
-  2. Downloads each shard whose `modifiedTime` changed (Light, 200 units).
-  3. Uploads each dirty shard (Medium, 50 units).
-- **Other triggers:**
-  - app start;
-  - returning to the tab when the last sync is over 60 s old;
-  - the connection returning;
-  - opening the Library when stale;
-  - closing the reader;
-  - a renewed token;
-  - a poll every 120 s while visible, slowing to 300 s after 3 passes that found nothing.
-- **Manual "Sync now"** has **no cooldown**. The button is only disabled while a pass runs.
-- **The 15 s constant** (`LOCAL_SWEEP_MS`) only governs when local tombstones are swept. It is not a sync interval.
-- **The costly pattern.** The reading position is saved 800 ms after each page turn, and positions share the book's shard. Any pause over 5 s between turns therefore starts a full pass: one listing plus one write. A 30-minute reading session can make about 30 listings and 30 writes. This is the old design the cost model priced at about $15,000 a month at 1M MAU.
-
+- Every edit is saved locally first, then its shard is marked dirty. The class deadline determines when it is due; a reader exit, app hide, sign-out or manual sync flushes pending shards.
+- `Repo.update` can carry a sync class hint. Reader opening, advancing `lastPageReached` and the automatic `startedAt`/status update use `readingState`. Deliberate book metadata, status, imports and tombstones keep library timing. The library progress fields remain immediately visible offline.
+- Gateway checks use the cached complete state revision (`If-None-Match`), so unchanged checks return `304` and cost zero Drive quota. Changed shards are pulled and merged; normal writes serialize the locally merged shard against its actual revision. Conflicts are pulled, merged and retried once. Multiple due shards are batched. See [Gateway sync API](../drive-gateway/sync-api.md).
+- Direct Drive checks still list `appDataFolder`, and direct pushes read and merge the remote document before writing. Gateway focus and Library navigation check when the last sync is at least 15 seconds old; direct Drive retains 300 seconds. Visible polls default to five minutes and back off to 15 minutes after three idle passes.
+- The previous 5-second per-change policy and the S0 measured library-progress storm are historical cost baselines. The 30-minute S0 synthetic Gateway benchmark recorded 27 mid-session library writes, 31 total shard writes and 29 pre-write reads. The S1 target permits a 15-minute library safety checkpoint and a final flush, with at most seven total shard writes and zero unconflicted pre-write reads.
 ## Policy per data class
 
 **Shared rules for every class:**
@@ -41,7 +26,7 @@
 | Class | Tables (shard) | Saved locally | Debounce / max wait (default) | Pushed at once when | Original or derived |
 |---|---|---|---|---|---|
 | **Annotations**: highlights, notes, summaries | `annotations` (`book-<id>.json`) | Immediately on save | 2 min / **10 min** | Flush events | Original |
-| **Reading state**: position, read marks, sessions, and forward-reading book progress (`Book.lastPageReached` / automatic `startedAt`) | `positions` (`positions.json` / `epub-positions.json` once `S3` lands; `book-<id>.json` today), `readMarks` (`book-<id>.json`); `sessions` (`sessions-YYYY-MM.json`); progress-only `books` updates (`library.json`) | Position 800 ms after a turn; marks immediately; a session when it ends | **No timer while reading** / 15 min (`5 s` position settle in subscriber [live mode](../drive-gateway/live-sync.md) when `>= 2` devices are open) | Flush events. Leaving the reader is the normal path, so a crash loses at most 15 minutes of position, and forward page turns never trigger `10 s` library uploads (`DR-03`). | Original |
+| **Reading state**: position, read marks, sessions, and forward-reading book progress (`Book.lastPageReached` / automatic `startedAt`) | `positions` (`positions.json` / `epub-positions.json` once `S3` lands; `book-<id>.json` today), `readMarks` (`book-<id>.json`); `sessions` (`sessions-YYYY-MM.json`); progress-only `books` updates (`library.json`) | Position 800 ms after a turn; marks immediately; a session when it ends | **15 min safety checkpoint** (`5 s` position settle in subscriber [live mode](../drive-gateway/live-sync.md) when `>= 2` devices are open) | Flush events. Leaving the reader is the normal path, so a crash loses at most 15 minutes of position, and forward page turns never trigger `10 s` library uploads (`DR-03`). | Original |
 | **Library**: books (including ratings and written reviews), categories, Up Next | `books`, `categories`, `upNext` (`library.json`, `epub-library.json`) | Immediately | 10 s / 2 min | Book import or deletion: a 2 s debounce, so other devices stop downloading a deleted book | Original |
 | **Settings and goals** | `settings`, `goals` (`library.json`) | Immediately | 5 s / 30 s | Flush events | Original |
 | **Review queue**: spaced-repetition grades | `review` (`review.json`, `epub-review.json`) | Immediately after each grade | 2 min / 10 min | Leaving the Review screen; flush events | Original |
@@ -57,7 +42,7 @@
 |---|---|---|
 | Visible-tab poll | 120 s | **5 min** |
 | Poll after idle passes | 300 s after 3 | **15 min** after 3 |
-| Sync on return or Library when last pass older than | 60 s | **5 min** |
+| Sync on return or Library when last pass older than | 60 s | **15 s Gateway / 5 min direct Drive** |
 | App start, connection back, renewed token | Pass | Pass (unchanged) |
 
 With the [Drive Gateway](../../system/decisions/adr-drive-gateway.md), the poll asks the reader ledger for its revision and costs no Drive quota. Until then each poll is one listing.

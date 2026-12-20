@@ -102,6 +102,62 @@ function failNextWrite(drive: FakeDrive, error: Error): void {
   });
 }
 
+/** Synthetic revisioned Gateway shared by independent simulated devices. */
+function makeGatewayFixture() {
+  const shards = new Map<string, { rev: number; text: string }>();
+  let revision = 0;
+  const requests: { method: string; name: string; baseRev?: number; status?: number }[] = [];
+  const hooks: { beforeWrite?: (name: string) => Promise<void>; failWrite?: (name: string) => number | undefined; failRead?: (name: string) => boolean } = {};
+  async function write(name: string, baseRev: number, text: string) {
+    await hooks.beforeWrite?.(name);
+    const current = shards.get(name);
+    const status = hooks.failWrite?.(name) ?? (baseRev !== (current?.rev ?? 0) ? 409 : 200);
+    requests.push({ method: 'WRITE', name, baseRev, status });
+    if (status === 409) return { name, status, rev: current?.rev ?? 0 };
+    if (status !== 200) return { name, status };
+    const rev = (current?.rev ?? 0) + 1;
+    shards.set(name, { rev, text });
+    revision++;
+    return { name, status, rev };
+  }
+  const session: CommunicationSession = {
+    accountId: () => 'synthetic-reader',
+    request: async (path, init) => {
+      const method = init?.method ?? 'GET';
+      const headers = new Headers(init?.headers);
+      if (path === '/v1/sync/state') {
+        const unchanged = headers.get('If-None-Match') === `"${revision}"`;
+        requests.push({ method, name: 'state', status: unchanged ? 304 : 200 });
+        if (unchanged) return new Response(null, { status: 304 });
+        return Response.json({ revision, shards: Object.fromEntries(
+          [...shards].map(([name, shard]) => [name, { rev: shard.rev, size: shard.text.length }]),
+        ) });
+      }
+      if (path === '/v1/sync/batch' && method === 'POST') {
+        requests.push({ method, name: 'batch' });
+        const { writes } = JSON.parse(String(init?.body)) as { writes: { name: string; baseRev: number; content: ShardDoc }[] };
+        const results = [];
+        for (const entry of writes) results.push(await write(entry.name, entry.baseRev, JSON.stringify(entry.content)));
+        return Response.json({ results, revision });
+      }
+      if (!path.startsWith('/v1/sync/shards/')) throw new Error(`Unexpected request: ${path}`);
+      const name = decodeURIComponent(path.slice('/v1/sync/shards/'.length));
+      const current = shards.get(name);
+      if (method === 'GET') {
+        requests.push({ method, name });
+        if (hooks.failRead?.(name)) return new Response(null, { status: 503 });
+        return current ? new Response(current.text, { headers: { ETag: `"${current.rev}"` } }) : new Response(null, { status: 404 });
+      }
+      if (method === 'PUT') {
+        const baseRev = Number(headers.get('If-Match')?.replaceAll('"', ''));
+        const result = await write(name, baseRev, String(init?.body));
+        return Response.json({ rev: result.rev, revision }, { status: result.status });
+      }
+      throw new Error(`Unexpected request: ${method} ${path}`);
+    },
+  };
+  return { session, requests, shards, hooks };
+}
 describe('SyncEngine', () => {
   let drive: FakeDrive;
   let a: Device;
@@ -726,40 +782,8 @@ describe('SyncEngine', () => {
     expect(listings.mock.calls.length).toBeLessThanOrEqual(4);
   });
 
-  it('reproduces the Sync v2 baseline using real page turns through the Gateway', async () => {
-    // The synthetic Gateway implements revision checks and CAS against in-memory shards.
-    // No other device edits during this session, so every shard GET after import is redundant.
-    const shards = new Map<string, { rev: number; text: string }>();
-    let revision = 0;
-    const requests: { method: string; name: string }[] = [];
-    const session: CommunicationSession = {
-      accountId: () => 'synthetic-reader',
-      request: async (path, init) => {
-        const method = init?.method ?? 'GET';
-        if (path === '/v1/sync/state') {
-          requests.push({ method, name: 'state' });
-          return Response.json({ revision, shards: Object.fromEntries(
-            [...shards].map(([name, shard]) => [name, { rev: shard.rev, size: shard.text.length }]),
-          ) });
-        }
-        const name = decodeURIComponent(path.slice('/v1/sync/shards/'.length));
-        if (!path.startsWith('/v1/sync/shards/')) throw new Error(`Unexpected request: ${path}`);
-        requests.push({ method, name });
-        const current = shards.get(name);
-        if (method === 'GET' && current) {
-          return new Response(current.text, { headers: { ETag: `"${current.rev}"` } });
-        }
-        if (method === 'PUT') {
-          if (new Headers(init?.headers).get('If-Match') !== `"${current?.rev ?? 0}"`) {
-            return Response.json({ rev: current?.rev ?? 0 }, { status: 409 });
-          }
-          const rev = (current?.rev ?? 0) + 1;
-          shards.set(name, { rev, text: String(init?.body) });
-          return Response.json({ rev, revision: ++revision });
-        }
-        throw new Error(`Unexpected request: ${method} ${path}`);
-      },
-    };
+  it('meets the Sync v2 efficiency targets using real page turns through the Gateway', async () => {
+    const { session, requests, shards } = makeGatewayFixture();
     const reader = makeDevice('iqra-gateway-benchmark', 'reader-device', new GatewayDrive(session), session);
     await reader.auth.signIn();
     reader.clock.t = 1_700_000_000_000;
@@ -798,8 +822,9 @@ describe('SyncEngine', () => {
         }
       }
       await elapse(29_200);
+      if (turn < 30) expect(requests.filter((r) => r.method === 'WRITE' && r.name === 'library.json')).toHaveLength(0);
     }
-    const midSessionLibraryWrites = requests.filter((r) => r.method === 'PUT' && r.name === 'library.json').length;
+    const midSessionLibraryWrites = requests.filter((r) => r.method === 'WRITE' && r.status === 200 && r.name === 'library.json').length;
     const startedAt = reader.clock.t - 1_800_000;
     const saved = reader.repo.put<ReadingSession>('sessions', {
       id: 'benchmark-session', bookId: book.id, startedAt, endedAt: reader.clock.t, activeMs: 1_800_000, pagesRead: [],
@@ -812,19 +837,176 @@ describe('SyncEngine', () => {
 
     const metrics = {
       midSessionLibraryWrites,
-      totalShardWrites: requests.filter((r) => r.method === 'PUT').length,
+      totalShardWrites: requests.filter((r) => r.method === 'WRITE' && r.status === 200).length,
       preWriteShardReads: requests.filter((r) => r.method === 'GET' && r.name !== 'state').length,
     };
-    // S1 replaces these baseline assertions with the approved efficiency targets.
-    console.info('Unified Sync v2 S0 baseline', metrics);
-    expect(metrics.midSessionLibraryWrites).toBeGreaterThan(0);
-    expect(metrics.totalShardWrites).toBeGreaterThan(5);
-    expect(metrics.preWriteShardReads).toBeGreaterThan(0);
+    console.info('Unified Sync v2 S1 benchmark', metrics);
+    expect(metrics.midSessionLibraryWrites).toBeLessThanOrEqual(1);
+    expect(requests.filter((r) => r.method === 'WRITE' && r.status === 200 && r.name === 'library.json')).toHaveLength(2);
+    expect(metrics.totalShardWrites).toBeLessThanOrEqual(7);
+    expect(metrics.preWriteShardReads).toBe(0);
+    expect(requests.some((r) => r.method === 'GET' && r.name === 'state' && r.status === 304)).toBe(true);
+    expect(requests.some((r) => r.method === 'POST' && r.name === 'batch')).toBe(true);
     expect(reader.engine.status()).toBe('synced');
     expect(await reader.db.books.get(book.id)).toMatchObject({ lastPageReached: 60 });
+    expect(JSON.parse(shards.get('library.json')!.text).tables.books[0]).toMatchObject({ lastPageReached: 60 });
     expect(await reader.db.annotations.count()).toBe(15);
     expect(JSON.parse(shards.get('book-benchmark.json')!.text).tables.positions[0]).toMatchObject({ page: 60 });
     expect(JSON.parse(shards.get('book-benchmark.json')!.text).tables.annotations).toHaveLength(15);
+  });
+  it('merges a concurrent Gateway revision and retries once without losing either device edit', async () => {
+    const fixture = makeGatewayFixture();
+    const makeReader = (id: string) => makeDevice(`iqra-cas-${id}`, id, new GatewayDrive(fixture.session), fixture.session);
+    const left = makeReader('left');
+    const right = makeReader('right');
+    await left.auth.signIn();
+    await right.auth.signIn();
+    await left.repo.put<Book>('books', bookDraft('shared'));
+    await left.engine.syncNow();
+    await right.engine.syncNow();
+    await left.repo.put<Book>('books', bookDraft('left'));
+    await right.repo.put<Book>('books', bookDraft('right'));
+    fixture.requests.length = 0;
+    fixture.hooks.beforeWrite = async () => {
+      fixture.hooks.beforeWrite = undefined;
+      await right.engine.syncNow();
+    };
+    await left.engine.syncNow();
+    expect(left.engine.status()).toBe('synced');
+    expect(fixture.requests.filter((r) => r.status === 409)).toHaveLength(1);
+    const writes = fixture.requests.filter((r) => r.method === 'WRITE');
+    expect(writes.map((r) => [r.baseRev, r.status])).toEqual([[1, 200], [1, 409], [2, 200]]);
+    await right.engine.syncNow();
+    expect((await left.db.books.toArray()).map((rec) => rec.id).sort()).toEqual(['left', 'right', 'shared']);
+    expect((await right.db.books.toArray()).map((rec) => rec.id).sort()).toEqual(['left', 'right', 'shared']);
+  });
+
+  it('acknowledges successful batch siblings, retries a conflict, and retains a limited shard', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-cas-batch', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    await reader.repo.put<Book>('books', bookDraft('book'));
+    await reader.repo.put<Annotation>('annotations', { id: 'initial', bookId: 'book', page: 1, type: 'note', body: 'Initial', tags: [], createdAt: 1 });
+    await reader.engine.syncNow();
+    reader.clock.t += 100;
+    await reader.repo.update<Book>('books', 'book', () => ({ title: 'New title' }));
+    await reader.repo.put<Annotation>('annotations', { id: 'local', bookId: 'book', page: 2, type: 'note', body: 'Local', tags: [], createdAt: 2 });
+    await reader.repo.put<ReadingSession>('sessions', { id: 'session', bookId: 'book', startedAt: 1, endedAt: 1000, activeMs: 999, pagesRead: [] });
+    const other = makeDevice('iqra-cas-other', 'other', new GatewayDrive(fixture.session), fixture.session);
+    await other.auth.signIn();
+    await other.engine.syncNow();
+    await other.repo.put<Annotation>('annotations', { id: 'remote', bookId: 'book', page: 3, type: 'note', body: 'Remote', tags: [], createdAt: 3 });
+    fixture.hooks.beforeWrite = async (name) => {
+      if (name !== 'book-book.json') return;
+      fixture.hooks.beforeWrite = undefined;
+      await other.engine.syncNow();
+    };
+    fixture.hooks.failWrite = (name) => name.startsWith('sessions-') ? 429 : undefined;
+    fixture.requests.length = 0;
+    await reader.engine.syncNow();
+    expect(fixture.requests.some((r) => r.method === 'POST' && r.name === 'batch')).toBe(true);
+    expect(fixture.requests.filter((r) => r.status === 409)).toHaveLength(1);
+    expect(reader.engine.status()).toBe('error');
+    expect(await reader.db.syncState.get('library.json')).toMatchObject({ dirty: false });
+    expect(await reader.db.syncState.get('book-book.json')).toMatchObject({ dirty: false });
+    expect(await reader.db.syncState.get('sessions-1970-01.json')).toMatchObject({ dirty: true });
+    expect(JSON.parse(fixture.shards.get('book-book.json')!.text).tables.annotations.map((r: Annotation) => r.id).sort()).toEqual(['initial', 'local', 'remote']);
+    fixture.hooks.failWrite = undefined;
+    fixture.requests.length = 0;
+    await reader.engine.syncNow();
+    expect(reader.engine.status()).toBe('synced');
+    expect(fixture.requests.filter((r) => r.method === 'WRITE').map((r) => r.name)).toEqual(['sessions-1970-01.json']);
+  });
+
+  it('keeps a Gateway shard dirty after a failed pull and does not overwrite unmerged remote records', async () => {
+    const fixture = makeGatewayFixture();
+    const left = makeDevice('iqra-cas-failed-left', 'left', new GatewayDrive(fixture.session), fixture.session);
+    const right = makeDevice('iqra-cas-failed-right', 'right', new GatewayDrive(fixture.session), fixture.session);
+    await left.auth.signIn();
+    await right.auth.signIn();
+    await left.repo.put<Book>('books', bookDraft('initial'));
+    await left.engine.syncNow();
+    await right.engine.syncNow();
+    await left.repo.put<Book>('books', bookDraft('local'));
+    await right.repo.put<Book>('books', bookDraft('remote'));
+    await right.engine.syncNow();
+    fixture.hooks.failRead = () => true;
+    fixture.requests.length = 0;
+    await left.engine.syncNow();
+    expect(fixture.requests.filter((r) => r.method === 'WRITE')).toHaveLength(0);
+    expect(await left.db.syncState.get('library.json')).toMatchObject({ dirty: true });
+    fixture.hooks.failRead = undefined;
+    await left.engine.syncNow();
+    expect((await left.db.books.toArray()).map((rec) => rec.id).sort()).toEqual(['initial', 'local', 'remote']);
+    expect(left.engine.status()).toBe('synced');
+  });
+
+  it('stops after a second conflict and keeps the dirty shard for the next pass', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-cas-retry', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    await reader.repo.put<Book>('books', bookDraft('first'));
+    await reader.engine.syncNow();
+    await reader.repo.put<Book>('books', bookDraft('second'));
+    fixture.hooks.failWrite = () => 409;
+    fixture.requests.length = 0;
+    await reader.engine.syncNow();
+    expect(fixture.requests.filter((r) => r.method === 'WRITE')).toHaveLength(2);
+    expect(fixture.requests.filter((r) => r.method === 'GET' && r.name === 'library.json')).toHaveLength(1);
+    expect(await reader.db.syncState.get('library.json')).toMatchObject({ dirty: true });
+    fixture.hooks.failWrite = undefined;
+    await reader.engine.syncNow();
+    expect(reader.engine.status()).toBe('synced');
+    expect(JSON.parse(fixture.shards.get('library.json')!.text).tables.books.map((r: Book) => r.id).sort()).toEqual(['first', 'second']);
+  });
+
+  it('reads old sync bookkeeping once and preserves a legacy record stored under another shard name', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-cas-legacy', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    const legacy: Annotation = { id: 'moved-note', bookId: 'new-book', page: 1, type: 'note', body: 'Retained', tags: [], createdAt: 1, updatedAt: 1, deviceId: 'old-device' };
+    await fixture.session.request('/v1/sync/shards/book-old-book.json', {
+      method: 'PUT', headers: { 'If-Match': '"0"' }, body: JSON.stringify({ schemaVersion: 1, tables: { annotations: [legacy] } }),
+    });
+    await reader.db.annotations.put(legacy);
+    await reader.db.syncState.put({ shard: 'book-old-book.json', remoteId: 'book-old-book.json', remoteModified: '1', dirty: false });
+    await reader.repo.put<Annotation>('annotations', { id: 'new-note', bookId: 'old-book', page: 2, type: 'note', body: 'New', tags: [], createdAt: 2 });
+    await reader.engine.syncNow();
+    expect(await reader.db.syncState.get('book-old-book.json')).toMatchObject({ requiresMergeRead: true, dirty: false });
+    expect(JSON.parse(fixture.shards.get('book-old-book.json')!.text).tables.annotations.map((r: Annotation) => r.id).sort()).toEqual(['moved-note', 'new-note']);
+  });
+  it('preserves Gateway writes that arrive while a previous CAS snapshot is being uploaded', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-cas-inflight', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    await reader.repo.put<Book>('books', bookDraft('first'));
+    fixture.hooks.beforeWrite = async () => {
+      fixture.hooks.beforeWrite = undefined;
+      await reader.repo.put<Book>('books', bookDraft('second'));
+      expect(await reader.db.syncState.get('library.json')).toMatchObject({ dirty: true });
+    };
+    await reader.engine.syncNow();
+    expect(await reader.db.syncState.get('library.json')).toMatchObject({ dirty: true });
+    await reader.engine.syncNow();
+    expect(await reader.db.syncState.get('library.json')).toMatchObject({ dirty: false });
+    expect(JSON.parse(fixture.shards.get('library.json')!.text).tables.books.map((r: Book) => r.id).sort()).toEqual(['first', 'second']);
+  });
+
+  it('defers automatic book progress but keeps deliberate library edits on their existing timer', async () => {
+    const book = await a.repo.put<Book>('books', bookDraft('progress', { pageCount: 100, addedAt: -120_000 }));
+    await a.engine.syncNow();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const writes = vi.spyOn(drive, 'writeAppDataJson');
+    const positions = a.injector.get(PositionService);
+    await positions.markOpened(book);
+    positions.schedule(book, { page: 5, offset: 0, zoom: 1, view: 'page' });
+    await positions.flush();
+    await wait(a, 11_000);
+    expect(writes).not.toHaveBeenCalled();
+    expect(await a.db.books.get(book.id)).toMatchObject({ lastPageReached: 5 });
+    await a.repo.update<Book>('books', book.id, () => ({ title: 'Changed' }));
+    await wait(a, 10_000);
+    await vi.waitFor(() => expect(writes).toHaveBeenCalledWith('library.json', expect.any(String), expect.any(String)));
   });
   it('lastPassChanged is true when a pass pushed or pulled, false when nothing moved', async () => {
     await a.repo.put<Book>('books', bookDraft('b1'));

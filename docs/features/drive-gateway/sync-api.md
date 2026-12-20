@@ -1,6 +1,6 @@
 # Sync through the Gateway
 
-**Status:** Live on `develop`; optimistic CAS client writes, `positions.json` shard decoupling, and `ReadingPilot` retirement Approved on 20 December 2026 ([Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 20 December 2026
+**Status:** Live on `develop`; S1 optimistic CAS client writes, conditional state reads and batch pushes implemented; `positions.json` shard decoupling and `ReadingPilot` retirement Approved on 20 December 2026 ([Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 20 December 2026
 
 ## Summary
 
@@ -73,11 +73,13 @@ sequenceDiagram
 ## Rules and edge cases
 
 - **Optimistic CAS without pre-PUT download (`DR-05`).** When the device already holds the current `rev` for a shard (from `GET /sync/state` or its last `200` response), it serializes its locally merged shard tables and sends `PUT` (or `POST /sync/batch`) directly with `If-Match: "<rev>"`—making **no** preceding `GET /sync/shards/{name}` call (`200` Drive units saved per write). It downloads and re-merges a shard before writing **only** when `GET /sync/state` showed a newer remote `rev` or when `PUT` returns `409`.
-- **Never lose a write.** The app clears a shard's dirty flag only after `200`. If the Worker dies between the Drive write and the commit, the lease expires after 30 seconds and the revision does not move. The device still sees its records as dirty, so its retry lands on the next revision and merges again.
+- **Never lose a write.** On Gateway, durable `dirtyVersion` increments when the shard is marked dirty. The app takes a snapshot with that version, and clears the dirty flag only after `200` for the same version. A concurrent local edit keeps the shard dirty. A timed-out or unacknowledged write is retried from the next state check. If the Worker dies between the Drive write and the commit, the lease expires after 30 seconds and the revision does not move. The device still sees its records as dirty, so its retry lands on the next revision and merges again.
 - **Old clients writing to Drive directly** would bypass the revisions. Before launch, readers are moved to Gateway builds and direct Drive access is removed. Every Gateway write also records Drive's `version` for the file, and the Gateway re-adopts a shard whose Drive `version` changed without it.
 - **Shard size:** 8 MB per shard. Over that, `413`; the app splits shards as it already does by book and by month.
 - **Budgets:** a `PUT` counts as a sync write; `GET /sync/state` counts as a check and costs no Drive quota. Limits are in [limits and abuse](limits-and-abuse.md).
-- **Batch:** `POST /sync/batch` sends several due shards in one request to save Worker requests. Each shard succeeds or conflicts on its own; Drive has no multi-file transaction.
+- **Batch:** `POST /sync/batch` sends several due shards in one request to save Worker requests. The client limits each request to 10 shards and 7.5 MB UTF-8 including its envelope. An individually larger legal shard uses a standalone PUT. A returned `200` result acknowledges only that shard. A `409` carrying a revision triggers one GET/merge/PUT retry; a lease lock or second conflict uses backoff. Other failures retain the shard's dirty flag. A request-level `429` or connection failure can hide earlier successes, so unacknowledged shards remain dirty and the next state check discovers their current revisions.
+- **Revision binding:** The client uses the exact ETag of a successfully merged GET or a known unchanged listing; a failed pull cannot authorize a CAS push. The complete state cache stays at its own revision even after a successful shard write, since unrelated shards may have changed. Clear it on account changes and sign-out.
+- **Compatibility:** Existing sync bookkeeping without the new `requiresMergeRead` marker pulls once to establish the merged revision. Files with legacy out-of-shard records or active pilot exclusions still read and merge before writing to preserve those records. Normal Gateway shards then require no redundant pre-write download. Direct Drive retains its original read-before-write path.
 - **Kill switch:** with `sync.enabled` off on the server, every sync endpoint answers `403 feature_disabled`; the app shows *held* and keeps saving locally.
 - **Offline device returning after weeks:** it pulls every changed shard first, then pushes its dirty ones. Merge rules (newer `updatedAt` wins, tombstones are kept) are unchanged.
 

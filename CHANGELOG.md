@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reading progress waits for the regular 15-minute checkpoint or reader exit; Gateway sync checks on return after 15 seconds and avoids redundant downloads by using revision-based writes and batching.
+
 - Notifications open on Unread by default; Contact us opens within Settings and uses standard Arabic copy.
 
 - Admin business screens follow the approved bilingual layout with KPI charts, detailed quota tables, linked customer records and numbered pagination. Reports use saved measured data and verified billing effects.

@@ -36,6 +36,7 @@ export const NUMBER_SPECS = {
   'sync.poll.idleSec': { def: 900, min: 300, max: 7200 },
   'sync.poll.idlePasses': { def: 3, min: 1, max: 10 },
   'sync.staleSec': { def: 300, min: 30, max: 3600 },
+  'sync.focusStaleSec': { def: 15, min: 5, max: 300 },
   'sync.manual.cooldownSec': { def: 30, min: 10, max: 600 },
   'sync.manual.perHour': { def: 6, min: 1, max: 60 },
   'sync.manual.perDay': { def: 30, min: 5, max: 500 },
