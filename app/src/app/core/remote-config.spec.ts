@@ -2,14 +2,130 @@ import deployed from '../../../public/config/v1.json';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { devicePrefKey } from './device-prefs';
-import { FLAG_DEFAULTS, NUMBER_SPECS, RemoteConfig, isConfigDoc, resolveConfig } from './remote-config';
+import { GatewayDrive } from '../sync/gateway-drive';
+import { FLAG_DEFAULTS, NUMBER_SPECS, RemoteConfig, configUrl, isConfigDoc, resolveConfig } from './remote-config';
 
 const web = { platform: 'web' as const, appVersion: '1.11.6' };
 
 describe('remote config', () => {
   beforeEach(() => localStorage.removeItem(devicePrefKey('remoteConfig')));
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
+  it('uses the public web config origin on Android independently of APK distribution', () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    vi.stubGlobal('IQRA_CONFIG_ORIGIN', undefined);
+    vi.stubGlobal('IQRA_ANDROID_ORIGIN', 'https://downloads.example.test');
+    expect(configUrl()).toBe('https://iqra.ibrahim0diab.workers.dev/config/v1.json');
+    vi.stubGlobal('IQRA_CONFIG_ORIGIN', 'https://config.example.test');
+    expect(configUrl()).toBe('https://config.example.test/config/v1.json');
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => false });
+    expect(configUrl()).toBe('/config/v1.json');
+  });
+
+  it('fetches Android config without credentials and keeps its last-known-good values offline', async () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    vi.stubGlobal('IQRA_CONFIG_ORIGIN', 'https://config.example.test');
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    const config = TestBed.inject(RemoteConfig);
+    await config.refresh();
+    expect(config.version()).toBeNull();
+    expect(config.flag('sync.enabled')).toBe(true);
+    expect(config.num('sync.focusStaleSec')).toBe(15);
+    fetchMock.mockResolvedValueOnce(Response.json({ schema: 1, version: 'android-1', values: {
+      'sync.enabled': false, 'sync.focusStaleSec': 1000,
+    }, rules: [{ platform: 'android', values: { 'sync.manual.perDay': 10 } }] }));
+    await config.refresh();
+    expect(fetchMock).toHaveBeenLastCalledWith('https://config.example.test/config/v1.json', expect.objectContaining({
+      cache: 'no-cache', credentials: 'omit', redirect: 'error',
+    }));
+    expect(config.version()).toBe('android-1');
+    expect(config.flag('sync.enabled')).toBe(false);
+    expect(config.num('sync.focusStaleSec')).toBe(300);
+    expect(config.num('sync.manual.perDay')).toBe(10);
+    TestBed.resetTestingModule();
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    const restarted = TestBed.inject(RemoteConfig);
+    await restarted.refresh();
+    expect(restarted.version()).toBe('android-1');
+    expect(restarted.flag('sync.enabled')).toBe(false);
+    expect(restarted.num('sync.focusStaleSec')).toBe(300);
+  });
+
+  it('handles Gateway version hints from 200 and 304 responses without blocking sync and throttles to 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+    let finishFetch!: (response: Response) => void;
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { finishFetch = resolve; }))
+      .mockResolvedValueOnce(Response.json({ schema: 1, version: 'v3', values: { 'sync.enabled': false } }));
+    const config = TestBed.inject(RemoteConfig);
+    config.apply({ schema: 1, version: 'v1', values: {} });
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ revision: 1, shards: {} }, { headers: { 'Iqra-Config-Version': 'v2' } }))
+      .mockImplementation(async () => new Response(null, { status: 304, headers: { 'X-Iqra-Config-Version': 'v3' } }));
+    const drive = new GatewayDrive({ accountId: () => 'synthetic-reader', request }, undefined, undefined, undefined,
+      (version) => config.observeVersionHint(version));
+    await expect(drive.listAppData()).resolves.toEqual([]);
+    expect(config.version()).toBe('v1');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const shared = config.refresh(); // Joins the pending hint fetch.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    finishFetch(Response.json({ schema: 1, version: 'v2', values: {} }));
+    await shared;
+    expect(config.version()).toBe('v2');
+    await drive.listAppData();
+    await drive.listAppData();
+    config.observeVersionHint('v2'); // An already-current hint cannot cancel the pending different version.
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(config.version()).toBe('v3');
+    expect(config.flag('sync.enabled')).toBe(false);
+    await drive.listAppData();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains the last-known-good config after a failed hint refresh and retries a later hint within the bound', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(Response.json({ schema: 1, version: 'v2', values: { 'sync.enabled': true } }));
+    const config = TestBed.inject(RemoteConfig);
+    config.apply({ schema: 1, version: 'v1', values: { 'sync.enabled': false } });
+    config.observeVersionHint('v2');
+    await config.refresh();
+    expect(config.version()).toBe('v1');
+    expect(config.flag('sync.enabled')).toBe(false);
+    config.observeVersionHint('v2');
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(config.version()).toBe('v2');
+    expect(config.flag('sync.enabled')).toBe(true);
+  });
+  it('coalesces a Gateway hint with a normal refresh, and cancels a redundant trailing check', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+    let finishFetch!: (response: Response) => void;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(new Promise<Response>((resolve) => { finishFetch = resolve; }));
+    const config = TestBed.inject(RemoteConfig);
+    const refreshing = config.refresh();
+    config.observeVersionHint('v1');
+    config.observeVersionHint('v1');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    finishFetch(Response.json({ schema: 1, version: 'v1', values: {} }));
+    await refreshing;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(config.version()).toBe('v1');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it('clamps numbers to their safe range and drops unknown keys and wrong types', () => {
     const values = resolveConfig(
       { schema: 1, version: 'v', values: { 'sync.manual.perHour': 10_000, 'sync.poll.visibleSec': 1, 'sync.enabled': 'no', 'made.up': 5 } },

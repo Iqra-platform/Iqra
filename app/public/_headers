@@ -1,2 +1,4 @@
 /config/*
   Cache-Control: no-cache
+  Access-Control-Allow-Origin: https://localhost
+  Access-Control-Allow-Methods: GET, HEAD, OPTIONS

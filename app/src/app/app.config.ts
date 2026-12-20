@@ -100,7 +100,10 @@ export const appConfig: ApplicationConfig = {
         if (FAKE_DRIVE) return new FakeDrive();
         const config = inject(RemoteConfig);
         const session = inject(COMMUNICATION_SESSION, { optional: true });
-        if (session) return new GatewayDrive(session, () => config.flag('transfer.downloads.enabled'));
+        if (session) return new GatewayDrive(
+          session, () => config.flag('transfer.downloads.enabled'), undefined, undefined,
+          (version) => config.observeVersionHint(version),
+        );
         return new GoogleDrive(inject(AuthApi), undefined, undefined, () => config.flag('transfer.downloads.enabled'));
       },
     },

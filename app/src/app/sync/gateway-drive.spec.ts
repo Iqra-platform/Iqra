@@ -20,6 +20,15 @@ describe('GatewayDrive', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('reports a config version header even when a Gateway shard response is rate limited', async () => {
+    const { session } = makeSession('acc', async () => Response.json({ error: 'rate_limited' }, {
+      status: 429, headers: { 'Iqra-Config-Version': 'config-2' },
+    }));
+    const notify = vi.fn();
+    const drive = new GatewayDrive(session, undefined, undefined, undefined, notify);
+    await expect(drive.listAppData()).rejects.toMatchObject({ rateLimited: true });
+    expect(notify).toHaveBeenCalledExactlyOnceWith('config-2');
+  });
   it('lists shards, reads with ETag, and writes with If-Match (and handles 409 conflicts)', async () => {
     const { session, request } = makeSession('acc-1', async (path, init) => {
       if (path === '/v1/sync/state') {

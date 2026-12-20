@@ -1,7 +1,7 @@
 # Remote configuration across platforms
 
-**Status:** Live on web (1.11.5-dev, 9 December 2026). Android does not fetch it yet: see [delivery today](#delivery-today) and [decision G6](../../system/target-architecture.md#decisions-waiting-for-the-owner).
-**Mega feature:** [Platform](README.md) · **Code:** `app/src/app/core/remote-config.ts`, `app/public/config/v1.json`, `app/public/_headers` · **Tests:** `core/remote-config.spec.ts`
+**Status:** Live on web. Android client URL, static asset CORS and Gateway version-hint handling implemented in Sync v2 S2 for `develop`; public production CORS rollout and native-device acceptance remain pending. See [delivery today](#delivery-today).
+**Mega feature:** [Platform](README.md) · **Code:** `app/src/app/core/remote-config.ts`, `app/src/environments/deployment.ts`, `app/src/app/sync/gateway-drive.ts`, `app/public/config/v1.json`, `app/public/_headers` · **Tests:** `core/remote-config.spec.ts`, `sync/gateway-drive.spec.ts`
 
 ## Requirements
 
@@ -15,9 +15,7 @@ Kill switches must reach running apps quickly. The app must never stall or misbe
 
 ## Design
 
-- **One URL for every platform:** `https://<app domain>/config/v1.json`.
-  - The Android app bundles its web code. It calls this absolute URL over the network, so installed apps read the newest file without an update.
-  - A future desktop app uses the same URL.
+- **Config delivery.** Web reads the same-origin relative URL `/config/v1.json`. Android builds use the public production web origin over HTTPS, so installed apps can fetch new values without an app update. The configuration origin is independent of APK distribution.
 - **Hosting.** The file is a static asset deployed with the web app from this repository (`app/public/config/v1.json`).
   - Changing it means a reviewed commit and a deploy, which takes a few minutes and needs no app store.
   - Static asset requests are free and unlimited on Cloudflare, so frequent checks cost nothing.
@@ -55,14 +53,13 @@ Kill switches must reach running apps quickly. The app must never stall or misbe
 | Platform | How the app reaches the file | Works today? |
 | --- | --- | --- |
 | **Web** | The file is part of the web app's static assets (`app/public/config/v1.json`). Cloudflare Workers Builds deploys it with every build of `main` (production) and `develop` (Dev preview). The app fetches the relative URL `/config/v1.json`, which is the same site it was loaded from. Cloudflare serves it with `Cache-Control: no-cache`, so every check revalidates. On the Dev preview the browser is already through Cloudflare Access, so the same request passes. | **Yes** |
-| **Android** | The app's web code is bundled inside the APK and runs from `https://localhost`, so a relative URL would read the copy bundled in the APK, which never changes. The code therefore needs an absolute URL. It builds one from the build variable `IQRA_ANDROID_ORIGIN`, and that variable is not set in either GitHub environment. With no origin, `configUrl()` returns `null`, and Android runs on the defaults compiled into the release. | **No.** Kill switches do not reach Android yet |
+| **Android** | The installed WebView runs at `https://localhost` (Capacitor default). `configUrl()` uses `IQRA_CONFIG_ORIGIN` if configured, otherwise `https://iqra.ibrahim0diab.workers.dev/config/v1.json`. Both Dev and release APKs use the public origin; the protected Dev web preview is unsuitable for native anonymous fetches. The native request omits credentials and rejects redirects. | Client implemented; public CORS rollout and installed-device verification pending |
 
-**Approved fix (G6, approved 20 December 2026 in `DR-07`; scheduled in [Sync v2 Phase S2](../../design/sync-v2/IMPLEMENTATION.md#s2--android-remote-config-delivery-decision-g6)).** Fetch the production file from Android too:
+**Decision G6 (S2).** `IQRA_CONFIG_ORIGIN` is an optional HTTPS origin build variable validated by `app/scripts/build.mjs` and passed by both Android workflows. Leave it unset to use the current public production Worker. `IQRA_ANDROID_ORIGIN` remains dedicated to optional APK/update hosting. The `/config/*` asset rule includes `Cache-Control: no-cache`, `Access-Control-Allow-Origin: https://localhost` and `Access-Control-Allow-Methods: GET, HEAD, OPTIONS`.
 
-1. Add a build variable `IQRA_CONFIG_ORIGIN` = the production web origin, used by `configUrl()` on native builds. Dev APKs read production config as well, because the Dev preview is behind Cloudflare Access, which an app cannot pass.
-2. Add `Access-Control-Allow-Origin: https://localhost` to the `/config/*` rule in `app/public/_headers`, so the Android WebView may read the response.
-3. When the Gateway is live, the file moves to `https://api.<domain>/config/v1.json` and the Gateway also returns the current config version on every sync response.
+The public production file was verified on 20 December 2026 to return JSON and an ETag with `no-cache`, without Android CORS. Deploy the S2 static asset headers to the public origin through owner-approved production promotion before accepting native delivery. Do not make protected Dev previews public for this purpose.
 
+`GatewayDrive` observes `Iqra-Config-Version` or `X-Iqra-Config-Version` on any response, including `304` and errors. A differing nonempty hint schedules a background refresh immediately when eligible, or coalesces until 30 seconds after the last attempt. Equal versions do not fetch. Concurrent start, visibility and hint refreshes share one in-flight request; successful revalidation cancels a redundant pending hint. Fetch failures retain the last-known-good config. Existing Gateway backend shard routes do not currently emit or expose this header. The backend must emit and expose the same version as the public client config document before the fast hint path works across shard sync on deployed devices ([backend follow-up #72](https://github.com/Iqra-platform/iqra-backend/issues/72)).
 Rejected options: R2 (another upload step and a public bucket to manage), and Firebase Remote Config (a Google SDK and a second config system).
 
 ## When the app fetches it
@@ -72,7 +69,7 @@ Rejected options: R2 (another upload step and a public bucket to manage), and Fi
 | App start | Apply last-known-good at once, then fetch in the background with a 3 s timeout. Startup never waits for the network. |
 | Every 15 minutes while open and visible | Revalidate (normally a `304`) |
 | Returning to the app after 15 minutes or more | Revalidate |
-| A sync response carries a newer config version (once the Gateway exists) | Fetch now, so kill switches apply within one sync pass |
+| A Gateway response carries a differing client config version | Fetch asynchronously, coalescing repeated hints to at most one refresh per 30 seconds |
 
 The fetch interval is itself a config value, clamped between 5 and 60 minutes.
 
@@ -92,7 +89,7 @@ Last-known-good is stored with its `version` and fetch time. It never expires: a
 | Mechanism | Worst-case delay |
 |---|---|
 | Deploy of the file | A few minutes (CI build and Cloudflare deploy) |
-| Running app, visible | ≤ 15 min, or one sync pass once the Gateway carries the version |
+| Running app, visible | Periodic interval (15 min by default), or a prompt version-triggered refresh once the Gateway emits the matching client config version |
 | App in the background | Applied at the next return or start |
 | Gateway-side switches (pause uploads, block a reader, change server budgets) | **Immediate**: enforced on the server, independent of app config |
 

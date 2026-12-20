@@ -42,6 +42,7 @@ export class GatewayDrive implements CasDriveAdapter {
     private readonly downloadsEnabled: () => boolean = () => true,
     private readonly apiOrigin: string = DEV_GATEWAY_CHECK.apiOrigin,
     private readonly fetchFn: typeof fetch = (input, init) => fetch(input, init),
+    private readonly onConfigVersion?: (version: string) => void,
   ) {}
 
   private requireSession(): string {
@@ -78,6 +79,8 @@ export class GatewayDrive implements CasDriveAdapter {
     try {
       const response = await this.session.request(path, init);
       if (account !== this.requireSession()) throw new DriveAuthError(null);
+      const configVersion = response.headers.get('Iqra-Config-Version') || response.headers.get('X-Iqra-Config-Version');
+      if (configVersion) this.onConfigVersion?.(configVersion);
       return response;
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError') throw new DriveTimeoutError();
