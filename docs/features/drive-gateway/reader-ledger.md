@@ -92,7 +92,8 @@ A session is "this phone is signed in". The device holds two Iqra keys, never Go
 The app does not keep one big file in Drive. It splits the reader's data into several JSON files, called **shards**, in Drive's hidden app folder (`appDataFolder`):
 
 - `library.json` holds books, categories, Up next, goals and settings.
-- `book-<bookId>.json` holds one book's notes, position and read marks.
+- Approved for S3: `positions.json` (and `epub-positions.json`) will hold per-device reading positions across books (`DR-03`, separated so page updates never rewrite large annotation files).
+- `book-<bookId>.json` currently holds one book's notes, position and read marks. S3 retains legacy position reads.
 - `sessions-2026-12.json` holds one month of reading sessions.
 - `review.json` holds Review cards.
 
@@ -175,7 +176,8 @@ A row is deleted once the control plane answers `200`. Retries wait 1, 2, 4… m
 | `commit(reservation, actual)` | Replaces the estimate with the real units and bytes |
 | `googleAccessToken()` | Returns the cached token or refreshes it. On `invalid_grant` it sets `google_grant.status = invalid` |
 | `shardLease(name, baseRev, sid)` | The compare-and-swap check for a shard write; takes the 30-second lease |
-| `shardCommit(name, fileId, size)` | `rev` +1, `revision` +1, lease cleared |
+| `shardCommit(name, fileId, size)` | `rev` +1, `revision` +1, lease cleared; S6 will broadcast `sync.changed` over any connected [Hibernatable WebSockets](live-sync.md) |
+| `issueLiveTicket(sid, installId)` | Mints a 60-second single-use WebSocket ticket in memory for entitled subscribers (`DR-04`) |
 | `alarm()` | Sends the outbox, prunes usage and events, ends expired suspensions, and deletes the Google token after 180 idle days |
 
 ## Rules and edge cases

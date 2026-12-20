@@ -57,7 +57,7 @@ Kill switches must reach running apps quickly. The app must never stall or misbe
 | **Web** | The file is part of the web app's static assets (`app/public/config/v1.json`). Cloudflare Workers Builds deploys it with every build of `main` (production) and `develop` (Dev preview). The app fetches the relative URL `/config/v1.json`, which is the same site it was loaded from. Cloudflare serves it with `Cache-Control: no-cache`, so every check revalidates. On the Dev preview the browser is already through Cloudflare Access, so the same request passes. | **Yes** |
 | **Android** | The app's web code is bundled inside the APK and runs from `https://localhost`, so a relative URL would read the copy bundled in the APK, which never changes. The code therefore needs an absolute URL. It builds one from the build variable `IQRA_ANDROID_ORIGIN`, and that variable is not set in either GitHub environment. With no origin, `configUrl()` returns `null`, and Android runs on the defaults compiled into the release. | **No.** Kill switches do not reach Android yet |
 
-**Proposed fix (G6, needs approval).** Fetch the production file from Android too:
+**Approved fix (G6, approved 20 December 2026 in `DR-07`; scheduled in [Sync v2 Phase S2](../../design/sync-v2/IMPLEMENTATION.md#s2--android-remote-config-delivery-decision-g6)).** Fetch the production file from Android too:
 
 1. Add a build variable `IQRA_CONFIG_ORIGIN` = the production web origin, used by `configUrl()` on native builds. Dev APKs read production config as well, because the Dev preview is behind Cloudflare Access, which an app cannot pass.
 2. Add `Access-Control-Allow-Origin: https://localhost` to the `/config/*` rule in `app/public/_headers`, so the Android WebView may read the response.

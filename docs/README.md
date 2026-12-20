@@ -25,10 +25,10 @@ One place for how Iqra works: product scope, architecture, data model, APIs, flo
 | [Review](features/review/README.md) | Live | App |
 | [Progress: stats, goals, badges, profile](features/progress/README.md) | Live | App |
 | [Settings and reminders](features/settings/README.md) | Live | App |
-| [Storage, sync and backups](features/sync/README.md) | Live (direct Drive); Gateway reading-sync pilot on Dev, full migration next | App (+ Gateway) |
+| [Storage, sync and backups](features/sync/README.md) | Live (direct Drive); Gateway shard sync live on Dev; [Sync v2 & Live Continuity plan](design/sync-v2/IMPLEMENTATION.md) Approved | App (+ Gateway) |
 | [Platform: config, navigation, layout, i18n, themes, updates](features/platform/README.md) | Live | App |
 | [Community: Circles and Leaderboard](features/community/README.md) | Coming soon | App + backend |
-| [Drive Gateway](features/drive-gateway/README.md) | In progress on Dev (auth, ledger, governor, communication & reading-sync pilot live; full sync cutover next) | Backend (Cloudflare) |
+| [Drive Gateway](features/drive-gateway/README.md) | In progress on Dev (auth, ledger, governor, communication, shard sync, book transfers & calendar live; [Sync v2 & Live WS](work-in-progress/unified-sync-architecture/README.md) next) | Backend (Cloudflare) |
 | [Control plane and admin console](features/control-plane/README.md) | In progress on Dev (Admin V3, communication & audited settings live) | Backend (Cloud Run + Neon) |
 
 ### Runbooks

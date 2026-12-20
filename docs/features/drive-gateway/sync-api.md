@@ -1,14 +1,14 @@
 # Sync through the Gateway
 
-**Status:** Proposed · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 9 December 2026
+**Status:** Live on `develop`; optimistic CAS client writes, `positions.json` shard decoupling, and `ReadingPilot` retirement Approved on 20 December 2026 ([Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 20 December 2026
 
 ## Summary
 
 The app keeps its local-first model, shards, merge and [sync policy](../sync/sync-policy.md). Only the transport changes: instead of calling Drive with a Google token, it calls the Gateway. Change checks are answered from the ledger at no Drive cost, and writes use compare-and-swap on a per-shard revision, so two devices can never overwrite each other.
 
-## Decision G1: who merges
+## Decision G1: who merges (Approved 20 December 2026, `DR-01` & `DR-05`)
 
-| | Device merges, Gateway compares and swaps (**recommended**) | Gateway merges |
+| | Device merges, Gateway compares and swaps (**approved**) | Gateway merges |
 | --- | --- | --- |
 | Worker CPU | Streams bytes only; within the 10 ms free limit | Parses and merges JSON; large shards exceed 10 ms |
 | Code | Reuses the tested `merge.ts` and `shards.ts` unchanged | Ports the merge to the Worker and keeps two copies in step |
@@ -72,6 +72,7 @@ sequenceDiagram
 
 ## Rules and edge cases
 
+- **Optimistic CAS without pre-PUT download (`DR-05`).** When the device already holds the current `rev` for a shard (from `GET /sync/state` or its last `200` response), it serializes its locally merged shard tables and sends `PUT` (or `POST /sync/batch`) directly with `If-Match: "<rev>"`—making **no** preceding `GET /sync/shards/{name}` call (`200` Drive units saved per write). It downloads and re-merges a shard before writing **only** when `GET /sync/state` showed a newer remote `rev` or when `PUT` returns `409`.
 - **Never lose a write.** The app clears a shard's dirty flag only after `200`. If the Worker dies between the Drive write and the commit, the lease expires after 30 seconds and the revision does not move. The device still sees its records as dirty, so its retry lands on the next revision and merges again.
 - **Old clients writing to Drive directly** would bypass the revisions. Before launch, readers are moved to Gateway builds and direct Drive access is removed. Every Gateway write also records Drive's `version` for the file, and the Gateway re-adopts a shard whose Drive `version` changed without it.
 - **Shard size:** 8 MB per shard. Over that, `413`; the app splits shards as it already does by book and by month.

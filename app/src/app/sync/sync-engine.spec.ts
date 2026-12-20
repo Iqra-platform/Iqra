@@ -1,6 +1,10 @@
 import { COPY } from '../ui/copy';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { EMPTY } from 'rxjs';
+import { COMMUNICATION_SESSION, type CommunicationSession } from '../communication/communication';
+import { PositionService } from '../reader/position.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
@@ -10,7 +14,9 @@ import { DEVICE_ID } from '../core/ids';
 import type { Annotation, Book, Category, Goal, ID, Position, ReadingImport, ReadMark, ReadingSession, ReviewItem, Settings } from '../core/models';
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
-import { DRIVE_ADAPTER, DriveAuthError } from './drive-adapter';
+import { DRIVE_ADAPTER, DriveAuthError, type DriveAdapter } from './drive-adapter';
+import { GatewayDrive } from './gateway-drive';
+import { SyncScheduler } from './sync-scheduler';
 import { FakeDrive } from './fake-drive';
 import { SyncEngine } from './sync-engine';
 import { devicePrefKey } from '../core/device-prefs';
@@ -29,7 +35,7 @@ interface Device {
 const devices: Device[] = [];
 
 /** One simulated device: its own database, clock, device id and sync engine, sharing one Drive. */
-function makeDevice(name: string, deviceId: string, drive: FakeDrive): Device {
+function makeDevice(name: string, deviceId: string, drive: DriveAdapter, session?: CommunicationSession): Device {
   const db = new IqraDb(name);
   const clock = { t: 1000 };
   const auth = new FakeAuthService();
@@ -43,6 +49,10 @@ function makeDevice(name: string, deviceId: string, drive: FakeDrive): Device {
       Repo,
       UploadQueue,
       SyncEngine,
+      PositionService,
+      SyncScheduler,
+      { provide: Router, useValue: { events: EMPTY } },
+      ...(session ? [{ provide: COMMUNICATION_SESSION, useValue: session }] : []),
     ],
     TestBed.inject(EnvironmentInjector),
   );
@@ -716,6 +726,106 @@ describe('SyncEngine', () => {
     expect(listings.mock.calls.length).toBeLessThanOrEqual(4);
   });
 
+  it('reproduces the Sync v2 baseline using real page turns through the Gateway', async () => {
+    // The synthetic Gateway implements revision checks and CAS against in-memory shards.
+    // No other device edits during this session, so every shard GET after import is redundant.
+    const shards = new Map<string, { rev: number; text: string }>();
+    let revision = 0;
+    const requests: { method: string; name: string }[] = [];
+    const session: CommunicationSession = {
+      accountId: () => 'synthetic-reader',
+      request: async (path, init) => {
+        const method = init?.method ?? 'GET';
+        if (path === '/v1/sync/state') {
+          requests.push({ method, name: 'state' });
+          return Response.json({ revision, shards: Object.fromEntries(
+            [...shards].map(([name, shard]) => [name, { rev: shard.rev, size: shard.text.length }]),
+          ) });
+        }
+        const name = decodeURIComponent(path.slice('/v1/sync/shards/'.length));
+        if (!path.startsWith('/v1/sync/shards/')) throw new Error(`Unexpected request: ${path}`);
+        requests.push({ method, name });
+        const current = shards.get(name);
+        if (method === 'GET' && current) {
+          return new Response(current.text, { headers: { ETag: `"${current.rev}"` } });
+        }
+        if (method === 'PUT') {
+          if (new Headers(init?.headers).get('If-Match') !== `"${current?.rev ?? 0}"`) {
+            return Response.json({ rev: current?.rev ?? 0 }, { status: 409 });
+          }
+          const rev = (current?.rev ?? 0) + 1;
+          shards.set(name, { rev, text: String(init?.body) });
+          return Response.json({ rev, revision: ++revision });
+        }
+        throw new Error(`Unexpected request: ${method} ${path}`);
+      },
+    };
+    const reader = makeDevice('iqra-gateway-benchmark', 'reader-device', new GatewayDrive(session), session);
+    await reader.auth.signIn();
+    reader.clock.t = 1_700_000_000_000;
+    const book = await reader.repo.put<Book>('books', bookDraft('benchmark', {
+      addedAt: reader.clock.t, pageCount: 100,
+    }));
+    await reader.engine.syncNow(); // Import is intentionally excluded from reading-session counts.
+    requests.length = 0;
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const positions = reader.injector.get(PositionService);
+    const scheduler = reader.injector.get(SyncScheduler);
+    const passes = vi.spyOn(reader.engine, 'syncNow');
+    scheduler.start();
+    await vi.waitFor(() => expect(passes).toHaveBeenCalled());
+    await Promise.all(passes.mock.results.map((result) => result.value));
+
+    async function elapse(ms: number): Promise<void> {
+      const previous = passes.mock.results.length;
+      await wait(reader, ms);
+      await Promise.all(passes.mock.results.slice(previous).map((result) => result.value));
+    }
+
+    const bursts = new Set([6, 24, 44]); // minutes 3, 12 and 22
+    for (let turn = 0; turn < 60; turn++) {
+      const page = turn + 1;
+      positions.schedule(book, { page, offset: 0, zoom: 1, view: 'page' });
+      await elapse(800);
+      await positions.flush();
+      if (bursts.has(turn)) {
+        for (let i = 0; i < 5; i++) {
+          await reader.repo.put<Annotation>('annotations', {
+            id: `highlight-${turn}-${i}`, bookId: book.id, page, type: 'highlight', tags: [], createdAt: reader.clock.t,
+          });
+        }
+      }
+      await elapse(29_200);
+    }
+    const midSessionLibraryWrites = requests.filter((r) => r.method === 'PUT' && r.name === 'library.json').length;
+    const startedAt = reader.clock.t - 1_800_000;
+    const saved = reader.repo.put<ReadingSession>('sessions', {
+      id: 'benchmark-session', bookId: book.id, startedAt, endedAt: reader.clock.t, activeMs: 1_800_000, pagesRead: [],
+    });
+    const previous = passes.mock.results.length;
+    scheduler.afterReader(saved);
+    await saved;
+    await vi.waitFor(() => expect(passes.mock.results.length).toBeGreaterThan(previous));
+    await Promise.all(passes.mock.results.slice(previous).map((result) => result.value));
+
+    const metrics = {
+      midSessionLibraryWrites,
+      totalShardWrites: requests.filter((r) => r.method === 'PUT').length,
+      preWriteShardReads: requests.filter((r) => r.method === 'GET' && r.name !== 'state').length,
+    };
+    // S1 replaces these baseline assertions with the approved efficiency targets.
+    console.info('Unified Sync v2 S0 baseline', metrics);
+    expect(metrics.midSessionLibraryWrites).toBeGreaterThan(0);
+    expect(metrics.totalShardWrites).toBeGreaterThan(5);
+    expect(metrics.preWriteShardReads).toBeGreaterThan(0);
+    expect(reader.engine.status()).toBe('synced');
+    expect(await reader.db.books.get(book.id)).toMatchObject({ lastPageReached: 60 });
+    expect(await reader.db.annotations.count()).toBe(15);
+    expect(JSON.parse(shards.get('book-benchmark.json')!.text).tables.positions[0]).toMatchObject({ page: 60 });
+    expect(JSON.parse(shards.get('book-benchmark.json')!.text).tables.annotations).toHaveLength(15);
+  });
   it('lastPassChanged is true when a pass pushed or pulled, false when nothing moved', async () => {
     await a.repo.put<Book>('books', bookDraft('b1'));
     await a.engine.syncNow();
