@@ -1,13 +1,13 @@
 # Unified Sync Architecture & Tier Continuity — Task Tracker
 
-- **Status:** Architecture & phased plan approved by owner (20 December 2026) · S0 and S1 integrated · S2 in progress
+- **Status:** Architecture & phased plan approved by owner (20 December 2026) · S0 and S1 integrated · S2 verified locally; PR integration pending
 - **Approved ADR:** [Unified Sync, Live Continuity & Tier Strategy](../../system/decisions/adr-unified-sync-and-monetization.md) (`DR-01`–`DR-07`)
 - **Coding Agent Prompt:** [docs/design/sync-v2/GOAL.md](../../design/sync-v2/GOAL.md)
 - **Engineering Specification:** [docs/design/sync-v2/IMPLEMENTATION.md](../../design/sync-v2/IMPLEMENTATION.md)
 - **Live Sync Feature Spec:** [docs/features/drive-gateway/live-sync.md](../../features/drive-gateway/live-sync.md)
 - **Repositories:** `Iqra-platform/Iqra` (`app/`) and `Iqra-platform/iqra-backend` (`gateway/`, `packages/contracts/`, `control-plane/`)
 - **Current Assignee / Branch:** Codex · `codex/sync-v2-s2` · [#186](https://github.com/Iqra-platform/Iqra/issues/186) · `G:/Projects/Iqra-sync-v2-s2`
-- **Next Concrete Action:** S2.1–S2.3 implemented; focused tests, typecheck and native web builds passed. Complete final verification and PR CI, then merge. Track public CORS rollout and [backend hint follow-up #72](https://github.com/Iqra-platform/iqra-backend/issues/72).
+- **Next Concrete Action:** S2 implemented and verified locally. Complete final [PR #193](https://github.com/Iqra-platform/Iqra/pull/193) CI and merge on unchanged develop. Track public CORS rollout and [backend hint follow-up #72](https://github.com/Iqra-platform/iqra-backend/issues/72). S3.1 is next after S2 integration, with S3.2 gated on backend deployment.
 
 ---
 
@@ -17,7 +17,7 @@
 | --- | --- | --- | --- | :---: | --- | --- | --- |
 | **S0** | Baseline check, issue setup & repro benchmark | — | `Iqra`, `iqra-backend` | `2` | `In review (merged)` | [#184](https://github.com/Iqra-platform/Iqra/issues/184) / [PR #191](https://github.com/Iqra-platform/Iqra/pull/191) | `bbb17a550ad8ef24da989b206b2a21b503c3862e` |
 | **S1** | Client sync efficiency & focus latency fixes (`P1`–`P4`) | `S0` | `Iqra` | `4` | `In review (merged)` | [#185](https://github.com/Iqra-platform/Iqra/issues/185) / [PR #192](https://github.com/Iqra-platform/Iqra/pull/192) | `ab264dde5c76af2bcbed307946b1dd908c3c255a` |
-| **S2** | Android Remote Config delivery (`G6`) | `S0` | `Iqra` | `2` | `In progress` | [#186](https://github.com/Iqra-platform/Iqra/issues/186) | — |
+| **S2** | Android Remote Config delivery (`G6`) | `S0` | `Iqra` | `2` | `Verified locally; integration pending` | [#186](https://github.com/Iqra-platform/Iqra/issues/186) / [PR #193](https://github.com/Iqra-platform/Iqra/pull/193) | `7133a416e05e78c3e22ca7f9a875bc0b0bca1afd` |
 | **S3** | Decouple `positions.json` / `epub-positions.json` shard (`DR-03`) | `S1` | `iqra-backend` → `Iqra` | `4` | `Backlog` | [#187](https://github.com/Iqra-platform/Iqra/issues/187) | — |
 | **S4** | Retire isolated `ReadingPilot` journal (`DR-02`) | `S1`, `S3` | `Iqra` → `iqra-backend` | `4` | `Backlog` | [#188](https://github.com/Iqra-platform/Iqra/issues/188) | — |
 | **S5** | Free vs. Subscriber continuity limits & UX (`DR-06`, `DR-07`) | `S4` | `iqra-backend` → `Iqra` | `4` | `Backlog` | [#189](https://github.com/Iqra-platform/Iqra/issues/189) | — |
@@ -43,7 +43,7 @@
 - [x] **S2.1** Wire `IQRA_CONFIG_ORIGIN` / `androidConfigUrl()` for native Android builds to the public web origin.
 - [x] **S2.2** Add CORS (`Access-Control-Allow-Origin: https://localhost`) to `/config/*` in `app/public/_headers` alongside `Cache-Control: no-cache`.
 - [x] **S2.3** Trigger debounced `RemoteConfig.refresh()` whenever `GatewayDrive` observes a changed `Iqra-Config-Version` response header.
-- [ ] **S2.4 (Verify)** Pass `remote-config.spec.ts` native URL, header trigger, and clamping tests; update `docs/features/platform/remote-config.md` status to *Live on `develop`*.
+- [x] **S2.4 (Verify)** Native URL, header trigger, clamping and offline tests pass locally; updated `docs/features/platform/remote-config.md` with client implementation status and remaining public CORS/backend rollout checks. Final PR CI and integration pending.
 
 ### Phase S3 — Decouple `positions.json` / `epub-positions.json` Shard (`expand → migrate`)
 - [ ] **S3.1 (Backend expand first — `iqra-backend`)** Allow `positions.json` and `epub-positions.json` in `gateway/src/core/shards.ts` (`isValidShardName`) and OpenAPI contract; pass workerd tests; merge and deploy to Dev Gateway **before** `S3.2`.
@@ -128,3 +128,4 @@ The test also asserts no library upload before the first checkpoint, two library
 - S2.2 completed: exact `https://localhost` CORS origin and `GET, HEAD, OPTIONS` alongside no-cache; verified in both compiled native build outputs. Production still lacks this header until authorized promotion.
 - S2.3 completed: common Gateway response observer handles both header spellings, even `304` or rate-limit response; `RemoteConfig` coalesces overlapping fetches, throttles hints to one per 30 seconds using monotonic time, schedules a trailing check if needed and cancels matching/obsolete hints. Native fetch omits credentials and rejects redirects. Last-known-good and validated/clamped values persist offline. [Backend issue #72](https://github.com/Iqra-platform/iqra-backend/issues/72) records the additional server header work with estimate 2/10, proposed source decision, and project Backlog status.
 - S2.4 local verification: `npm ci`, `npx --no-install tsc --noEmit -p tsconfig.app.json`, four focused Angular suites (86 tests, including the offline-hint retry regression), native builds with default and synthetic config override passed. The compiled bundles contain the correct origins and emitted `_headers`; insecure `http://config.example.test` was rejected by the build wrapper. Native build reports existing initial-bundle and notes CSS budget warnings. Signed APK and protected-device testing pending; public CORS deployment and live shard version hint depend on the owner-approved release and backend follow-up respectively.
+- **S2 local tested commit:** `7133a416e05e78c3e22ca7f9a875bc0b0bca1afd` ([PR #193](https://github.com/Iqra-platform/Iqra/pull/193)). All app typecheck and 86 focused tests passed and both native web bundle builds passed. Full PR CI will be recorded against the final tested candidate in the issue/PR integration record. Dev APK/device verification depends on a public response permitting the native origin; the current production deployment has not been changed.
