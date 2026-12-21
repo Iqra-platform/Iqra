@@ -80,38 +80,4 @@ describe('Dev Gateway verification', () => {
     await expect(session.refresh()).rejects.toThrow('Cloudflare Access');
   });
 
-  it('continues a snapshot before pulling changes with the applied cursor', async () => {
-    const page = (body: object, revision: number) => Response.json(body, {
-      headers: { 'X-Iqra-Sync-Revision': String(revision) },
-    });
-    const rk = 'F'.repeat(22);
-    const token = 'fixture.' + btoa(JSON.stringify({ rk, iid: 'test-device' })).replace(/=+$/, '') + '.fixture';
-    const fetcher = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ accessToken: token }))
-      .mockResolvedValueOnce(Response.json({ account: { email: 'reader@example.test' } }))
-      .mockResolvedValueOnce(page({ records: [{ privateContent: 'fixture text' }], nextCursor: 'p+1', hasMore: true }, 10))
-      .mockResolvedValueOnce(page({ records: [], nextCursor: 'after 10', hasMore: false }, 10))
-      .mockResolvedValueOnce(new Response(null, { status: 410 }))
-      .mockResolvedValueOnce(page({ records: [], nextCursor: 'after 12', hasMore: false }, 12));
-    const session = new DevGatewaySession(settings, fetcher);
-    await expect(session.checkReading()).rejects.toThrow('Sign in');
-    expect(() => session.readingPilotReference()).toThrow('Sign in');
-    await session.refresh();
-    expect(session.readingPilotReference()).toBe(rk);
-    await expect(session.checkReading()).resolves.toEqual({ count: 1, revision: 10, hasMore: true });
-    await expect(session.checkReading()).resolves.toEqual({ count: 0, revision: 10, hasMore: false });
-    await expect(session.checkReading()).rejects.toThrow('cursor expired');
-    await expect(session.checkReading(true)).resolves.toEqual({ count: 0, revision: 12, hasMore: false });
-
-    const checks = fetcher.mock.calls.slice(2);
-    expect(checks.map(([url]) => new URL(String(url)).pathname)).toEqual([
-      '/v1/sync/bootstrap', '/v1/sync/bootstrap', '/v1/sync/changes', '/v1/sync/bootstrap',
-    ]);
-    expect(new URL(String(checks[1][0])).searchParams.get('cursor')).toBe('p+1');
-    expect(new URL(String(checks[2][0])).searchParams.get('after')).toBe('after 10');
-    const headers = new Headers(checks[2][1]?.headers);
-    expect(headers.get('X-Iqra-Applied-Cursor')).toBe('after 10');
-    expect(headers.get('Authorization')).toBe('Bearer ' + token);
-    expect(new URL(String(checks[3][0])).search).toBe('');
-  });
 });

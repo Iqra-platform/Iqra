@@ -313,35 +313,35 @@ try {
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
   await customers.getByRole('table').getByText('manual', { exact: true }).waitFor();
   await expect(customers.getByLabel('Account ID')).toHaveValue('ecbe1982-6c92-4262-97b6-87d423140770');
-  const backups = page.getByRole('button', { name: 'Drive backups', exact: true });
-  await backups.click();
-  const cadence = page.getByLabel('Backup interval', { exact: true });
-  await cadence.waitFor();
+  const readingSync = page.getByRole('button', { name: 'Reading sync', exact: true });
+  await readingSync.click();
+  const lease = page.getByLabel('Lease duration', { exact: true });
+  await lease.waitFor();
   assert.equal(settingsReads, 2);
   const review = page.getByRole('button', { name: 'Review changes' });
-  await page.getByRole('heading', { name: 'Backup window' }).waitFor();
+  await page.getByRole('heading', { name: 'Change scope' }).waitFor();
   await page.evaluate(() => document.fonts.ready);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-en.png') });
-  assert.equal(await cadence.inputValue(), '1');
-  await cadence.fill('8');
-  await page.getByText('Enter a value from 1 to 7.').waitFor();
+  assert.equal(await lease.inputValue(), '30');
+  await lease.fill('301');
+  await page.getByText('Enter a value from 1 to 300.').waitFor();
   assert.equal(await review.isDisabled(), true);
-  await cadence.fill('3');
-  await page.getByLabel('Backup size limit', { exact: true }).fill('2097152');
+  await lease.fill('3');
+  await page.getByLabel('Sync shard size', { exact: true }).fill('2097152');
   await review.click();
   assert.equal(await page.getByRole('button', { name: 'Save changes' }).isDisabled(), true);
   await page.getByLabel('Reason for changes').fill('Synthetic local verification');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.getByText('Settings saved.').waitFor();
   assert.deepEqual(saved, [{ reason: 'Synthetic local verification', limits: {
-    free: { 'readingSync.checkpointIntervalDays': 3, 'readingSync.checkpointMaxBytes': 2097152 },
+    free: { 'sync.lease.sec': 3, 'sync.shard.maxBytes': 2097152 },
   } }]);
   await page.reload();
-  await backups.click();
-  await cadence.waitFor();
-  assert.equal(await cadence.inputValue(), '3');
+  await readingSync.click();
+  await lease.waitFor();
+  assert.equal(await lease.inputValue(), '3');
   await page.getByLabel('Reader plan').selectOption('subscriber');
-  assert.equal(await cadence.inputValue(), '1');
+  assert.equal(await lease.inputValue(), '30');
   await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
   await page.getByLabel('Data sync', { exact: true }).selectOption('false');
   await review.click();
@@ -378,17 +378,17 @@ try {
   }
   const plus = page.locator('.plan').filter({ hasText: 'Plus' });
   await plus.getByRole('button', { name: 'Edit limits' }).click();
-  await cadence.fill('4');
+  await lease.fill('4');
   await review.click();
   await page.getByLabel('Reason for changes').fill('Independent quota');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForFunction(() => document.querySelector('#plan')?.disabled === false);
-  assert.equal(state.limits.plus['readingSync.checkpointIntervalDays'], 4);
-  assert.equal(state.limits.premium['readingSync.checkpointIntervalDays'], 1);
-  assert.equal(state.limits.free['readingSync.checkpointIntervalDays'], 3);
+  assert.equal(state.limits.plus['sync.lease.sec'], 4);
+  assert.equal(state.limits.premium['sync.lease.sec'], 30);
+  assert.equal(state.limits.free['sync.lease.sec'], 3);
 
   await page.getByLabel('Reader plan').selectOption('premium');
-  assert.equal(await cadence.inputValue(), '1');
+  assert.equal(await lease.inputValue(), '30');
   await page.getByRole('button', { name: 'العربية' }).click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   await page.evaluate(() => document.fonts.ready);
@@ -397,8 +397,8 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-ar-mobile.png') });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByLabel('شرح تكرار النسخ').click();
-  await page.getByText(/كل ٣ أيام تقل طلبات/).waitFor();
+  await page.getByLabel('شرح مدة القفل').click();
+  await page.getByText(/مهلة حجز العملية قبل إمكان إعادة المحاولة/).waitFor();
   await page.getByRole('button', { name: 'English' }).click();
   await page.getByRole('button', { name: 'Plans', exact: true }).click();
   await plus.getByRole('button', { name: 'Rename' }).click();

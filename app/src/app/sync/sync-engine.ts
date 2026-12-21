@@ -19,9 +19,6 @@ import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
 import { EventWindow, ShardDeadlines, autoAllowance, retryDelayMs, syncClassOf, timingFor, type SyncClass } from './sync-policy';
-import { canOpenGatewayCheck } from '../../environments/dev-gateway';
-import { DEBUG_TOOLS } from '../debug/debug-flag';
-import { gatewayOwnsReadingRecord, selectedReadingPilot } from './reading-pilot-model';
 
 /**
  * `pending`: changes are saved on this device and wait for their class's sync time. `held`: the remote kill switch has
@@ -241,7 +238,6 @@ export class SyncEngine implements OnDestroy {
   }
 
   private onLocalChange(table: TableName, rec: SyncRecord, syncClass?: SyncClass): void {
-    if (gatewayOwnsReadingRecord(this.readingPilot(), table, rec)) return;
     const shard = shardFor(table, rec);
     const cls = syncClass ?? syncClassOf(table);
     this.deadlines.note(shard, cls, timingFor(cls, table, rec, (key) => this.config.num(key)), this.clock.now());
@@ -491,15 +487,12 @@ export class SyncEngine implements OnDestroy {
     const now = this.clock.now();
     const merged: ShardTables = {};
     let needsPush = false;
-    const pilot = this.readingPilot();
     for (const table of TABLES) {
       if (table === 'readingImports' && shard !== 'reading-imports.json') continue;
-      const incoming = remote.tables[table] ?? [];
-      const managedByGateway = (rec: SyncRecord) => gatewayOwnsReadingRecord(pilot, table, rec);
-      const remoteRecs = incoming.filter(rec => !managedByGateway(rec));
+      const remoteRecs = remote.tables[table] ?? [];
       const remoteIds = new Set(remoteRecs.map((r) => r.id));
       const local = ((await this.db.table(table).toArray()) as SyncRecord[]).filter(
-        (r) => !managedByGateway(r) && (shardFor(table, r) === shard || remoteIds.has(r.id)),
+        (r) => shardFor(table, r) === shard || remoteIds.has(r.id),
       );
       // An old vendor export can be imported years later. Keep its redacted deletion receipt.
       const retain = table === 'readingImports' ? (records: SyncRecord[]) => records : (records: SyncRecord[]) => pruneTombstones(records, now);
@@ -536,12 +529,11 @@ export class SyncEngine implements OnDestroy {
           const destination = await this.db.syncState.get(shardFor(table, record));
           if (!destination?.remoteId || destination.dirty || destination.error) preserved.push(record);
         }
-        const kept = preserved.concat(incoming.filter(managedByGateway));
-        if (kept.length) merged[table] = kept;
+        if (preserved.length) merged[table] = preserved;
         continue;
       }
       needsPush ||= result.needsPush;
-      const kept = retain(result.merged).concat(incoming.filter(managedByGateway));
+      const kept = retain(result.merged);
       if (kept.length > 0) merged[table] = kept;
     }
     return { merged, needsPush };
@@ -549,18 +541,11 @@ export class SyncEngine implements OnDestroy {
 
   /** Seed the new position shards for existing profiles, even when their old book files are unchanged. */
   private async ensurePositionShards(): Promise<void> {
-    const pilot = this.readingPilot();
     const names = new Set((await this.db.positions.toArray())
-      .filter((record) => !gatewayOwnsReadingRecord(pilot, 'positions', record as unknown as SyncRecord))
       .map((record) => shardFor('positions', record as unknown as SyncRecord)));
     for (const name of names) {
       if (!await this.db.syncState.get(name)) await this.patchState(name, { dirty: true });
     }
-  }
-
-  private readingPilot() {
-    return this.auth.state() !== 'signed-out' && canOpenGatewayCheck(DEBUG_TOOLS, globalThis.location?.origin ?? '')
-      ? selectedReadingPilot(this.auth.profile()?.email) : null;
   }
 
   /**
@@ -676,11 +661,10 @@ export class SyncEngine implements OnDestroy {
     return errors;
   }
 
-  /** Preserve the old merge path for pilot records or records already stored under a legacy shard name. */
+  /** Preserve the merge path for records already stored under a legacy shard name. */
   private requiresRemoteMerge(shard: string, remote: ShardDoc): boolean {
-    const pilot = this.readingPilot();
     return TABLES.some((table) => (remote.tables[table] ?? []).some((record) =>
-      shardFor(table, record) !== shard || gatewayOwnsReadingRecord(pilot, table, record),
+      shardFor(table, record) !== shard,
     ));
   }
 
@@ -693,8 +677,7 @@ export class SyncEngine implements OnDestroy {
       // A failed pull must never be acknowledged by writing local records over unmerged remote data.
       if (baseRev === undefined) continue;
       try {
-        const pilot = this.readingPilot();
-        const preserveRemote = baseRev > 0 && (state.requiresMergeRead === true || (pilot !== null && state.shard === `book-${pilot.bookId}.json`));
+        const preserveRemote = baseRev > 0 && state.requiresMergeRead === true;
         const item = await this.prepareCas(drive, state.shard, baseRev, preserveRemote);
         if (item) prepared.push(item);
         else errors.push(COPY.sync.unreadable(state.shard));

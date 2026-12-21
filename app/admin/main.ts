@@ -41,10 +41,9 @@ class AdminSettings {
     { panel: 'coupons', en: 'Coupons', ar: 'القسائم', path: 'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM14 6v2m0 3v2m0 3v2' },
     { panel: 'audit', en: 'Audit log', ar: 'سجل التغييرات', path: 'M3 12a9 9 0 1 0 2-6L3 9m0-6v6h6m3-2v6l4 2' },
     { panel: 'plans', en: 'Plans', ar: 'الباقات', path: 'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4' },
-    { panel: 'settings', group: 0, en: 'Drive backups', ar: 'النسخ الاحتياطي', path: 'M5 17a4 4 0 0 1 0-8 7 7 0 0 1 14 1 4 4 0 0 1 0 8H5 M12 15V8m-3 3 3-3 3 3' },
-    { panel: 'settings', group: 1, en: 'Reading sync', ar: 'مزامنة القراءة', path: 'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6' },
-    { panel: 'settings', group: 2, en: 'Usage limits', ar: 'حدود الاستخدام', path: 'M3 20V4m0 16h18M8 15V9m5 6V5m5 10v-3' },
-    { panel: 'settings', group: 3, en: 'Feature switches', ar: 'مفاتيح التشغيل', path: 'M4 6h9m4 0h3M4 18h3m4 0h9M15 4a2 2 0 1 0 .01 0M9 16a2 2 0 1 0 .01 0' },
+    { panel: 'settings', group: 0, en: 'Reading sync', ar: 'مزامنة القراءة', path: 'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6' },
+    { panel: 'settings', group: 1, en: 'Usage limits', ar: 'حدود الاستخدام', path: 'M3 20V4m0 16h18M8 15V9m5 6V5m5 10v-3' },
+    { panel: 'settings', group: 2, en: 'Feature switches', ar: 'مفاتيح التشغيل', path: 'M4 6h9m4 0h3M4 18h3m4 0h9M15 4a2 2 0 1 0 .01 0M9 16a2 2 0 1 0 .01 0' },
     { panel: 'campaigns', en: 'Campaigns', ar: 'إرسال إشعار', path: 'M3 10 21 3l-7 18-4-7-7-4Zm7 4L21 3' },
     { panel: 'support', en: 'Support', ar: 'رسائل القرّاء', path: 'M3 5h18v14H3zM3 6l9 7 9-7' },
   ] as const;
@@ -73,21 +72,6 @@ class AdminSettings {
   });
   readonly catalogWritable = computed(() => this.catalog()?.writable === true);
   readonly selected = computed(() => this.plans().find(entry => entry.code === this.plan()));
-  readonly backupSummary = computed(() => {
-    if (!this.settings() || !this.canEditLimits()) return null;
-    const numeric = (key: string) => {
-      const value = this.editsInfo().changes.find(change => change.key === key)?.value;
-      return Number(value ?? current(this.settings()!, this.plan(), key));
-    };
-    const start = numeric('readingSync.checkpointHourUtc') * 60;
-    const end = start + numeric('readingSync.jitterMinutes');
-    const clock = (minutes: number) =>
-      [Math.floor(minutes / 60) % 24, minutes % 60].map(value => String(value).padStart(2, '0')).join(':');
-    const bytes = numeric('readingSync.checkpointMaxBytes');
-    return { window: start === end ? clock(start) : clock(start) + ' – ' + clock(end),
-      days: numeric('readingSync.checkpointIntervalDays'),
-      mib: bytes / 1_048_576, fraction: bytes / definitions['readingSync.checkpointMaxBytes'].max! };
-  });
   private retry: { signature: string; key: string } | null = null;
 
   readonly canEditLimits = computed(() => {
