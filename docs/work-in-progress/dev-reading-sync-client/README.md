@@ -12,3 +12,7 @@ Codex worked on `codex/dev-reader-sync-outbox`. The [reading changes design](htt
 4. Limit hosted writes to the selected Dev account. Keep existing Drive data out of this test and test the daily checkpoint separately.
 
 The read-only check uses a separate in-memory cursor. The reader pilot stores a scoped cursor and its pending operations in IndexedDB. A sync pass collects committed local edits from the selected book. The Drive writer preserves existing remote reading rows for that book and excludes the Gateway-managed local rows from its write. Other books and other annotation types continue through the existing Drive sync. Timing comes from the app configuration keys `sync.readingPilot.positionDelayMs`, `sync.readingPilot.annotationUndoMs` and `sync.readingPilot.pollSec`. Hosted two-device acceptance and a timed Drive checkpoint are pending.
+
+## S4 migration bridge (prepared, pending S3 integration)
+
+Existing selected pilot books can be migrated through the protected Dev diagnostics action. The bridge reads the journal snapshot and subsequent changes, preserves pending local operations, commits dirty shard state before clearing the pilot preference, then attempts standard sync. The old journal routes remain available until owner verification and client retirement. See [S4 handoff](../188-sync-v2-s4/README.md).
