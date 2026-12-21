@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reading positions sync in lightweight PDF and EPUB files; older position records and backups are migrated safely.
+
 - Android builds can fetch remote config from the public app origin when CORS is deployed, with offline fallback. Gateway config-version hints trigger rate-limited refreshes.
 
 - Reading progress waits for the regular 15-minute checkpoint or reader exit; Gateway sync checks on return after 15 seconds and avoids redundant downloads by using revision-based writes and batching.

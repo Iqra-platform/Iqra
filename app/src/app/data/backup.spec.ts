@@ -102,6 +102,14 @@ describe('parseBackup', () => {
     expect(parseBackup(JSON.stringify({ tables: {} }))).toEqual({ ok: false, error: 'wrong-version' });
   });
 
+  it('preserves PDF and EPUB positions in the table-based backup regardless of sync shard names', () => {
+    const positions = [
+      { ...valid('positions', 'pdf:device'), bookId: 'pdf' },
+      { ...valid('positions', 'epub-book:device'), bookId: 'epub-book', epub: { version: 1, path: 'OPS/chapter.xhtml', offset: 42 } },
+    ];
+    const backup = buildBackup({ positions }, 2);
+    expect(parseBackup(JSON.stringify(backup))).toEqual({ ok: true, tables: { positions } });
+  });
   it('round-trips EPUB annotations and positions in a backup older clients will refuse', () => {
     const bookId = 'epub-sample';
     const place = { version: 1, path: 'OEBPS/part.xhtml', offset: 42 };

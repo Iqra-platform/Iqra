@@ -32,7 +32,7 @@ Every synced record carries `SyncMeta`:
 | `goals` | UUID | Time, pages or books target per period, optionally per category | `library.json` | [Progress](../features/progress/README.md) |
 | `settings` | `'settings'` | Reading defaults, themes, week start, reminders, intro and badge markers | `library.json` | [Settings](../features/settings/README.md) |
 | `annotations` | UUID | Highlight, note, area, side-note, summary, bookmark, with PDF or EPUB anchors | `book-<bookId>.json` / `epub-book-…` | [Notes](../features/notes/README.md) |
-| `positions` | `<bookId>:<deviceId>` | Last place in a book, one per device | `book-<bookId>.json` (Live) → `positions.json` / `epub-positions.json` (Approved `DR-03`, with legacy read fallback from `book-<bookId>.json`) | [Reading](../features/reading/README.md) |
+| `positions` | `<bookId>:<deviceId>` | Last place in a book, one per device | `positions.json` / `epub-positions.json` (S3, legacy read fallback from book shards) | [Reading](../features/reading/README.md) |
 | `readMarks` | `<bookId>:<page>` | Pages marked read (marked-progress mode) | `book-<bookId>.json` | Reading |
 | `sessions` | UUID | Reading sessions: start, end, active time, pages read. Written once by one device | `sessions-YYYY-MM.json` (UTC month) | Reading / Progress |
 | `review` | UUID | Saved words, phrases, sentences, highlights and notes with SM-2 state and review days | `review.json` / `epub-review.json` | [Review](../features/review/README.md) |
@@ -45,7 +45,7 @@ The `epub-` shard prefix keeps EPUB records away from app versions that predate 
 | Table | Purpose |
 | --- | --- |
 | `bookFiles`, `covers` | Downloaded book bytes and cover images (re-downloadable from Drive) |
-| `syncState` | Per shard: Drive file ID, last merged modified time/revision, dirty and error flags; optional `dirtyVersion` for acknowledging exact local snapshots and `requiresMergeRead` for legacy/pilot compatibility (S1, no IndexedDB migration required) |
+| `syncState` | Per shard: Drive file ID, last merged modified time/revision, dirty and error flags; optional `dirtyVersion` for acknowledging exact local snapshots and `requiresMergeRead` for legacy/pilot compatibility (S1), `legacyPositionsChecked` for S3 migration (optional fields; no IndexedDB schema migration required) |
 | `pendingUploads` | Book uploads waiting for the network |
 | `pendingDriveDeletes` | Drive files to delete when online |
 
