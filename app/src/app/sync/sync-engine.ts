@@ -54,7 +54,7 @@ const TABLES: TableName[] = [
   'review',
 ];
 /** Drive files in appDataFolder that are sync shards. Covers and anything else are ignored. */
-const SHARD_NAME = /^(?:(?:epub-)?(?:library|review|book-.+|sessions-\d{4}-\d{2})|reading-imports)\.json$/;
+const SHARD_NAME = /^(?:(?:epub-)?(?:library|positions|review|book-.+|sessions-\d{4}-\d{2})|reading-imports)\.json$/;
 /** A deleted book's local files are removed once its tombstone is this old. */
 const LOCAL_SWEEP_MS = 15_000;
 /** A run still going after this long is abandoned, so a stalled call cannot block later syncs. */
@@ -75,6 +75,7 @@ interface PullResult {
 interface PreparedCasWrite {
   write: DriveShardWrite;
   dirtyVersion: number;
+  requiresMergeRead: boolean;
 }
 
 function groupByName(listing: DriveFileInfo[]): Map<string, DriveFileInfo[]> {
@@ -318,6 +319,7 @@ export class SyncEngine implements OnDestroy {
       diag('sync', 'pass start', { run: id, flush });
       const listing = await this.drive.listAppData();
       diag('sync', 'listed Drive', { files: listing.length, shards: listing.filter((f) => SHARD_NAME.test(f.name)).length });
+      await this.ensurePositionShards();
       const pulled = await this.pull(listing);
       if (!current()) return;
       await this.removeDuplicateBooks();
@@ -408,7 +410,8 @@ export class SyncEngine implements OnDestroy {
           continue;
         }
         const state = await this.db.syncState.get(name);
-        const unchanged = state?.remoteId === primary.id && state.remoteModified === primary.modifiedTime && !state.error;
+        const unchanged = state?.remoteId === primary.id && state.remoteModified === primary.modifiedTime && !state.error &&
+          (!/^(?:epub-)?book-/.test(name) || state.legacyPositionsChecked === true);
         if (unchanged && !isCasDrive(this.drive)) continue;
         // Older bookkeeping does not prove that every incoming record belonged to the shard.
         // Establish that once before enabling local-only CAS serialization on existing profiles.
@@ -442,6 +445,7 @@ export class SyncEngine implements OnDestroy {
       const { needsPush } = await this.mergeIntoLocal(file.name, doc);
       await this.patchState(file.name, {
         remoteId: file.id,
+        legacyPositionsChecked: /^(?:epub-)?book-/.test(file.name) ? true : undefined,
         remoteModified: gatewayRead ? String(gatewayRead.rev) : file.modifiedTime,
         ...(gatewayRead && { requiresMergeRead: this.requiresRemoteMerge(file.name, doc) }),
         error: undefined,
@@ -469,6 +473,7 @@ export class SyncEngine implements OnDestroy {
       for (const doc of docs) await this.mergeIntoLocal(name, doc);
       await this.patchState(name, {
         remoteId: primary.id,
+        legacyPositionsChecked: /^(?:epub-)?book-/.test(name) ? true : undefined,
         remoteModified: primary.modifiedTime,
         error: undefined,
         dirty: true,
@@ -516,11 +521,41 @@ export class SyncEngine implements OnDestroy {
         });
       }
       await this.applyRemote(table, result.toLocal);
+      const legacyPositions = table === 'positions' && /^(?:epub-)?book-/.test(shard);
+      if (legacyPositions) {
+        // Never clean the old file before the destination has a durable acknowledged copy.
+        const destinations = new Set(result.merged.map((record) => shardFor(table, record)));
+        for (const destination of destinations) {
+          const state = await this.db.syncState.get(destination);
+          if (!state?.remoteId || result.toLocal.some((record) => shardFor(table, record) === destination)) {
+            await this.patchState(destination, { dirty: true });
+          }
+        }
+        const preserved = [];
+        for (const record of remoteRecs) {
+          const destination = await this.db.syncState.get(shardFor(table, record));
+          if (!destination?.remoteId || destination.dirty || destination.error) preserved.push(record);
+        }
+        const kept = preserved.concat(incoming.filter(managedByGateway));
+        if (kept.length) merged[table] = kept;
+        continue;
+      }
       needsPush ||= result.needsPush;
       const kept = retain(result.merged).concat(incoming.filter(managedByGateway));
       if (kept.length > 0) merged[table] = kept;
     }
     return { merged, needsPush };
+  }
+
+  /** Seed the new position shards for existing profiles, even when their old book files are unchanged. */
+  private async ensurePositionShards(): Promise<void> {
+    const pilot = this.readingPilot();
+    const names = new Set((await this.db.positions.toArray())
+      .filter((record) => !gatewayOwnsReadingRecord(pilot, 'positions', record as unknown as SyncRecord))
+      .map((record) => shardFor('positions', record as unknown as SyncRecord)));
+    for (const name of names) {
+      if (!await this.db.syncState.get(name)) await this.patchState(name, { dirty: true });
+    }
   }
 
   private readingPilot() {
@@ -614,8 +649,20 @@ export class SyncEngine implements OnDestroy {
     const dirty = await this.db.syncState
       .filter((s) => s.dirty && !s.error && (flush || this.deadlines.isDue(s.shard, now)))
       .toArray();
-    if (isCasDrive(this.drive)) return this.pushCas(this.drive, dirty, pulled, current);
-    for (const state of dirty) {
+    // A legacy book rewrite must observe the destination acknowledgement first. Normal shards
+    // still share a batch; only a migration pass needs an ordered pair of writes.
+    const migrating = dirty.some((state) => /^(?:epub-)?book-/.test(state.shard) && state.requiresMergeRead);
+    const positions = dirty.filter((state) => /^(?:epub-)?positions\.json$/.test(state.shard));
+    const remaining = dirty.filter((state) => !positions.includes(state));
+    if (isCasDrive(this.drive)) {
+      if (migrating && positions.length) {
+        errors.push(...await this.pushCas(this.drive, positions, pulled, current));
+        errors.push(...await this.pushCas(this.drive, remaining, pulled, current));
+        return errors;
+      }
+      return this.pushCas(this.drive, dirty, pulled, current);
+    }
+    for (const state of [...positions, ...remaining]) {
       try {
         const message = await this.pushShard(state, pulled.primaryIds.get(state.shard));
         if (message) errors.push(message);
@@ -713,6 +760,7 @@ export class SyncEngine implements OnDestroy {
       return {
         write: { name, json: JSON.stringify({ schemaVersion: SCHEMA_VERSION, tables: merged } satisfies ShardDoc), baseRev: read?.rev ?? baseRev },
         dirtyVersion: state?.dirtyVersion ?? 0,
+        requiresMergeRead: this.requiresRemoteMerge(name, { schemaVersion: SCHEMA_VERSION, tables: merged }),
       };
     });
   }
@@ -727,7 +775,8 @@ export class SyncEngine implements OnDestroy {
         ...state,
         remoteId: info.id,
         remoteModified: info.modifiedTime,
-        requiresMergeRead: state.requiresMergeRead ?? false,
+        requiresMergeRead: item.requiresMergeRead,
+        legacyPositionsChecked: /^(?:epub-)?book-/.test(item.write.name) ? true : undefined,
         error: undefined,
         dirty: (state.dirtyVersion ?? 0) !== item.dirtyVersion,
       });
@@ -756,7 +805,7 @@ export class SyncEngine implements OnDestroy {
       const info = await this.drive.writeAppDataJson(shard, json, fileId);
       diag('push', shard, { created: !fileId, bytes: json.length });
       this.changed = true;
-      await this.patchState(shard, { remoteId: info.id, remoteModified: info.modifiedTime, error: undefined });
+      await this.patchState(shard, { remoteId: info.id, remoteModified: info.modifiedTime, error: undefined, legacyPositionsChecked: /^(?:epub-)?book-/.test(shard) ? true : undefined });
       return null;
     } catch (error) {
       diag('push', `${shard} failed`, { error: errorText(error) });

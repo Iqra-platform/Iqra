@@ -92,8 +92,8 @@ A session is "this phone is signed in". The device holds two Iqra keys, never Go
 The app does not keep one big file in Drive. It splits the reader's data into several JSON files, called **shards**, in Drive's hidden app folder (`appDataFolder`):
 
 - `library.json` holds books, categories, Up next, goals and settings.
-- Approved for S3: `positions.json` (and `epub-positions.json`) will hold per-device reading positions across books (`DR-03`, separated so page updates never rewrite large annotation files).
-- `book-<bookId>.json` currently holds one book's notes, position and read marks. S3 retains legacy position reads.
+- S3: `positions.json` (and `epub-positions.json`) hold per-device reading positions across books (`DR-03`, separated so page updates never rewrite large annotation files).
+- `book-<bookId>.json` holds notes and read marks. S3 reads legacy positions from old book shards and only drops the old copies once their destination shard has been acknowledged.
 - `sessions-2026-12.json` holds one month of reading sessions.
 - `review.json` holds Review cards.
 

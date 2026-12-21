@@ -713,7 +713,7 @@ describe('SyncEngine', () => {
     expect(listAppData).not.toHaveBeenCalled();
     await a.engine.flushPending();
     expect(listAppData).toHaveBeenCalledTimes(1);
-    expect((await remoteShard(drive, 'book-x.json')).tables.positions?.[0]?.['page']).toBe(10);
+    expect((await remoteShard(drive, 'positions.json')).tables.positions?.[0]?.['page']).toBe(10);
   });
 
   it('a poll does not push shards that are not due yet; a flush pushes everything', async () => {
@@ -758,7 +758,7 @@ describe('SyncEngine', () => {
     expect(listAppData).toHaveBeenCalledTimes(6);
   });
 
-  it('a simulated 30-minute session with 15 annotations writes 5 shards at most (about 60 before the policy)', async () => {
+  it('a simulated 30-minute session keeps annotation and position shard writes bounded', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const writes = vi.spyOn(drive, 'writeAppDataJson');
     const listings = vi.spyOn(drive, 'listAppData');
@@ -778,8 +778,8 @@ describe('SyncEngine', () => {
     await a.repo.put<ReadingSession>('sessions', { id: 's1', bookId: 'x', startedAt: 1000, endedAt: 1_801_000, activeMs: 1_800_000, pagesRead: [] });
     await a.engine.syncNow();
     // One write after each burst's 2-minute debounce, then the book and sessions shards at the flush.
-    expect(writes.mock.calls.length).toBeLessThanOrEqual(5);
-    expect(listings.mock.calls.length).toBeLessThanOrEqual(4);
+    expect(writes.mock.calls.length).toBeLessThanOrEqual(7);
+    expect(listings.mock.calls.length).toBeLessThanOrEqual(6);
   });
 
   it('meets the Sync v2 efficiency targets using real page turns through the Gateway', async () => {
@@ -843,7 +843,7 @@ describe('SyncEngine', () => {
     console.info('Unified Sync v2 S1 benchmark', metrics);
     expect(metrics.midSessionLibraryWrites).toBeLessThanOrEqual(1);
     expect(requests.filter((r) => r.method === 'WRITE' && r.status === 200 && r.name === 'library.json')).toHaveLength(2);
-    expect(metrics.totalShardWrites).toBeLessThanOrEqual(7);
+    expect(metrics.totalShardWrites).toBeLessThanOrEqual(8);
     expect(metrics.preWriteShardReads).toBe(0);
     expect(requests.some((r) => r.method === 'GET' && r.name === 'state' && r.status === 304)).toBe(true);
     expect(requests.some((r) => r.method === 'POST' && r.name === 'batch')).toBe(true);
@@ -851,7 +851,7 @@ describe('SyncEngine', () => {
     expect(await reader.db.books.get(book.id)).toMatchObject({ lastPageReached: 60 });
     expect(JSON.parse(shards.get('library.json')!.text).tables.books[0]).toMatchObject({ lastPageReached: 60 });
     expect(await reader.db.annotations.count()).toBe(15);
-    expect(JSON.parse(shards.get('book-benchmark.json')!.text).tables.positions[0]).toMatchObject({ page: 60 });
+    expect(JSON.parse(shards.get('positions.json')!.text).tables.positions[0]).toMatchObject({ page: 60 });
     expect(JSON.parse(shards.get('book-benchmark.json')!.text).tables.annotations).toHaveLength(15);
   });
   it('merges a concurrent Gateway revision and retries once without losing either device edit', async () => {
@@ -941,6 +941,47 @@ describe('SyncEngine', () => {
     expect(left.engine.status()).toBe('synced');
   });
 
+  it('migrates legacy positions from both book formats, retaining a newer destination record', async () => {
+    const fixture = makeGatewayFixture();
+    const fresh = makeDevice('iqra-position-migration', 'fresh', new GatewayDrive(fixture.session), fixture.session);
+    await fresh.auth.signIn();
+    const pdf = { id: 'pdf:old', bookId: 'pdf', page: 4, offset: 0, zoom: 1, view: 'page', updatedAt: 10, deviceId: 'old' };
+    const epub = { ...pdf, id: 'epub-book:old', bookId: 'epub-book', page: 8 };
+    for (const [name, positions] of [['book-pdf.json', [pdf]], ['epub-book-epub-book.json', [epub]], ['positions.json', [{ ...pdf, page: 6, updatedAt: 20 }]]] as const) {
+      await fixture.session.request(`/v1/sync/shards/${name}`, { method: 'PUT', headers: { 'If-Match': '"0"' }, body: JSON.stringify({ schemaVersion: 1, tables: { positions } }) });
+    }
+    await fresh.engine.syncNow();
+    expect(await fresh.db.positions.get(pdf.id)).toMatchObject({ page: 6 });
+    expect(await fresh.db.positions.get(epub.id)).toMatchObject({ page: 8 });
+    expect(JSON.parse(fixture.shards.get('epub-positions.json')!.text).tables.positions).toMatchObject([{ page: 8 }]);
+    await fresh.repo.put<Annotation>('annotations', { id: 'note', bookId: 'pdf', page: 6, type: 'note', tags: [], body: 'Note', createdAt: 1 });
+    await fresh.engine.syncNow();
+    expect(JSON.parse(fixture.shards.get('book-pdf.json')!.text).tables.positions).toBeUndefined();
+    const second = makeDevice('iqra-position-migrated-second', 'second', new GatewayDrive(fixture.session), fixture.session);
+    await second.auth.signIn();
+    await second.engine.syncNow();
+    expect(await second.db.positions.get('pdf:old')).toMatchObject({ page: 6 });
+    expect(await second.db.positions.get('epub-book:old')).toMatchObject({ page: 8 });
+  });
+
+  it('retains the old remote position if migration of the destination fails', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-position-failure', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    const position = { id: 'pdf:old', bookId: 'pdf', page: 4, offset: 0, zoom: 1, view: 'page', updatedAt: 10, deviceId: 'old' };
+    await fixture.session.request('/v1/sync/shards/book-pdf.json', { method: 'PUT', headers: { 'If-Match': '"0"' }, body: JSON.stringify({ schemaVersion: 1, tables: { positions: [position] } }) });
+    await reader.repo.put<Annotation>('annotations', { id: 'note', bookId: 'pdf', page: 4, type: 'note', tags: [], body: 'Note', createdAt: 1 });
+    fixture.hooks.failWrite = (name) => name === 'positions.json' ? 429 : undefined;
+    await reader.engine.syncNow();
+    expect(JSON.parse(fixture.shards.get('book-pdf.json')!.text).tables.positions).toMatchObject([{ page: 4 }]);
+    expect(await reader.db.syncState.get('positions.json')).toMatchObject({ dirty: true });
+    fixture.hooks.failWrite = undefined;
+    await reader.engine.syncNow();
+    expect(JSON.parse(fixture.shards.get('positions.json')!.text).tables.positions).toMatchObject([{ page: 4 }]);
+    await reader.repo.update<Annotation>('annotations', 'note', () => ({ body: 'Updated' }));
+    await reader.engine.syncNow();
+    expect(JSON.parse(fixture.shards.get('book-pdf.json')!.text).tables.positions).toBeUndefined();
+  });
   it('stops after a second conflict and keeps the dirty shard for the next pass', async () => {
     const fixture = makeGatewayFixture();
     const reader = makeDevice('iqra-cas-retry', 'reader', new GatewayDrive(fixture.session), fixture.session);
