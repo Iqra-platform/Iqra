@@ -121,3 +121,8 @@ Estimates for a typical active day: one or two reading sessions of 30 minutes, a
 ### Position shard migration (S3)
 
 Existing profiles seed the new position shards when they have local positions without new-shard bookkeeping. A first upgrade check reads legacy book shards even if the old revision was already known. A legacy position is merged by record timestamp/device ID and the destination becomes dirty when it needs an upload. Legacy copies remain in the original book file until the destination is acknowledged. Book/annotation writes then omit migrated positions; failed destination writes leave the old remote data intact. Backup JSON stays organized by table. Separate 15-minute and exit position checkpoints can add a shard write compared with S1 while avoiding annotation payload rewrites.
+
+### Live timing (S6)
+
+The approved annotation (2 s), position (5 s), review (3 s), fallback poll (20 s) and solo grace (120 s) timings apply to the visible, online, entitled Gateway reader when active peers are reported. Pending deadlines retain their initial and latest-change timestamps across Live and Solo transitions. The on-device automatic pass limit applies to solo sync; live and fallback traffic is limited by the Gateway's per-reader budgets. Silent fallback follows two unsuccessful socket attempts and polls only while another peer remains active. Free and solo readers retain normal automatic sync.
+

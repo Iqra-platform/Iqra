@@ -35,7 +35,7 @@ Every authenticated response from `/v1/sync/state`, `/v1/sync/shards/*`, and `/v
 
 | Method and path | Request | Response / Behaviour |
 | --- | --- | --- |
-| `POST /v1/sync/live-ticket` | Authenticated with `Authorization: Bearer <access JWT>` and `Iqra-Install-Id` | `200 { ticket, expiresInSec: 60 }` if `sync.enabled`, `sync.live.switch`, account active/throttled, and plan limit `sync.live.enabled === true`; `403 plan_upgrade_required` on Free; `403 feature_disabled` if switch off. |
+| `POST /v1/sync/live-ticket` | Authenticated with `Authorization: Bearer <access JWT>` and `Iqra-Install-Id` | `200 { ticket, expiresInSec: 60 }` if `sync.enabled`, `sync.live.switch`, account active/throttled, and plan limit `sync.live.maxSocketsPerReader > 0`; `403 plan_upgrade_required` on Free; `403 feature_disabled` if switch off. |
 | `GET /v1/sync/live?ticket=<opaque>` | `Upgrade: websocket` | Worker routes to `ReaderLedger` by the `rk` prefix embedded in the ticket (`<rk>.<random>`), consumes the single-use ticket, checks `getWebSockets().length < sync.live.maxSocketsPerReader`, calls `ctx.acceptWebSocket(server, [sid, installId])` with `serializeAttachment({ sid, installId, connectedAt })`, broadcasts `peers.changed` to sibling sockets, and returns `101 Switching Protocols`. Invalid/expired tickets return `401`. |
 
 ### 3. WebSocket frames (JSON UTF-8)
@@ -108,3 +108,7 @@ sequenceDiagram
 
 - **Gateway (`iqra-backend`):** `gateway/src/http/sync-live.ts`, `gateway/src/adapters/cloudflare/ledger/reader-ledger.ts`, `packages/contracts/limits.ts`, `packages/contracts/openapi/gateway-public.yaml`, Miniflare/workerd WebSocket hibernation tests in `gateway/test/sync-live.test.ts`.
 - **App (`Iqra`):** `app/src/app/sync/live-sync.service.ts`, `app/src/app/sync/gateway-drive.ts`, `app/src/app/reader/remote-position-chip.component.ts` (or reader toolbar banner), unit specs `live-sync.service.spec.ts`, and two-context Playwright scenario in `app/e2e/`.
+
+## S6 preparation checkpoint
+
+The Dev client uses the Gateway presence header, a bounded ticket exchange and visible/online capability checks to enter Live Mode. A burst of invalidations schedules one coalesced full revision reconciliation after any existing pass. Local position, note and review deadlines tighten while Live Mode is active and are recalculated on return to Solo Mode. Live and fallback checks use the Gateway's enforced budgets. The standard solo policy and automatic Free sync retain their existing device-side limits. A WebSocket or fallback failure returns to the regular sync path. PDF and EPUB readers show a small dismissible position hint in their chrome and move only after the reader chooses Jump. The prepared version requires S3–S5 integration, owner acceptance, and the live Gateway Dev deployment. Verify two active synthetic devices, hibernation and ping cost, native Access behavior, automatic annotation rendering, and position notification on open readers (including RTL, keyboard navigation and narrow phones).

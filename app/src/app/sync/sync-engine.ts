@@ -1,6 +1,7 @@
 import { diag, errorText } from '../debug/diag-log';
+import { LiveSyncState } from './live-sync-state';
 import { networkReason, operationFailed, operationStarted } from '../analytics/events';
-import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import Dexie from 'dexie';
 import type { Subscription } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
@@ -120,6 +121,7 @@ export class SyncEngine implements OnDestroy {
   private readonly clock = inject(CLOCK);
   private readonly uploads = inject(UploadQueue);
   private readonly config = inject(RemoteConfig);
+  private readonly live = inject(LiveSyncState);
   private readonly deadlines = new ShardDeadlines();
   private readonly autoPasses = new EventWindow(
     () => getDevicePref<number[]>('syncAutoPasses', []),
@@ -143,6 +145,7 @@ export class SyncEngine implements OnDestroy {
   onAfterPull: ((dropped: { keep: ID; drop: ID }[]) => Promise<void>) | null = null;
 
   private inFlight: Promise<void> | null = null;
+  private livePull: Promise<void> | null = null;
   private inFlightFlush = false;
   /** A flush asked for while a non-flush pass runs: it starts when that pass ends. */
   private followUp: Promise<void> | null = null;
@@ -155,6 +158,13 @@ export class SyncEngine implements OnDestroy {
   private debounceTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set while a pass runs when it pulls or pushes something; copied to `lastPassChanged` when the pass ends. */
   private changed = false;
+
+  constructor() {
+    effect(() => {
+      const live = this.live.mode() === 'live';
+      untracked(() => { this.deadlines.retime(live); this.armDue(); });
+    });
+  }
 
   /**
    * Subscribes to local changes: each marks its shard dirty and arms a pass at its class's due time. When else to sync (start,
@@ -210,6 +220,16 @@ export class SyncEngine implements OnDestroy {
     return this.inFlight;
   }
 
+  /** An invalidation arriving during a pass must reconcile after its current listing, coalescing concurrent hints. */
+  pullAfterCurrentPass(): Promise<void> {
+    this.livePull ??= (this.inFlight ?? Promise.resolve()).then(() => {
+      this.livePull = null;
+      if (this.live.mode() !== 'solo' && document.visibilityState === 'visible') return this.syncNow({ flush: false });
+      return undefined;
+    });
+    return this.livePull;
+  }
+
   /** Resolves when the run ends, or after RUN_TIMEOUT_MS with status error. */
   private runWithWatchdog(flush: boolean): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -240,7 +260,9 @@ export class SyncEngine implements OnDestroy {
   private onLocalChange(table: TableName, rec: SyncRecord, syncClass?: SyncClass): void {
     const shard = shardFor(table, rec);
     const cls = syncClass ?? syncClassOf(table);
-    this.deadlines.note(shard, cls, timingFor(cls, table, rec, (key) => this.config.num(key)), this.clock.now());
+    const timing = timingFor(cls, table, rec, key => this.config.num(key));
+    const liveTiming = timingFor(cls, table, rec, key => this.config.num(key), true);
+    this.deadlines.note(shard, cls, timing, this.clock.now(), liveTiming, this.live.mode() === 'live');
     this.statusSignal.set(this.idleStatus());
     // The change event fires inside the caller's Dexie transaction; marking runs in its own.
     Dexie.ignoreTransaction(() => this.patchState(shard, { dirty: true })).catch((error: unknown) => this.handleFailure(error));
@@ -292,7 +314,8 @@ export class SyncEngine implements OnDestroy {
       return;
     }
     const now = this.clock.now();
-    if (!flush) {
+    const solo = this.live.mode() === 'solo';
+    if (!flush && solo) {
       // Polls and timers keep to the automatic budget; a flush is never refused, but it counts.
       const allowance = autoAllowance(this.autoPasses, now, (key) => this.config.num(key));
       if (!allowance.allowed) {
@@ -301,7 +324,7 @@ export class SyncEngine implements OnDestroy {
         return;
       }
     }
-    this.autoPasses.record(now);
+    if (solo || flush) this.autoPasses.record(now);
     clearTimeout(this.retryTimer);
     operationStarted('sync');
     const id = ++this.runId;
