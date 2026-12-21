@@ -13,7 +13,7 @@ import { translate } from '../core/app-language';
 import { DB } from '../core/db';
 import { newId } from '../core/ids';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
-import type { Annotation, Book, EpubLocation, EpubTextAnchor, ID, OutlineNode, Settings, SummaryScope } from '../core/models';
+import type { Annotation, Book, EpubLocation, EpubTextAnchor, ID, OutlineNode, Position, Settings, SummaryScope } from '../core/models';
 import { SettingsService } from '../core/settings.service';
 import { BookCompletionService } from '../progress/book-completion.service';
 import { SubjectPromptService } from '../books/subject/subject-prompt.service';
@@ -22,6 +22,7 @@ import { SessionService, type ReaderSessionHandle } from '../reader/session.serv
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { ReadingSettingsSheetComponent } from '../reader/reading-settings.sheet';
 import { ReaderHeaderComponent } from '../reader/reader-header.component';
+import { RemotePositionHintComponent } from '../reader/remote-position-hint.component';
 import { ReaderToolbarComponent, TOOLBAR_NEAR_PX, type ToolbarAction } from '../reader/reader-toolbar.component';
 import { SelectionToolbarComponent } from '../reader/selection-toolbar.component';
 import { BookPanelDrawerComponent, type PanelTab } from '../reader/book-panel.drawer';
@@ -62,7 +63,7 @@ const themes = {
 
 @Component({
   selector: 'iqra-epub-reader',
-  imports: [ReaderHeaderComponent, ReaderToolbarComponent, SelectionToolbarComponent, BookPanelDrawerComponent, ContextMenuComponent, ReadingSettingsSheetComponent, NoteSheetComponent, TextEditorSheet, TranslateSheet, ShortcutHelpComponent],
+  imports: [RemotePositionHintComponent, ReaderHeaderComponent, ReaderToolbarComponent, SelectionToolbarComponent, BookPanelDrawerComponent, ContextMenuComponent, ReadingSettingsSheetComponent, NoteSheetComponent, TextEditorSheet, TranslateSheet, ShortcutHelpComponent],
   providers: [UndoStack],
   templateUrl: './epub-reader.page.html',
   styleUrl: './epub-reader.page.css',
@@ -325,6 +326,12 @@ export class EpubReaderPage {
       this.updateHistory();
     }
     void this.show(target, true);
+  }
+
+  protected jumpRemote(position: Position): void {
+    if (position.epub && this.publication && this.publication.indexOf(position.epub.path) >= 0) {
+      this.follow({ path: position.epub.path, fragment: '', anchor: position.epub });
+    } else this.jump({ page: position.page, offset: position.offset });
   }
 
   protected jump(place: Place): void {

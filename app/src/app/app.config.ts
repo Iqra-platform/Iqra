@@ -14,6 +14,8 @@ import { routes } from './app.routes';
 import { DRIVE_ADAPTER, isCasDrive } from './sync/drive-adapter';
 import { SyncEngine } from './sync/sync-engine';
 import { SyncScheduler } from './sync/sync-scheduler';
+import { LiveSyncService } from './sync/live-sync.service';
+import { LiveSyncState } from './sync/live-sync-state';
 import { FakeDrive } from './sync/fake-drive';
 import { GatewayDrive } from './sync/gateway-drive';
 import { GoogleDrive } from './sync/google-drive';
@@ -49,6 +51,7 @@ export const appConfig: ApplicationConfig = {
       const scheduler = inject(SyncScheduler);
       const gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
       if (gatewaySession && !FAKE_DRIVE) {
+        inject(LiveSyncService).start();
         let lastGatewayAccount: string | null = null;
         const drive = inject(DRIVE_ADAPTER);
         effect(
@@ -95,10 +98,14 @@ export const appConfig: ApplicationConfig = {
         if (FAKE_DRIVE) return new FakeDrive();
         const config = inject(RemoteConfig);
         const session = inject(COMMUNICATION_SESSION, { optional: true });
-        if (session) return new GatewayDrive(
-          session, () => config.flag('transfer.downloads.enabled'), undefined, undefined,
-          (version) => config.observeVersionHint(version),
-        );
+        if (session) {
+          const live = inject(LiveSyncState);
+          return new GatewayDrive(
+            session, () => config.flag('transfer.downloads.enabled'), undefined, undefined,
+            (version) => config.observeVersionHint(version),
+            (accountId, peers) => live.observe(accountId, peers),
+          );
+        }
         return new GoogleDrive(inject(AuthApi), undefined, undefined, () => config.flag('transfer.downloads.enabled'));
       },
     },
