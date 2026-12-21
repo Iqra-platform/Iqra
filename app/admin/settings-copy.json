@@ -5,6 +5,24 @@
     "helpAr": "إيقافها يعطّل مزامنة الأجهزة للجميع.",
     "helpEn": "Turning this off pauses sync across devices for everyone."
   },
+  "sync.live.switch": {
+    "nameAr": "المزامنة المباشرة",
+    "nameEn": "Live sync",
+    "helpAr": "إيقاف المزامنة المباشرة لجميع الباقات مع استمرار المزامنة العادية.",
+    "helpEn": "Pause live connections for all plans while regular sync continues."
+  },
+  "sync.live.maxSocketsPerReader": {
+    "nameAr": "عدد اتصالات المزامنة المباشرة",
+    "nameEn": "Live connection limit",
+    "helpAr": "عدد الاتصالات المباشرة المتزامنة للقارئ. الصفر يوقف المزامنة المباشرة لهذه الباقة.",
+    "helpEn": "Maximum concurrent live connections per reader. Zero disables live sync for the plan."
+  },
+  "sync.live.peerTtlSec": {
+    "nameAr": "مدة اعتبار الجهاز نشطًا",
+    "nameEn": "Active device window",
+    "helpAr": "مدة اعتبار جهاز آخر نشطًا بعد آخر طلب مزامنة، بالثواني.",
+    "helpEn": "Seconds that another device is considered active after a sync request."
+  },
   "transfer.uploads.enabled": {
     "nameAr": "رفع الكتب",
     "nameEn": "Book uploads",
@@ -98,8 +116,8 @@
   "session.maxDevices": {
     "nameAr": "الأجهزة",
     "nameEn": "Device limit",
-    "helpAr": "عدد الأجهزة المسموح بها للحساب.",
-    "helpEn": "Allowed installations per account."
+    "helpAr": "حد أمان لعدد جلسات الأجهزة النشطة في الحساب.",
+    "helpEn": "Safety ceiling for active device sessions per account."
   },
   "session.accessTtlSec": {
     "nameAr": "صلاحية الوصول",
