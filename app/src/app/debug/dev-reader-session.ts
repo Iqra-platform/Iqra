@@ -1,3 +1,4 @@
+import { isRevokedSession } from '../communication/gateway-capabilities';
 import { AndroidDevGateway } from './android-dev-gateway';
 import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
@@ -62,6 +63,8 @@ export function devCommunicationSession(): CommunicationSession | null {
   });
   return {
     ...session,
+    capabilities: () => identity()?.capabilities ?? null,
+    revokedSession: () => availableToReader() ? dev.revokedSession() : null,
     devPilotEnabled: () => identity() !== null,
     availableToReader,
     connecting,
@@ -104,6 +107,10 @@ export function devCommunicationSession(): CommunicationSession | null {
       const original = identity();
       const response = await session.request(path, init);
       if (response.status !== 401 || !original || identity()?.accountId !== original.accountId) return response;
+      if (identity()?.accessToken === original.accessToken && await isRevokedSession(response)) {
+        if (identity()?.accessToken === original.accessToken) dev.revoke();
+        return response;
+      }
       try {
         if (identity()?.accessToken === original.accessToken) await dev.refresh();
       } catch {

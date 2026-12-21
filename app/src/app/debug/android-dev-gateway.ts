@@ -1,3 +1,4 @@
+import { gatewayCapabilities, isRevokedSession, type GatewayCapabilities } from '../communication/gateway-capabilities';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
@@ -21,7 +22,7 @@ const google = registerPlugin<{
 }>('IqraGoogleAuthorization');
 
 type Saved = { email: string; access: AccessGrant; refreshToken: string };
-type Active = { accountId: string; email: string; accessToken: string; until: number };
+type Active = { accountId: string; email: string; accessToken: string; until: number; capabilities: GatewayCapabilities };
 
 const request: typeof fetch = async (input, init) => {
   const url = String(input);
@@ -82,6 +83,9 @@ export class AndroidDevGateway implements CommunicationSession {
     const session = this.active();
     return session && session.email === this.email() ? session.accountId : null;
   });
+  readonly capabilities = computed(() => this.accountId() ? this.active()?.capabilities ?? null : null);
+  private readonly revoked = signal<{ maxDevices: number | null } | null>(null);
+  readonly revokedSession = this.revoked.asReadonly();
   readonly devPilotEnabled = () => this.accountId() !== null;
   readonly availableToReader = () => this.available && this.email() !== null;
   readonly connecting = () => this.busy();
@@ -142,6 +146,7 @@ export class AndroidDevGateway implements CommunicationSession {
     } catch (error) {
       const status = error instanceof AccessOAuthHttpError ? '-' + error.status : '';
       diag('gateway', 'Android session resume failed', { stage: 'resume' + status });
+      if (this.revokedSession()) return;
       if (!this.saved && this.email() === email) clearedStale = true;
       else throw error;
     }
@@ -188,8 +193,14 @@ export class AndroidDevGateway implements CommunicationSession {
     }
     if (Math.min(this.active()?.until ?? 0, this.saved.access.expiresAt) <= Date.now() + 30_000) await this.refresh();
     if (!this.saved || this.accountId() !== accountId) return new Response(null, { status: 401 });
+    const generation = this.generation;
     const response = await this.send(this.saved.access, url.pathname + url.search, init, this.active()?.accessToken);
     if (response.status !== 401 || this.accountId() !== accountId) return response;
+    if (await isRevokedSession(response) && generation === this.generation) {
+      this.clear(true);
+      return response;
+    }
+    if (generation !== this.generation) return response;
     try { await this.refresh(true); }
     catch { return response; }
     if (!this.saved || this.accountId() !== accountId) return response;
@@ -236,7 +247,10 @@ export class AndroidDevGateway implements CommunicationSession {
     const response = await this.send(access, '/v1/auth/refresh', {
       method: 'POST', body: JSON.stringify({ refreshToken: saved.refreshToken }),
     });
-    if (response.status === 401 && generation === this.generation) this.clear();
+    if (response.status === 401) {
+      const revoked = await isRevokedSession(response);
+      if (generation === this.generation) this.clear(revoked);
+    }
     await this.accept(access, saved.email, generation, response);
   }
 
@@ -246,13 +260,15 @@ export class AndroidDevGateway implements CommunicationSession {
     if (!tokens.accessToken || !tokens.refreshToken || !(tokens.expiresIn > 0)) throw new Error('Iqra did not return a native session.');
     const profile = await this.send(access, '/v1/me', undefined, tokens.accessToken);
     if (!profile.ok) throw new Error('Could not verify the Iqra Dev account.');
-    const { account } = await profile.json() as { account: { id: string; email: string } };
+    const view = await profile.json() as { account: { id: string; email: string } };
+    const { account } = view;
     if (account?.email?.trim().toLowerCase() !== email || !account.id) throw new Error('Use the same Google account as in Iqra.');
     if (generation !== this.generation || this.email() !== email) return;
     this.saved = { access, email, refreshToken: tokens.refreshToken };
     await this.transport.bridge.write({ value: JSON.stringify(this.saved) });
     if (generation !== this.generation || this.email() !== email) return;
-    this.active.set({ accountId: account.id, email, accessToken: tokens.accessToken, until: Date.now() + tokens.expiresIn * 1000 });
+    this.revoked.set(null);
+    this.active.set({ accountId: account.id, email, accessToken: tokens.accessToken, until: Date.now() + tokens.expiresIn * 1000, capabilities: gatewayCapabilities(view) });
     diag('gateway', 'Android session connected');
   }
 
@@ -260,7 +276,8 @@ export class AndroidDevGateway implements CommunicationSession {
     return sendAndroidGateway(access, this.install, APP_VERSION, path, init, iqraToken, this.transport.request);
   }
 
-  private clear(): void {
+  private clear(revoked = false): void {
+    this.revoked.set(revoked ? { maxDevices: this.active()?.capabilities.maxDevices ?? null } : null);
     this.generation++;
     this.connection = undefined;
     this.pending = undefined;
@@ -271,6 +288,6 @@ export class AndroidDevGateway implements CommunicationSession {
     this.active.set(null);
     void this.transport.bridge.write({ value: null }).catch(() => {});
     void this.transport.bridge.cancel().catch(() => {});
-    if (saved && active) void this.send(saved.access, '/v1/auth/signout', { method: 'POST' }, active.accessToken).catch(() => {});
+    if (saved && active && !revoked) void this.send(saved.access, '/v1/auth/signout', { method: 'POST' }, active.accessToken).catch(() => {});
   }
 }

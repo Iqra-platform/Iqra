@@ -108,3 +108,26 @@ it('clears a stale saved session on 401 refresh and falls through to fresh autho
   expect(http.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/v1/auth/refresh');
   expect(http.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/v1/auth/google');
 });
+
+it('pauses a revoked native session and reconnects explicitly without signing out Google', async () => {
+  const baseHttp = http.getMockImplementation()!;
+  http.mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v1/me') return Response.json({ account: { id: 'account-fixture', email: reader.email },
+      plan: 'free', limits: { 'session.maxDevices': 5, 'sync.live.maxSocketsPerReader': 0 } });
+    if (url.pathname === '/v1/sync/state') return Response.json({ error: 'session_revoked' }, { status: 401 });
+    return baseHttp(input, init);
+  });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  login();
+  await gateway.connect();
+  expect(gateway.capabilities()).toMatchObject({ plan: 'free', maxDevices: 5, maxSocketsPerReader: 0 });
+  expect((await gateway.request('/v1/sync/state')).status).toBe(401);
+  expect(gateway.accountId()).toBeNull();
+  expect(gateway.revokedSession()).toEqual({ maxDevices: 5 });
+  expect(state()).toBe('signed-in');
+  expect(bridge.write).toHaveBeenLastCalledWith({ value: null });
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(gateway.revokedSession()).toBeNull();
+});

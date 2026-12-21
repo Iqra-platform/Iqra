@@ -1,3 +1,4 @@
+import { gatewayCapabilities, isRevokedSession, type GatewayCapabilities } from '../communication/gateway-capabilities';
 import { computed, signal } from '@angular/core';
 
 type Settings = {
@@ -12,16 +13,25 @@ type MeResponse = { account: { id?: string; email: string } };
 export class DevGatewaySession {
   private pendingRefresh?: Promise<string>;
   private generation = 0;
-  private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string } | null>(null);
+  private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string; capabilities: GatewayCapabilities } | null>(null);
   readonly verified = this.verifiedSession.asReadonly();
+  private readonly revoked = signal<{ maxDevices: number | null } | null>(null);
+  readonly revokedSession = this.revoked.asReadonly();
   readonly email = computed(() => this.verified()?.email ?? null);
 
   private get accessToken(): string | null { return this.verified()?.accessToken ?? null; }
 
   forget(): void {
+    this.revoked.set(null);
     this.generation++;
     this.pendingRefresh = undefined;
     this.verifiedSession.set(null);
+  }
+
+  revoke(): void {
+    const maxDevices = this.verified()?.capabilities.maxDevices ?? null;
+    this.forget();
+    this.revoked.set({ maxDevices });
   }
 
   constructor(
@@ -67,7 +77,9 @@ export class DevGatewaySession {
       throw new Error('The Gateway did not return a reader profile.');
     }
     if (generation !== this.generation) throw new Error('The Dev Gateway session changed.');
+    this.revoked.set(null);
     this.verifiedSession.set({
+      capabilities: gatewayCapabilities(view),
       accountId: typeof view.account.id === 'string' ? view.account.id : null,
       email: view.account.email.trim().toLowerCase(),
       accessToken: result.accessToken,
@@ -86,6 +98,7 @@ export class DevGatewaySession {
     // Angular's service worker can turn a rejected cross-origin fetch into HTTP 504.
     const url = new URL(path, this.settings.apiOrigin);
     if (url.pathname.startsWith('/v1/auth/')) url.searchParams.set('ngsw-bypass', '1');
+    const generation = this.generation;
     let response: Response;
     try {
       response = await this.request(url.href, {
@@ -97,6 +110,7 @@ export class DevGatewaySession {
     }
     if (!response.ok) {
       if (path === '/v1/auth/refresh' && response.status === 401) {
+        if (this.verified() && await isRevokedSession(response) && generation === this.generation) this.revoke();
         throw new Error('No Iqra session to refresh. Continue with Google.');
       }
       if (response.status === 409) throw new Error('Google did not return an offline grant for this account.');
