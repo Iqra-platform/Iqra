@@ -1,13 +1,13 @@
 # Unified Sync Architecture & Tier Continuity — Task Tracker
 
-- **Status:** Architecture & phased plan approved by owner (20 December 2026) · S0–S2 merged into `develop` · S2 in review (native rollout pending) · S3 in progress
+- **Status (21 December 2026):** S0–S3 integrated into `develop` and In review. S4 migration bridge deployed in Dev. S4 contraction, S5 and S6 candidates prepared, verified locally and in composed CI, and still In progress pending rollout gates.
 - **Approved ADR:** [Unified Sync, Live Continuity & Tier Strategy](../../system/decisions/adr-unified-sync-and-monetization.md) (`DR-01`–`DR-07`)
 - **Coding Agent Prompt:** [docs/design/sync-v2/GOAL.md](../../design/sync-v2/GOAL.md)
 - **Engineering Specification:** [docs/design/sync-v2/IMPLEMENTATION.md](../../design/sync-v2/IMPLEMENTATION.md)
 - **Live Sync Feature Spec:** [docs/features/drive-gateway/live-sync.md](../../features/drive-gateway/live-sync.md)
 - **Repositories:** `Iqra-platform/Iqra` (`app/`) and `Iqra-platform/iqra-backend` (`gateway/`, `packages/contracts/`, `control-plane/`)
-- **Current Assignee / Branch:** Codex · [#187](https://github.com/Iqra-platform/Iqra/issues/187) · backend `codex/sync-v2-s3-backend` (`G:/Projects/iqra-backend-sync-v2-s3`), app `codex/sync-v2-s3-client` (`G:/Projects/Iqra-sync-v2-s3-client`).
-- **Next Concrete Action:** Start S3.1 (backend expand, [#187](https://github.com/Iqra-platform/Iqra/issues/187)) from latest `iqra-backend/develop` in a fresh worktree. Check backend deployment authentication before S3.2 migration. S2 public CORS rollout awaits owner-approved production promotion; [backend hint follow-up #72](https://github.com/Iqra-platform/iqra-backend/issues/72) requires owner approval of the matching client-config version source.
+- **Current assignee:** Codex · [#188](https://github.com/Iqra-platform/Iqra/issues/188), [#189](https://github.com/Iqra-platform/Iqra/issues/189), [#190](https://github.com/Iqra-platform/Iqra/issues/190). Exact staged branch heads and dependency parents are in the latest checkpoint. [Live tracker and combined rehearsal](https://github.com/Iqra-platform/Iqra/tree/codex/sync-v2-integration-rehearsal/docs/work-in-progress/unified-sync-architecture).
+- **Next concrete action:** Obtain owner confirmation that every existing pilot device migrated (or that none remain) using the deployed Dev migration bridge. Obtain approval to inspect and repair Control Plane Dev deployment configuration, which currently skips deployment. Then merge and deploy S4 app contraction before S4 backend contraction. Replay only the phase-owned commits of S5 and S6 after each preceding deployment. Keep S2 public CORS and the matching client-config header version source ([backend #72](https://github.com/Iqra-platform/iqra-backend/issues/72)) tracked. Resolve the S6 global kill-switch/hibernation decision before final S6 acceptance.
 
 ---
 
@@ -18,10 +18,10 @@
 | **S0** | Baseline check, issue setup & repro benchmark | — | `Iqra`, `iqra-backend` | `2` | `In review (merged)` | [#184](https://github.com/Iqra-platform/Iqra/issues/184) / [PR #191](https://github.com/Iqra-platform/Iqra/pull/191) | `e65684cebe7db33e0a0bf4a24d7b7d344a38ba99` |
 | **S1** | Client sync efficiency & focus latency fixes (`P1`–`P4`) | `S0` | `Iqra` | `4` | `In review (merged)` | [#185](https://github.com/Iqra-platform/Iqra/issues/185) / [PR #192](https://github.com/Iqra-platform/Iqra/pull/192) | `ab264dde5c76af2bcbed307946b1dd908c3c255a` |
 | **S2** | Android Remote Config delivery (`G6`) | `S0` | `Iqra` | `2` | `In review (merged; native rollout pending)` | [#186](https://github.com/Iqra-platform/Iqra/issues/186) / [PR #193](https://github.com/Iqra-platform/Iqra/pull/193) | `f30dff5c79532fe4226dff148921e4e03bbfba30` |
-| **S3** | Decouple `positions.json` / `epub-positions.json` shard (`DR-03`) | `S1` | `iqra-backend` → `Iqra` | `4` | `Client review; backend rollout blocked` | [#187](https://github.com/Iqra-platform/Iqra/issues/187) / [backend PR #73](https://github.com/Iqra-platform/iqra-backend/pull/73) / [client PR #196](https://github.com/Iqra-platform/Iqra/pull/196) | `d39a562` (backend), `2d81b5a` (client local) | |
-| **S4** | Retire isolated `ReadingPilot` journal (`DR-02`) | `S1`, `S3` | `Iqra` → `iqra-backend` | `4` | `Backlog` | [#188](https://github.com/Iqra-platform/Iqra/issues/188) | — |
-| **S5** | Free vs. Subscriber continuity limits & UX (`DR-06`, `DR-07`) | `S4` | `iqra-backend` → `Iqra` | `4` | `Backlog` | [#189](https://github.com/Iqra-platform/Iqra/issues/189) | — |
-| **S6** | Presence-Activated Hibernatable WebSockets (`/v1/sync/live`, `DR-04`) | `S5`, `S2` | `iqra-backend` → `Iqra` | `7` | `Backlog` | [#190](https://github.com/Iqra-platform/Iqra/issues/190) | — |
+| **S3** | Decouple `positions.json` / `epub-positions.json` shard (`DR-03`) | `S1` | `iqra-backend` → `Iqra` | `4` | In review (both Dev deployments verified) | [#187](https://github.com/Iqra-platform/Iqra/issues/187) / [backend PR #73](https://github.com/Iqra-platform/iqra-backend/pull/73) / [client PR #196](https://github.com/Iqra-platform/Iqra/pull/196) | `d39a562` (backend), `165e09e` (client) |
+| **S4** | Retire isolated `ReadingPilot` journal (`DR-02`) | `S1`, `S3` | `Iqra` → `iqra-backend` | `4` | In progress (bridge deployed; contraction CI green, awaiting owner) | [#188](https://github.com/Iqra-platform/Iqra/issues/188) / [bridge PR #197](https://github.com/Iqra-platform/Iqra/pull/197) / [app PR #200](https://github.com/Iqra-platform/Iqra/pull/200) / [backend PR #76](https://github.com/Iqra-platform/iqra-backend/pull/76) | `e24b105`, `b82837b`, `e8d193b` |
+| **S5** | Free vs. Subscriber continuity limits & UX (`DR-06`, `DR-07`) | `S4` | `iqra-backend` → `Iqra` | `4` | In progress (staged dependency CI green) | [#189](https://github.com/Iqra-platform/Iqra/issues/189) / [backend PR #74](https://github.com/Iqra-platform/iqra-backend/pull/74) / [app PR #198](https://github.com/Iqra-platform/Iqra/pull/198) | `bd781b3`, `2895ebf` |
+| **S6** | Presence-Activated Hibernatable WebSockets (`/v1/sync/live`, `DR-04`) | `S5`, `S2` | `iqra-backend` → `Iqra` | `7` | In progress (staged dependency CI green; owner switch decision pending) | [#190](https://github.com/Iqra-platform/Iqra/issues/190) / [backend PR #75](https://github.com/Iqra-platform/iqra-backend/pull/75) / [app PR #199](https://github.com/Iqra-platform/Iqra/pull/199) | `80d645d`, `fa1b880` |
 
 ---
 
@@ -46,27 +46,35 @@
 - [x] **S2.4 (Verify)** Native URL, header trigger, clamping and offline tests passed locally and in CI; S2 client code merged through #193. Public CORS rollout, backend hint availability and owner device acceptance remain pending.
 
 ### Phase S3 — Decouple `positions.json` / `epub-positions.json` Shard (`expand → migrate`)
-- [ ] **S3.1 (Backend expand first — `iqra-backend`)** Allow `positions.json` and `epub-positions.json` in `gateway/src/core/shards.ts` (`isValidShardName`) and OpenAPI contract; pass workerd tests; merge and deploy to Dev Gateway **before** `S3.2`.
-- [ ] **S3.2 (Client migrate — `Iqra`)** Route `positions` to `positions.json` / `epub-positions.json` in `shards.ts` and `SHARD_NAME` in `sync-engine.ts`.
-- [ ] **S3.3 (Legacy fallback & clean migration)** Verify `mergeIntoLocal()` reads legacy `positions` from existing `book-<id>.json` files without re-writing `positions` back into `book-<id>.json`, and verify `data/backup.ts` export/import compatibility.
-- [ ] **S3.4 (Verify)** Pass two-device upgrade simulation spec and `backup.spec.ts`; update `docs/system/data-model.md` and `docs/features/drive-gateway/reader-ledger.md`.
+- [x] **S3.1 (Backend expand first — `iqra-backend`)** Allow `positions.json` and `epub-positions.json` in `gateway/src/core/shards.ts` (`isValidShardName`) and OpenAPI contract; pass workerd tests; merge and deploy to Dev Gateway **before** `S3.2`.
+- [x] **S3.2 (Client migrate — `Iqra`)** Route `positions` to `positions.json` / `epub-positions.json` in `shards.ts` and `SHARD_NAME` in `sync-engine.ts`.
+- [x] **S3.3 (Legacy fallback & clean migration)** Verify `mergeIntoLocal()` reads legacy `positions` from existing `book-<id>.json` files without re-writing `positions` back into `book-<id>.json`, and verify `data/backup.ts` export/import compatibility.
+- [x] **S3.4 (Verify)** Pass two-device upgrade simulation spec and `backup.spec.ts`; update `docs/system/data-model.md` and `docs/features/drive-gateway/reader-ledger.md`.
+- [ ] **S3 Dev device acceptance** Owner verifies the integrated PDF/EPUB handoff and backup compatibility.
 
 ### Phase S4 — Retire Isolated `ReadingPilot` Journal (`contract` order)
+- [x] **Migration bridge** Deploy app #197 after S3, preserving journal and pending local records, with durable standard-shard acknowledgement. Owner confirmation is still required before contraction.
 - [ ] **S4.1 (Client contract first — `Iqra`)** Remove `ReadingPilotService`, `reading-pilot-model.ts`, `gatewayOwnsReadingRecord` exclusions in `SyncEngine`, `sync.readingPilot.*` specs, and Dev pilot book selector UI while preserving safe Dexie DB opening on existing profiles.
 - [ ] **S4.2 (Backend contract — `iqra-backend`)** Gracefully ignore legacy `readingSync.*` keys in stored control snapshots first, then remove `/v1/sync/changes`, `/v1/sync/bootstrap`, `manual-checkpoint.ts`, `SqliteReadingJournal`, `CheckpointAlarm`, `EncryptedCheckpointFile`, and `reading-content.ts`.
 - [ ] **S4.3 (Docs & index)** Remove `ReadingPilot` entry from `docs/features.md`, mark `docs/work-in-progress/dev-reading-sync-client/README.md` retired, and verify full `Iqra` + `iqra-backend` CI.
+
+Implementation and CI for S4.1–S4.3 are complete on the draft candidates. Deployment/retirement and owner confirmation still pending.
 
 ### Phase S5 — Free vs. Subscriber Continuity Limits & UX
 - [ ] **S5.1 (`iqra-backend`)** Update `@iqra/contracts/limits.ts`, Gateway enforcement, and Admin V3 catalog defaults (`session.maxDevices`: keep `5` Free / `10` Subscriber as anti-sharing safety ceiling only; `books.down.bytesPerDay`: `300 MB` / `1.5 GB`; `books.down.bytesPer7Days`: `1 GB` / `6 GB`; `books.restore.bytesPer30Days`: `2 GB` / `5 GB`; `sync.live.switch`: `true`; `sync.live.maxSocketsPerReader`: `0` Free / `10` Subscriber; `sync.live.peerTtlSec`: `600`).
 - [ ] **S5.2 (`Iqra`)** Preserve full automatic safe background sync on Free without low device-count friction; consume effective plan limits from `/v1/me`; add bilingual (Arabic RTL / English LTR) session-ceiling & reconnect guidance in Settings › Account when a session is evicted (`device_limit`).
 - [ ] **S5.3 (Verify)** Pass contract lint, Spring control-plane catalog tests, Gateway workerd limit tests, and `account.section.spec.ts`.
 
+Implementation and composed CI passed on both staged drafts. Deploy and verify backend before client after S4 contraction.
+
 ### Phase S6 — Presence-Activated Hibernatable WebSockets (`/v1/sync/live`)
 - [ ] **S6.1 (`iqra-backend` presence & ticket)** Track active distinct `installId`s in `ReaderLedger`, emit CORS-exposed `X-Iqra-Active-Peers` on `/v1/sync/*`, and implement `POST /v1/sync/live-ticket` (60 s single-use opaque `<rk>.<random>` ticket in memory; `403 plan_upgrade_required` on Free; zero SQLite writes).
 - [ ] **S6.2 (`iqra-backend` Hibernatable WS)** Implement `GET /v1/sync/live?ticket=…` using `ctx.acceptWebSocket()`, `ws.serializeAttachment()`, `ctx.setWebSocketAutoResponse` (`ping` → `pong` with zero DO wakeups), `commitShardWrite` invalidation broadcast (`sync.changed`), `peers.changed` lifecycle, and `4401`/`4403` revocation close codes.
 - [ ] **S6.3 (`Iqra` `LiveSyncService`)** Implement Solo Mode (`0` sockets when `activePeers === 0` or hidden or Free), Live Mode WS upgrade + tightened `2 s` annotation / `5 s` position timers + targeted shard pulls + background flush-and-close + `120 s` solo-grace close + silent `20 s` adaptive-poll fallback after 2 WS failures.
 - [ ] **S6.4 (`Iqra` Calm Open-Reader UX)** Render live incoming annotations in place and display non-jumping bilingual (Arabic RTL / English LTR) accessible *"Reached page X on another device — Jump"* chip when a newer remote position arrives for an open PDF/EPUB book (pushing jump history on tap).
-- [ ] **S6.5 (End-to-End Verification & Handoff)** Pass `gateway/test/sync-live.test.ts` (including hibernation rehydration and zero SQLite row writes), `live-sync.service.spec.ts`, reader jump-chip specs, and Playwright scenario; update `docs/features/drive-gateway/live-sync.md` and `docs/features.md`; prepare integrated `develop` walkthrough report for owner acceptance.
+- [ ] **S6.5 (End-to-End Verification & Handoff)** Pass live-workerd cases in `gateway/test/sync-shards.test.ts` (including attachment rehydration and zero SQLite row writes), `live-sync.service.spec.ts`, reader jump-chip specs, and Playwright scenarios; update `docs/features/drive-gateway/live-sync.md` and `docs/features.md`; prepare integrated `develop` walkthrough report for owner acceptance.
+
+Implementation and composed CI passed on both staged drafts; test local attachment rehydration and synthetic bilingual handoff passed. Owner global kill-switch timing clarification, Dev hibernation/cost verification, and ordered deployment remain required.
 
 ---
 
