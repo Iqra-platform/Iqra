@@ -109,7 +109,7 @@ test.describe('back navigation', () => {
     const onDrive = () =>
       page.evaluate(() => {
         const state = JSON.parse((window as unknown as { __iqraDrive: { exportState(): string } }).__iqraDrive.exportState()) as { entries: { info: { name: string }; content: string }[] };
-        return state.entries.some((e) => e.info.name.startsWith('book-') && /"page":\s*3\b/.test(e.content));
+        return state.entries.some((e) => e.info.name === 'positions.json' && (JSON.parse(e.content).tables.positions ?? []).some((position: { page: number }) => position.page === 3));
       });
     expect(await onDrive()).toBe(false);
     await page.getByRole('link', { name: 'Back to library' }).click();
