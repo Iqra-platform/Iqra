@@ -342,6 +342,15 @@ try {
   assert.equal(await lease.inputValue(), '3');
   await page.getByLabel('Reader plan').selectOption('subscriber');
   assert.equal(await lease.inputValue(), '30');
+  assert.equal(await page.getByLabel('Live connection limit', { exact: true }).inputValue(), '10');
+  await page.getByRole('button', { name: 'Usage limits', exact: true }).click();
+  assert.equal(await page.getByLabel('Device limit', { exact: true }).inputValue(), '10');
+  assert.equal(await page.getByLabel('Daily download', { exact: true }).inputValue(), '1500000000');
+  await page.getByLabel('Reader plan').selectOption('free');
+  assert.equal(await page.getByLabel('Device limit', { exact: true }).inputValue(), '5');
+  await readingSync.click();
+  assert.equal(await page.getByLabel('Live connection limit', { exact: true }).inputValue(), '0');
+  await page.getByLabel('Reader plan').selectOption('subscriber');
   await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
   await page.getByLabel('Data sync', { exact: true }).selectOption('false');
   await review.click();

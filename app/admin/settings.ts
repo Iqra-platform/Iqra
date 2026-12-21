@@ -22,7 +22,7 @@ export const helpFor = (key: string, lang: Language) => lang === 'ar' ? copy[key
 
 const arabicUnits: Record<string, string> = {
   writes: 'عملية كتابة', checks: 'فحص', 'Drive quota units': 'وحدات حصة Drive', bytes: 'بايت',
-  seconds: 'ثوانٍ', tokens: 'رموز', calls: 'طلبات', installs: 'أجهزة', days: 'أيام',
+  seconds: 'ثوانٍ', sockets: 'اتصالات', tokens: 'رموز', calls: 'طلبات', installs: 'أجهزة', days: 'أيام',
   'accounts per 30 days': 'حسابات لكل ٣٠ يومًا', ratio: 'نسبة', events: 'أحداث',
   hours: 'ساعات', percent: 'بالمئة', months: 'أشهر', milliseconds: 'مللي ثانية',
   'UTC hour': 'ساعة بالتوقيت العالمي', minutes: 'دقائق', operations: 'عمليات',
@@ -34,7 +34,7 @@ export function current(settings: Settings, plan: Plan, key: string) {
   const defaultPlan = plan === 'free' || plan === 'subscriber' ? plan : null;
   return definition.type === 'boolean'
     ? settings.switches[key] ?? definition.defaults.free
-    : settings.limits[plan]?.[key] ?? (defaultPlan ? definition.defaults[defaultPlan] : undefined);
+    : settings.limits[plan]?.[key] ?? (defaultPlan ? definition.defaults[defaultPlan] : key.startsWith('sync.live.') ? definition.defaults.free : undefined);
 }
 
 export function parseValue(key: string, raw: string, lang: Language = 'en'): Value {
