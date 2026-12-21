@@ -43,6 +43,8 @@ export interface ReadingPilotState {
   published: Record<string, true>;
   positionReset?: { updatedAt: number; deviceId: string };
   pending: PendingReadingEdit[];
+  /** Durable bridge state; no new IndexedDB store or schema change is needed. */
+  migration?: { cursor?: ReadingPilotCursor; imported: boolean; shards?: string[] };
 }
 
 export function gatewayOwnsReadingRecord(selection: ReadingPilotSelection | null, table: TableName, rec: SyncRecord): boolean {

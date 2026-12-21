@@ -2,9 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { loadGis, SCOPES } from '../auth/auth.service';
-import { DB } from '../core/db';
-import { Repo } from '../core/repo';
-import { isPdfPilotBook } from '../sync/reading-pilot-model';
 import { ReadingPilotService } from '../sync/reading-pilot.service';
 import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
 
@@ -28,19 +25,10 @@ import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
           <button type="button" [disabled]="busy()" (click)="checkReading(true)">Start a new snapshot</button>
           <button type="button" [disabled]="busy()" (click)="copyPilotReference()">Copy Dev reader reference</button>
         </div>
-        <h2>Pilot book</h2>
-        <label>
-          Fresh PDF
-          <select #book>
-            <option value="">Choose a book</option>
-            @for (item of pilotBooks() ?? []; track item.id) {
-              <option [value]="item.id">{{ item.title }}</option>
-            }
-          </select>
-        </label>
+        <h2>Retire the existing pilot book</h2>
+        <p>Import its journal and pending local edits into standard shard sync before retiring the pilot.</p>
         <div class="actions">
-          <button type="button" [disabled]="busy()" (click)="enableBook(book.value)">Enable for this book</button>
-          <button type="button" [disabled]="busy()" (click)="pilot.syncNow()">Sync pilot book now</button>
+          <button type="button" [disabled]="busy()" (click)="migrateBook()">Migrate existing pilot book</button>
         </div>
         <p>{{ pilot.status() }}</p>
         <a routerLink="/library">Return to the library</a>
@@ -62,10 +50,6 @@ export class DevGatewaySignInPage {
   protected readonly status = signal('Loading Google sign-in…');
   private readonly session = inject(DEV_GATEWAY_SESSION);
   protected readonly pilot = inject(ReadingPilotService);
-  private readonly db = inject(DB);
-  protected readonly pilotBooks = inject(Repo).live(() =>
-    this.db.books.filter(book => !book.deleted && isPdfPilotBook(book.id)).toArray());
-
   constructor() {
     void loadGis().then(() => {
       const available = !!window.google?.accounts.oauth2.initCodeClient;
@@ -111,13 +95,13 @@ export class DevGatewaySignInPage {
     }
   }
 
-  protected async enableBook(bookId: string): Promise<void> {
+  protected async migrateBook(): Promise<void> {
     this.busy.set(true);
     try {
-      await this.pilot.enable(bookId);
-      this.status.set('Reading sync enabled for this PDF.');
+      await this.pilot.migrateToShards();
+      this.status.set(this.pilot.status());
     } catch (error) {
-      this.status.set(error instanceof Error ? error.message : 'Could not enable the pilot.');
+      this.status.set(error instanceof Error ? error.message : 'Could not migrate the pilot.');
     } finally {
       this.busy.set(false);
     }

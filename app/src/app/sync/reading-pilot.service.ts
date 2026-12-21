@@ -4,18 +4,21 @@ import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import { setDevicePref } from '../core/device-prefs';
 import { DEVICE_ID, newId } from '../core/ids';
-import type { Annotation, Position } from '../core/models';
+import type { Annotation, Position, SyncRecord } from '../core/models';
 import { RemoteConfig } from '../core/remote-config';
 import { Repo } from '../core/repo';
 import { ReadingPilotHttpError } from '../debug/dev-gateway-session';
 import { DEV_GATEWAY_SESSION } from '../debug/dev-gateway-session.token';
 import { wins } from './merge';
-import { gatewayOwnsReadingRecord, isPdfPilotBook, readingPilotPreference, readingValue, selectedReadingPilot,
+import { shardFor } from './shards';
+import { SyncEngine } from './sync-engine';
+import { gatewayOwnsReadingRecord, readingPilotPreference, readingValue, selectedReadingPilot,
   type PendingReadingEdit, type ReadingPilotRecord, type ReadingPilotSelection, type ReadingPilotState } from './reading-pilot-model';
 
 @Injectable({ providedIn: 'root' })
 export class ReadingPilotService {
   private readonly db = inject(DB);
+  private readonly shardSync = inject(SyncEngine);
   private readonly repo = inject(Repo);
   private readonly auth = inject(AuthApi);
   private readonly gateway = inject(DEV_GATEWAY_SESSION);
@@ -63,30 +66,90 @@ export class ReadingPilotService {
     this.schedule(0);
   }
 
-  async enable(bookId: string): Promise<void> {
-    if (!navigator.locks) throw new Error('Use a browser that supports the Web Locks API.');
-    const email = this.auth.profile()?.email.trim().toLowerCase();
-    if (!email || this.auth.state() === 'signed-out' || email !== this.gateway.email()) {
-      throw new Error('Sign in to Iqra and the Dev Gateway with the same pilot account.');
-    }
-    const book = await this.db.books.get(bookId);
-    if (!book || book.deleted || !isPdfPilotBook(bookId)) throw new Error('Choose an imported pilot PDF.');
-    const previous = this.selection();
-    if (previous && previous.bookId !== bookId) throw new Error('This browser already has a pilot book.');
-    if (!previous) {
-      const [positions, annotations] = await Promise.all([
-        this.db.positions.where('bookId').equals(bookId).count(), this.db.annotations.where('bookId').equals(bookId).count(),
-      ]);
-      if (positions || annotations) throw new Error('Choose a fresh PDF with no reading history or annotations on this device.');
-      await this.gateway.readReadingPage();
-      if (email !== this.gateway.email() || this.auth.state() === 'signed-out') throw new Error('The pilot account changed.');
-      setDevicePref<ReadingPilotSelection>(readingPilotPreference, {
-        bookId, email, reader: this.gateway.readingPilotReference(), startedAt: this.clock.now(),
+  /**
+   * Retire the selected pilot only after its journal has been imported and standard shard
+   * dirty flags committed with the migration state. The old routes stay online during rollout.
+   */
+  async migrateToShards(): Promise<void> {
+    const pilot = this.selection();
+    if (!pilot) throw new Error('No existing pilot book is selected.');
+    if (!navigator.onLine || !navigator.locks) throw new Error('Connect to the Gateway in a browser supporting Web Locks.');
+    await navigator.locks.request('iqra-dev-reading-sync', {}, async lock => {
+      if (!lock) throw new Error('The pilot sync is busy. Try again.');
+      if (this.gateway.email() !== pilot.email) await this.gateway.refresh();
+      this.checkAccount(pilot);
+      const scope: ReadingPilotState['scope'] = [pilot.reader, pilot.bookId];
+      const state: ReadingPilotState = await this.db.readingPilot.get(scope) ?? { scope, seen: {}, published: {}, pending: [] };
+      if (!state.migration) {
+        state.migration = { imported: false };
+        await this.db.readingPilot.put(state);
+      }
+      await this.migrate(pilot, state);
+    });
+  }
+
+  private async migrate(pilot: ReadingPilotSelection, state: ReadingPilotState): Promise<boolean> {
+    const migration = state.migration!;
+    if (!migration.imported) {
+      // Pending operations are retained in the old store. Reapply their local values with
+      // their original timestamps, never replacing a newer local record with an older edit.
+      await this.db.transaction('rw', this.db.readingPilot, this.db.positions, this.db.annotations, async () => {
+        this.checkAccount(pilot);
+        for (const edit of state.pending) {
+          if (edit.record.bookId === pilot.bookId) await this.apply(state, { ...edit.record, writerId: this.deviceId });
+        }
+        await this.db.readingPilot.put(state);
       });
-      if (this.selection()?.bookId !== bookId) throw new Error('This browser could not save the pilot selection.');
+      for (let pageNumber = 0; pageNumber < 4; pageNumber++) {
+        this.checkAccount(pilot);
+        const pullingChanges = migration.cursor?.kind === 'changes';
+        try {
+          const page = await this.gateway.readReadingPage(migration.cursor);
+          const drained = pullingChanges && !page.hasMore;
+          await this.db.transaction('rw', this.db.readingPilot, this.db.positions, this.db.annotations, this.db.syncState, async () => {
+            this.checkAccount(pilot);
+            for (const rec of page.entries) if (rec.bookId === pilot.bookId) await this.apply(state, rec);
+            migration.cursor = page.cursor;
+            if (drained) {
+              const positions = await this.db.positions.where('bookId').equals(pilot.bookId).toArray();
+              const annotations = await this.db.annotations.where('bookId').equals(pilot.bookId).toArray();
+              const shards = new Set([
+                ...positions.map(rec => shardFor('positions', rec as unknown as SyncRecord)),
+                ...annotations.map(rec => shardFor('annotations', rec as unknown as SyncRecord)),
+              ]);
+              for (const shard of shards) {
+                const previous = await this.db.syncState.get(shard);
+                await this.db.syncState.put({ ...previous, shard, dirty: true, dirtyVersion: (previous?.dirtyVersion ?? 0) + 1 });
+              }
+              migration.shards = [...shards];
+              migration.imported = true;
+            }
+            await this.db.readingPilot.put(state);
+          });
+          if (drained) break;
+        } catch (error) {
+          if (!(error instanceof ReadingPilotHttpError) || error.status !== 410 || !migration.cursor) throw error;
+          delete migration.cursor;
+          await this.db.readingPilot.put(state);
+        }
+      }
+      if (!migration.imported) {
+        this.statusSignal.set('Pilot migration is importing journal pages. Local edits remain saved.');
+        this.schedule(250);
+        return false;
+      }
     }
-    this.start();
-    this.schedule(0);
+    this.checkAccount(pilot);
+    // A crash before this step leaves migration.imported durable, so the next run completes
+    // the transition without appending another pilot operation. Ordinary shard sync owns all records now.
+    setDevicePref<ReadingPilotSelection | null>(readingPilotPreference, null);
+    if (this.selection()) throw new Error('Pilot migration is saved, but the selection could not be cleared. Try again.');
+    await this.shardSync.syncNow();
+    const pending = await this.db.syncState.bulkGet(migration.shards ?? []);
+    this.statusSignal.set(pending.some(shard => !shard?.remoteId || shard.dirty || shard.error)
+      ? 'Pilot data imported locally. Standard sync is waiting to confirm its upload.'
+      : 'Pilot data imported and standard shard sync confirmed.');
+    return true;
   }
 
   syncNow(): Promise<void> {
@@ -126,7 +189,12 @@ export class ReadingPilotService {
         if (!lock) return;
         if (this.gateway.email() !== pilot.email) await this.gateway.refresh();
         this.checkAccount(pilot);
-        next = Math.min(next, await this.sync(pilot));
+        const state = await this.db.readingPilot.get([pilot.reader, pilot.bookId]);
+        if (state?.migration) {
+          if (!await this.migrate(pilot, state)) next = Math.min(next, 250);
+        } else {
+          next = Math.min(next, await this.sync(pilot));
+        }
       });
       this.failures = 0;
     } catch (error) {
@@ -237,8 +305,8 @@ export class ReadingPilotService {
         state.positionReset = { updatedAt: meta.updatedAt, deviceId: meta.deviceId };
         const positions = await this.db.positions.where('bookId').equals(rec.bookId).toArray();
         for (const existing of positions) {
-          if (existing.deleted || !wins({ id, ...meta }, existing)) continue;
-          const removed = { ...existing, deleted: true };
+          if (!wins({ id, ...meta }, existing)) continue;
+          const removed = { ...existing, ...meta, deleted: true };
           await this.db.positions.put(removed);
           if (existing.deviceId === this.deviceId) state.seen[recordKey(rec)] = JSON.stringify(readingValue(removed));
         }
