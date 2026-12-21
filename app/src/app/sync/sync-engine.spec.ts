@@ -964,6 +964,20 @@ describe('SyncEngine', () => {
     expect(await second.db.positions.get('epub-book:old')).toMatchObject({ page: 8 });
   });
 
+  it('upgrades an existing device whose legacy book revision is already acknowledged', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-position-old-profile', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    const old = { id: 'pdf:reader', bookId: 'pdf', page: 4, offset: 0, zoom: 1, view: 'page' as const, updatedAt: 10, deviceId: 'reader' };
+    await fixture.session.request('/v1/sync/shards/book-pdf.json', { method: 'PUT', headers: { 'If-Match': '"0"' }, body: JSON.stringify({ schemaVersion: 1, tables: { positions: [old] } }) });
+    await reader.db.positions.put({ ...old, page: 12, updatedAt: 20 });
+    await reader.db.syncState.put({ shard: 'book-pdf.json', remoteId: 'book-pdf.json', remoteModified: '1', dirty: true, requiresMergeRead: false });
+    await reader.engine.syncNow();
+    expect(JSON.parse(fixture.shards.get('positions.json')!.text).tables.positions).toMatchObject([{ page: 12 }]);
+    expect(await reader.db.positions.get(old.id)).toMatchObject({ page: 12 });
+    expect(await reader.db.syncState.get('positions.json')).toMatchObject({ dirty: false });
+    expect(JSON.parse(fixture.shards.get('book-pdf.json')!.text).tables.positions).toBeUndefined();
+  });
   it('retains the old remote position if migration of the destination fails', async () => {
     const fixture = makeGatewayFixture();
     const reader = makeDevice('iqra-position-failure', 'reader', new GatewayDrive(fixture.session), fixture.session);
