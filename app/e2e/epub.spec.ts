@@ -12,6 +12,7 @@ async function tool(page: Page, label: string): Promise<void> {
 interface E2eDrive {
   __iqraSync: { syncNow(): Promise<void> };
   __iqraDrive: { exportState(): string; importState(state: string): void };
+  __iqraLiveSync: { mode: { set(mode: 'live'): void } };
 }
 
 function sync(page: Page): Promise<void> {
@@ -278,6 +279,48 @@ test('downloads an EPUB from synced Drive data and resumes on a second device', 
     await tool(second, 'Contents & notes');
     await second.getByRole('tab', { name: 'Bookmarks', exact: true }).click();
     await expect(second.getByRole('dialog', { name: 'Bookmarks', exact: true }).getByRole('button', { name: /Section 2/ })).toBeVisible();
+  } finally {
+    await second.close();
+  }
+});
+
+for (const language of ['en', 'ar'] as const) test(`a live remote EPUB location offers Jump and Back without moving the open reader automatically (${language})`, async ({ page, browser }) => {
+  await installBook(page);
+  await page.getByRole('link', { name: 'Back to library' }).click();
+  await sync(page);
+  const state = await page.evaluate(() => (window as unknown as E2eDrive).__iqraDrive.exportState());
+  const arabic = language === 'ar';
+  const second = await browser.newPage({ locale: arabic ? 'ar-EG' : 'en-US' });
+  try {
+    await second.goto('/library');
+    await expect(second.getByRole('heading', { name: arabic ? 'المكتبة' : 'Library', exact: true })).toBeVisible();
+    await expect(second.locator('html')).toHaveAttribute('dir', arabic ? 'rtl' : 'ltr');
+    await second.evaluate(value => (window as unknown as E2eDrive).__iqraDrive.importState(value), state);
+    await sync(second);
+    await second.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
+    await second.getByRole('button', { name: arabic ? 'التنزيل على هذا الجهاز' : 'Download to this device' }).click();
+    await expect(readerFrame(second).getByRole('heading', { name: 'An EPUB for Iqra' })).toBeVisible();
+    await second.evaluate(() => (window as unknown as E2eDrive).__iqraLiveSync.mode.set('live'));
+
+    await page.locator('iqra-book-card button.book').filter({ hasText: 'An EPUB for Iqra' }).click();
+    await readerFrame(page).getByRole('link', { name: 'Jump to the passage' }).click();
+    await expect(readerFrame(page).getByText('unique passage')).toBeInViewport();
+    await page.getByRole('link', { name: 'Back to library' }).click();
+    await sync(page);
+    const remote = await page.evaluate(() => (window as unknown as E2eDrive).__iqraDrive.exportState());
+    await second.evaluate(value => (window as unknown as E2eDrive).__iqraDrive.importState(value), remote);
+    await sync(second);
+
+    const hint = second.locator('iqra-remote-position-hint');
+    await expect(hint.getByRole('status')).toContainText(arabic ? 'وصلت إلى القسم 2 على جهاز آخر' : 'Reached section 2 on another device');
+    await expect(readerFrame(second).getByRole('heading', { name: 'An EPUB for Iqra' })).toBeVisible();
+    const jump = hint.getByRole('button', { name: arabic ? 'انتقال' : 'Jump', exact: true });
+    await jump.focus();
+    await expect(jump).toBeFocused();
+    await jump.press('Enter');
+    await expect(readerFrame(second).getByText('unique passage')).toBeInViewport();
+    await second.keyboard.press('Alt+ArrowLeft');
+    await expect(readerFrame(second).getByRole('heading', { name: 'An EPUB for Iqra' })).toBeVisible();
   } finally {
     await second.close();
   }
