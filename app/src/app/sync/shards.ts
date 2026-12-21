@@ -22,8 +22,9 @@ export function shardFor(table: TableName, rec: SyncRecord): string {
     case 'goals':
     case 'settings':
       return 'library.json';
-    case 'annotations':
     case 'positions':
+      return epub ? 'epub-positions.json' : 'positions.json';
+    case 'annotations':
     case 'readMarks':
       return `${epub ? 'epub-' : ''}book-${String(rec['bookId'])}.json`;
     case 'sessions': {

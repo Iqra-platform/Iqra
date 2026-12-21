@@ -1,6 +1,6 @@
 # Sync through the Gateway
 
-**Status:** Live on `develop`; S1 optimistic CAS client writes, conditional state reads and batch pushes implemented; `positions.json` shard decoupling and `ReadingPilot` retirement Approved on 20 December 2026 ([Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 20 December 2026
+**Status:** Live on `develop`; S1 optimistic CAS client writes, conditional state reads and batch pushes implemented; S3 PDF/EPUB position shards implemented; `ReadingPilot` retirement Approved on 20 December 2026 ([Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 20 December 2026
 
 ## Summary
 

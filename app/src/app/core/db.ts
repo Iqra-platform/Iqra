@@ -40,6 +40,8 @@ export interface SyncState {
   dirtyVersion?: number;
   /** Whether the merged remote shard contains records which need the original document preserved. */
   requiresMergeRead?: boolean;
+  /** Set after checking a legacy book shard for positions during S3 migration. */
+  legacyPositionsChecked?: boolean;
   dirty: boolean;
   error?: string;
 }
