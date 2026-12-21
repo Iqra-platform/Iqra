@@ -81,3 +81,24 @@ describe('Dev Gateway verification', () => {
   });
 
 });
+
+it('caches effective plan and limits, keeps the revocation notice until sign-in or account change', async () => {
+  const profile = { account: { id: 'test', email: 'reader@example.test' }, plan: 'subscriber',
+    limits: { 'session.maxDevices': 10, 'sync.live.maxSocketsPerReader': 10, 'sync.live.switch': true },
+    devices: [{ sid: 'session-1', platform: 'web', lastUsedAt: 100, current: true }] };
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ accessToken: 'first' }))
+    .mockResolvedValueOnce(Response.json(profile))
+    .mockResolvedValueOnce(Response.json({ error: 'session_revoked' }, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ accessToken: 'next' }))
+    .mockResolvedValueOnce(Response.json({ ...profile, plan: 'free', limits: { 'session.maxDevices': 5 } }));
+  const session = new DevGatewaySession(settings, fetcher);
+  await session.signIn('code');
+  expect(session.verified()?.capabilities).toMatchObject({ plan: 'subscriber', maxDevices: 10, maxSocketsPerReader: 10, devices: profile.devices });
+  await expect(session.refresh()).rejects.toThrow('Continue with Google');
+  expect(session.verified()).toBeNull();
+  expect(session.revokedSession()).toEqual({ maxDevices: 10 });
+  await session.signIn('code');
+  expect(session.revokedSession()).toBeNull();
+  expect(session.verified()?.capabilities).toMatchObject({ plan: 'free', maxDevices: 5, maxSocketsPerReader: 0 });
+});

@@ -2,6 +2,7 @@ import { appLanguage } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { DB } from '../core/db';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
 import { ManualSync } from '../sync/manual-sync';
@@ -44,6 +45,33 @@ import { SETTINGS_COPY } from './settings-copy';
       </label>
     </div>
 
+    @if (revokedSession(); as revoked) {
+      <div class="set-list leave" role="status">
+        <div class="set-row">
+          <span class="set-text">
+            <span class="set-title">{{ c.sessionEnded }}</span>
+            <span class="set-desc">{{ c.sessionEndedHint(revoked.maxDevices) }}</span>
+          </span>
+          <button type="button" class="set-btn" [disabled]="reconnecting()" (click)="reconnect()">{{ c.reconnect }}</button>
+        </div>
+      </div>
+    }
+    @if (capabilities(); as account) {
+      @if (account.devices.length) {
+        <h3 class="set-group leave">{{ c.signedInDevices(account.devices.length, account.maxDevices) }}</h3>
+        <div class="set-list">
+          @for (device of account.devices; track device.sid) {
+            <div class="set-row">
+              <span class="set-icon"><f-icon name="device" /></span>
+              <span class="set-text">
+                <span class="set-title">{{ c.devicePlatform(device.platform) }}{{ device.current ? ' · ' + c.thisDevice : '' }}</span>
+                <span class="set-desc">{{ deviceLastUsed(device.lastUsedAt) }}</span>
+              </span>
+            </div>
+          }
+        </div>
+      }
+    }
     <div class="set-list leave">
       <button type="button" class="set-row danger" data-testid="sign-out" (click)="confirming.set(true)">
         <span class="set-icon"><f-icon name="signOut" /></span>
@@ -89,6 +117,10 @@ export class AccountSection {
   protected readonly auth = inject(AuthApi);
   protected readonly sync = inject(SyncEngine);
   private readonly manual = inject(ManualSync);
+  private readonly gateway = inject(COMMUNICATION_SESSION, { optional: true });
+  protected readonly capabilities = computed(() => this.gateway?.capabilities?.() ?? null);
+  protected readonly revokedSession = computed(() => this.gateway?.revokedSession?.() ?? null);
+  protected readonly reconnecting = signal(false);
   private readonly db = inject(DB);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -114,6 +146,22 @@ export class AccountSection {
     if (at === null) return this.c.neverSynced;
     return this.c.lastSynced(new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium', timeStyle: 'short' }).format(at));
   });
+
+  protected deviceLastUsed(at: number): string {
+    return this.c.lastActive(new Intl.DateTimeFormat(appLanguage, { dateStyle: 'medium', timeStyle: 'short' }).format(at));
+  }
+
+  protected async reconnect(): Promise<void> {
+    this.reconnecting.set(true);
+    try {
+      await this.gateway?.connect?.();
+      if (this.gateway?.accountId()) await this.sync.syncNow();
+    } catch {
+      // The account stays paused and the reader can retry.
+    } finally {
+      this.reconnecting.set(false);
+    }
+  }
 
   protected async syncNow(): Promise<void> {
     const allowance = this.manual.allowance();

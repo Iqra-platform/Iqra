@@ -102,3 +102,7 @@ To be written in [iqra-backend](https://github.com/Iqra-platform/iqra-backend) (
 ## Decisions and open questions
 
 - [G2 domain](../../system/target-architecture.md#decisions-waiting-for-the-owner) and [G3 web refresh-token storage](../../system/target-architecture.md#decisions-waiting-for-the-owner).
+
+### Sync v2 device continuity (S5)
+
+The protected Dev Gateway session caches the verified `/v1/me` plan, effective device/socket caps, global live switch and signed-in device list in memory. Settings › Sync and account shows the active sessions reported by the Gateway. An explicit `401 session_revoked` invalidates the Iqra session, pauses Gateway sync and keeps local data and Google sign-in. The account section shows the last known active-device cap and a bilingual Reconnect action. Reconnect obtains a fresh Iqra session and resumes sync. Free retains automatic sync and five active installs by default. Subscriber defaults to ten. The regular sync scheduler does not consult the live socket entitlement. Verify with synthetic Dev accounts after S5.1 deployment and after S4 migration acceptance.

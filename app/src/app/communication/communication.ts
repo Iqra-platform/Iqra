@@ -1,3 +1,4 @@
+import type { GatewayCapabilities } from './gateway-capabilities';
 import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
 import { RemoteConfig } from '../core/remote-config';
 import { appLanguage } from '../core/app-language';
@@ -36,6 +37,8 @@ export type Inbox = Slice<Notice> & { unreadCount: number; cutoff: string };
 /** Deployment supplies an Iqra Gateway session. Drive OAuth tokens must never be used in this port. */
 export interface CommunicationSession {
   accountId(): string | null;
+  capabilities?(): GatewayCapabilities | null;
+  revokedSession?(): { maxDevices: number | null } | null;
   devPilotEnabled?(): boolean;
   availableToReader?(): boolean;
   connecting?(): boolean;

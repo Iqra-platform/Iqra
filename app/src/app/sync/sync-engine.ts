@@ -1,6 +1,6 @@
 import { diag, errorText } from '../debug/diag-log';
 import { networkReason, operationFailed, operationStarted } from '../analytics/events';
-import { Injectable, OnDestroy, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import Dexie from 'dexie';
 import type { Subscription } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
@@ -136,7 +136,7 @@ export class SyncEngine implements OnDestroy {
   private readonly statusSignal = signal<SyncStatus>('paused');
   private readonly lastSyncedSignal = signal<number | null>(null);
   private readonly lastErrorSignal = signal<string | null>(null);
-  readonly status = this.statusSignal.asReadonly();
+  readonly status = computed<SyncStatus>(() => this.gatewaySession?.revokedSession?.() ? 'paused' : this.statusSignal());
   readonly lastSyncedAt = this.lastSyncedSignal.asReadonly();
   readonly lastError = this.lastErrorSignal.asReadonly();
   /** Whether the last finished pass pulled or pushed anything. The scheduler's poll backs off after idle passes. */
