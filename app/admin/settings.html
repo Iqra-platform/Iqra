@@ -33,7 +33,6 @@
         <div>
           <h1>{{ t(pageInfo().en, pageInfo().ar) }}</h1>
           @switch (pageInfo().en) {
-            @case ('Drive backups') { <p>{{ t('Choose when reading data is backed up to Google Drive.', 'اضبط مواعيد حفظ بيانات القراءة على Google Drive.') }}</p> }
             @case ('Reading sync') { <p>{{ t('Control how quickly changes appear on other devices.', 'تحكّم في سرعة ظهور التغييرات على الأجهزة الأخرى.') }}</p> }
             @case ('Usage limits') { <p>{{ t('Transfer, session and protection limits.', 'حدود النقل والجلسات وحماية الخدمة.') }}</p> }
             @case ('Feature switches') { <p>{{ t('Manage features that apply to all readers.', 'تحكّم في المزايا التي تنطبق على كل القرّاء.') }}</p> }
@@ -43,7 +42,7 @@
           }
         </div>
         @if (panel() === 'settings' && settings()) {
-          <div class="plan-picker" [hidden]="settingIndex() === 3">
+          <div class="plan-picker" [hidden]="settingIndex() === 2">
             <label for="plan">{{ t('Reader plan', 'باقة القارئ') }}</label>
             <select id="plan" [value]="plan()" [disabled]="busy() || hasEdits()" (change)="selectPlan($any($event.target).value)">
               @for (entry of plans(); track entry.code) {
@@ -51,7 +50,7 @@
               }
             </select>
           </div>
-          @if (settingIndex() === 3) { <span class="badge">{{ t('All plans', 'كل الباقات') }}</span> }
+          @if (settingIndex() === 2) { <span class="badge">{{ t('All plans', 'كل الباقات') }}</span> }
         }
       </div>
   <iqra-admin-reports [page]="reportPage() ?? 'overview'" [language]="language()" (navigate)="openReportDestination($event)" [hidden]="!reportPage()"></iqra-admin-reports>
@@ -170,7 +169,7 @@
       } @else {
         <section class="settings-card" aria-labelledby="settings-heading">
           <div class="settings-body">
-            <h2 id="settings-heading">{{ settingIndex() === 0 ? t('Backup schedule', 'جدول النسخ') : t(settingSection().title, settingSection().ar) }}</h2>
+            <h2 id="settings-heading">{{ t(settingSection().title, settingSection().ar) }}</h2>
             @for (key of settingSection().keys; track key) {
               <div class="field">
                 <div>
@@ -204,18 +203,9 @@
         <div class="settings-rail">
           <section class="summary-card">
             <span class="bookmark" aria-hidden="true"></span>
-            @if (settingIndex() === 0 && backupSummary(); as summary) {
-              <h2>{{ t('Backup window', 'موعد النسخة') }}</h2>
-              <strong class="metric"><bdi>{{ summary.window }}</bdi></strong>
-              <p>UTC · {{ summary.days === 1 ? t('Every day', 'يوميًا') : t('Every ' + summary.days + ' days', 'كل ' + summary.days + ' أيام') }}</p>
-              <div class="file-budget between"><span>{{ t('File limit', 'حد الملف') }}</span><bdi>{{ summary.mib }} MiB</bdi></div>
-              <meter [value]="summary.fraction" min="0" max="1" [attr.aria-label]="t('File size relative to maximum', 'حجم الملف مقارنة بالحد الأقصى')"></meter>
-              <p>{{ t('Devices can still get reading changes from Iqra between Drive backups.', 'تظل تغييرات القراءة متاحة للأجهزة من خلال اقرأ بين النسخ الاحتياطية.') }}</p>
-            } @else {
               <h2>{{ t('Change scope', 'نطاق التعديل') }}</h2>
-              <p class="scope">{{ settingIndex() === 3 ? t('All accounts', 'كل الحسابات') : t(selected()?.nameEn ?? plan(), selected()?.nameAr ?? plan()) }}</p>
+              <p class="scope">{{ settingIndex() === 2 ? t('All accounts', 'كل الحسابات') : t(selected()?.nameEn ?? plan(), selected()?.nameAr ?? plan()) }}</p>
               <p>{{ t('Review previous and new values before confirming.', 'راجع القيم القديمة والجديدة قبل التأكيد.') }}</p>
-            }
           </section>
           <section class="guide-card">
             <h2>{{ t('Settings guide', 'دليل الإعدادات') }}</h2>

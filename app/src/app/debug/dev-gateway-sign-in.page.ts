@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import { loadGis, SCOPES } from '../auth/auth.service';
-import { ReadingPilotService } from '../sync/reading-pilot.service';
 import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
 
 @Component({
@@ -18,19 +17,6 @@ import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
         <button type="button" [disabled]="busy() || !hasSession()" (click)="signOut()">Sign out</button>
       </div>
       @if (hasSession()) {
-        <h2>Reading sync check</h2>
-        <p>Read from the Gateway using a separate test cursor.</p>
-        <div class="actions">
-          <button type="button" [disabled]="busy()" (click)="checkReading(false)">Check reading sync</button>
-          <button type="button" [disabled]="busy()" (click)="checkReading(true)">Start a new snapshot</button>
-          <button type="button" [disabled]="busy()" (click)="copyPilotReference()">Copy Dev reader reference</button>
-        </div>
-        <h2>Retire the existing pilot book</h2>
-        <p>Import its journal and pending local edits into standard shard sync before retiring the pilot.</p>
-        <div class="actions">
-          <button type="button" [disabled]="busy()" (click)="migrateBook()">Migrate existing pilot book</button>
-        </div>
-        <p>{{ pilot.status() }}</p>
         <a routerLink="/library">Return to the library</a>
       }
       <p role="status" aria-live="polite">{{ status() }}</p>
@@ -49,7 +35,6 @@ export class DevGatewaySignInPage {
   protected readonly hasSession = signal(false);
   protected readonly status = signal('Loading Google sign-in…');
   private readonly session = inject(DEV_GATEWAY_SESSION);
-  protected readonly pilot = inject(ReadingPilotService);
   constructor() {
     void loadGis().then(() => {
       const available = !!window.google?.accounts.oauth2.initCodeClient;
@@ -80,40 +65,6 @@ export class DevGatewaySignInPage {
 
   protected async refresh(): Promise<void> {
     await this.run(() => this.session.refresh(), 'Refreshed');
-  }
-
-  protected async checkReading(startOver: boolean): Promise<void> {
-    this.busy.set(true);
-    try {
-      const { count, revision, hasMore } = await this.session.checkReading(startOver);
-      this.status.set(`Gateway revision ${revision}. Records in this response: ${count}.` +
-        (hasMore ? ' More results are available.' : ''));
-    } catch (error) {
-      this.status.set(error instanceof Error ? error.message : 'The reading sync check failed.');
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected async migrateBook(): Promise<void> {
-    this.busy.set(true);
-    try {
-      await this.pilot.migrateToShards();
-      this.status.set(this.pilot.status());
-    } catch (error) {
-      this.status.set(error instanceof Error ? error.message : 'Could not migrate the pilot.');
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected async copyPilotReference(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.session.readingPilotReference());
-      this.status.set('Copied the Dev reader reference.');
-    } catch (error) {
-      this.status.set(error instanceof Error && error.name === 'Error' ? error.message : 'Could not copy the reader reference.');
-    }
   }
 
   protected async signOut(): Promise<void> {

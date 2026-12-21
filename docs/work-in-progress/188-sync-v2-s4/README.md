@@ -14,3 +14,9 @@ The branch starts from app develop `5d1d498` and prepares the S4.1 migration bri
 - Confirm the S3 position shard migration is integrated, then rerun S4 CI on the updated base. Do not merge the bridge before S3 backend deployment and S3 client integration.
 - Owner must verify the migrated pilot records on the Dev devices, including deletions, and confirm all old pilot callers have stopped before contracting the Gateway routes. After that, remove the pilot client runtime/exclusion code and then backend journal/checkpoint routes and catalog keys, preserving dormant storage. No cloud settings, production deployment, or secret/table deletion is authorized here.
 
+
+## Client contraction candidate
+
+Prepared on codex/sync-v2-s4-client-contract from current develop with S3.2 and S4 migration bridge changes cherry-picked. Remove pilot service, enrollment/diagnostic calls, config keys and SyncEngine exclusion logic after owner accepts migration. Keep the v6 IndexedDB table and old outbox state dormant. The contract draft must not deploy until the bridge has deployed and every old pilot install is confirmed migrated. Rebase on integrated S3/S4 bridge first. Fresh v5 and v6 fixtures verify normal book files, positions and queued sync data still open, including dormant pilot data.
+
+Final contraction checkpoint: app TypeScript typecheck and 75 focused Angular tests passed. Admin build, seven edge tests, and the complete synthetic browser settings/plan/report/support/campaign check passed. Admin active catalog and setting navigation omit old pilot keys, while historical usage reports remain available. Backend contraction draft https://github.com/Iqra-platform/iqra-backend/pull/76 is gated on deployment of this client candidate. The migration bridge itself remains in draft PR #197 awaiting S3 deployment and owner migration acceptance.

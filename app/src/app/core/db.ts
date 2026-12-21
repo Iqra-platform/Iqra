@@ -1,7 +1,6 @@
 import { diag } from '../debug/diag-log';
 import { InjectionToken, signal } from '@angular/core';
 import Dexie, { type Table } from 'dexie';
-import type { ReadingPilotState } from '../sync/reading-pilot-model';
 import type {
   Annotation,
   Book,
@@ -86,7 +85,8 @@ export class IqraDb extends Dexie {
   declare pendingUploads: Table<PendingUpload, ID>;
   declare pendingDriveDeletes: Table<PendingDriveDelete, string>;
   declare translationCache: Table<TranslationCacheEntry, string>;
-  declare readingPilot: Table<ReadingPilotState, [string, string]>;
+  /** Dormant version-six pilot store, retained for existing profiles and rollback. */
+  declare readingPilot: Table<{ scope: [string, string]; [key: string]: unknown }, [string, string]>;
 
   /** True while an upgrade of this database is waiting for another tab (an old version of the app) to let go. */
   private readonly blockedSignal = signal(false);

@@ -12,9 +12,8 @@ export type Change = { key: string; value: Value; before: Value };
 export const definitions: Record<string, Definition> = catalog;
 
 export const sections = [
-  { title: 'Drive backups', ar: 'النسخ الاحتياطي على Drive', keys: ['readingSync.checkpointIntervalDays', 'readingSync.checkpointMaxBytes', 'readingSync.checkpointHourUtc', 'readingSync.jitterMinutes', 'readingSync.retryMaxSec', 'readingSync.journalDays'] },
-  { title: 'Reading sync', ar: 'مزامنة القراءة', keys: Object.keys(definitions).filter(key => key.startsWith('readingSync.') && !/checkpoint|jitter|retry|journal/.test(key)) },
-  { title: 'Usage, protection and sessions', ar: 'الاستخدام والحماية والجلسات', keys: Object.keys(definitions).filter(key => !key.startsWith('readingSync.') && definitions[key].type !== 'boolean') },
+  { title: 'Reading sync', ar: 'مزامنة القراءة', keys: Object.keys(definitions).filter(key => key.startsWith('sync.') && definitions[key].type !== 'boolean') },
+  { title: 'Usage, protection and sessions', ar: 'الاستخدام والحماية والجلسات', keys: Object.keys(definitions).filter(key => !key.startsWith('sync.') && definitions[key].type !== 'boolean') },
   { title: 'Feature switches', ar: 'مفاتيح التشغيل', keys: Object.keys(definitions).filter(key => definitions[key].type === 'boolean') },
 ];
 const copy: Record<string, { nameAr: string; nameEn: string; helpAr: string; helpEn: string }> = settingCopy;
