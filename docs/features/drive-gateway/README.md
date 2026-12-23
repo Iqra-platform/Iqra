@@ -16,7 +16,7 @@ In scope: sign-in code exchange and Iqra sessions, sync reads and writes, book u
 | Sign-in exchange and sessions | Live on Dev | [Sign-in and sessions](../accounts/sign-in-and-sessions.md) |
 | Reader ledger (Durable Object data) | Live on Dev | [Reader ledger](reader-ledger.md) |
 | Sync API: revision checks, shard reads, compare-and-swap writes | Live on `develop` (optimistic CAS & decoupled `positions.json` Approved) | [Sync API](sync-api.md) |
-| Presence-activated live sync: active peers & Hibernatable WebSockets | Approved (20 Dec 2026) | [Live sync](live-sync.md) |
+| Presence-activated live sync: active peers & Hibernatable WebSockets | Staged in S6 draft PRs ([backend #75](https://github.com/Iqra-platform/iqra-backend/pull/75) / [app #199](https://github.com/Iqra-platform/Iqra/pull/199)); pending integration & Dev acceptance | [Live sync](live-sync.md) |
 | Book uploads, downloads, covers, Drive Picker | Live on `develop` (Picker deferred) | [Book transfers](book-transfers.md) |
 | Calendar proxy | Live on `develop` | [Gateway API › calendar](api.md#calendar) |
 | Budgets, governor, protection ladder, kill switches | Live on Dev | [Limits and abuse](limits-and-abuse.md) |

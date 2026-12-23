@@ -29,6 +29,16 @@ describe('GatewayDrive', () => {
     await expect(drive.listAppData()).rejects.toMatchObject({ rateLimited: true });
     expect(notify).toHaveBeenCalledExactlyOnceWith('config-2');
   });
+  it('reports active peers from both a full listing and a conditional 304', async () => {
+    const { session, request } = makeSession('reader', async () => Response.json({ revision: 4, shards: {} }, { headers: { 'X-Iqra-Active-Peers': '0' } }));
+    const notify = vi.fn();
+    const drive = new GatewayDrive(session, undefined, undefined, undefined, undefined, notify);
+    await drive.listAppData();
+    request.mockResolvedValueOnce(new Response(null, { status: 304, headers: { 'X-Iqra-Active-Peers': '1' } }));
+    await drive.listAppData();
+    expect(notify.mock.calls).toEqual([['reader', '0'], ['reader', '1']]);
+  });
+
   it('lists shards, reads with ETag, and writes with If-Match (and handles 409 conflicts)', async () => {
     const { session, request } = makeSession('acc-1', async (path, init) => {
       if (path === '/v1/sync/state') {

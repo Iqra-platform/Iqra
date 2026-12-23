@@ -44,15 +44,15 @@ function isUrgentLibraryChange(table: TableName, rec: SyncRecord): boolean {
   return typeof rec['addedAt'] === 'number' && rec.updatedAt - rec['addedAt'] < 60_000;
 }
 
-export function timingFor(cls: SyncClass, table: TableName, rec: SyncRecord, num: ConfigNum): Timing {
+export function timingFor(cls: SyncClass, table: TableName, rec: SyncRecord, num: ConfigNum, live = false): Timing {
   const s = (key: NumberKey): number => num(key) * 1000;
   switch (cls) {
     case 'annotations':
-      return { debounceMs: s('sync.class.annotations.debounceSec'), maxWaitMs: s('sync.class.annotations.maxWaitSec') };
+      return { debounceMs: s(live ? 'sync.live.annotationDebounceSec' : 'sync.class.annotations.debounceSec'), maxWaitMs: s('sync.class.annotations.maxWaitSec') };
     case 'readingState': {
       // No timer while reading: the page turns keep coming, so the position waits for a flush or the max wait.
       const wait = s('sync.class.readingState.maxWaitSec');
-      return { debounceMs: wait, maxWaitMs: wait };
+      return { debounceMs: live && table === 'positions' ? s('sync.live.positionSettleSec') : wait, maxWaitMs: wait };
     }
     case 'library': {
       const debounce = isUrgentLibraryChange(table, rec) ? s('sync.class.library.urgentDebounceSec') : s('sync.class.library.debounceSec');
@@ -61,7 +61,7 @@ export function timingFor(cls: SyncClass, table: TableName, rec: SyncRecord, num
     case 'settings':
       return { debounceMs: s('sync.class.settings.debounceSec'), maxWaitMs: s('sync.class.settings.maxWaitSec') };
     case 'review':
-      return { debounceMs: s('sync.class.review.debounceSec'), maxWaitMs: s('sync.class.review.maxWaitSec') };
+      return { debounceMs: s(live ? 'sync.live.reviewDebounceSec' : 'sync.class.review.debounceSec'), maxWaitMs: s('sync.class.review.maxWaitSec') };
     case 'imports':
       return { debounceMs: s('sync.class.library.urgentDebounceSec'), maxWaitMs: s('sync.class.library.urgentDebounceSec') };
   }
@@ -69,6 +69,9 @@ export function timingFor(cls: SyncClass, table: TableName, rec: SyncRecord, num
 
 interface Pending {
   firstAt: number;
+  lastAt: number;
+  timing: Timing;
+  liveTiming: Timing;
   dueAt: number;
 }
 
@@ -81,12 +84,23 @@ export class ShardDeadlines {
   private readonly pending = new Map<string, Map<SyncClass, Pending>>();
 
   /** Records a change and returns the shard's new due time. */
-  note(shard: string, cls: SyncClass, timing: Timing, now: number): number {
+  note(shard: string, cls: SyncClass, timing: Timing, now: number, liveTiming = timing, live = false): number {
     const classes = this.pending.get(shard) ?? new Map<SyncClass, Pending>();
     const firstAt = classes.get(cls)?.firstAt ?? now;
-    classes.set(cls, { firstAt, dueAt: Math.min(now + timing.debounceMs, firstAt + timing.maxWaitMs) });
+    const selected = live ? liveTiming : timing;
+    classes.set(cls, { firstAt, lastAt: now, timing, liveTiming, dueAt: Math.min(now + selected.debounceMs, firstAt + selected.maxWaitMs) });
     this.pending.set(shard, classes);
     return this.dueAt(shard)!;
+  }
+
+  /** Recalculate pending deadlines on a Live/Solo transition, preserving both last-change and max-wait anchors. */
+  retime(live: boolean): void {
+    for (const classes of this.pending.values()) {
+      for (const pending of classes.values()) {
+        const timing = live ? pending.liveTiming : pending.timing;
+        pending.dueAt = Math.min(pending.lastAt + timing.debounceMs, pending.firstAt + timing.maxWaitMs);
+      }
+    }
   }
 
   dueAt(shard: string): number | undefined {

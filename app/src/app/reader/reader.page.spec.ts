@@ -22,6 +22,7 @@ import { PagerComponent } from './pager.component';
 import { PageRenderer, PageSize, ReaderOpenError } from './pdf-session';
 import { PositionService, type RestoredPosition } from './position.service';
 import { SyncScheduler } from '../sync/sync-scheduler';
+import { LiveSyncState } from '../sync/live-sync-state';
 import { NavHistory } from '../ui/nav-history.service';
 import { PDF_OPENER, ReaderPage } from './reader.page';
 import { ReaderActions } from './reader-actions';
@@ -182,6 +183,42 @@ describe('ReaderPage', () => {
     fixture.detectChanges();
     expect(label()).toContain(CHROME_COPY.pageIndicator(8, 50));
     expect(btn(COPY.reader.jumpForward)!.disabled).toBe(false);
+  });
+
+  it('keeps the open PDF page when a live remote position arrives and records an explicit Jump in Back history', async () => {
+    await create();
+    TestBed.inject(LiveSyncState).mode.set('live');
+    fixture.detectChanges();
+    const hint = () => el.querySelector('iqra-remote-position-hint');
+    const remote = { id: 'book-1:remote', bookId: 'book-1', deviceId: 'remote', page: 23,
+      offset: 0, zoom: 1, view: 'page' as const, updatedAt: 6000, deleted: false };
+    await db.positions.put(remote);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(hint()?.querySelector('[role=status]')?.textContent).toContain('Reached page 23 on another device');
+    });
+    expect(label()).toContain(CHROME_COPY.pageIndicator(7, 50));
+    expect(btn(COPY.reader.jumpBack)).toBeNull();
+    const dismiss = hint()!.querySelectorAll('button')[1];
+    expect(dismiss.textContent).toBe('Dismiss');
+    dismiss.click();
+    fixture.detectChanges();
+    expect(hint()?.querySelector('[role=status]')).toBeNull();
+    await db.positions.put({ ...remote, page: 25, updatedAt: 7000 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(hint()?.querySelector('[role=status]')?.textContent).toContain('Reached page 25 on another device');
+    });
+    expect(label()).toContain(CHROME_COPY.pageIndicator(7, 50));
+    const jump = hint()!.querySelectorAll('button')[0];
+    expect(jump.textContent).toBe('Jump');
+    jump.click();
+    fixture.detectChanges();
+    expect(label()).toContain(CHROME_COPY.pageIndicator(25, 50));
+    expect(btn(COPY.reader.jumpBack)?.disabled).toBe(false);
+    btn(COPY.reader.jumpBack)!.click();
+    fixture.detectChanges();
+    expect(label()).toContain(CHROME_COPY.pageIndicator(7, 50));
   });
 
   it('shows the synced toast and its Back action jumps to the previous local page', async () => {

@@ -4,6 +4,13 @@
     [canBack]="canBack()" [canForward]="canForward()" (historyBack)="navigateHistory(true)" (historyForward)="navigateHistory(false)"
     (goTo)="goToSection($event)" />
 
+  @if (book(); as item) {
+    @if (!loading() && !error() && !needsFile()) {
+      <iqra-remote-position-hint [bookId]="item.id" [page]="sectionIndex() + 1" [epub]="true"
+        [location]="currentLocation()" (jump)="jumpRemote($event)" />
+    }
+  }
+
   @if (total() && !needsFile()) {
     <iqra-reader-toolbar [epub]="true" view="reflow" [bookmarked]="!!currentBookmark()"
       [hold]="!!panel() || !!menuAt() || settingsOpen() || !!settingsSheet()?.guideActive()" [fullscreen]="fullscreen()"

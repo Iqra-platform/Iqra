@@ -1,6 +1,6 @@
 # Presence-activated live sync
 
-**Status:** Approved (20 December 2026, [Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md#decision-register-accepted-20-december-2026)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 20 December 2026
+**Status:** Approved (20 December 2026, [Unified Sync ADR](../../system/decisions/adr-unified-sync-and-monetization.md#decision-register-accepted-20-december-2026)); staged in S6 draft PRs ([backend #75](https://github.com/Iqra-platform/iqra-backend/pull/75) / [app #199](https://github.com/Iqra-platform/Iqra/pull/199)) · **Mega feature:** [Drive Gateway](README.md), [Sync](../sync/README.md) · **Last reviewed:** 23 December 2026
 
 ## Summary
 
@@ -17,8 +17,8 @@ No new SQLite tables are written on connect, ping, or broadcast (preserving zero
 
 | Where | Field / Structure | Purpose and retention |
 | --- | --- | --- |
-| `ReaderLedger` memory + WS attachments | `recentPeers: Map<installId, { sid: string; lastSeenAt: number }>` + `ws.serializeAttachment({ sid, installId, connectedAt })` | Distinct installs of this reader active within `sync.live.peerTtlSec` (`600 s`). Rehydrated after DO hibernation from `this.ctx.getWebSockets()` attachments so connected peers never vanish across isolate eviction. |
-| `ReaderLedger` memory | `liveTickets: Map<ticketHash, { sid: string; installId: string; expiresAt: number }>` | Single-use 60-second upgrade tickets (max `10` live entries per reader), avoiding Bearer JWTs in WebSocket URLs or logs. |
+| `ReaderLedger` memory + WS attachments | `recentPeers: Map<installId, { sid: string; lastSeenAt: number }>` + `ws.serializeAttachment({ sid, installId, connectedAt, frameMinute?, frames? })` | Distinct installs of this reader active within `sync.live.peerTtlSec` (`600 s`). Rehydrated after DO hibernation from `this.ctx.getWebSockets()` attachments so connected peers never vanish across isolate eviction; `frameMinute` / `frames` track inbound frame rate limiting. |
+| `ReaderLedger` memory | `liveTickets: Map<ticketHash, { reference: SessionReference; expiresAt: number }>` | Single-use 60-second upgrade tickets (max `10` live entries per reader), stored only as SHA-256 hashes in ephemeral memory (cleared on hibernation; clients retry with a fresh ticket) to avoid Bearer JWTs in WebSocket URLs or logs. |
 | Device memory (`LiveSyncService`) | `mode: 'solo' \| 'live' \| 'fallback-poll'`, `activePeers: number` | Ephemeral runtime coordination state; never persisted to `IndexedDB`. |
 
 ## Interfaces and APIs
@@ -29,14 +29,14 @@ Every authenticated response from `/v1/sync/state`, `/v1/sync/shards/*`, and `/v
 
 1. Updates `recentPeers` for the caller's `installId` (`now`) and prunes entries older than `sync.live.peerTtlSec`.
 2. Sets `X-Iqra-Active-Peers: <N>`, where `N` is the count of **other** distinct active installs (`installId !== callerInstallId`), plus any currently open WebSockets belonging to other installs of this reader.
-3. Exposes `X-Iqra-Active-Peers` and `X-Iqra-Sync-Revision` in `Access-Control-Expose-Headers`.
+3. Exposes `Iqra-Request-Id`, `ETag`, `X-Iqra-Sync-Revision`, `X-Iqra-Active-Peers`, `Iqra-Config-Version`, and `Retry-After` in `Access-Control-Expose-Headers` on shard routes (emitting the matching client config version itself remains tracked in [backend #72](https://github.com/Iqra-platform/iqra-backend/issues/72)).
 
 ### 2. WebSocket ticket and upgrade
 
 | Method and path | Request | Response / Behaviour |
 | --- | --- | --- |
-| `POST /v1/sync/live-ticket` | Authenticated with `Authorization: Bearer <access JWT>` and `Iqra-Install-Id` | `200 { ticket, expiresInSec: 60 }` if `sync.enabled`, `sync.live.switch`, account active/throttled, and plan limit `sync.live.enabled === true`; `403 plan_upgrade_required` on Free; `403 feature_disabled` if switch off. |
-| `GET /v1/sync/live?ticket=<opaque>` | `Upgrade: websocket` | Worker routes to `ReaderLedger` by the `rk` prefix embedded in the ticket (`<rk>.<random>`), consumes the single-use ticket, checks `getWebSockets().length < sync.live.maxSocketsPerReader`, calls `ctx.acceptWebSocket(server, [sid, installId])` with `serializeAttachment({ sid, installId, connectedAt })`, broadcasts `peers.changed` to sibling sockets, and returns `101 Switching Protocols`. Invalid/expired tickets return `401`. |
+| `POST /v1/sync/live-ticket` | Authenticated with `Authorization: Bearer <access JWT>` and `Iqra-Install-Id` | `200 { ticket, expiresInSec: 60 }` if `sync.enabled`, `sync.live.switch`, account active/throttled, and plan limit `sync.live.maxSocketsPerReader > 0`; `403 plan_upgrade_required` on Free; `403 feature_disabled` if switch off. |
+| `GET /v1/sync/live?ticket=<opaque>` | `Upgrade: websocket` | Worker validates `Origin` (allowing absent `Origin`, `https://localhost`, or `AUTH_WEB_ORIGINS`; else `403 csrf_failed`), requires a single valid ticket param (`401 session_revoked`), and routes to `ReaderLedger` by the `rk` prefix (`<rk>.<random>`). The ledger consumes the single-use ticket, re-checks authorization and limits, closes any prior socket for the same `installId` (`1000 reconnected`), checks `openSockets().length < sync.live.maxSocketsPerReader` (else `403 plan_upgrade_required`), calls `ctx.acceptWebSocket(server, [sid, installId])` with `serializeAttachment({ sid, installId, connectedAt })`, sends `hello`, broadcasts `peers.changed` to sibling sockets, and returns `101 Switching Protocols`. Inbound frames larger than 4096 bytes or over 20 frames/minute close with `1008 invalid_frames`. |
 
 ### 3. WebSocket frames (JSON UTF-8)
 
@@ -86,9 +86,11 @@ sequenceDiagram
 - **Backgrounding immediately flushes and disconnects:** On `visibilitychange: hidden` (or Android pause), the device runs `flushPending()` and closes its WebSocket (`1000 "background"`), saving mobile battery and letting sibling devices return to `solo` mode once idle.
 - **Calm open-reader UX (never auto-jump):**
   - Remote highlights, notes, and summaries arriving for an open book merge into `IndexedDB` and render smoothly in place.
-  - Remote `positions` arriving for a **currently open** book update `IndexedDB` (`positions` table) without moving the viewport. If the remote page differs from the current page and has a newer `updatedAt`, the reader toolbar/footer displays a non-intrusive dismissible chip (RTL/LTR): *"وصلت إلى صفحة X على جهاز آخر — انتقال"* / *"Reached page X on another device — Jump"*.
+  - Remote `positions` arriving for a **currently open** book update `IndexedDB` (`positions` table) without moving the viewport. If the remote page/location differs from the current position and has a newer `updatedAt`, `RemotePositionHintComponent` displays a non-intrusive dismissible hint in the reader chrome (RTL/LTR, keyboard accessible):
+    - PDF: *"Reached page {page} on another device"* (`[Jump]` / `[Dismiss]`) · *"وصلت إلى صفحة {page} على جهاز آخر"* (`[انتقال]` / `[تجاهل]`).
+    - EPUB: *"Reached section {page} on another device"* (`[Jump]` / `[Dismiss]`) · *"وصلت إلى القسم {page} على جهاز آخر"* (`[انتقال]` / `[تجاهل]`).
 - **Restricted-network fallback:** If WebSocket upgrade or connection fails twice consecutively while `X-Iqra-Active-Peers >= 1`, `LiveSyncService` switches silently to `fallback-poll` (`GET /v1/sync/state` every `20 s` while visible and `activePeers >= 1`), showing no error banner to the reader.
-- **Revocation & suspension:** Before broadcasting to any socket, `ReaderLedger` checks that its attached `sid` is still active; revoked sessions receive close code `4401` immediately.
+- **Revocation, suspension & global switch:** Revoked sessions receive close code `4401` (`session_revoked`), and account-specific suspension/blocking closes promptly with `4403` (`feature_disabled`) after the ledger commits. The global `sync.live.switch = false` setting is enforced through the existing 60-second cached Control snapshot on the next authenticated activity or non-ping frame, closing sockets with `4403`; exact `{"type":"ping"}` keepalive frames are edge auto-responded so idle hibernating sockets are not proactively woken. Owner accepted (23 December 2026) this bounded next-activity enforcement to preserve hibernation cost.
 
 ## Scenarios (acceptance)
 
@@ -101,10 +103,14 @@ sequenceDiagram
 
 ## Configuration
 
-- **Server limits (`@iqra/contracts/limits.ts`):** `sync.live.switch` (`true`, global kill switch), `sync.live.enabled` (`free: false`, `subscriber: true`), `sync.live.maxSocketsPerReader` (`free: 0`, `subscriber: 10`, range `0–20`), `sync.live.peerTtlSec` (`600`, range `60–3600`).
-- **App remote config (`core/remote-config.ts`):** `sync.focusStaleSec` (`def: 15`, `min: 5`, `max: 300`), `sync.live.annotationDebounceSec` (`def: 2`, `min: 1`, `max: 60`), `sync.live.positionSettleSec` (`def: 5`, `min: 2`, `max: 120`), `sync.live.fallbackPollSec` (`def: 20`, `min: 10`, `max: 300`).
+- **Server limits (`@iqra/contracts/limits.ts`):** `sync.live.switch` (`true`, global kill switch), `sync.live.maxSocketsPerReader` (`free: 0`, `subscriber: 10`, range `0–20`; gates per-plan live sync eligibility without a separate boolean key), `sync.live.peerTtlSec` (`600`, range `60–3600`).
+- **App remote config (`core/remote-config.ts`):** `sync.focusStaleSec` (`def: 15`, `min: 5`, `max: 300`), `sync.live.annotationDebounceSec` (`def: 2`, `min: 1`, `max: 60`), `sync.live.positionSettleSec` (`def: 5`, `min: 2`, `max: 120`), `sync.live.reviewDebounceSec` (`def: 3`, `min: 1`, `max: 30`), `sync.live.fallbackPollSec` (`def: 20`, `min: 10`, `max: 300`), `sync.live.soloGraceSec` (`def: 120`, `min: 30`, `max: 600`).
 
 ## Code and tests
 
-- **Gateway (`iqra-backend`):** `gateway/src/http/sync-live.ts`, `gateway/src/adapters/cloudflare/ledger/reader-ledger.ts`, `packages/contracts/limits.ts`, `packages/contracts/openapi/gateway-public.yaml`, Miniflare/workerd WebSocket hibernation tests in `gateway/test/sync-live.test.ts`.
-- **App (`Iqra`):** `app/src/app/sync/live-sync.service.ts`, `app/src/app/sync/gateway-drive.ts`, `app/src/app/reader/remote-position-chip.component.ts` (or reader toolbar banner), unit specs `live-sync.service.spec.ts`, and two-context Playwright scenario in `app/e2e/`.
+- **Gateway (`iqra-backend`):** `gateway/src/http/index.ts` (`/v1/sync/live` upgrade routing and `Origin` check), `gateway/src/http/sync-shards.ts` (`/v1/sync/live-ticket` and `X-Iqra-Active-Peers`), `gateway/src/http/auth-runtime.ts`, `gateway/src/http/auth.ts` (CORS exposed headers), `gateway/src/adapters/cloudflare/ledger/live-tickets.ts`, `gateway/src/adapters/cloudflare/ledger/reader-ledger.ts`, `packages/contracts/errors.ts`, `packages/contracts/limits.ts`, `packages/contracts/openapi/gateway-public.yaml`, and Miniflare/workerd WebSocket tests in `gateway/test/sync-shards.test.ts`.
+- **App (`Iqra`):** `app/src/app/sync/live-sync-state.ts`, `app/src/app/sync/live-sync.service.ts`, `app/src/app/sync/gateway-drive.ts`, `app/src/app/sync/sync-policy.ts`, `app/src/app/core/remote-config.ts`, `app/src/app/reader/remote-position-hint.component.ts` (mounted in `app/src/app/reader/reader.page.ts` and `app/src/app/epub/epub-reader.page.ts`); unit specs `live-sync.service.spec.ts`, `gateway-drive.spec.ts`, `sync-policy.spec.ts`, `remote-position-hint.component.spec.ts`, `reader/reader.page.spec.ts`; and two-device bilingual EPUB scenarios in `app/e2e/epub.spec.ts`.
+
+## S6 preparation checkpoint
+
+The Dev client uses the Gateway presence header, a bounded ticket exchange and visible/online capability checks to enter Live Mode. A burst of invalidations schedules one coalesced full revision reconciliation after any existing pass. Local position, note and review deadlines tighten while Live Mode is active and are recalculated on return to Solo Mode. Live and fallback checks use the Gateway's enforced budgets. The standard solo policy and automatic Free sync retain their existing device-side limits. A WebSocket or fallback failure returns to the regular sync path. PDF and EPUB readers show a small dismissible position hint in their chrome and move only after the reader chooses Jump. The prepared version requires S3–S5 integration, owner acceptance, and the live Gateway Dev deployment. Verify two active synthetic devices, hibernation and ping cost, native Access behavior, automatic annotation rendering, and position notification on open readers (including RTL, keyboard navigation and narrow phones).

@@ -52,6 +52,7 @@ import { SessionService, type ReaderSessionHandle } from './session.service';
 import { TranslateSheet } from '../review/translate.sheet';
 import { ReadingSettingsSheetComponent } from './reading-settings.sheet';
 import { ReaderHeaderComponent } from './reader-header.component';
+import { RemotePositionHintComponent } from './remote-position-hint.component';
 import { ReaderToolbarComponent, type ToolbarAction } from './reader-toolbar.component';
 import { ShortcutHelpComponent } from './shortcut-help.component';
 import { shortcutFor, type ShortcutAction } from './shortcuts';
@@ -78,7 +79,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
 
 @Component({
   selector: 'iqra-reader-page',
-  imports: [BackLinkDirective, ContextMenuComponent, ReaderHeaderComponent, ReaderToolbarComponent, ShortcutHelpComponent, BookPanelDrawerComponent, ReadingSettingsSheetComponent, PagerComponent, ScrollerComponent, ReflowViewComponent, ZoomGesturesDirective, SelectionToolbarComponent, NoteSheetComponent, TextEditorSheet, TranslateSheet],
+  imports: [RemotePositionHintComponent, BackLinkDirective, ContextMenuComponent, ReaderHeaderComponent, ReaderToolbarComponent, ShortcutHelpComponent, BookPanelDrawerComponent, ReadingSettingsSheetComponent, PagerComponent, ScrollerComponent, ReflowViewComponent, ZoomGesturesDirective, SelectionToolbarComponent, NoteSheetComponent, TextEditorSheet, TranslateSheet],
   providers: [SelectionService, UndoStack, ReaderActions],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -119,6 +120,8 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
             (historyForward)="historyForward()"
             (goTo)="goToPage($event)"
           />
+
+          <iqra-remote-position-hint [bookId]="b.id" [page]="s.page()" (jump)="jump({ page: $event.page, offset: $event.offset })" />
 
           <main
             class="stage"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NUMBER_SPECS, NumberKey } from '../core/remote-config';
-import { EventWindow, ShardDeadlines, autoAllowance, manualAllowance, retryDelayMs, syncClassOf } from './sync-policy';
+import { EventWindow, ShardDeadlines, autoAllowance, manualAllowance, retryDelayMs, syncClassOf, timingFor } from './sync-policy';
 
 const defaults = (key: NumberKey): number => NUMBER_SPECS[key].def;
 const memoryWindow = (): EventWindow => {
@@ -54,4 +54,19 @@ describe('sync policy', () => {
     expect(retryDelayMs(0, defaults, () => 0)).toBe(1400);
     expect(retryDelayMs(0, defaults, () => 1)).toBe(2600);
   });
+});
+
+it('retimes pending positions and annotations in live mode and restores solo deadlines', () => {
+  const rec = { id: 'fixture', deviceId: 'local', updatedAt: 1000, deleted: false };
+  const deadlines = new ShardDeadlines();
+  const solo = timingFor('readingState', 'positions', rec, defaults);
+  const live = timingFor('readingState', 'positions', rec, defaults, true);
+  expect(live.debounceMs).toBe(5000);
+  expect(timingFor('annotations', 'annotations', rec, defaults, true).debounceMs).toBe(2000);
+  deadlines.note('positions.json', 'readingState', solo, 1000, live);
+  expect(deadlines.earliest()).toBe(901000);
+  deadlines.retime(true);
+  expect(deadlines.earliest()).toBe(6000);
+  deadlines.retime(false);
+  expect(deadlines.earliest()).toBe(901000);
 });
