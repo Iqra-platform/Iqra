@@ -93,7 +93,7 @@ sequenceDiagram
 
 ## Configuration
 
-Server: `session.accessTtlSec` 900 (current `packages/contracts/limits.ts` default: `3600`), `session.idleDays` 60, `session.maxDevices` `5` Free / `10` Subscriber (range `1–20`), `scopes.signIn`, `scopes.calendar`. Per-reader overrides allowed for `session.maxDevices`.
+Server: `session.accessTtlSec` `3600` (confirmed by owner 23 December 2026 to match `packages/contracts/limits.ts`), `session.idleDays` 60, `session.maxDevices` `5` Free / `10` Subscriber (range `1–20`), `scopes.signIn`, `scopes.calendar`. Per-reader overrides allowed for `session.maxDevices`.
 
 ## Code and tests
 
