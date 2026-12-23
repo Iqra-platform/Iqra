@@ -1,0 +1,48 @@
+name: Deploy Admin Dev
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'app/admin/**'
+      - 'app/wrangler.admin-dev.jsonc'
+      - 'app/angular.json'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - '.github/workflows/deploy-admin-dev.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-admin-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '9ecb84d067d54416d92b9a1d83da8ed1' }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/.node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx --no-install ng build admin
+      - run: node --test admin/edge/*.test.mjs
+      - name: Deploy iqra-admin-dev (preserving existing Worker secrets)
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx --no-install wrangler deploy -c wrangler.admin-dev.jsonc --keep-vars
+      - name: Skip deploy when Cloudflare token secret is not configured
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: |
+          echo "### Admin Dev deploy skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "Add the \`CLOUDFLARE_API_TOKEN\` repository secret (with Workers Scripts: Edit) to enable automatic deploys on push to \`develop\`." >> "$GITHUB_STEP_SUMMARY"
