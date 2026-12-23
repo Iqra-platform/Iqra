@@ -349,7 +349,7 @@ try {
   await page.getByLabel('Reader plan').selectOption('free');
   assert.equal(await page.getByLabel('Device limit', { exact: true }).inputValue(), '5');
   await readingSync.click();
-  assert.equal(await page.getByLabel('Live connection limit', { exact: true }).inputValue(), '0');
+  assert.equal(await page.getByLabel('Live connection limit', { exact: true }).inputValue(), '2');
   await page.getByLabel('Reader plan').selectOption('subscriber');
   await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
   await page.getByLabel('Data sync', { exact: true }).selectOption('false');

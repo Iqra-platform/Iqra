@@ -689,31 +689,31 @@ describe('SyncEngine', () => {
     expect(listAppData).toHaveBeenCalledTimes(1);
   });
 
-  it('steady annotating still uploads at the 10-minute max wait', async () => {
+  it('steady annotating still uploads at the 2-minute max wait', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const writes = vi.spyOn(drive, 'writeAppDataJson');
-    // A new annotation every minute: the 2-minute debounce alone would never fire.
-    for (let i = 0; i < 9; i++) {
+    // A new annotation every 20 s: the 30 s debounce alone would never fire.
+    for (let i = 0; i < 5; i++) {
       await a.repo.put<Annotation>('annotations', { id: `an${i}`, bookId: 'x', type: 'note', body: `n${i}`, tags: [], createdAt: i });
-      await wait(a, 60_000);
+      await wait(a, 20_000);
     }
     expect(writes).not.toHaveBeenCalled();
-    await a.repo.put<Annotation>('annotations', { id: 'an9', bookId: 'x', type: 'note', body: 'n9', tags: [], createdAt: 9 });
-    await wait(a, 61_000);
+    await a.repo.put<Annotation>('annotations', { id: 'an5', bookId: 'x', type: 'note', body: 'n5', tags: [], createdAt: 5 });
+    await wait(a, 21_000);
     await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
   });
 
-  it('page turns alone do not sync; the position waits for a flush or its 15-minute max wait', async () => {
+  it('page turns alone wait for a flush or the 2-minute max wait', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const listAppData = vi.spyOn(drive, 'listAppData');
-    for (let page = 1; page <= 10; page++) {
+    for (let page = 1; page <= 4; page++) {
       await a.repo.put<Position>('positions', { id: 'x:device-a', bookId: 'x', page, offset: 0, view: 'page', zoom: 1 });
-      await wait(a, 45_000);
+      await wait(a, 25_000);
     }
     expect(listAppData).not.toHaveBeenCalled();
     await a.engine.flushPending();
     expect(listAppData).toHaveBeenCalledTimes(1);
-    expect((await remoteShard(drive, 'positions.json')).tables.positions?.[0]?.['page']).toBe(10);
+    expect((await remoteShard(drive, 'positions.json')).tables.positions?.[0]?.['page']).toBe(4);
   });
 
   it('a poll does not push shards that are not due yet; a flush pushes everything', async () => {
