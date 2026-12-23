@@ -74,7 +74,7 @@ sequenceDiagram
 
 - **Offline:** an expired JWT does not stop local use. The app refreshes when back online and syncs afterwards.
 - **Token reuse:** presenting the previous, already-rotated refresh token revokes that session (theft signal). An event is logged.
-- **Device limit:** 5 active sessions. A sixth sign-in signs out the least recently used session and tells the reader which device was signed out. Free and subscriber plans share this limit.
+- **Device limit:** `5` active sessions on Free and `10` on Subscriber by default (`session.maxDevices`, range `1–20`). Signing in past the cap signs out the least recently used session; that device receives `401 session_revoked` on its next request and keeps local books and notes.
 - **Idle expiry:** a session unused for 60 days expires. No absolute limit while in use.
 - **Google grant invalid** (`invalid_grant`: the reader removed Iqra in their Google account, or the token expired unused): the ledger marks the grant `invalid`; Drive calls answer `401 reauth_required`; the app asks the reader to continue with Google again and keeps all local data.
 - **Blocked or suspended reader:** sign-in still succeeds so the app can explain; Drive endpoints answer `403 account_suspended` with the end time, if any.
@@ -87,13 +87,13 @@ sequenceDiagram
 1. Given a new reader, when they sign in on web, then the ledger holds an encrypted refresh token, the browser receives no Google token, and `GET /v1/me` returns their account.
 2. Given a signed-in device, when the JWT expires, then the app refreshes once and retries the request without the reader noticing.
 3. Given a stolen refresh token used after the real device refreshed, then that session is revoked and the real device is asked to sign in again.
-4. Given six devices, when the sixth signs in, then the least recently used device is signed out and its next request returns `401 session_revoked`.
+4. Given a plan at its `session.maxDevices` ceiling (`5` Free / `10` Subscriber by default), when an additional device signs in, then the least recently used device is signed out and its next request returns `401 session_revoked`.
 5. Given the reader removed Iqra from their Google account, when the app next syncs, then it shows *Continue with Google* and loses no local data.
 6. Given a suspended reader, when they sign in, then the app opens, shows the suspension message, and local reading works.
 
 ## Configuration
 
-Server: `session.accessTtlSec` 900, `session.idleDays` 60, `session.maxDevices` 5, `scopes.signIn`, `scopes.calendar`. Per-reader overrides allowed for `session.maxDevices`.
+Server: `session.accessTtlSec` 900 (current `packages/contracts/limits.ts` default: `3600`), `session.idleDays` 60, `session.maxDevices` `5` Free / `10` Subscriber (range `1–20`), `scopes.signIn`, `scopes.calendar`. Per-reader overrides allowed for `session.maxDevices`.
 
 ## Code and tests
 
