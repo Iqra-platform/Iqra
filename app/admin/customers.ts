@@ -31,7 +31,7 @@ export class AdminCustomers {
   readonly source = signal('');
   readonly limitFilter = signal('');
   readonly threshold = signal(90);
-  readonly usageLimits = ['books.up.bytesPerDay','books.down.bytesPerDay','books.down.bytesPer7Days','drive.unitsPerDay','sync.writes.perDay','sync.writes.perMinute','sync.checks.perMinute','readingSync.appendOpsPerDay','readingSync.appendOpsPerMinute','books.restore.bytesPer30Days','calendar.callsPerDay'];
+  readonly usageLimits = ['books.up.bytesPerDay','books.down.bytesPerDay','books.down.bytesPer7Days','drive.unitsPerDay','sync.writes.perDay','sync.writes.perMinute','sync.checks.perMinute','books.restore.bytesPer30Days','calendar.callsPerDay'];
   readonly filters = signal({ id: '', plan: '', state: '', source: '', limitKey:'', threshold:90 });
   readonly error = signal(false);
   readonly state = signal<State>('loading');

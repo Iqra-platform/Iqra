@@ -16,3 +16,5 @@ The read-only check uses a separate in-memory cursor. The reader pilot stores a 
 ## S4 migration bridge (prepared, pending S3 integration)
 
 Existing selected pilot books can be migrated through the protected Dev diagnostics action. The bridge reads the journal snapshot and subsequent changes, preserves pending local operations, commits dirty shard state before clearing the pilot preference, then attempts standard sync. The old journal routes remain available until owner verification and client retirement. See [S4 handoff](../188-sync-v2-s4/README.md).
+
+The final client contraction candidate is prepared in codex/sync-v2-s4-client-contract. After owner Dev migration acceptance, old pilot runtime and route calls are removed and the old v6 store remains dormant. The backend route contraction follows only after this client is deployed.

@@ -23,8 +23,6 @@ import { exposeE2eHandles } from './e2e-hooks';
 import { fillRemindersOnOpen } from './reminders/open-fill';
 import { CLOCK } from './core/clock';
 import { PAGE_RELOAD, installChunkReload, isChunkLoadError, reloadOnce } from './core/chunk-reload';
-import { canOpenGatewayCheck } from '../environments/dev-gateway';
-import { DEBUG_TOOLS } from './debug/debug-flag';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -47,9 +45,6 @@ export const appConfig: ApplicationConfig = {
       // Remote configuration: last-known-good at once, revalidated in the background (never blocks start).
       inject(RemoteConfig).start();
       const auth = inject(AuthApi);
-      if (canOpenGatewayCheck(DEBUG_TOOLS, globalThis.location?.origin ?? '')) {
-        void import('./sync/reading-pilot.service').then(m => injector.get(m.ReadingPilotService).start());
-      }
       const sync = inject(SyncEngine);
       const scheduler = inject(SyncScheduler);
       const gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
