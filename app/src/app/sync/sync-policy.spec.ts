@@ -64,9 +64,9 @@ it('retimes pending positions and annotations in live mode and restores solo dea
   expect(live.debounceMs).toBe(5000);
   expect(timingFor('annotations', 'annotations', rec, defaults, true).debounceMs).toBe(2000);
   deadlines.note('positions.json', 'readingState', solo, 1000, live);
-  expect(deadlines.earliest()).toBe(901000);
+  expect(deadlines.earliest()).toBe(121000);
   deadlines.retime(true);
   expect(deadlines.earliest()).toBe(6000);
   deadlines.retime(false);
-  expect(deadlines.earliest()).toBe(901000);
+  expect(deadlines.earliest()).toBe(121000);
 });

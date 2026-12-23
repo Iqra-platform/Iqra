@@ -49,6 +49,12 @@ export class SyncScheduler implements OnDestroy {
       if (this.started && this.canSync()) void this.engine.flushPending().catch(() => undefined);
     }
   };
+  private readonly onPageHide = (): void => {
+    clearTimeout(this.pollTimer);
+    this.pollTimer = undefined;
+    // Closing the tab or WebView freezing (Android/web) flushes everything waiting immediately.
+    if (this.started && this.canSync()) void this.engine.flushPending().catch(() => undefined);
+  };
   private readonly onOnline = (): void => {
     this.resetBackoff();
     if (this.canSync()) void this.engine.syncNow({ flush: false }).catch(() => undefined);
@@ -69,6 +75,7 @@ export class SyncScheduler implements OnDestroy {
     this.started = true;
     this.engine.start();
     document.addEventListener('visibilitychange', this.onVisible);
+    window.addEventListener('pagehide', this.onPageHide);
     window.addEventListener('online', this.onOnline);
     this.routerSub = this.router.events.subscribe((e) => {
       if (!(e instanceof NavigationEnd)) return;
@@ -92,6 +99,7 @@ export class SyncScheduler implements OnDestroy {
     clearTimeout(this.pollTimer);
     this.pollTimer = undefined;
     document.removeEventListener('visibilitychange', this.onVisible);
+    window.removeEventListener('pagehide', this.onPageHide);
     window.removeEventListener('online', this.onOnline);
     this.routerSub?.unsubscribe();
     this.routerSub = null;
