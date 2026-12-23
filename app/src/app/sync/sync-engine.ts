@@ -14,7 +14,14 @@ import type { Annotation, Book, ID, Position, ReadMark, ReadingImport, ReadingSe
 import { Repo } from '../core/repo';
 import { UploadQueue } from '../books/upload-queue';
 import { COPY } from '../ui/copy';
-import { DRIVE_ADAPTER, DriveAuthError, DriveConflictError, DriveTransientError, isCasDrive, type CasDriveAdapter, type DriveFileInfo, type DriveShardWrite, type DriveShardWriteResult } from './drive-adapter';
+import { DRIVE_ADAPTER, DriveAuthError, DriveConflictError, DriveTimeoutError, DriveTransientError, isCasDrive, type CasDriveAdapter, type DriveFileInfo, type DriveShardWrite, type DriveShardWriteResult } from './drive-adapter';
+
+/** Stop firing further shard requests in the current pass when the server rejects auth, rate-limits, times out, or is busy. */
+function isPassAbortError(error: unknown): boolean {
+  return error instanceof DriveAuthError
+    || (error instanceof DriveTransientError && !(error instanceof DriveConflictError))
+    || error instanceof DriveTimeoutError;
+}
 import { syncErrorMessage } from './sync-error';
 import { duplicateBooks, mergeTable, pruneTombstones, wins } from './merge';
 import { SCHEMA_VERSION, ShardDoc, shardFor } from './shards';
@@ -420,7 +427,7 @@ export class SyncEngine implements OnDestroy {
         }
         await this.pullOne(primary, result);
       } catch (error) {
-        if (error instanceof DriveAuthError) throw error;
+        if (isPassAbortError(error)) throw error;
         console.warn('Sync pull failed', error);
         result.errors.push(syncErrorMessage(error));
       }
@@ -653,7 +660,7 @@ export class SyncEngine implements OnDestroy {
         if (message) errors.push(message);
       } catch (error) {
         // One shard's failure must not stop the others. Its dirty flag is already restored.
-        if (error instanceof DriveAuthError) throw error;
+        if (isPassAbortError(error)) throw error;
         console.warn('Sync push failed', error);
         errors.push(syncErrorMessage(error));
       }
@@ -682,7 +689,7 @@ export class SyncEngine implements OnDestroy {
         if (item) prepared.push(item);
         else errors.push(COPY.sync.unreadable(state.shard));
       } catch (error) {
-        if (error instanceof DriveAuthError) throw error;
+        if (isPassAbortError(error)) throw error;
         errors.push(syncErrorMessage(error));
       }
     }
@@ -695,7 +702,7 @@ export class SyncEngine implements OnDestroy {
     } catch (error) {
       outcomes = prepared.map((item) => ({ name: item.write.name, error }));
     }
-    let authError: DriveAuthError | undefined;
+    let abortError: unknown;
     for (const item of prepared) {
       if (!current()) return errors;
       const name = item.write.name;
@@ -704,6 +711,10 @@ export class SyncEngine implements OnDestroy {
         if (outcome && 'info' in outcome) {
           await this.commitCas(item, outcome.info, current);
         } else if (outcome?.error instanceof DriveConflictError) {
+          if (abortError !== undefined) {
+            errors.push(syncErrorMessage(outcome.error));
+            continue;
+          }
           // A 409 revision is evidence of a conflict, not a revision of merged local content.
           const retry = await this.prepareCas(drive, name, outcome.error.currentRev, true);
           if (!retry) {
@@ -716,12 +727,15 @@ export class SyncEngine implements OnDestroy {
         }
       } catch (error) {
         // No dirty flag was cleared. A second conflict or failed/unknown outcome retries on a later pass.
-        if (error instanceof DriveAuthError) authError = error;
-        else errors.push(syncErrorMessage(error));
+        if (isPassAbortError(error)) {
+          if (error instanceof DriveAuthError || abortError === undefined) abortError = error;
+        } else {
+          errors.push(syncErrorMessage(error));
+        }
         diag('push', `${name} failed`, { error: errorText(error) });
       }
     }
-    if (authError) throw authError;
+    if (abortError !== undefined) throw abortError;
     return errors;
   }
 
