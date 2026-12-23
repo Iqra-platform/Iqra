@@ -63,7 +63,7 @@ All values come from the [remote configuration](../platform/remote-config.md). T
 | `sync.poll.visibleSec` / `.idleSec` / `.idlePasses` | 300 / 900 / 3 | 60 / 300 / 1 | 3,600 / 7,200 / 10 |
 | `sync.staleSec` (direct-Drive fallback) | 300 | 30 | 3,600 |
 | `sync.focusStaleSec` (Gateway zero-Drive-cost check on focus, `DR-04`) | 15 | 5 | 300 |
-| `sync.live.annotationDebounceSec` / `.positionSettleSec` / `.fallbackPollSec` (`DR-04`) | 2 / 5 / 20 | 1 / 2 / 10 | 60 / 120 / 300 |
+| `sync.live.annotationDebounceSec` / `.positionSettleSec` / `.reviewDebounceSec` / `.fallbackPollSec` / `.soloGraceSec` (`DR-04`) | 2 / 5 / 3 / 20 / 120 | 1 / 2 / 1 / 10 / 30 | 60 / 120 / 30 / 300 / 600 |
 | `sync.manual.cooldownSec` | 30 | 10 | 600 |
 | `sync.manual.perHour` / `.perDay` | 6 / 30 | 1 / 5 | 60 / 500 |
 | `sync.auto.passesPerHour` / `.perDay` | 30 / 200 | 5 / 30 | 120 / 2,000 |

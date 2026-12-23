@@ -176,8 +176,9 @@ A row is deleted once the control plane answers `200`. Retries wait 1, 2, 4… m
 | `commit(reservation, actual)` | Replaces the estimate with the real units and bytes |
 | `googleAccessToken()` | Returns the cached token or refreshes it. On `invalid_grant` it sets `google_grant.status = invalid` |
 | `shardLease(name, baseRev, sid)` | The compare-and-swap check for a shard write; takes the 30-second lease |
-| `shardCommit(name, fileId, size)` | `rev` +1, `revision` +1, lease cleared; S6 will broadcast `sync.changed` over any connected [Hibernatable WebSockets](live-sync.md) |
-| `issueLiveTicket(sid, installId)` | Mints a 60-second single-use WebSocket ticket in memory for entitled subscribers (`DR-04`) |
+| `shardCommit(name, fileId, size)` | `rev` +1, `revision` +1, lease cleared; broadcasts `sync.changed` over connected [Hibernatable WebSockets](live-sync.md) (staged in S6 PR #75) |
+| `observeSync(reference)` | Updates in-memory `recentPeers` presence for the install (zero SQLite writes) and returns the count of other active installs (staged in S6 PR #75) |
+| `issueLiveTicket(reference)` | Mints a 60-second single-use SHA-256-hashed WebSocket ticket in memory when `sync.enabled`, `sync.live.switch`, and `sync.live.maxSocketsPerReader > 0` permit (`DR-04`; staged in S6 PR #75) |
 | `alarm()` | Sends the outbox, prunes usage and events, ends expired suspensions, and deletes the Google token after 180 idle days |
 
 ## Rules and edge cases

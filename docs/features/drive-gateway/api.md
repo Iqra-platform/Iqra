@@ -21,6 +21,7 @@
 | 401 | `reauth_required` | Google grant invalid | Ask the reader to continue with Google |
 | 403 | `account_suspended` | Suspended or blocked; body has `until` (or null) and `reasonCode` | Show the message; local reading continues |
 | 403 | `feature_disabled` | A server kill switch is off | Show *paused for maintenance*; retry after `retryAfterSec` |
+| 403 | `plan_upgrade_required` | Plan lacks the requested capability (e.g. `sync.live.maxSocketsPerReader` is `0`) | Stay on standard HTTP sync; do not open a live socket |
 | 404 | `not_found` | Shard or file missing | Per endpoint |
 | 409 | `conflict` | Shard revision moved | Pull, merge, retry |
 | 413 | `too_large` | Body over the limit | Report |
@@ -43,7 +44,7 @@
 
 ## Sync
 
-Details and edge cases: [Sync API](sync-api.md) and [Presence-activated live sync](live-sync.md). Approved for S6: every authenticated `/v1/sync/*` response will carry `X-Iqra-Sync-Revision` and `X-Iqra-Active-Peers` (exposed via CORS).
+Details and edge cases: [Sync API](sync-api.md) and [Presence-activated live sync](live-sync.md). Staged in S6 draft PRs (#75 / #199): authenticated `/v1/sync/*` responses carry `X-Iqra-Sync-Revision` and `X-Iqra-Active-Peers` (exposed via CORS along with `ETag`, `Iqra-Config-Version`, and `Retry-After`).
 
 | Method and path | Request | Response |
 | --- | --- | --- |
@@ -51,8 +52,8 @@ Details and edge cases: [Sync API](sync-api.md) and [Presence-activated live syn
 | `GET /sync/shards/{name}` | — | Shard JSON streamed from Drive, `ETag: "<rev>"`; `404` if the shard does not exist |
 | `PUT /sync/shards/{name}` | Shard JSON; `If-Match: "<rev>"` (`"0"` to create) | `{rev, revision}`; `409 {rev}`; `413`; `429` |
 | `POST /sync/batch` | `{writes: [{name, baseRev, content}]}`, up to 10 shards, 8 MB total | `{results: [{name, status, rev?}], revision}` |
-| `POST /sync/live-ticket` (Approved, S6) | Subscriber session (`sync.live.enabled`) | `200 {ticket, expiresInSec: 60}`; `403 plan_upgrade_required` on Free |
-| `GET /sync/live?ticket=…` (Approved, S6) | `Upgrade: websocket` (single-use ticket) | `101` Hibernatable WebSocket broadcasting `{type: "sync.changed", revision, shards}` ([Live sync](live-sync.md)) |
+| `POST /sync/live-ticket` (S6 draft) | Authenticated session with `sync.enabled`, `sync.live.switch`, and `sync.live.maxSocketsPerReader > 0` | `200 {ticket, expiresInSec: 60}`; `403 plan_upgrade_required` / `feature_disabled` / `account_suspended`; `401 session_revoked`; `503 busy` |
+| `GET /sync/live?ticket=…` (S6 draft) | `Upgrade: websocket` (single-use ticket, allowed `Origin`) | `101` Hibernatable WebSocket broadcasting `{type: "hello" \| "sync.changed" \| "peers.changed"}` ([Live sync](live-sync.md)); `400 bad_request`; `401 session_revoked`; `403 csrf_failed` / `plan_upgrade_required` / `feature_disabled` |
 
 ## Books
 
