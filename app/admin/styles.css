@@ -38,6 +38,16 @@ body { margin: 0; }
 .sidebar nav button:hover, .sidebar nav button[aria-current="page"] { background: #23615a; color: white; }
 .sidebar nav button[aria-current="page"] svg { color: var(--gold); }
 .sidebar svg { inline-size: 20px; block-size: 20px; flex: none; }
+.nav-pill {
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  background: var(--gold);
+  color: #3a2b00;
+}
 .workspace { min-width: 0; }
 .topbar {
   display: flex;

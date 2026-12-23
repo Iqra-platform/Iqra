@@ -41,4 +41,33 @@ describe('SyncStatusComponent', () => {
     expect(gatewayConnect).toHaveBeenCalledOnce();
     expect(syncNow).toHaveBeenCalledOnce();
   });
+
+  it('shows non-actionable connecting state while gateway session is connecting on startup', () => {
+    const syncStatus = signal<SyncStatus>('paused');
+    const gatewayAccount = signal<string | null>(null);
+    const gatewayConnecting = signal(true);
+
+    TestBed.configureTestingModule({
+      imports: [SyncStatusComponent],
+      providers: [
+        { provide: AuthApi, useValue: { state: signal<AuthState>('signed-in'), reconnect: vi.fn() } },
+        { provide: SyncEngine, useValue: { status: syncStatus, syncNow: vi.fn() } },
+        {
+          provide: COMMUNICATION_SESSION,
+          useValue: { accountId: gatewayAccount, connecting: gatewayConnecting, request: vi.fn() },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(SyncStatusComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button.status')).toBeNull();
+    const status = fixture.nativeElement.querySelector('p.status[data-status="connecting"]') as HTMLElement;
+    expect(status).toBeTruthy();
+
+    gatewayConnecting.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button.status[data-status="paused"]')).toBeTruthy();
+  });
 });

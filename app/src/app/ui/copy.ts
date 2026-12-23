@@ -87,6 +87,10 @@ export const COPY = {
       'Sync paused · Tap to reconnect',
       'المزامنة متوقفة مؤقتًا · اضغط لإعادة الاتصال',
     ),
+    connecting: translate(
+      'Connecting to sync…',
+      'جاري الاتصال بالمزامنة…',
+    ),
     reconnectBanner: translate('Reconnect to keep syncing', 'أعد الاتصال لمتابعة المزامنة'),
     reconnect: translate('Reconnect', 'إعادة الاتصال'),
     error: translate('Sync failed · Tap to retry', 'فشلت المزامنة · اضغط لإعادة المحاولة'),

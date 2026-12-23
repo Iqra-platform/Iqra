@@ -27,6 +27,7 @@ import { backFallback } from './ui/back-fallback';
 import { TooltipService } from './ui/tooltip.service';
 import { DebugTrigger } from './debug/debug-trigger';
 import { DebugPanelComponent } from './debug/debug-panel.component';
+import { DevMetricsService } from './debug/dev-metrics.service';
 
 interface Tab {
   path: string;
@@ -86,6 +87,8 @@ export class App {
     });
     // Hover and focus labels for every icon-only button, from one place.
     inject(TooltipService).install();
+    // Dev-only usage lab telemetry; no-op in production builds.
+    inject(DevMetricsService);
     // Warm the lazy reading tabs once the main screen is available.
     afterNextRender(() => {
       const warm = () => { this.preloadTab('/notes'); this.preloadTab('/review'); };
