@@ -996,6 +996,24 @@ describe('SyncEngine', () => {
     await reader.engine.syncNow();
     expect(JSON.parse(fixture.shards.get('book-pdf.json')!.text).tables.positions).toBeUndefined();
   });
+  it('stops pulling remaining shards immediately when the server returns a transient 503/429 error', async () => {
+    const fixture = makeGatewayFixture();
+    const reader = makeDevice('iqra-pull-abort', 'reader', new GatewayDrive(fixture.session), fixture.session);
+    await reader.auth.signIn();
+    for (const name of ['book-a.json', 'book-b.json', 'book-c.json', 'book-d.json']) {
+      await fixture.session.request(`/v1/sync/shards/${name}`, {
+        method: 'PUT',
+        headers: { 'If-Match': '"0"' },
+        body: JSON.stringify({ schemaVersion: 1, tables: {} }),
+      });
+    }
+    fixture.hooks.failRead = () => true;
+    fixture.requests.length = 0;
+    await reader.engine.syncNow();
+    expect(fixture.requests.filter((r) => r.method === 'GET' && r.name !== 'state')).toHaveLength(1);
+    expect(reader.engine.status()).toBe('error');
+  });
+
   it('stops after a second conflict and keeps the dirty shard for the next pass', async () => {
     const fixture = makeGatewayFixture();
     const reader = makeDevice('iqra-cas-retry', 'reader', new GatewayDrive(fixture.session), fixture.session);
