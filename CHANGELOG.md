@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+
 - Dev Gateway reading positions and annotations now use the same shard sync path for every book after the single-PDF pilot migration.
 
 - Reading positions sync in lightweight PDF and EPUB files; older position records and backups are migrated safely.
+
+- Dev Gateway readers can see signed-in devices in Settings and reconnect after a revoked sync session, with their local books and notes preserved.
+
 
 - Android builds can fetch remote config from the public app origin when CORS is deployed, with offline fallback. Gateway config-version hints trigger rate-limited refreshes.
 

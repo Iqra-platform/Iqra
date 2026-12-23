@@ -29,6 +29,21 @@ export const SETTINGS_COPY = {
       'When off, book transfers wait for Wi-Fi.',
       'عند إيقافه، ينتظر رفع الكتب وتنزيلها اتصال Wi-Fi.',
     ),
+    sessionEnded: translate('Sync session ended', 'انتهت جلسة المزامنة'),
+    sessionEndedHint: (max: number | null) => translate(
+      max ? `Your account supports ${max} active devices. Your books and notes are saved here. Reconnect to resume syncing.`
+        : 'Your account has an active-device limit. Your books and notes are saved here. Reconnect to resume syncing.',
+      max ? `يدعم حسابك ${max} أجهزة نشطة. كتبك وملاحظاتك محفوظة هنا. أعد الاتصال لاستئناف المزامنة.`
+        : 'يوجد حد لعدد الأجهزة النشطة في حسابك. كتبك وملاحظاتك محفوظة هنا. أعد الاتصال لاستئناف المزامنة.',
+    ),
+    reconnect: translate('Reconnect', 'إعادة الاتصال'),
+    signedInDevices: (count: number, max: number | null) => translate(
+      max ? `Signed-in devices (${count} of ${max})` : `Signed-in devices (${count})`,
+      max ? `الأجهزة المسجّل دخولها (${count} من ${max})` : `الأجهزة المسجّل دخولها (${count})`,
+    ),
+    thisDevice: translate('This device', 'هذا الجهاز'),
+    devicePlatform: (platform: string) => platform === 'android' ? translate('Android', 'أندرويد') : translate('Browser', 'متصفح'),
+    lastActive: (when: string) => translate(`Last active ${when}`, `آخر نشاط ${when}`),
     signOut: translate('Sign out', 'تسجيل الخروج'),
     confirmTitle: translate('Sign out of Iqra?', 'هل تريد تسجيل الخروج من اقرأ؟'),
     confirmBody: translate(

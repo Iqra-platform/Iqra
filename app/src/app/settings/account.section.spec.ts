@@ -1,3 +1,5 @@
+import { COMMUNICATION_SESSION } from '../communication/communication';
+import type { GatewayCapabilities } from '../communication/gateway-capabilities';
 import { ToastService } from '../ui/toast.service';
 import { devicePrefKey } from '../core/device-prefs';
 import { signal } from '@angular/core';
@@ -24,6 +26,10 @@ describe('AccountSection', () => {
   const reload = vi.fn((path: string) => {
     order.push(`reload ${path}`);
   });
+  const capabilities = signal<GatewayCapabilities | null>(null);
+  const revokedSession = signal<{ maxDevices: number | null } | null>(null);
+  const gatewayAccountId = signal<string | null>('fixture');
+  const connect = vi.fn(async () => { gatewayAccountId.set('fixture'); revokedSession.set(null); });
   const sync = {
     status: signal<SyncStatus>('synced'),
     lastSyncedAt: signal<number | null>(null),
@@ -43,6 +49,10 @@ describe('AccountSection', () => {
   beforeEach(async () => {
     localStorage.clear();
     order = [];
+    capabilities.set(null);
+    revokedSession.set(null);
+    gatewayAccountId.set('fixture');
+    connect.mockClear();
     clear.mockClear();
     reload.mockClear();
     sync.syncNow.mockClear();
@@ -56,6 +66,7 @@ describe('AccountSection', () => {
         { provide: DB, useValue: db },
         { provide: AuthApi, useClass: FakeAuthService },
         { provide: SyncEngine, useValue: sync },
+        { provide: COMMUNICATION_SESSION, useValue: { accountId: gatewayAccountId, capabilities, revokedSession, connect } },
         { provide: CLEAR_DEVICE, useValue: clear },
         { provide: FULL_RELOAD, useValue: reload },
       ],
@@ -88,6 +99,26 @@ describe('AccountSection', () => {
     fixture.detectChanges();
     expect(q('[data-testid="last-synced"]').textContent).toContain('Last synced');
     expect(text()).toContain('Quota hiccup');
+  });
+
+  it('lists signed-in devices and provides a reconnect action for a revoked session', async () => {
+    capabilities.set({ plan: 'free', maxDevices: 5, maxSocketsPerReader: 0, liveSwitch: true,
+      devices: [{ sid: 'fixture-device', platform: 'android', lastUsedAt: 1000, current: true }] });
+    fixture.detectChanges();
+    expect(text()).toContain('Signed-in devices (1 of 5)');
+    expect(text()).toContain('This device');
+    gatewayAccountId.set(null);
+    capabilities.set(null);
+    revokedSession.set({ maxDevices: 5 });
+    fixture.detectChanges();
+    expect(text()).toContain('Your account supports 5 active devices');
+    const button = Array.from(el.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reconnect')!;
+    button.click();
+    await settle();
+    expect(connect).toHaveBeenCalledOnce();
+    expect(sync.syncNow).toHaveBeenCalledOnce();
+    expect(clear).not.toHaveBeenCalled();
+    expect(text()).not.toContain('Sync session ended');
   });
 
   it('Sync now calls the engine with a flush', async () => {
