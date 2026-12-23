@@ -1,5 +1,6 @@
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
 import type { CommunicationSession } from '../communication/communication';
+import { recordDevBookTransfer } from '../debug/dev-metrics.service';
 import {
   DriveAuthError,
   DriveConflictError,
@@ -282,6 +283,7 @@ export class GatewayDrive implements CasDriveAdapter {
       body: JSON.stringify({ sizeBytes: blob.size }),
     });
     if (!doneRes.ok) await this.mapError(doneRes);
+    recordDevBookTransfer('upload', blob.size);
     onProgress?.(1);
     return {
       id: uploaded.id,
@@ -302,7 +304,11 @@ export class GatewayDrive implements CasDriveAdapter {
     if (!res.ok) await this.mapError(res);
     const total = Number(res.headers.get('Content-Length') ?? 0) || expectedBytes || 0;
     const type = res.headers.get('Content-Type') ?? 'application/octet-stream';
-    if (!res.body || !onProgress) return res.blob();
+    if (!res.body || !onProgress) {
+      const downloaded = await res.blob();
+      recordDevBookTransfer('download', downloaded.size);
+      return downloaded;
+    }
     const reader = res.body.getReader();
     const chunks: Uint8Array<ArrayBuffer>[] = [];
     let received = 0;
@@ -313,6 +319,7 @@ export class GatewayDrive implements CasDriveAdapter {
       received += value.byteLength;
       if (total > 0) onProgress(Math.min(1, received / total));
     }
+    recordDevBookTransfer('download', received);
     onProgress(1);
     return new Blob(chunks, { type });
   }

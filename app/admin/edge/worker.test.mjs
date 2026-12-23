@@ -79,3 +79,20 @@ test('forwards POST /admin/customers/{uuid}/state to the control plane', async (
   assert.equal(res.status, 200);
   assert.deepEqual(seen, [{ href: backend + path, method: 'POST' }]);
 });
+
+test('forwards GET dev-usage and POST dev-usage/reset to the control plane', async () => {
+  const seen = [];
+  const worker = createAdminWorker(async (url, init) => {
+    seen.push({ href: String(url), method: init.method });
+    return Response.json({ ok: true });
+  }, async () => 'google-fixture');
+  const base = '/admin/customers/c2e4d04c-714d-4984-907c-9ad8f75fd225/dev-usage';
+  assert.equal((await worker.fetch(new Request(origin + base, { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + base, { method: 'POST', headers }), env)).status, 405);
+  assert.equal((await worker.fetch(new Request(origin + base + '/reset', { method: 'GET', headers }), env)).status, 405);
+  assert.equal((await worker.fetch(new Request(origin + base + '/reset', { method: 'POST', headers }), env)).status, 200);
+  assert.deepEqual(seen, [
+    { href: backend + base, method: 'GET' },
+    { href: backend + base + '/reset', method: 'POST' },
+  ]);
+});

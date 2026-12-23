@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AdminCampaigns } from './campaigns';
+import { AdminDevUsageLab } from './dev-usage-lab';
 import { AdminSupport } from './support';
 import { AdminReports, type ReportPage } from './reports';
 import { AdminPagination } from './pagination';
@@ -23,14 +24,14 @@ type PlanEdit = {
 @Component({
   selector: 'iqra-admin-settings',
   templateUrl: './settings.html',
-  imports: [AdminCampaigns, AdminSupport, AdminReports, AdminPagination],
+  imports: [AdminCampaigns, AdminDevUsageLab, AdminSupport, AdminReports, AdminPagination],
 })
 class AdminSettings {
   readonly language = signal<Language>('en');
   readonly settings = signal<Settings | null>(null);
   readonly catalog = signal<PlanCatalog | null>(null);
   readonly plan = signal('free');
-  readonly panel = signal<'settings' | 'plans' | 'support' | 'campaigns' | ReportPage>('overview');
+  readonly panel = signal<'settings' | 'plans' | 'support' | 'campaigns' | 'devLab' | ReportPage>('overview');
   readonly settingIndex = signal(0);
   readonly settingSection = computed(() => sections[this.settingIndex()]);
   readonly navigation = [
@@ -40,6 +41,7 @@ class AdminSettings {
     { panel: 'usage', en: 'Usage', ar: 'الاستخدام', path: 'M3 20V4m0 16h18M8 15V9m5 6V5m5 10v-3' },
     { panel: 'coupons', en: 'Coupons', ar: 'القسائم', path: 'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM14 6v2m0 3v2m0 3v2' },
     { panel: 'audit', en: 'Audit log', ar: 'سجل التغييرات', path: 'M3 12a9 9 0 1 0 2-6L3 9m0-6v6h6m3-2v6l4 2' },
+    { panel: 'devLab', en: 'Usage lab', ar: 'معمل القياس', dev: true, path: 'M9 3h6m-5 0v6l-4.5 8.2A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-2.8L14 9V3M8.5 14h7' },
     { panel: 'plans', en: 'Plans', ar: 'الباقات', path: 'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4' },
     { panel: 'settings', group: 0, en: 'Reading sync', ar: 'مزامنة القراءة', path: 'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6' },
     { panel: 'settings', group: 1, en: 'Usage limits', ar: 'حدود الاستخدام', path: 'M3 20V4m0 16h18M8 15V9m5 6V5m5 10v-3' },
@@ -51,6 +53,7 @@ class AdminSettings {
     item.panel === this.panel() && (!('group' in item) || item.group === this.settingIndex()))!);
   readonly supportOpened = signal(false);
   readonly campaignsOpened = signal(false);
+  readonly devLabOpened = signal(false);
   readonly reason = signal('');
   readonly edits = signal<Record<string, string>>({});
   readonly planEdit = signal<PlanEdit | null>(null);
@@ -68,7 +71,7 @@ class AdminSettings {
   });
   readonly reportPage = computed(() => {
     const panel = this.panel();
-    return panel === 'settings' || panel === 'plans' || panel === 'support' || panel === 'campaigns' ? null : panel;
+    return panel === 'settings' || panel === 'plans' || panel === 'support' || panel === 'campaigns' || panel === 'devLab' ? null : panel;
   });
   readonly catalogWritable = computed(() => this.catalog()?.writable === true);
   readonly selected = computed(() => this.plans().find(entry => entry.code === this.plan()));
@@ -118,6 +121,7 @@ class AdminSettings {
     if ('group' in item) this.settingIndex.set(item.group);
     if (item.panel === 'support') this.supportOpened.set(true);
     if (item.panel === 'campaigns') this.campaignsOpened.set(true);
+    if (item.panel === 'devLab') this.devLabOpened.set(true);
     this.panel.set(item.panel);
     if (!this.loaded && (item.panel === 'settings' || item.panel === 'plans' || item.panel === 'campaigns')) void this.load();
   }

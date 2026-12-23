@@ -14,7 +14,7 @@ import { SyncEngine } from './sync-engine';
         <span>{{ text() }}</span>
       </button>
     } @else {
-      <p class="status" role="status" [attr.data-status]="sync.status()">
+      <p class="status" role="status" [attr.data-status]="displayStatus()">
         <span class="dot" aria-hidden="true"></span>
         <span>{{ text() }}</span>
       </p>
@@ -38,7 +38,7 @@ import { SyncEngine } from './sync-engine';
     button.status { cursor: pointer; }
     button.status:disabled { cursor: default; opacity: 0.6; }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
-    [data-status='saving'] .dot, [data-status='pending'] .dot { background: var(--accent); }
+    [data-status='saving'] .dot, [data-status='pending'] .dot, [data-status='connecting'] .dot { background: var(--accent); }
     [data-status='held'] .dot { background: var(--warn); }
     [data-status='synced'] .dot { background: var(--ok); }
     [data-status='paused'] .dot { background: var(--warn); }
@@ -52,8 +52,13 @@ export class SyncStatusComponent {
   private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
 
   protected readonly busy = signal(false);
-  protected readonly text = computed(() => COPY.sync[this.sync.status()]);
+  protected readonly connecting = computed(() =>
+    this.sync.status() === 'paused' && !!this.gatewaySession?.connecting?.() && !this.gatewaySession.accountId(),
+  );
+  protected readonly displayStatus = computed(() => this.connecting() ? 'connecting' : this.sync.status());
+  protected readonly text = computed(() => this.connecting() ? COPY.sync.connecting : COPY.sync[this.sync.status()]);
   protected readonly actionable = computed(() => {
+    if (this.connecting()) return false;
     const status = this.sync.status();
     return status === 'paused' || status === 'error';
   });

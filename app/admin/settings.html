@@ -13,7 +13,8 @@
         <button type="button" [attr.aria-current]="item === pageInfo() ? 'page' : null" (click)="openPage(item)">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
             stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="item.path"></path></svg>
-          {{ t(item.en, item.ar) }}
+          <span>{{ t(item.en, item.ar) }}</span>
+          @if ('dev' in item) { <span class="nav-pill">DEV</span> }
         </button>
       }
     </nav>
@@ -21,7 +22,7 @@
   <div class="workspace">
     <header class="topbar">
       <div class="topbar-context">
-        <strong>{{ panel() === 'support' || panel() === 'campaigns' ? t('Communication', 'التواصل') : reportPage() ? t('Admin workspace', 'لوحة الإدارة') : t('App settings', 'إعدادات التطبيق') }}</strong>
+        <strong>{{ panel() === 'support' || panel() === 'campaigns' ? t('Communication', 'التواصل') : panel() === 'devLab' ? t('Operations', 'العمليات') : reportPage() ? t('Admin workspace', 'لوحة الإدارة') : t('App settings', 'إعدادات التطبيق') }}</strong>
         <span class="badge badge-dev">{{ t('Dev environment', 'بيئة الاختبار') }}</span>
       </div>
       <button type="button" class="language secondary" [attr.lang]="language() === 'ar' ? 'en' : 'ar'" (click)="toggleLanguage()">
@@ -39,6 +40,7 @@
             @case ('Plans') { <p>{{ t('Manage independent limits and availability for each plan.', 'تحكّم في حدود كل باقة وتوفّرها.') }}</p> }
             @case ('Support') { <p>{{ t('Review reader requests, device details and private replies.', 'راجع طلبات القرّاء ومعلومات الأجهزة والردود الخاصة.') }}</p> }
             @case ('Campaigns') { <p>{{ t('Choose readers and preview what they will see.', 'اختَر القرّاء وشوف الرسالة زي ما هتظهر لهم.') }}</p> }
+            @case ('Usage lab') { <p>{{ t('Live per-reader telemetry, Drive quota consumption, and monthly cost projections on Dev.', 'قياس فعلي لاستهلاك القارئ ووحدات Google Drive وحساب التكلفة الشهرية على بيئة الاختبار.') }}</p> }
           }
         </div>
         @if (panel() === 'settings' && settings()) {
@@ -54,7 +56,10 @@
         }
       </div>
   <iqra-admin-reports [page]="reportPage() ?? 'overview'" [language]="language()" (navigate)="openReportDestination($event)" [hidden]="!reportPage()"></iqra-admin-reports>
-  <p role="status" aria-live="polite" [hidden]="!!reportPage() || panel() === 'support' || panel() === 'campaigns'">{{ status() }}</p>
+  <p role="status" aria-live="polite" [hidden]="!!reportPage() || panel() === 'support' || panel() === 'campaigns' || panel() === 'devLab'">{{ status() }}</p>
+  @if (devLabOpened()) {
+    <iqra-admin-dev-usage-lab [language]="language()" [hidden]="panel() !== 'devLab'"></iqra-admin-dev-usage-lab>
+  }
   @if (supportOpened()) {
     <iqra-admin-support [language]="language()" [hidden]="panel() !== 'support'"></iqra-admin-support>
   }
