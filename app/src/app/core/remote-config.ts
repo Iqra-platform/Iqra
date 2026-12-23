@@ -19,17 +19,17 @@ interface NumberSpec {
  * for long. A key not listed here is ignored.
  */
 export const NUMBER_SPECS = {
-  'sync.class.annotations.debounceSec': { def: 120, min: 5, max: 1800 },
-  'sync.class.annotations.maxWaitSec': { def: 600, min: 60, max: 7200 },
-  'sync.class.readingState.maxWaitSec': { def: 900, min: 120, max: 7200 },
+  'sync.class.annotations.debounceSec': { def: 30, min: 5, max: 1800 },
+  'sync.class.annotations.maxWaitSec': { def: 120, min: 60, max: 7200 },
+  'sync.class.readingState.maxWaitSec': { def: 120, min: 60, max: 7200 },
   'sync.class.library.debounceSec': { def: 10, min: 2, max: 600 },
   'sync.class.library.maxWaitSec': { def: 120, min: 10, max: 1800 },
   'sync.class.library.urgentDebounceSec': { def: 2, min: 1, max: 60 },
   'sync.class.settings.debounceSec': { def: 5, min: 2, max: 300 },
   'sync.class.settings.maxWaitSec': { def: 30, min: 10, max: 900 },
-  'sync.class.review.debounceSec': { def: 120, min: 5, max: 1800 },
-  'sync.class.review.maxWaitSec': { def: 600, min: 60, max: 7200 },
-  'sync.poll.visibleSec': { def: 300, min: 60, max: 3600 },
+  'sync.class.review.debounceSec': { def: 30, min: 5, max: 1800 },
+  'sync.class.review.maxWaitSec': { def: 120, min: 60, max: 7200 },
+  'sync.poll.visibleSec': { def: 120, min: 60, max: 3600 },
   'sync.poll.idleSec': { def: 900, min: 300, max: 7200 },
   'sync.poll.idlePasses': { def: 3, min: 1, max: 10 },
   'sync.staleSec': { def: 300, min: 30, max: 3600 },

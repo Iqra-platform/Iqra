@@ -1,7 +1,7 @@
 {
   "sync.enabled": {"type":"boolean","defaults":{"free":true,"subscriber":true}},
   "sync.live.switch": {"type":"boolean","defaults":{"free":true,"subscriber":true}},
-  "sync.live.maxSocketsPerReader": {"type":"integer","unit":"sockets","min":0,"max":20,"defaults":{"free":0,"subscriber":10}},
+  "sync.live.maxSocketsPerReader": {"type":"integer","unit":"sockets","min":0,"max":20,"defaults":{"free":2,"subscriber":10}},
   "sync.live.peerTtlSec": {"type":"integer","unit":"seconds","min":60,"max":3600,"defaults":{"free":600,"subscriber":600}},
   "transfer.uploads.enabled": {"type":"boolean","defaults":{"free":true,"subscriber":true}},
   "transfer.downloads.enabled": {"type":"boolean","defaults":{"free":true,"subscriber":true}},

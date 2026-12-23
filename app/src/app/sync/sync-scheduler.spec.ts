@@ -336,15 +336,25 @@ describe('SyncScheduler', () => {
     });
   });
 
+  it('flushes pending edits on pagehide', async () => {
+    scheduler.start();
+    await advance(0);
+    engine.flushPending.mockClear();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(engine.flushPending).toHaveBeenCalledTimes(1);
+  });
+
   it('stops everything when destroyed', async () => {
     scheduler.start();
     engine.resume.mockClear();
     scheduler.ngOnDestroy();
     window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('pagehide'));
     setVisible(false);
     setVisible(true);
     await advance(10 * POLL_MS);
     expect(engine.syncNow).not.toHaveBeenCalled();
     expect(engine.resume).not.toHaveBeenCalled();
+    expect(engine.flushPending).not.toHaveBeenCalled();
   });
 });

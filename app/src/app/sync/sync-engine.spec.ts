@@ -760,6 +760,14 @@ describe('SyncEngine', () => {
 
   it('a simulated 30-minute session keeps annotation and position shard writes bounded', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const config = a.injector.get(RemoteConfig);
+    const baseNum = config.num.bind(config);
+    vi.spyOn(config, 'num').mockImplementation((key) =>
+      key === 'sync.class.readingState.maxWaitSec' ? 900
+        : key === 'sync.class.annotations.debounceSec' ? 120
+          : key === 'sync.class.annotations.maxWaitSec' ? 600
+            : key === 'sync.poll.visibleSec' ? 300 : baseNum(key),
+    );
     const writes = vi.spyOn(drive, 'writeAppDataJson');
     const listings = vi.spyOn(drive, 'listAppData');
     // A page turn every 30 s for 30 minutes; three bursts of 5 annotations (minutes 3, 12 and 22). Before the policy,
@@ -795,6 +803,14 @@ describe('SyncEngine', () => {
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const config = reader.injector.get(RemoteConfig);
+    const baseNum = config.num.bind(config);
+    vi.spyOn(config, 'num').mockImplementation((key) =>
+      key === 'sync.class.readingState.maxWaitSec' ? 900
+        : key === 'sync.class.annotations.debounceSec' ? 120
+          : key === 'sync.class.annotations.maxWaitSec' ? 600
+            : key === 'sync.poll.visibleSec' ? 300 : baseNum(key),
+    );
     const positions = reader.injector.get(PositionService);
     const scheduler = reader.injector.get(SyncScheduler);
     const passes = vi.spyOn(reader.engine, 'syncNow');
