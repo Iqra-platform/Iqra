@@ -15,6 +15,15 @@ export type DevActionKey =
   | 'uploadBytes'
   | 'downloadBytes';
 
+export type DevDriveOpKey =
+  | 'stateList'
+  | 'shardRead'
+  | 'shardWrite'
+  | 'bookUpload'
+  | 'bookDownload'
+  | 'bookDelete'
+  | 'calendar';
+
 export type DevLabDeviceView = {
   installId: string;
   platform: string;
@@ -58,6 +67,7 @@ export type DevLabSnapshot = {
     errors4xx: number;
     errors5xx: number;
     driveUnits: number;
+    driveRequests?: number;
     syncWrites: number;
     syncChecks: number;
     downBytes: number;
@@ -65,6 +75,7 @@ export type DevLabSnapshot = {
     estSqliteReads: number;
     estSqliteWrites: number;
   };
+  driveOps?: Partial<Record<DevDriveOpKey, number>>;
   devices: DevLabDeviceView[];
   readerActions: Record<DevActionKey, number>;
   controlPlane?: {
@@ -74,6 +85,9 @@ export type DevLabSnapshot = {
 };
 
 type SearchMatch = { id: string; maskedEmail: string | null };
+type LabTab = 'live' | 'calculator' | 'guide';
+type CalcSource = 'measured' | 'preset';
+type DriveQuotaMode = 'units' | 'requests';
 
 type RouteBar = {
   key: string;
@@ -92,6 +106,32 @@ type ActionTile = {
   isBytes?: boolean;
 };
 
+type DriveOpRow = {
+  key: DevDriveOpKey;
+  en: string;
+  ar: string;
+  method: string;
+  unitCost: number;
+  count: number;
+  totalUnits: number;
+  pct: number;
+};
+
+type ServiceTierRow = {
+  key: string;
+  serviceEn: string;
+  serviceAr: string;
+  metricEn: string;
+  metricAr: string;
+  usageLabel: string;
+  freeLabel: string;
+  usedPct: number;
+  paid: boolean;
+  costUsd: number;
+  noteEn: string;
+  noteAr: string;
+};
+
 const ACTION_META: { key: DevActionKey; en: string; ar: string; isBytes?: boolean }[] = [
   { key: 'highlights', en: 'Highlights', ar: 'تظليلات' },
   { key: 'notes', en: 'Notes', ar: 'ملاحظات' },
@@ -107,7 +147,43 @@ const ACTION_META: { key: DevActionKey; en: string; ar: string; isBytes?: boolea
   { key: 'downloadBytes', en: 'Download bytes', ar: 'حجم التحميل', isBytes: true },
 ];
 
-const DAILY_DRIVE_CAP = 1_000_000;
+const DRIVE_OP_META: { key: DevDriveOpKey; en: string; ar: string; method: string; unitCost: number }[] = [
+  { key: 'shardRead', en: 'Shard read (sync pull)', ar: 'قراءة جزء مزامنة (سحب)', method: 'files.get (media)', unitCost: 200 },
+  { key: 'bookDownload', en: 'Book download', ar: 'تحميل كتاب', method: 'files.get (media)', unitCost: 200 },
+  { key: 'stateList', en: 'Initial folder list (adopt)', ar: 'فهرسة أول مرة (List)', method: 'files.list', unitCost: 100 },
+  { key: 'shardWrite', en: 'Shard write (PUT / batch item)', ar: 'كتابة جزء مزامنة (حفظ)', method: 'files.create/update', unitCost: 50 },
+  { key: 'bookUpload', en: 'Book upload (start/complete)', ar: 'رفع كتاب (بدء/إكمال)', method: 'files.create', unitCost: 50 },
+  { key: 'bookDelete', en: 'Book delete', ar: 'حذف كتاب', method: 'files.delete', unitCost: 5 },
+  { key: 'calendar', en: 'Calendar reminder call', ar: 'استدعاء تذكير التقويم', method: 'calendar.events', unitCost: 1 },
+];
+
+/** Realistic daily baseline for one active reader (Sync v2, 2-min positions, live WS). */
+const TYPICAL_READER_DAY = {
+  gatewayRequests: 48,
+  state304: 18,
+  state200: 7,
+  driveUnits: 1_550,
+  driveRequests: 14,
+  sqliteReads: 120,
+  sqliteWrites: 22,
+  wsBroadcasts: 12,
+  downBytes: 850_000,
+  upBytes: 90_000,
+  cloudRunReq: 0.15,
+  neonQueries: 0.4,
+};
+
+const MULTIPLIER_OPTIONS: { value: number; en: string; ar: string; hintEn: string; hintAr: string }[] = [
+  { value: 1, en: '1× Full day', ar: '1× اليوم كامل', hintEn: 'This test equals a full day', hintAr: 'التجربة = استهلاك يوم كامل' },
+  { value: 2, en: '2× Half day', ar: '2× نصف يوم', hintEn: '2 sessions like this / day', hintAr: 'جلستان مثل هذه يوميًا' },
+  { value: 4, en: '4× Quarter day', ar: '4× ربع يوم', hintEn: '4 sessions like this / day', hintAr: '4 جلسات مثل هذه يوميًا' },
+  { value: 10, en: '10× Quick test', ar: '10× تجربة سريعة', hintEn: 'Short test (~10% of a day)', hintAr: 'اختبار قصير (~10% من اليوم)' },
+];
+
+// Official Google Drive API v3 quotas (verified Dec 2026)
+const DRIVE_PROJECT_UNITS_PER_MIN = 1_000_000;
+const DRIVE_USER_UNITS_PER_MIN = 325_000;
+const DAILY_PROTECTION_CAP = 1_000_000;
 
 @Component({
   selector: 'iqra-admin-dev-usage-lab',
@@ -116,6 +192,11 @@ const DAILY_DRIVE_CAP = 1_000_000;
 })
 export class AdminDevUsageLab {
   readonly language = input.required<Language>();
+
+  readonly activeTab = signal<LabTab>('live');
+  readonly driveBreakdownOpen = signal(false);
+  readonly driveMode = signal<DriveQuotaMode>('units');
+  readonly openHelp = signal<string | null>(null);
 
   readonly emailQuery = signal('');
   readonly matches = signal<SearchMatch[]>([]);
@@ -130,11 +211,16 @@ export class AdminDevUsageLab {
   readonly nowTick = signal(Date.now());
 
   // Scale & Cost calculator inputs
+  readonly calcSource = signal<CalcSource>('measured');
   readonly multiplier = signal(1);
-  readonly mau = signal(25_000);
+  readonly mau = signal(5_000);
   readonly dauPct = signal(25);
   readonly paidPct = signal(4);
   readonly arpu = signal(4);
+
+  readonly multiplierOptions = MULTIPLIER_OPTIONS;
+  readonly driveOpMeta = DRIVE_OP_META;
+  readonly dailyProtectionCap = DAILY_PROTECTION_CAP;
 
   private refreshTimer?: ReturnType<typeof setInterval>;
   private clockTimer?: ReturnType<typeof setInterval>;
@@ -150,6 +236,10 @@ export class AdminDevUsageLab {
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+
+  toggleHelp(key: string) {
+    this.openHelp.update(curr => curr === key ? null : key);
+  }
 
   readonly elapsedLabel = computed(() => {
     const snap = this.snapshot();
@@ -176,9 +266,40 @@ export class AdminDevUsageLab {
     return t ? t.errors4xx + t.errors5xx : 0;
   });
 
+  readonly driveTotalRequests = computed(() => {
+    const snap = this.snapshot();
+    if (!snap) return 0;
+    if (typeof snap.totals.driveRequests === 'number' && snap.totals.driveRequests > 0) return snap.totals.driveRequests;
+    // Fallback for snapshots before driveRequests field existed
+    return snap.totals.shardGet + snap.totals.shardPut + snap.totals.batch + snap.totals.books + snap.totals.calendar;
+  });
+
+  readonly driveRows = computed<DriveOpRow[]>(() => {
+    const snap = this.snapshot();
+    const fallback: Partial<Record<DevDriveOpKey, number>> = snap ? {
+      shardRead: snap.totals.shardGet,
+      shardWrite: snap.totals.shardPut + snap.totals.batch,
+      bookDownload: snap.totals.books > 0 ? snap.readerActions.booksDownloaded : 0,
+      bookUpload: snap.totals.books > 0 ? snap.readerActions.booksUploaded : 0,
+      calendar: snap.totals.calendar,
+    } : {};
+    const ops = snap?.driveOps ?? fallback;
+    const rows = DRIVE_OP_META.map(meta => {
+      const count = ops[meta.key] ?? 0;
+      const totalUnits = count * meta.unitCost;
+      return { ...meta, count, totalUnits, pct: 0 };
+    });
+    const mode = this.driveMode();
+    const denom = Math.max(1, rows.reduce((sum, r) => sum + (mode === 'units' ? r.totalUnits : r.count), 0));
+    return rows.map(r => ({
+      ...r,
+      pct: Math.round(((mode === 'units' ? r.totalUnits : r.count) / denom) * 1000) / 10,
+    }));
+  });
+
   readonly drivePct = computed(() => {
     const units = this.snapshot()?.totals.driveUnits ?? 0;
-    return Math.min(100, Math.round((units / DAILY_DRIVE_CAP) * 1000) / 10);
+    return Math.min(100, Math.round((units / DAILY_PROTECTION_CAP) * 1000) / 10);
   });
 
   readonly totalTransferredBytes = computed(() => {
@@ -197,11 +318,11 @@ export class AdminDevUsageLab {
     if (!snap) return [];
     const t = snap.totals;
     const items: Omit<RouteBar, 'share'>[] = [
-      { key: 'state304', en: 'State check (304 cache hit)', ar: 'فحص الحالة (304)', count: t.state304, tone: 'cache' },
+      { key: 'state304', en: 'State check (304 cache hit)', ar: 'فحص الحالة (304 كاش بدون Drive)', count: t.state304, tone: 'cache' },
       { key: 'state200', en: 'State manifest (200)', ar: 'فهرس التغييرات (200)', count: t.state200, tone: 'sync' },
       { key: 'shardGet', en: 'Shard GET', ar: 'قراءة أجزاء المزامنة', count: t.shardGet, tone: 'sync' },
       { key: 'shardPut', en: 'Shard PUT', ar: 'حفظ أجزاء المزامنة', count: t.shardPut, tone: 'write' },
-      { key: 'batch', en: 'Batch writes', ar: 'كتابة مجمّعة', count: t.batch, tone: 'write' },
+      { key: 'batch', en: 'Batch writes', ar: 'كتابة مجمّعة (Batch)', count: t.batch, tone: 'write' },
       { key: 'liveTicket', en: 'Live tickets', ar: 'تذاكر الاتصال المباشر', count: t.liveTicket, tone: 'live' },
       { key: 'wsUpgrade', en: 'WS upgrades', ar: 'اتصالات WebSocket', count: t.wsUpgrade, tone: 'live' },
       { key: 'wsBroadcast', en: 'WS broadcasts', ar: 'بث التحديثات المباشر', count: t.wsBroadcast, tone: 'live' },
@@ -222,52 +343,223 @@ export class AdminDevUsageLab {
     return ACTION_META.map(meta => ({ ...meta, value: a?.[meta.key] ?? 0 }));
   });
 
-  readonly projection = computed(() => {
+  readonly dailyBaseline = computed(() => {
+    const source = this.calcSource();
     const snap = this.snapshot();
+    if (source === 'preset' || !snap) {
+      return { ...TYPICAL_READER_DAY, isPreset: true };
+    }
     const mult = this.multiplier();
+    return {
+      gatewayRequests: snap.totals.gatewayRequests * mult,
+      state304: snap.totals.state304 * mult,
+      state200: snap.totals.state200 * mult,
+      driveUnits: snap.totals.driveUnits * mult,
+      driveRequests: this.driveTotalRequests() * mult,
+      sqliteReads: snap.totals.estSqliteReads * mult,
+      sqliteWrites: snap.totals.estSqliteWrites * mult,
+      wsBroadcasts: snap.totals.wsBroadcast * mult,
+      downBytes: snap.totals.downBytes * mult,
+      upBytes: snap.totals.upBytes * mult,
+      // Normal reading sync never wakes Cloud Run or Neon; only sign-in/payments/support/daily ingest (~0.15 req/day).
+      cloudRunReq: Math.max(0.15, (snap.totals.auth > 0 ? 0.15 : 0.1) * Math.min(mult, 4)),
+      neonQueries: Math.max(0.4, (snap.controlPlane?.estNeonQueries ? 0.4 : 0.25)),
+      isPreset: false,
+    };
+  });
+
+  readonly projection = computed(() => {
+    const day = this.dailyBaseline();
     const mau = this.mau();
     const dau = Math.round(mau * (this.dauPct() / 100));
     const paid = Math.round(mau * (this.paidPct() / 100));
     const monthlyRev = paid * this.arpu();
 
-    const perDauReq = (snap?.totals.gatewayRequests ?? 0) * mult;
-    const perDauDrive = (snap?.totals.driveUnits ?? 0) * mult;
-    const perDauSqliteR = (snap?.totals.estSqliteReads ?? 0) * mult;
-    const perDauSqliteW = (snap?.totals.estSqliteWrites ?? 0) * mult;
+    const monthlyGatewayReq = day.gatewayRequests * dau * 30;
+    const dailyGatewayReq = day.gatewayRequests * dau;
+    const monthlyDoReq = monthlyGatewayReq + day.wsBroadcasts * dau * 30 * 0.05;
+    const dailyDoReq = dailyGatewayReq + day.wsBroadcasts * dau * 0.05;
+    const monthlySqliteR = day.sqliteReads * dau * 30;
+    const dailySqliteR = day.sqliteReads * dau;
+    const monthlySqliteW = day.sqliteWrites * dau * 30;
+    const dailySqliteW = day.sqliteWrites * dau;
+    const monthlyDriveUnits = day.driveUnits * dau * 30;
+    const monthlyDriveReqs = day.driveRequests * dau * 30;
+    // Assume peak minute ≈ 5× average minute during active evening reading hours
+    const peakDriveUnitsPerMin = ((day.driveUnits * dau) / 1440) * 5;
+    const peakDriveReqsPerMin = ((day.driveRequests * dau) / 1440) * 5;
+    const monthlyCloudRunReq = day.cloudRunReq * dau * 30;
+    const monthlyCloudRunVcpu = monthlyCloudRunReq * 0.12; // ~120ms active CPU per Spring request
+    const monthlyCloudRunGib = monthlyCloudRunVcpu * 0.5;   // 512 MiB instance
+    const monthlyNeonQueries = day.neonQueries * dau * 30;
+    // Estimate active Neon compute hours (scales to zero when idle; ~5 min window per burst + active query time)
+    const monthlyNeonCuHrs = Math.min(720, Math.max(0.5, (monthlyNeonQueries / 5000) * 0.25 + (mau > 0 ? 4 : 0)));
+    const monthlyNeonStorageGb = Math.max(0.05, (mau * 2) / 1024); // ~2 KB metadata per account
 
-    const monthlyReq = perDauReq * dau * 30;
-    const monthlyDoReq = monthlyReq + (snap?.totals.wsBroadcast ?? 0) * mult * dau * 30 * 0.05;
-    const monthlySqliteR = perDauSqliteR * dau * 30;
-    const monthlySqliteW = perDauSqliteW * dau * 30;
+    // Free -> Auto Paid triggers
+    const cfWorkersPaid = monthlyGatewayReq > 3_000_000 || dailyGatewayReq > 100_000;
+    const cfDoReqPaid = dailyDoReq > 100_000 || monthlyDoReq > 3_000_000;
+    const cfSqliteReadPaid = dailySqliteR > 5_000_000 || monthlySqliteR > 150_000_000;
+    const cfSqliteWritePaid = dailySqliteW > 100_000 || monthlySqliteW > 3_000_000;
+    const cfPaidActive = cfWorkersPaid || cfDoReqPaid || cfSqliteReadPaid || cfSqliteWritePaid;
 
-    // Cloudflare Workers Paid plan published unit rates (base $5/mo)
-    const workersCost = 5 + Math.max(0, (monthlyReq - 10_000_000) / 1_000_000) * 0.30;
-    const doReqCost = Math.max(0, (monthlyDoReq - 1_000_000) / 1_000_000) * 0.15;
-    const sqliteReadCost = Math.max(0, (monthlySqliteR - 25_000_000_000) / 1_000_000) * 0.001;
-    const sqliteWriteCost = Math.max(0, (monthlySqliteW - 50_000_000) / 1_000_000) * 1.00;
-    const totalInfra = workersCost + doReqCost + sqliteReadCost + sqliteWriteCost;
+    // Cloudflare Paid shares a single $5/mo base fee across Workers + Durable Objects
+    const workersOverage = cfPaidActive ? Math.max(0, (monthlyGatewayReq - 10_000_000) / 1_000_000) * 0.30 : 0;
+    const doReqOverage = cfPaidActive ? Math.max(0, (monthlyDoReq - 1_000_000) / 1_000_000) * 0.15 : 0;
+    const sqliteReadOverage = cfPaidActive ? Math.max(0, (monthlySqliteR - 25_000_000_000) / 1_000_000) * 0.001 : 0;
+    const sqliteWriteOverage = cfPaidActive ? Math.max(0, (monthlySqliteW - 50_000_000) / 1_000_000) * 1.00 : 0;
+    const cfBaseCost = cfPaidActive ? 5 : 0;
+    const cfTotalCost = cfBaseCost + workersOverage + doReqOverage + sqliteReadOverage + sqliteWriteOverage;
+
+    // Google Cloud Run Always Free (2M req, 180k vCPU-s, 360k GiB-s)
+    const cloudRunPaid = monthlyCloudRunReq > 2_000_000 || monthlyCloudRunVcpu > 180_000 || monthlyCloudRunGib > 360_000;
+    const cloudRunCost = cloudRunPaid
+      ? Math.max(0, (monthlyCloudRunReq - 2_000_000) / 1_000_000) * 0.40
+        + Math.max(0, monthlyCloudRunVcpu - 180_000) * 0.000024
+        + Math.max(0, monthlyCloudRunGib - 360_000) * 0.0000025
+      : 0;
+
+    // Neon Postgres Free (100 CU-hours, 1 GB) -> Launch ($0.106/CU-hr, $0.35/GB)
+    const neonPaid = monthlyNeonCuHrs > 100 || monthlyNeonStorageGb > 1;
+    const neonCost = neonPaid
+      ? monthlyNeonCuHrs * 0.106 + monthlyNeonStorageGb * 0.35
+      : 0;
+
+    const totalInfra = cfTotalCost + cloudRunCost + neonCost;
     const net = monthlyRev - totalInfra;
     const marginPct = monthlyRev > 0 ? Math.max(-100, Math.min(100, Math.round((net / monthlyRev) * 100))) : 0;
-    const infraSharePct = monthlyRev > 0 ? Math.min(100, Math.round((totalInfra / monthlyRev) * 100)) : 100;
+    const infraSharePct = monthlyRev > 0 ? Math.min(100, Math.round((totalInfra / monthlyRev) * 100)) : (totalInfra > 0 ? 100 : 0);
+
+    const driveMode = this.driveMode();
+    const drivePctOfProject = driveMode === 'units'
+      ? Math.round((peakDriveUnitsPerMin / DRIVE_PROJECT_UNITS_PER_MIN) * 1000) / 10
+      : Math.round((peakDriveReqsPerMin / (DRIVE_PROJECT_UNITS_PER_MIN / 50)) * 1000) / 10;
+
+    const services: ServiceTierRow[] = [
+      {
+        key: 'workers',
+        serviceEn: 'Cloudflare Workers',
+        serviceAr: 'Cloudflare Workers',
+        metricEn: 'Gateway HTTP requests',
+        metricAr: 'طلبات البوابة (HTTP)',
+        usageLabel: `${this.formatCompact(monthlyGatewayReq)} / mo`,
+        freeLabel: '3M / mo (100k/day)',
+        usedPct: Math.min(100, Math.round((monthlyGatewayReq / 3_000_000) * 100)),
+        paid: cfWorkersPaid,
+        costUsd: workersOverage,
+        noteEn: cfPaidActive ? 'Includes 10M/mo in $5 base' : 'Free plan active',
+        noteAr: cfPaidActive ? 'تشمل 10 مليون مع اشتراك $5' : 'ضمن الباقة المجانية',
+      },
+      {
+        key: 'do-req',
+        serviceEn: 'Durable Objects',
+        serviceAr: 'Durable Objects (طلبات)',
+        metricEn: 'DO RPC & WebSocket wakeups',
+        metricAr: 'استدعاءات DO والبث المباشر',
+        usageLabel: `${this.formatCompact(monthlyDoReq)} / mo`,
+        freeLabel: '3M / mo (100k/day)',
+        usedPct: Math.min(100, Math.round((monthlyDoReq / 3_000_000) * 100)),
+        paid: cfDoReqPaid,
+        costUsd: doReqOverage,
+        noteEn: cfPaidActive ? '1M incl., then $0.15/M' : 'Free plan active',
+        noteAr: cfPaidActive ? 'مليون مجانًا ثم $0.15 للمليون' : 'ضمن الباقة المجانية',
+      },
+      {
+        key: 'sqlite-r',
+        serviceEn: 'DO SQLite Reads',
+        serviceAr: 'قراءة DO SQLite',
+        metricEn: 'Estimated row reads',
+        metricAr: 'صفوف مقروءة (تقديري)',
+        usageLabel: `${this.formatCompact(monthlySqliteR)} / mo`,
+        freeLabel: '150M / mo (5M/day)',
+        usedPct: Math.min(100, Math.round((monthlySqliteR / 150_000_000) * 100)),
+        paid: cfSqliteReadPaid,
+        costUsd: sqliteReadOverage,
+        noteEn: cfPaidActive ? '25B incl., then $0.001/M' : 'Free plan active',
+        noteAr: cfPaidActive ? '25 مليار ثم $0.001 للمليون' : 'ضمن الباقة المجانية',
+      },
+      {
+        key: 'sqlite-w',
+        serviceEn: 'DO SQLite Writes',
+        serviceAr: 'كتابة DO SQLite',
+        metricEn: 'Estimated row writes',
+        metricAr: 'صفوف مكتوبة (تقديري)',
+        usageLabel: `${this.formatCompact(monthlySqliteW)} / mo`,
+        freeLabel: '3M / mo (100k/day)',
+        usedPct: Math.min(100, Math.round((monthlySqliteW / 3_000_000) * 100)),
+        paid: cfSqliteWritePaid,
+        costUsd: sqliteWriteOverage,
+        noteEn: cfPaidActive ? '50M incl., then $1.00/M' : 'Free plan active',
+        noteAr: cfPaidActive ? '50 مليون ثم $1.00 للمليون' : 'ضمن الباقة المجانية',
+      },
+      {
+        key: 'drive',
+        serviceEn: 'Google Drive API',
+        serviceAr: 'Google Drive API',
+        metricEn: driveMode === 'units' ? 'Est. peak units / min (project)' : 'Est. peak requests / min (project)',
+        metricAr: driveMode === 'units' ? 'ذروة الوحدات/دقيقة (المشروع)' : 'ذروة الطلبات/دقيقة (المشروع)',
+        usageLabel: driveMode === 'units'
+          ? `${this.formatCompact(peakDriveUnitsPerMin)} u/min`
+          : `${this.formatCompact(peakDriveReqsPerMin)} req/min`,
+        freeLabel: driveMode === 'units' ? '1M u/min (Free API)' : '~20k req/min (Free API)',
+        usedPct: Math.min(100, drivePctOfProject),
+        paid: false,
+        costUsd: 0,
+        noteEn: `Monthly: ${this.formatCompact(monthlyDriveUnits)} units · ${this.formatCompact(monthlyDriveReqs)} reqs`,
+        noteAr: `شهريًا: ${this.formatCompact(monthlyDriveUnits)} وحدة · ${this.formatCompact(monthlyDriveReqs)} طلب`,
+      },
+      {
+        key: 'cloud-run',
+        serviceEn: 'Google Cloud Run',
+        serviceAr: 'Google Cloud Run (Control Plane)',
+        metricEn: 'Control plane requests',
+        metricAr: 'طلبات لوحة التحكم والمدفوعات',
+        usageLabel: `${this.formatCompact(monthlyCloudRunReq)} / mo`,
+        freeLabel: '2M req / mo Always Free',
+        usedPct: Math.min(100, Math.round((monthlyCloudRunReq / 2_000_000) * 100)),
+        paid: cloudRunPaid,
+        costUsd: cloudRunCost,
+        noteEn: cloudRunPaid ? 'Billed beyond Always Free' : 'Always Free tier',
+        noteAr: cloudRunPaid ? 'فوق الحد المجاني الشهري' : 'ضمن الباقة المجانية الدائمة',
+      },
+      {
+        key: 'neon',
+        serviceEn: 'Neon Postgres',
+        serviceAr: 'Neon Postgres',
+        metricEn: 'Est. compute & storage',
+        metricAr: 'حساب وتخزين (تقديري)',
+        usageLabel: `${monthlyNeonCuHrs.toFixed(1)} CU-h · ${monthlyNeonStorageGb.toFixed(2)} GB`,
+        freeLabel: '100 CU-h · 1 GB Free',
+        usedPct: Math.min(100, Math.round(Math.max((monthlyNeonCuHrs / 100) * 100, (monthlyNeonStorageGb / 1) * 100))),
+        paid: neonPaid,
+        costUsd: neonCost,
+        noteEn: neonPaid ? 'Launch: $0.106/CU-h + $0.35/GB' : 'Free tier (scale-to-zero)',
+        noteAr: neonPaid ? 'باقة Launch ($0.106/CU-h)' : 'مجاني (يغلق تلقائيًا عند الخمول)',
+      },
+    ];
 
     return {
+      day,
       dau,
       paid,
       monthlyRev,
-      perDauDrive,
-      perDauReq,
-      monthlyReq,
-      monthlySqliteR,
-      monthlySqliteW,
-      driveCapPct: Math.min(100, Math.round((perDauDrive / DAILY_DRIVE_CAP) * 1000) / 10),
+      cfPaidActive,
+      cfBaseCost,
+      cfTotalCost,
+      cloudRunCost,
+      neonCost,
       totalInfra,
-      workersCost,
-      doReqCost,
-      sqliteReadCost,
-      sqliteWriteCost,
       net,
       marginPct,
       infraSharePct,
+      monthlyDriveUnits,
+      monthlyDriveReqs,
+      monthlyGatewayReq,
+      monthlySqliteR,
+      monthlySqliteW,
+      monthlyCloudRunReq,
+      monthlyNeonQueries,
+      services,
     };
   });
 
@@ -292,7 +584,7 @@ export class AdminDevUsageLab {
 
   formatBytes(bytes: number): string {
     if (!bytes || bytes <= 0) return '0 B';
-    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024) return `${Math.round(bytes)} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
@@ -324,6 +616,10 @@ export class AdminDevUsageLab {
 
   barWidth(bar: RouteBar): number {
     return bar.count > 0 ? Math.max(2, bar.share) : 0;
+  }
+
+  activeMultiplierInfo() {
+    return MULTIPLIER_OPTIONS.find(m => m.value === this.multiplier()) ?? MULTIPLIER_OPTIONS[0];
   }
 
   async search() {
@@ -425,12 +721,17 @@ export class AdminDevUsageLab {
         cache: 'no-store',
       });
       if (!response.ok) {
-        this.error.set(this.t(`Reset failed (${response.status}).`, `تعذّر تصفير القياسات (${response.status}).`));
+        dialog?.close();
+        this.error.set(this.t(
+          `Reset failed (HTTP ${response.status}). Make sure the latest backend fix is deployed.`,
+          `تعذّر تصفير القياسات (HTTP ${response.status}). تأكد من نشر آخر تحديث للـ backend.`,
+        ));
         return;
       }
       dialog?.close();
       await this.refresh();
     } catch {
+      dialog?.close();
       this.error.set(this.t('Network error during reset.', 'خطأ في الاتصال أثناء التصفير.'));
     } finally {
       this.resetting.set(false);

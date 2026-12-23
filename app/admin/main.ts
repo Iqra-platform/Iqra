@@ -27,7 +27,7 @@ type PlanEdit = {
   imports: [AdminCampaigns, AdminDevUsageLab, AdminSupport, AdminReports, AdminPagination],
 })
 class AdminSettings {
-  readonly language = signal<Language>('en');
+  readonly language = signal<Language>(readStoredLanguage());
   readonly settings = signal<Settings | null>(null);
   readonly catalog = signal<PlanCatalog | null>(null);
   readonly plan = signal('free');
@@ -107,6 +107,10 @@ class AdminSettings {
 
   private loaded = false;
 
+  constructor() {
+    applyDocumentLanguage(this.language());
+  }
+
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   label(key: string) { return labelFor(key, this.language()); }
   explanation(key: string) { return helpFor(key, this.language()); }
@@ -128,9 +132,10 @@ class AdminSettings {
   toggleLanguage() {
     const saved = this.status() === this.t('Settings saved.', 'تم حفظ الإعدادات.');
     this.language.update(value => value === 'ar' ? 'en' : 'ar');
+    const next = this.language();
+    try { localStorage.setItem(ADMIN_LANG_KEY, next); } catch { /* ignore storage errors */ }
     if (saved) this.status.set(this.t('Settings saved.', 'تم حفظ الإعدادات.'));
-    document.documentElement.lang = this.language();
-    document.documentElement.dir = this.language() === 'ar' ? 'rtl' : 'ltr';
+    applyDocumentLanguage(next);
   }
 
   private async reload() {
@@ -277,6 +282,21 @@ class AdminSettings {
       this.busy.set(false);
     }
   }
+}
+
+const ADMIN_LANG_KEY = 'iqra-admin-language';
+
+function readStoredLanguage(): Language {
+  try {
+    return localStorage.getItem(ADMIN_LANG_KEY) === 'ar' ? 'ar' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function applyDocumentLanguage(lang: Language) {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 }
 
 void bootstrapApplication(AdminSettings, { providers: [] });

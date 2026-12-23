@@ -1,67 +1,21 @@
 <div class="lab-root">
-  <!-- Control Bar -->
-  <section class="lab-toolbar">
-    <form class="lab-search" (submit)="$event.preventDefault(); search()">
-      <label class="sr-only" for="lab-email">{{ t('Reader email', 'بريد القارئ') }}</label>
-      <div class="lab-input-wrap">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="11" cy="11" r="7"></circle>
-          <path d="m20 20-3.5-3.5"></path>
-        </svg>
-        <input id="lab-email" type="email" dir="ltr" required
-          [placeholder]="t('Search Dev reader email…', 'ابحث ببريد حساب الاختبار…')"
-          [value]="emailQuery()"
-          (input)="emailQuery.set($any($event.target).value)">
-      </div>
-      <button type="submit" [disabled]="searching() || !emailQuery().trim()">
-        {{ searching() ? t('Finding…', 'جارٍ البحث…') : t('Find reader', 'بحث') }}
-      </button>
-    </form>
+  <!-- Clean Sub-Navigation Tabs -->
+  <div class="lab-tabs" role="tablist" [attr.aria-label]="t('Usage lab views', 'أقسام معمل القياس')">
+    <button type="button" role="tab" class="lab-tab" [attr.aria-selected]="activeTab() === 'live'" (click)="activeTab.set('live')">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
+      <span>{{ t('Live measurement', 'القياس المباشر') }}</span>
+    </button>
+    <button type="button" role="tab" class="lab-tab" [attr.aria-selected]="activeTab() === 'calculator'" (click)="activeTab.set('calculator')">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 7h8M8 12h2m4 0h2m-8 4h2m4 0h2"></path></svg>
+      <span>{{ t('Cost & free-tier simulator', 'حاسبة التكلفة والباقات المجانية') }}</span>
+    </button>
+    <button type="button" role="tab" class="lab-tab" [attr.aria-selected]="activeTab() === 'guide'" (click)="activeTab.set('guide')">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M12 16v-4m0-4h.01"></path></svg>
+      <span>{{ t('Pricing & limits guide', 'دليل الأسعار والحدود') }}</span>
+    </button>
+  </div>
 
-    @if (selectedAccount(); as account) {
-      <div class="lab-active-controls">
-        <div class="lab-live-pill" [class.is-live]="refreshSec() > 0">
-          <span class="lab-dot" aria-hidden="true"></span>
-          <span>
-            @if (refreshSec() > 0) {
-              {{ t('Auto ·', 'تلقائي ·') }} {{ refreshSec() }}s
-            } @else {
-              {{ t('Manual', 'يدوي') }}
-            }
-          </span>
-        </div>
-
-        <div class="segmented" role="group" [attr.aria-label]="t('Auto refresh interval', 'معدل التحديث التلقائي')">
-          <button type="button" class="secondary" [attr.aria-pressed]="refreshSec() === 0" (click)="setAutoRefresh(0)">{{ t('Off', 'إيقاف') }}</button>
-          <button type="button" class="secondary" [attr.aria-pressed]="refreshSec() === 5" (click)="setAutoRefresh(5)">5s</button>
-          <button type="button" class="secondary" [attr.aria-pressed]="refreshSec() === 15" (click)="setAutoRefresh(15)">15s</button>
-        </div>
-
-        <button type="button" class="secondary" [disabled]="loading()" (click)="refresh()">
-          {{ loading() ? t('Loading…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
-        </button>
-
-        <button type="button" class="secondary lab-reset-btn" [disabled]="resetting() || !snapshot()" (click)="resetDialog.showModal()">
-          {{ t('Reset run', 'تصفير التجربة') }}
-        </button>
-      </div>
-    }
-  </section>
-
-  @if (matches().length > 1) {
-    <section class="lab-matches">
-      <p>{{ t('Select an account to inspect:', 'اختَر الحساب لعرض قياساته:') }}</p>
-      <div class="lab-match-list">
-        @for (m of matches(); track m.id) {
-          <button type="button" class="secondary" (click)="selectReader(m)">
-            <bdi>{{ m.maskedEmail ?? shortId(m.id) }}</bdi>
-            <small dir="ltr">{{ shortId(m.id) }}</small>
-          </button>
-        }
-      </div>
-    </section>
-  }
-
+  <!-- Alert Banner -->
   @if (error()) {
     <div class="lab-alert" role="alert">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -71,258 +25,473 @@
     </div>
   }
 
-  <!-- Active Run Context Strip -->
-  @if (selectedAccount(); as account) {
-    <div class="lab-context-bar">
-      <div class="lab-reader-chip">
-        <span class="badge">{{ t('Active reader', 'الحساب المختار') }}</span>
-        <strong><bdi>{{ account.maskedEmail ?? shortId(account.id) }}</bdi></strong>
-        <code dir="ltr">{{ account.id }}</code>
-      </div>
-      @if (snapshot(); as snap) {
-        <div class="lab-run-meta">
-          <span>{{ t('Started', 'بدأت') }}: <bdi>{{ formatTime(snap.startedAt) }}</bdi></span>
-          <span class="lab-sep">·</span>
-          <span>{{ t('Elapsed', 'المدة') }}: <strong class="tabular">{{ elapsedLabel() }}</strong></span>
-          <span class="lab-sep">·</span>
-          <span>{{ t('Devices', 'الأجهزة') }}: <strong class="tabular">{{ snap.devices.length }}</strong></span>
+  <!-- ==================== TAB 1: LIVE MEASUREMENT ==================== -->
+  @if (activeTab() === 'live') {
+    <section class="lab-toolbar">
+      <form class="lab-search" (submit)="$event.preventDefault(); search()">
+        <label class="sr-only" for="lab-email">{{ t('Reader email', 'بريد القارئ') }}</label>
+        <div class="lab-input-wrap">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input id="lab-email" type="email" dir="ltr" required
+            [placeholder]="t('Search Dev reader email…', 'ابحث ببريد حساب الاختبار…')"
+            [value]="emailQuery()"
+            (input)="emailQuery.set($any($event.target).value)">
         </div>
-      }
-    </div>
-  }
+        <button type="submit" [disabled]="searching() || !emailQuery().trim()">
+          {{ searching() ? t('Finding…', 'جارٍ البحث…') : t('Find reader', 'بحث') }}
+        </button>
+      </form>
 
-  <!-- Empty Onboarding State -->
-  @if (!selectedAccount() && !error()) {
-    <section class="lab-empty">
-      <div class="lab-empty-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-          <path d="M9 3h6m-5 0v6l-4.5 8.2A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-2.8L14 9V3"></path>
-          <path d="M8.5 14h7"></path>
-        </svg>
-      </div>
-      <h2>{{ t('Measure real sync & storage cost on Dev', 'قس الاستهلاك الفعلي للمزامنة والتخزين') }}</h2>
-      <p>{{ t('Search your Dev account above to inspect live Gateway requests, Drive quota units, WebSocket events, estimated database ops, and reader actions — then project monthly cost at scale.', 'ابحث بحساب الاختبار بالأعلى لعرض طلبات الـ Gateway واستهلاك Google Drive وأحداث البث المباشر والعمليات التقديرية — ثم احسب التكلفة الشهرية مع زيادة عدد المستخدمين.') }}</p>
-      <div class="lab-steps">
-        <div>
-          <span class="step-num">1</span>
-          <strong>{{ t('Pick your Dev reader', 'اختَر حساب التجربة') }}</strong>
-          <small>{{ t('Use your email on the Dev environment.', 'اكتب بريد حسابك المستخدم في بيئة الاختبار.') }}</small>
-        </div>
-        <div>
-          <span class="step-num">2</span>
-          <strong>{{ t('Read & sync normally', 'اقرأ وزامن بشكل طبيعي') }}</strong>
-          <small>{{ t('Highlight, add notes, switch between web and phone.', 'ظلّل وأضف ملاحظات وتنقّل بين الويب والموبايل.') }}</small>
-        </div>
-        <div>
-          <span class="step-num">3</span>
-          <strong>{{ t('Analyze & scale', 'حلّل واحسب التكلفة') }}</strong>
-          <small>{{ t('Reset anytime to run a clean A/B comparison.', 'صفّر الأرقام في أي وقت لتجربة جديدة نظيفة.') }}</small>
-        </div>
-      </div>
-    </section>
-  }
-
-  <!-- Main Dashboard -->
-  @if (snapshot(); as snap) {
-    <!-- 5 Hero KPI Cards -->
-    <div class="lab-kpi-grid">
-      <article class="lab-kpi accent-pine">
-        <div class="lab-kpi-top">
-          <span>{{ t('Gateway requests', 'طلبات البوابة') }}</span>
-          <span class="badge">{{ cacheHitRate() }}% {{ t('304 hits', '304 كاش') }}</span>
-        </div>
-        <strong class="tabular">{{ formatNum(snap.totals.gatewayRequests) }}</strong>
-        <div class="lab-kpi-foot">
-          <span>{{ t('Sync checks', 'فحوص المزامنة') }}: {{ formatNum(snap.totals.syncChecks) }}</span>
-          @if (totalErrors() > 0) {
-            <span class="badge badge-alert">{{ totalErrors() }} {{ t('err', 'خطأ') }}</span>
-          }
-        </div>
-      </article>
-
-      <article class="lab-kpi accent-gold">
-        <div class="lab-kpi-top">
-          <span>{{ t('Drive quota units', 'وحدات Google Drive') }}</span>
-          <span class="badge badge-dev">{{ drivePct() }}%</span>
-        </div>
-        <strong class="tabular">{{ formatNum(snap.totals.driveUnits) }}</strong>
-        <div class="lab-meter" aria-hidden="true">
-          <div class="lab-meter-fill" [style.width.%]="drivePct()"></div>
-        </div>
-        <div class="lab-kpi-foot">
-          <span>{{ t('of 1,000,000 daily budget', 'من حد مليون وحدة يوميًا') }}</span>
-        </div>
-      </article>
-
-      <article class="lab-kpi accent-sea">
-        <div class="lab-kpi-top">
-          <span>{{ t('Data transferred', 'البيانات المنقولة') }}</span>
-          <span class="badge">HTTP</span>
-        </div>
-        <strong class="tabular">{{ formatBytes(totalTransferredBytes()) }}</strong>
-        <div class="lab-kpi-foot lab-split">
-          <span>↓ {{ formatBytes(snap.totals.downBytes) }}</span>
-          <span>↑ {{ formatBytes(snap.totals.upBytes) }}</span>
-        </div>
-      </article>
-
-      <article class="lab-kpi accent-mint">
-        <div class="lab-kpi-top">
-          <span>{{ t('Reader actions', 'نشاط القارئ') }}</span>
-          <span class="badge">{{ t('Dev only', 'اختبار فقط') }}</span>
-        </div>
-        <strong class="tabular">{{ formatNum(totalReaderActions()) }}</strong>
-        <div class="lab-kpi-foot">
-          <span>{{ t('Sync writes', 'حفظ للمزامنة') }}: {{ formatNum(snap.totals.syncWrites) }}</span>
-        </div>
-      </article>
-
-      <article class="lab-kpi accent-slate">
-        <div class="lab-kpi-top">
-          <span>{{ t('Est. storage ops', 'عمليات القواعد (تقديري)') }}</span>
-          <span class="badge lab-badge-est">{{ t('EST', 'تقدير') }}</span>
-        </div>
-        <strong class="tabular">{{ formatNum(snap.totals.estSqliteReads + snap.totals.estSqliteWrites) }}</strong>
-        <div class="lab-kpi-foot lab-split">
-          <span>SQLite {{ formatCompact(snap.totals.estSqliteReads) }}R / {{ formatCompact(snap.totals.estSqliteWrites) }}W</span>
-          <span>Neon {{ formatCompact(snap.controlPlane?.estNeonQueries ?? 0) }}Q</span>
-        </div>
-      </article>
-    </div>
-
-    <!-- Analytics 2-Column Grid -->
-    <div class="lab-two-col">
-      <section class="lab-card">
-        <div class="between lab-card-head">
-          <div>
-            <h2>{{ t('Gateway route mix', 'توزيع طلبات البوابة') }}</h2>
-            <p>{{ t('Exact counts per endpoint & WebSocket event in this run.', 'عدد الطلبات الفعلي لكل مسار وأحداث البث المباشر.') }}</p>
+      @if (selectedAccount(); as account) {
+        <div class="lab-active-controls">
+          <div class="lab-live-pill" [class.is-live]="refreshSec() > 0">
+            <span class="lab-dot" aria-hidden="true"></span>
+            <span>{{ refreshSec() > 0 ? t('Auto · ', 'تلقائي · ') + refreshSec() + 's' : t('Manual', 'يدوي') }}</span>
           </div>
-          <span class="badge">{{ t('Measured', 'مقاس') }}</span>
-        </div>
-        <div class="lab-bars">
-          @for (bar of routeBars(); track bar.key) {
-            <div class="lab-bar-row">
-              <div class="lab-bar-label">
-                <span>{{ t(bar.en, bar.ar) }}</span>
-                <strong class="tabular">{{ formatNum(bar.count) }}</strong>
-              </div>
-              <div class="lab-bar-track">
-                <div class="lab-bar-fill" [attr.data-tone]="bar.tone" [style.width.%]="barWidth(bar)"></div>
-              </div>
-            </div>
-          }
-        </div>
-      </section>
-
-      <section class="lab-card">
-        <div class="between lab-card-head">
-          <div>
-            <h2>{{ t('Reader actions', 'تفاعلات القارئ') }}</h2>
-            <p>{{ t('Content-free integer counters reported by Dev builds.', 'عدّادات رقمية فقط بدون أي محتوى أو عناوين كتب.') }}</p>
+          <div class="segmented" role="group" [attr.aria-label]="t('Auto refresh interval', 'معدل التحديث التلقائي')">
+            <button type="button" class="secondary" [attr.aria-pressed]="refreshSec() === 0" (click)="setAutoRefresh(0)">{{ t('Off', 'إيقاف') }}</button>
+            <button type="button" class="secondary" [attr.aria-pressed]="refreshSec() === 5" (click)="setAutoRefresh(5)">5s</button>
+            <button type="button" class="secondary" [attr.aria-pressed]="refreshSec() === 15" (click)="setAutoRefresh(15)">15s</button>
           </div>
-          <span class="badge badge-dev">{{ t('Dev builds only', 'نسخ الاختبار') }}</span>
-        </div>
-        <div class="lab-actions-grid">
-          @for (tile of actionTiles(); track tile.key) {
-            <div class="lab-action-tile" [class.has-value]="tile.value > 0">
-              <span>{{ t(tile.en, tile.ar) }}</span>
-              <strong class="tabular">{{ tile.isBytes ? formatBytes(tile.value) : formatNum(tile.value) }}</strong>
-            </div>
-          }
-        </div>
-      </section>
-    </div>
-
-    <!-- Per-Device Breakdown -->
-    <section class="lab-card">
-      <div class="between lab-card-head">
-        <div>
-          <h2>{{ t('Per-device breakdown', 'تفاصيل الاستهلاك لكل جهاز') }}</h2>
-          <p>{{ t('Compare Web and Android sync behavior side by side.', 'قارن سلوك المزامنة بين الويب والأندرويد جنبًا إلى جنب.') }}</p>
-        </div>
-        <span class="badge">{{ snap.devices.length }} {{ t('devices', 'أجهزة') }}</span>
-      </div>
-      @if (!snap.devices.length) {
-        <p class="lab-inline-empty">{{ t('No device requests recorded yet in this run. Open Iqra and trigger a sync or highlight.', 'لم يُسجّل أي نشاط بعد في هذه التجربة. افتح التطبيق وقم بالمزامنة أو إضافة تظليل.') }}</p>
-      } @else {
-        <div class="data-table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>{{ t('Device', 'الجهاز') }}</th>
-                <th>{{ t('Last seen', 'آخر نشاط') }}</th>
-                <th class="numeric">{{ t('HTTP req', 'طلبات') }}</th>
-                <th class="numeric">304</th>
-                <th class="numeric">GET / PUT / Batch</th>
-                <th class="numeric">WS ↑ / ⇄</th>
-                <th class="numeric">{{ t('Drive units', 'وحدات Drive') }}</th>
-                <th class="numeric">{{ t('Bytes ↓ / ↑', 'البيانات ↓ / ↑') }}</th>
-                <th class="numeric">{{ t('Errors', 'أخطاء') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (d of snap.devices; track d.installId) {
-                <tr>
-                  <td [attr.data-label]="t('Device', 'الجهاز')">
-                    <div class="lab-device-cell">
-                      <span class="badge" [class.badge-dev]="d.platform === 'android'">
-                        {{ d.platform === 'android' ? 'Android' : d.platform === 'web' ? 'Web' : d.platform }}
-                      </span>
-                      <code dir="ltr" [title]="d.installId">{{ shortId(d.installId) }}</code>
-                    </div>
-                  </td>
-                  <td [attr.data-label]="t('Last seen', 'آخر نشاط')">{{ relativeTime(d.lastSeenAt) }}</td>
-                  <td class="numeric" [attr.data-label]="t('HTTP req', 'طلبات')">{{ formatNum(d.requests) }}</td>
-                  <td class="numeric" [attr.data-label]="'304'">{{ formatNum(d.state304) }}</td>
-                  <td class="numeric" [attr.data-label]="'GET / PUT / Batch'">{{ d.shardGet }} / {{ d.shardPut }} / {{ d.batch }}</td>
-                  <td class="numeric" [attr.data-label]="'WS ↑ / ⇄'">{{ d.wsUpgrade }} / {{ d.wsBroadcast }}</td>
-                  <td class="numeric" [attr.data-label]="t('Drive units', 'وحدات Drive')">{{ formatNum(d.driveUnits) }}</td>
-                  <td class="numeric" [attr.data-label]="t('Bytes ↓ / ↑', 'البيانات ↓ / ↑')">{{ formatBytes(d.downBytes) }} / {{ formatBytes(d.upBytes) }}</td>
-                  <td class="numeric" [attr.data-label]="t('Errors', 'أخطاء')">
-                    @if (d.errors4xx + d.errors5xx > 0) {
-                      <span class="badge badge-alert">{{ d.errors4xx }} / {{ d.errors5xx }}</span>
-                    } @else {
-                      <span class="lab-ok">0</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <button type="button" class="secondary" [disabled]="loading()" (click)="refresh()">
+            {{ loading() ? t('Loading…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
+          </button>
+          <button type="button" class="secondary lab-reset-btn" [disabled]="resetting() || !snapshot()" (click)="resetDialog.showModal()">
+            {{ t('Reset run', 'تصفير التجربة') }}
+          </button>
         </div>
       }
     </section>
 
-    <!-- Interactive Scale & Cost Calculator -->
-    <section class="lab-card lab-calc">
-      <div class="between lab-card-head">
-        <div>
-          <h2>{{ t('Scale & cost calculator', 'حاسبة التكلفة والتوسّع') }}</h2>
-          <p>{{ t('Projected monthly infrastructure cost vs subscription revenue derived from this measured run.', 'توقّع التكلفة الشهرية للبنية التحتية مقابل العائد بناءً على استهلاك التجربة الفعلية.') }}</p>
-        </div>
-        <div class="segmented" role="group" [attr.aria-label]="t('Daily run multiplier', 'مضاعف النشاط اليومي')">
-          @for (preset of [1, 2, 4, 10]; track preset) {
-            <button type="button" class="secondary" [attr.aria-pressed]="multiplier() === preset" (click)="multiplier.set(preset)">
-              {{ preset }}×
+    @if (matches().length > 1) {
+      <section class="lab-matches">
+        <p>{{ t('Select an account to inspect:', 'اختَر الحساب لعرض قياساته:') }}</p>
+        <div class="lab-match-list">
+          @for (m of matches(); track m.id) {
+            <button type="button" class="secondary" (click)="selectReader(m)">
+              <bdi>{{ m.maskedEmail ?? shortId(m.id) }}</bdi>
+              <small dir="ltr">{{ shortId(m.id) }}</small>
             </button>
           }
         </div>
+      </section>
+    }
+
+    @if (selectedAccount(); as account) {
+      <div class="lab-context-bar">
+        <div class="lab-reader-chip">
+          <span class="badge">{{ t('Active reader', 'الحساب المختار') }}</span>
+          <strong><bdi>{{ account.maskedEmail ?? shortId(account.id) }}</bdi></strong>
+          <code dir="ltr">{{ account.id }}</code>
+        </div>
+        @if (snapshot(); as snap) {
+          <div class="lab-run-meta">
+            <span>{{ t('Started', 'بدأت') }}: <bdi>{{ formatTime(snap.startedAt) }}</bdi></span>
+            <span class="lab-sep">·</span>
+            <span>{{ t('Elapsed', 'المدة') }}: <strong class="tabular">{{ elapsedLabel() }}</strong></span>
+            <span class="lab-sep">·</span>
+            <span>{{ t('Devices', 'الأجهزة') }}: <strong class="tabular">{{ snap.devices.length }}</strong></span>
+          </div>
+        }
+      </div>
+    }
+
+    @if (!selectedAccount() && !error()) {
+      <section class="lab-empty">
+        <div class="lab-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M9 3h6m-5 0v6l-4.5 8.2A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-2.8L14 9V3"></path>
+            <path d="M8.5 14h7"></path>
+          </svg>
+        </div>
+        <h2>{{ t('Measure real sync & storage cost on Dev', 'قس الاستهلاك الفعلي للمزامنة والتخزين') }}</h2>
+        <p>{{ t('Search your Dev account above to inspect live Gateway requests, Drive quota breakdown, WebSocket events, estimated database ops, and reader actions — or jump straight to the simulator to test a Typical Reader Day preset.', 'ابحث بحساب الاختبار بالأعلى لعرض طلبات البوابة وتفاصيل Google Drive وأحداث البث المباشر وعمليات القواعد — أو افتح تبويب «حاسبة التكلفة» مباشرةً لتجربة استهلاك قارئ نموذجي.') }}</p>
+        <div class="actions lab-empty-actions">
+          <button type="button" class="secondary" (click)="calcSource.set('preset'); activeTab.set('calculator')">
+            {{ t('Open cost simulator (preset)', 'افتح حاسبة التكلفة الآن') }}
+          </button>
+          <button type="button" class="quiet" (click)="activeTab.set('guide')">
+            {{ t('View pricing & limits guide', 'دليل الأسعار والحدود') }}
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (snapshot(); as snap) {
+      <!-- 5 Hero KPI Cards with Human-Friendly ? Explainers -->
+      <div class="lab-kpi-grid">
+        <article class="lab-kpi accent-pine">
+          <div class="lab-kpi-top">
+            <span class="lab-kpi-label">
+              {{ t('Gateway requests', 'طلبات البوابة') }}
+              <button type="button" class="lab-q" [attr.aria-expanded]="openHelp() === 'gw'" (click)="toggleHelp('gw')" [attr.aria-label]="t('Explain Gateway requests', 'شرح طلبات البوابة')">؟</button>
+            </span>
+            <span class="badge">{{ cacheHitRate() }}% {{ t('304 hits', 'كاش 304') }}</span>
+          </div>
+          <strong class="tabular">{{ formatNum(snap.totals.gatewayRequests) }}</strong>
+          @if (openHelp() === 'gw') {
+            <p class="lab-help-pop">{{ t('Every HTTP call from Web or Android to Iqra Gateway (sync checks, shard reads/writes, books, auth). "304 cache hits" = sync checks answered with "nothing changed" from Gateway SQLite without touching Google Drive at all — higher % means faster and cheaper.', 'كل طلب HTTP يخرج من الويب أو الموبايل لبوابة اقرأ (فحص المزامنة، قراءة/كتابة الملفات، الكتب، الدخول). نسبة «كاش 304» تعني كام % من الفحوص رجعت «مفيش جديد» مباشرةً من كاش البوابة بدون لمس Google Drive — كل ما النسبة تزيد، الأداء أسرع وأرخص.') }}</p>
+          }
+          <div class="lab-kpi-foot">
+            <span>{{ t('Sync checks', 'فحوص المزامنة') }}: {{ formatNum(snap.totals.syncChecks) }}</span>
+            @if (totalErrors() > 0) {
+              <span class="badge badge-alert">{{ totalErrors() }} {{ t('err', 'خطأ') }}</span>
+            }
+          </div>
+        </article>
+
+        <!-- Clickable Drive Quota Card -->
+        <article class="lab-kpi accent-gold lab-kpi-clickable" (click)="driveBreakdownOpen.set(!driveBreakdownOpen())">
+          <div class="lab-kpi-top">
+            <span class="lab-kpi-label">
+              {{ t('Drive quota', 'استهلاك Google Drive') }}
+              <button type="button" class="lab-q" [attr.aria-expanded]="openHelp() === 'drive'" (click)="$event.stopPropagation(); toggleHelp('drive')" [attr.aria-label]="t('Explain Drive quota', 'شرح استهلاك درايف')">؟</button>
+            </span>
+            <span class="badge badge-dev">{{ driveTotalRequests() }} {{ t('reqs', 'طلب') }}</span>
+          </div>
+          <strong class="tabular">
+            @if (driveMode() === 'units') {
+              {{ formatNum(snap.totals.driveUnits) }} <small class="lab-unit">{{ t('units', 'وحدة') }}</small>
+            } @else {
+              {{ formatNum(driveTotalRequests()) }} <small class="lab-unit">{{ t('requests', 'طلب') }}</small>
+            }
+          </strong>
+          @if (openHelp() === 'drive') {
+            <p class="lab-help-pop" (click)="$event.stopPropagation()">{{ t('Google Drive API uses quota units (e.g. GET=200, PUT=50, LIST=100) rather than flat request counts. If this shows 0, the app only hit the 304 cache and did not need to read/write any file on Drive yet. Click this card to see the exact breakdown and switch between Units (Standard) and Requests (Scaled).', 'واجهة Google Drive تحسب الاستهلاك بوحدات (مثل: القراءة=200، الكتابة=50، الفهرسة=100). لو الرقم 0 ده معناه إن المزامنة اعتمدت على كاش 304 ومحتاجتش تلمس ملفات Drive فعلًا. اضغط على الكارت لعرض التقسيمة الكاملة والتبديل بين نظام الوحدات والطلبات.') }}</p>
+          }
+          <div class="lab-meter" aria-hidden="true">
+            <div class="lab-meter-fill" [style.width.%]="drivePct()"></div>
+          </div>
+          <div class="lab-kpi-foot">
+            <span>{{ driveBreakdownOpen() ? t('Hide breakdown ▲', 'إخفاء التفاصيل ▲') : t('View breakdown ▼', 'عرض التفاصيل ▼') }}</span>
+            <span class="tabular">{{ drivePct() }}%</span>
+          </div>
+        </article>
+
+        <article class="lab-kpi accent-sea">
+          <div class="lab-kpi-top">
+            <span class="lab-kpi-label">
+              {{ t('Data transferred', 'البيانات المنقولة') }}
+              <button type="button" class="lab-q" [attr.aria-expanded]="openHelp() === 'bytes'" (click)="toggleHelp('bytes')" [attr.aria-label]="t('Explain data transferred', 'شرح البيانات المنقولة')">؟</button>
+            </span>
+            <span class="badge">HTTP</span>
+          </div>
+          <strong class="tabular"><bdi dir="ltr">{{ formatBytes(totalTransferredBytes()) }}</bdi></strong>
+          @if (openHelp() === 'bytes') {
+            <p class="lab-help-pop">{{ t('Total bytes downloaded (↓) and uploaded (↑) through Gateway — automatically scaled from B → KB → MB → GB.', 'إجمالي حجم البيانات المحمّلة (↓) والمرفوعة (↑) عبر البوابة، ويتحول تلقائيًا من بايت إلى كيلوبايت وميجابايت وجيجابايت.') }}</p>
+          }
+          <div class="lab-kpi-foot lab-split">
+            <span>↓ <bdi dir="ltr">{{ formatBytes(snap.totals.downBytes) }}</bdi></span>
+            <span>↑ <bdi dir="ltr">{{ formatBytes(snap.totals.upBytes) }}</bdi></span>
+          </div>
+        </article>
+
+        <article class="lab-kpi accent-mint">
+          <div class="lab-kpi-top">
+            <span class="lab-kpi-label">
+              {{ t('Reader actions', 'نشاط القارئ') }}
+              <button type="button" class="lab-q" [attr.aria-expanded]="openHelp() === 'actions'" (click)="toggleHelp('actions')" [attr.aria-label]="t('Explain reader actions', 'شرح نشاط القارئ')">؟</button>
+            </span>
+            <span class="badge">{{ t('Dev only', 'اختبار فقط') }}</span>
+          </div>
+          <strong class="tabular">{{ formatNum(totalReaderActions()) }}</strong>
+          @if (openHelp() === 'actions') {
+            <p class="lab-help-pop">{{ t('Counts of real actions you did inside the app (highlights, notes, positions, reviews, book transfers). Integer counts only — zero titles, quotes, or personal text. Reported by Dev builds only so you can compare "10 highlights cost X Drive units".', 'عدد التفاعلات الحقيقية التي قمت بها داخل التطبيق (تظليلات، ملاحظات، مواضع، مراجعات، كتب). أرقام صحيحة فقط بدون أي عناوين أو نصوص. بتتسجل من نسخ Dev فقط عشان تقيس مثلًا: «10 تظليلات كلّفوا كام وحدة Drive».') }}</p>
+          }
+          <div class="lab-kpi-foot">
+            <span>{{ t('Sync writes', 'عمليات حفظ متزامنة') }}: {{ formatNum(snap.totals.syncWrites) }}</span>
+          </div>
+        </article>
+
+        <article class="lab-kpi accent-slate">
+          <div class="lab-kpi-top">
+            <span class="lab-kpi-label">
+              {{ t('Database ops', 'عمليات القواعد') }}
+              <button type="button" class="lab-q" [attr.aria-expanded]="openHelp() === 'db'" (click)="toggleHelp('db')" [attr.aria-label]="t('Explain estimated database ops', 'شرح سبب التقدير')">؟</button>
+            </span>
+            <span class="badge lab-badge-est">{{ t('EST', 'تقديري') }}</span>
+          </div>
+          <strong class="tabular">{{ formatNum(snap.totals.estSqliteReads + snap.totals.estSqliteWrites) }}</strong>
+          @if (openHelp() === 'db') {
+            <p class="lab-help-pop">{{ t('Labeled "Estimated" because Cloudflare DO SQLite and Neon Postgres do not return exact billing row counters inside each HTTP request. We assign realistic architectural estimates per route (and Neon stays near 0 during normal reading sync because Sync v2 runs on DO SQLite!).', 'مكتوب «تقديري» لأن Cloudflare DO SQLite وNeon لا يُرجعان عدّاد الفوترة الدقيق للصفوف داخل كل طلب HTTP. لذلك نستخدم تقديرات معمارية دقيقة لكل مسار (وNeon يظل قريب جدًا من الصفر وقت المزامنة لأن Sync v2 يعمل على DO SQLite).') }}</p>
+          }
+          <div class="lab-kpi-foot lab-split">
+            <span>SQLite {{ formatCompact(snap.totals.estSqliteReads) }}R / {{ formatCompact(snap.totals.estSqliteWrites) }}W</span>
+            <span>Neon {{ formatCompact(snap.controlPlane?.estNeonQueries ?? 0) }}Q</span>
+          </div>
+        </article>
       </div>
 
-      <div class="lab-calc-grid">
+      <!-- Expandable Drive Operations Breakdown Panel -->
+      @if (driveBreakdownOpen()) {
+        <section class="lab-card lab-drive-drawer">
+          <div class="between lab-card-head">
+            <div>
+              <h2>{{ t('Google Drive quota breakdown', 'تفصيل استهلاك عمليات Google Drive') }}</h2>
+              <p>{{ t('See how Drive usage splits across every operation, and switch between Standard (Quota Units) and Scaled (API Requests).', 'اعرف نسبة وتكلفة كل عملية على Google Drive، وبدّل بين نظام الوحدات (Standard) ونظام الطلبات (Scaled).') }}</p>
+            </div>
+            <div class="lab-drawer-actions">
+              <div class="segmented" role="group" [attr.aria-label]="t('Drive quota mode', 'نظام حساب Google Drive')">
+                <button type="button" class="secondary" [attr.aria-pressed]="driveMode() === 'units'" (click)="driveMode.set('units')">
+                  {{ t('Standard (Units)', 'قياسي (وحدات)') }}
+                </button>
+                <button type="button" class="secondary" [attr.aria-pressed]="driveMode() === 'requests'" (click)="driveMode.set('requests')">
+                  {{ t('Scaled (Requests)', 'موسّع (طلبات)') }}
+                </button>
+              </div>
+              <button type="button" class="quiet" (click)="driveBreakdownOpen.set(false)">{{ t('Close', 'إغلاق') }}</button>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ t('Drive operation', 'العملية') }}</th>
+                  <th>{{ t('API method', 'الدالة') }}</th>
+                  <th class="numeric">{{ t('Unit cost', 'تكلفة الوحدة') }}</th>
+                  <th class="numeric">{{ t('Count / Reqs', 'العدد / الطلبات') }}</th>
+                  <th class="numeric">{{ t('Total units', 'إجمالي الوحدات') }}</th>
+                  <th>{{ t('Share %', 'النسبة %') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of driveRows(); track row.key) {
+                  <tr>
+                    <td [attr.data-label]="t('Drive operation', 'العملية')"><strong>{{ t(row.en, row.ar) }}</strong></td>
+                    <td [attr.data-label]="t('API method', 'الدالة')"><code dir="ltr">{{ row.method }}</code></td>
+                    <td class="numeric" [attr.data-label]="t('Unit cost', 'تكلفة الوحدة')">{{ row.unitCost }}</td>
+                    <td class="numeric" [attr.data-label]="t('Count / Reqs', 'العدد / الطلبات')">{{ formatNum(row.count) }}</td>
+                    <td class="numeric" [attr.data-label]="t('Total units', 'إجمالي الوحدات')">{{ formatNum(row.totalUnits) }}</td>
+                    <td [attr.data-label]="t('Share %', 'النسبة %')">
+                      <div class="lab-share-cell">
+                        <div class="lab-mini-track"><div class="lab-mini-fill" [style.width.%]="row.pct"></div></div>
+                        <span class="tabular">{{ row.pct }}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="lab-drawer-foot">
+            {{ t('Official Google Drive API v3 limits: 1,000,000 units/min per project · 325,000 units/min per user (free API, no hard daily request cap).', 'حدود Google Drive API v3 الرسمية: 1,000,000 وحدة/دقيقة للمشروع · 325,000 وحدة/دقيقة للمستخدم الواحد (مجانًا بدون سقف طلبات يومي صارم).') }}
+          </p>
+        </section>
+      }
+
+      <!-- Two-Column Analytics -->
+      <div class="lab-two-col">
+        <section class="lab-card">
+          <div class="between lab-card-head">
+            <div>
+              <h2>{{ t('Gateway route mix', 'توزيع طلبات البوابة') }}</h2>
+              <p>{{ t('Exact counts per endpoint & WebSocket event in this run.', 'عدد الطلبات الفعلي لكل مسار وأحداث البث المباشر.') }}</p>
+            </div>
+            <span class="badge">{{ t('Measured', 'مقاس فعليًا') }}</span>
+          </div>
+          <div class="lab-bars">
+            @for (bar of routeBars(); track bar.key) {
+              <div class="lab-bar-row">
+                <div class="lab-bar-label">
+                  <span>{{ t(bar.en, bar.ar) }}</span>
+                  <strong class="tabular">{{ formatNum(bar.count) }}</strong>
+                </div>
+                <div class="lab-bar-track">
+                  <div class="lab-bar-fill" [attr.data-tone]="bar.tone" [style.width.%]="barWidth(bar)"></div>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="lab-card">
+          <div class="between lab-card-head">
+            <div>
+              <h2>{{ t('Reader actions', 'تفاعلات القارئ') }}</h2>
+              <p>{{ t('Content-free integer counters reported by Dev builds.', 'عدّادات رقمية فقط بدون أي محتوى أو عناوين كتب.') }}</p>
+            </div>
+            <span class="badge badge-dev">{{ t('Dev builds only', 'نسخ الاختبار') }}</span>
+          </div>
+          <div class="lab-actions-grid">
+            @for (tile of actionTiles(); track tile.key) {
+              <div class="lab-action-tile" [class.has-value]="tile.value > 0">
+                <span>{{ t(tile.en, tile.ar) }}</span>
+                <strong class="tabular">
+                  @if (tile.isBytes) {
+                    <bdi dir="ltr">{{ formatBytes(tile.value) }}</bdi>
+                  } @else {
+                    {{ formatNum(tile.value) }}
+                  }
+                </strong>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+
+      <!-- Per-Device Breakdown -->
+      <section class="lab-card">
+        <div class="between lab-card-head">
+          <div>
+            <h2>{{ t('Per-device breakdown', 'تفاصيل الاستهلاك لكل جهاز') }}</h2>
+            <p>{{ t('Compare Web and Android sync behavior side by side.', 'قارن سلوك المزامنة بين الويب والأندرويد جنبًا إلى جنب.') }}</p>
+          </div>
+          <span class="badge">{{ snap.devices.length }} {{ t('devices', 'أجهزة') }}</span>
+        </div>
+        @if (!snap.devices.length) {
+          <p class="lab-inline-empty">{{ t('No device requests recorded yet in this run. Open Iqra and trigger a sync or highlight.', 'لم يُسجّل أي نشاط بعد في هذه التجربة. افتح التطبيق وقم بالمزامنة أو إضافة تظليل.') }}</p>
+        } @else {
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ t('Device', 'الجهاز') }}</th>
+                  <th>{{ t('Last seen', 'آخر نشاط') }}</th>
+                  <th class="numeric">{{ t('HTTP req', 'طلبات') }}</th>
+                  <th class="numeric">304</th>
+                  <th class="numeric">GET / PUT / Batch</th>
+                  <th class="numeric">WS ↑ / ⇄</th>
+                  <th class="numeric">{{ t('Drive units', 'وحدات Drive') }}</th>
+                  <th class="numeric">{{ t('Data ↓ / ↑', 'البيانات ↓ / ↑') }}</th>
+                  <th class="numeric">{{ t('Errors', 'أخطاء') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of snap.devices; track d.installId) {
+                  <tr>
+                    <td [attr.data-label]="t('Device', 'الجهاز')">
+                      <div class="lab-device-cell">
+                        <span class="badge" [class.badge-dev]="d.platform === 'android'">
+                          {{ d.platform === 'android' ? 'Android' : d.platform === 'web' ? 'Web' : d.platform }}
+                        </span>
+                        <code dir="ltr" [title]="d.installId">{{ shortId(d.installId) }}</code>
+                      </div>
+                    </td>
+                    <td [attr.data-label]="t('Last seen', 'آخر نشاط')">{{ relativeTime(d.lastSeenAt) }}</td>
+                    <td class="numeric" [attr.data-label]="t('HTTP req', 'طلبات')">{{ formatNum(d.requests) }}</td>
+                    <td class="numeric" [attr.data-label]="'304'">{{ formatNum(d.state304) }}</td>
+                    <td class="numeric" [attr.data-label]="'GET / PUT / Batch'">{{ d.shardGet }} / {{ d.shardPut }} / {{ d.batch }}</td>
+                    <td class="numeric" [attr.data-label]="'WS ↑ / ⇄'">{{ d.wsUpgrade }} / {{ d.wsBroadcast }}</td>
+                    <td class="numeric" [attr.data-label]="t('Drive units', 'وحدات Drive')">{{ formatNum(d.driveUnits) }}</td>
+                    <td class="numeric" [attr.data-label]="t('Data ↓ / ↑', 'البيانات ↓ / ↑')"><bdi dir="ltr">{{ formatBytes(d.downBytes) }} / {{ formatBytes(d.upBytes) }}</bdi></td>
+                    <td class="numeric" [attr.data-label]="t('Errors', 'أخطاء')">
+                      @if (d.errors4xx + d.errors5xx > 0) {
+                        <span class="badge badge-alert">{{ d.errors4xx }} / {{ d.errors5xx }}</span>
+                      } @else {
+                        <span class="lab-ok">0</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <!-- ==================== TAB 2: COST & FREE-TIER SIMULATOR ==================== -->
+  @if (activeTab() === 'calculator') {
+    <section class="lab-card lab-sim-header">
+      <div class="between lab-card-head">
+        <div>
+          <h2>{{ t('Cost & free-tier simulator', 'حاسبة التكلفة والباقات المجانية') }}</h2>
+          <p>{{ t('See average daily usage per reader, free-tier % for every service, and automatic switch to Paid pricing once exceeded.', 'شوف متوسط استهلاك القارئ اليومي، ونسبة استهلاك كل خدمة من الباقة المجانية، وتحوّلها تلقائيًا للمدفوعة لما تتخطى الحد.') }}</p>
+        </div>
+        <div class="lab-drawer-actions">
+          <div class="segmented" role="group" [attr.aria-label]="t('Baseline source', 'مصدر الأرقام')">
+            <button type="button" class="secondary" [attr.aria-pressed]="calcSource() === 'measured'" (click)="calcSource.set('measured')" [disabled]="!snapshot()">
+              {{ t('Measured Dev run', 'تجربتك الفعلية') }}
+            </button>
+            <button type="button" class="secondary" [attr.aria-pressed]="calcSource() === 'preset'" (click)="calcSource.set('preset')">
+              {{ t('Typical day preset', 'يوم نموذجي جاهز') }}
+            </button>
+          </div>
+          <div class="segmented" role="group" [attr.aria-label]="t('Drive quota mode', 'نظام حساب درايف')">
+            <button type="button" class="secondary" [attr.aria-pressed]="driveMode() === 'units'" (click)="driveMode.set('units')">
+              {{ t('Units', 'وحدات') }}
+            </button>
+            <button type="button" class="secondary" [attr.aria-pressed]="driveMode() === 'requests'" (click)="driveMode.set('requests')">
+              {{ t('Requests', 'طلبات') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      @if (calcSource() === 'measured' && snapshot()) {
+        <div class="lab-mult-box">
+          <div class="lab-mult-head">
+            <strong>{{ t('How many sessions like your test equal 1 full reader day?', 'كام جلسة مثل تجربتك تساوي يوم استخدام كامل للقارئ؟') }}</strong>
+            <small>{{ t(activeMultiplierInfo().hintEn, activeMultiplierInfo().hintAr) }}</small>
+          </div>
+          <div class="lab-mult-pills">
+            @for (opt of multiplierOptions; track opt.value) {
+              <button type="button" class="secondary" [attr.aria-pressed]="multiplier() === opt.value" (click)="multiplier.set(opt.value)">
+                {{ t(opt.en, opt.ar) }}
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="lab-preset-note">
+          {{ t('Using Typical Reader Day preset (48 Gateway req, 1,550 Drive units / 14 Drive reqs, 120 SQLite reads, 22 SQLite writes, ~940 KB/day). Switch to "Measured Dev run" anytime after loading your Dev account.', 'يستخدم الآن نموذج قارئ يومي معتاد (48 طلب بوابة، 1,550 وحدة / 14 طلب Drive، 120 قراءة و22 كتابة SQLite، ~940 KB يوميًا). يمكنك التبديل إلى «تجربتك الفعلية» في أي وقت.') }}
+        </p>
+      }
+    </section>
+
+    <!-- Average Reader Per Day Strip -->
+    <div class="lab-daily-strip">
+      <div class="lab-daily-cell">
+        <span>{{ t('Gateway / day', 'البوابة / يوم') }}</span>
+        <strong class="tabular">{{ formatNum(projection().day.gatewayRequests) }}</strong>
+        <small>{{ t('HTTP requests', 'طلب HTTP') }}</small>
+      </div>
+      <div class="lab-daily-cell">
+        <span>{{ t('Drive / day', 'Drive / يوم') }}</span>
+        <strong class="tabular">{{ driveMode() === 'units' ? formatNum(projection().day.driveUnits) : formatNum(projection().day.driveRequests) }}</strong>
+        <small>{{ driveMode() === 'units' ? t('quota units', 'وحدة') + ' (' + formatNum(projection().day.driveRequests) + ' ' + t('reqs', 'طلب') + ')' : t('API requests', 'طلب') }}</small>
+      </div>
+      <div class="lab-daily-cell">
+        <span>{{ t('DO SQLite / day', 'DO SQLite / يوم') }}</span>
+        <strong class="tabular">{{ formatNum(projection().day.sqliteReads) }}R / {{ formatNum(projection().day.sqliteWrites) }}W</strong>
+        <small>{{ t('est. rows', 'صفوف تقديرية') }}</small>
+      </div>
+      <div class="lab-daily-cell">
+        <span>{{ t('Cloud Run / day', 'Cloud Run / يوم') }}</span>
+        <strong class="tabular">{{ projection().day.cloudRunReq.toFixed(2) }}</strong>
+        <small>{{ t('req (auth/admin)', 'طلب تحكم') }}</small>
+      </div>
+      <div class="lab-daily-cell">
+        <span>{{ t('Neon / day', 'Neon / يوم') }}</span>
+        <strong class="tabular">{{ projection().day.neonQueries.toFixed(2) }}</strong>
+        <small>{{ t('est. queries', 'استعلام تقديري') }}</small>
+      </div>
+      <div class="lab-daily-cell">
+        <span>{{ t('Data / day', 'البيانات / يوم') }}</span>
+        <strong class="tabular"><bdi dir="ltr">{{ formatBytes(projection().day.downBytes + projection().day.upBytes) }}</bdi></strong>
+        <small>↓ <bdi dir="ltr">{{ formatBytes(projection().day.downBytes) }}</bdi></small>
+      </div>
+    </div>
+
+    <!-- Sliders + Revenue vs Cost Hero -->
+    <div class="lab-calc-layout">
+      <section class="lab-card lab-sliders-card">
+        <h3>{{ t('Growth assumptions', 'توقعات النمو') }}</h3>
         <div class="lab-sliders">
           <div class="lab-slider">
             <div class="between">
               <label for="calc-mau">{{ t('Monthly active readers (MAU)', 'القراء النشطون شهريًا (MAU)') }}</label>
               <strong class="tabular">{{ formatNum(mau()) }}</strong>
             </div>
-            <input id="calc-mau" type="range" min="1000" max="500000" step="1000" [value]="mau()" (input)="mau.set(+$any($event.target).value)">
+            <input id="calc-mau" type="range" min="100" max="500000" step="100" [value]="mau()" (input)="mau.set(+$any($event.target).value)">
           </div>
 
           <div class="lab-slider">
             <div class="between">
-              <label for="calc-dau">{{ t('Daily active % (DAU/MAU)', 'نسبة النشاط اليومي') }}</label>
+              <label for="calc-dau">{{ t('Daily active % (DAU / MAU)', 'نسبة النشاط اليومي') }}</label>
               <strong class="tabular">{{ dauPct() }}% <small>({{ formatCompact(projection().dau) }}/day)</small></strong>
             </div>
             <input id="calc-dau" type="range" min="5" max="60" step="1" [value]="dauPct()" (input)="dauPct.set(+$any($event.target).value)">
@@ -331,71 +500,182 @@
           <div class="lab-slider">
             <div class="between">
               <label for="calc-paid">{{ t('Paid conversion %', 'نسبة المشتركين') }}</label>
-              <strong class="tabular">{{ paidPct() }}% <small>({{ formatCompact(projection().paid) }} paid)</small></strong>
+              <strong class="tabular">{{ paidPct() }}% <small>({{ formatCompact(projection().paid) }})</small></strong>
             </div>
             <input id="calc-paid" type="range" min="0" max="20" step="0.5" [value]="paidPct()" (input)="paidPct.set(+$any($event.target).value)">
           </div>
 
           <div class="lab-slider">
             <div class="between">
-              <label for="calc-arpu">{{ t('Average revenue per subscriber / mo', 'متوسط دخل المشترك شهريًا') }}</label>
+              <label for="calc-arpu">{{ t('Avg revenue / subscriber / mo', 'متوسط دخل المشترك شهريًا') }}</label>
               <strong class="tabular">{{ formatUsd(arpu()) }}</strong>
             </div>
             <input id="calc-arpu" type="range" min="1" max="15" step="0.5" [value]="arpu()" (input)="arpu.set(+$any($event.target).value)">
           </div>
         </div>
+      </section>
 
-        <div class="lab-projections">
-          <div class="lab-proj-hero">
-            <div>
-              <span>{{ t('Est. monthly revenue', 'العائد الشهري المتوقع') }}</span>
-              <strong class="tabular">{{ formatUsd(projection().monthlyRev) }}</strong>
-            </div>
-            <div>
-              <span>{{ t('Est. Cloudflare cost', 'تكلفة Cloudflare المتوقعة') }}</span>
-              <strong class="tabular">{{ formatUsd(projection().totalInfra) }}</strong>
-            </div>
-            <div>
-              <span>{{ t('Net margin', 'صافي الهامش') }}</span>
-              <strong class="tabular" [class.lab-pos]="projection().net >= 0" [class.lab-neg]="projection().net < 0">
-                {{ formatUsd(projection().net) }}
-                @if (projection().monthlyRev > 0) {
-                  <small>({{ projection().marginPct }}%)</small>
-                }
-              </strong>
-            </div>
+      <section class="lab-card lab-summary-box">
+        <div class="lab-proj-hero">
+          <div>
+            <span>{{ t('Est. monthly revenue', 'العائد الشهري المتوقع') }}</span>
+            <strong class="tabular">{{ formatUsd(projection().monthlyRev) }}</strong>
           </div>
-
-          <div class="lab-margin-track" aria-hidden="true">
-            <div class="lab-margin-infra" [style.width.%]="projection().infraSharePct"></div>
+          <div>
+            <span>{{ t('Est. total infra cost', 'إجمالي تكلفة التشغيل') }}</span>
+            <strong class="tabular">{{ formatUsd(projection().totalInfra) }}</strong>
           </div>
-
-          <div class="lab-proj-details">
-            <div>
-              <span>{{ t('Drive units / active reader / day', 'وحدات Drive / قارئ يوميًا') }}</span>
-              <strong class="tabular">{{ formatNum(projection().perDauDrive) }} <small>({{ projection().driveCapPct }}% {{ t('of cap', 'من الحد') }})</small></strong>
-            </div>
-            <div>
-              <span>{{ t('Monthly Gateway requests', 'طلبات البوابة شهريًا') }}</span>
-              <strong class="tabular">{{ formatCompact(projection().monthlyReq) }}</strong>
-            </div>
-            <div>
-              <span>{{ t('DO SQLite ops / mo', 'عمليات SQLite شهريًا') }}</span>
-              <strong class="tabular">{{ formatCompact(projection().monthlySqliteR) }}R / {{ formatCompact(projection().monthlySqliteW) }}W</strong>
-            </div>
-            <div>
-              <span>{{ t('Cost breakdown', 'تفصيل التكلفة') }}</span>
-              <strong class="tabular">W {{ formatUsd(projection().workersCost) }} · DO {{ formatUsd(projection().doReqCost) }} · DB {{ formatUsd(projection().sqliteReadCost + projection().sqliteWriteCost) }}</strong>
-            </div>
+          <div>
+            <span>{{ t('Net profit / margin', 'صافي الربح / الهامش') }}</span>
+            <strong class="tabular" [class.lab-pos]="projection().net >= 0" [class.lab-neg]="projection().net < 0">
+              {{ formatUsd(projection().net) }}
+              @if (projection().monthlyRev > 0) {
+                <small>({{ projection().marginPct }}%)</small>
+              }
+            </strong>
           </div>
         </div>
+        <div class="lab-margin-track" aria-hidden="true">
+          <div class="lab-margin-infra" [style.width.%]="projection().infraSharePct"></div>
+        </div>
+        <div class="lab-cost-pills">
+          <span class="lab-cost-chip">
+            <span class="lab-swatch cf"></span>
+            Cloudflare: <strong class="tabular">{{ formatUsd(projection().cfTotalCost) }}</strong>
+            <em class="lab-tier" [class.is-paid]="projection().cfPaidActive">{{ projection().cfPaidActive ? t('PAID', 'مدفوع') : t('FREE', 'مجاني') }}</em>
+          </span>
+          <span class="lab-cost-chip">
+            <span class="lab-swatch cr"></span>
+            Cloud Run: <strong class="tabular">{{ formatUsd(projection().cloudRunCost) }}</strong>
+          </span>
+          <span class="lab-cost-chip">
+            <span class="lab-swatch neon"></span>
+            Neon: <strong class="tabular">{{ formatUsd(projection().neonCost) }}</strong>
+          </span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Free Tier -> Auto Paid Service Breakdown Table -->
+    <section class="lab-card">
+      <div class="between lab-card-head">
+        <div>
+          <h2>{{ t('Free-tier meters & itemized monthly cost', 'نسب الباقة المجانية وتفصيل التكلفة لكل خدمة') }}</h2>
+          <p>{{ t('Each service flips automatically from FREE to PAID the moment your MAU exceeds its free allowance. Cloudflare Workers & DO share one $5/mo base fee.', 'كل خدمة تتحول تلقائيًا من «مجاني» إلى «مدفوع» بمجرد تجاوز الحد المجاني. Workers وDO يتشاركان اشتراك $5 شهريًا مرة واحدة فقط.') }}</p>
+        </div>
+      </div>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('Service', 'الخدمة') }}</th>
+              <th>{{ t('Est. monthly usage', 'الاستهلاك الشهري') }}</th>
+              <th>{{ t('Free allowance', 'الحد المجاني') }}</th>
+              <th>{{ t('% of free tier', 'النسبة من المجاني') }}</th>
+              <th>{{ t('Plan', 'الحالة') }}</th>
+              <th class="numeric">{{ t('Overage cost', 'تكلفة الزيادة') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (svc of projection().services; track svc.key) {
+              <tr>
+                <td [attr.data-label]="t('Service', 'الخدمة')">
+                  <strong>{{ t(svc.serviceEn, svc.serviceAr) }}</strong>
+                  <small>{{ t(svc.noteEn, svc.noteAr) }}</small>
+                </td>
+                <td class="tabular" [attr.data-label]="t('Est. monthly usage', 'الاستهلاك الشهري')"><bdi dir="ltr">{{ svc.usageLabel }}</bdi></td>
+                <td [attr.data-label]="t('Free allowance', 'الحد المجاني')"><bdi dir="ltr">{{ svc.freeLabel }}</bdi></td>
+                <td [attr.data-label]="t('% of free tier', 'النسبة من المجاني')">
+                  <div class="lab-share-cell">
+                    <div class="lab-mini-track">
+                      <div class="lab-mini-fill" [class.is-over]="svc.paid" [style.width.%]="svc.usedPct"></div>
+                    </div>
+                    <span class="tabular">{{ svc.usedPct }}%</span>
+                  </div>
+                </td>
+                <td [attr.data-label]="t('Plan', 'الحالة')">
+                  <span class="lab-tier" [class.is-paid]="svc.paid">{{ svc.paid ? t('PAID', 'مدفوع') : t('FREE', 'مجاني') }}</span>
+                </td>
+                <td class="numeric tabular" [attr.data-label]="t('Overage cost', 'تكلفة الزيادة')">{{ formatUsd(svc.costUsd) }}</td>
+              </tr>
+            }
+            @if (projection().cfPaidActive) {
+              <tr class="lab-base-row">
+                <td colspan="4"><strong>{{ t('Cloudflare Workers Paid base fee (counted once for Workers + DO)', 'اشتراك Cloudflare Workers Paid الأساسي (يُحسب مرة واحدة لـ Workers وDO)') }}</strong></td>
+                <td><span class="lab-tier is-paid">{{ t('PAID', 'مدفوع') }}</span></td>
+                <td class="numeric tabular"><strong>$5.00</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <!-- ==================== TAB 3: PRICING & LIMITS REFERENCE GUIDE ==================== -->
+  @if (activeTab() === 'guide') {
+    <section class="lab-card">
+      <div class="between lab-card-head">
+        <div>
+          <h2>{{ t('Official pricing & limits cheat sheet', 'ملخص الأسعار والحدود الرسمية') }}</h2>
+          <p>{{ t('Quick reference for planning Sync v2 quotas, plan limits, and cost guardrails. Verified Dec 2026.', 'مرجع سريع عشان تفتكر أرقام وتكاليف كل خدمة وقت تعديل الحدود والباقات. آخر مراجعة: ديسمبر 2026.') }}</p>
+        </div>
+        <span class="badge">{{ t('Reference', 'مرجع') }}</span>
+      </div>
+
+      <div class="lab-guide-grid">
+        <article class="lab-guide-card">
+          <div class="between"><h3>Cloudflare Workers & DO</h3><span class="badge">$5/mo Paid</span></div>
+          <ul>
+            <li><strong>Workers Free:</strong> 100k req/day (~3M/mo)</li>
+            <li><strong>Workers Paid ($5/mo):</strong> 10M req/mo incl., then <code>$0.30/M</code></li>
+            <li><strong>DO Requests:</strong> 100k/day Free · Paid 1M incl., then <code>$0.15/M</code></li>
+            <li><strong>DO SQLite Reads:</strong> 5M/day Free · Paid 25B incl., then <code>$0.001/M</code></li>
+            <li><strong>DO SQLite Writes:</strong> 100k/day Free · Paid 50M incl., then <code>$1.00/M</code></li>
+            <li><strong>DO SQLite Storage:</strong> 5 GB Free · then <code>$0.20/GB-mo</code></li>
+          </ul>
+        </article>
+
+        <article class="lab-guide-card">
+          <div class="between"><h3>Google Drive API v3</h3><span class="badge badge-dev">Free API</span></div>
+          <ul>
+            <li><strong>Per Project:</strong> 1,000,000 quota units / min</li>
+            <li><strong>Per User:</strong> 325,000 quota units / min</li>
+            <li><strong>Daily Request Cap:</strong> None (no hard daily request cap)</li>
+            <li><strong>Egress / Upload:</strong> ~1 TB/day project egress · 750 GB/day user upload</li>
+            <li><strong>Method Units:</strong> Metadata/Delete <code>5</code> · Create/Update <code>50</code> · List <code>100</code> · Download <code>200</code></li>
+          </ul>
+        </article>
+
+        <article class="lab-guide-card">
+          <div class="between"><h3>Google Cloud Run</h3><span class="badge">Always Free</span></div>
+          <ul>
+            <li><strong>Free Requests:</strong> 2,000,000 / mo</li>
+            <li><strong>Free CPU:</strong> 180,000 vCPU-sec / mo</li>
+            <li><strong>Free Memory:</strong> 360,000 GiB-sec / mo</li>
+            <li><strong>Paid Requests:</strong> <code>$0.40/M</code> after 2M</li>
+            <li><strong>Paid CPU / RAM:</strong> <code>$0.000024/vCPU-s</code> · <code>$0.0000025/GiB-s</code></li>
+            <li><em>{{ t('Normal reading sync does NOT hit Cloud Run.', 'المزامنة العادية لا تستدعي Cloud Run أبدًا.') }}</em></li>
+          </ul>
+        </article>
+
+        <article class="lab-guide-card">
+          <div class="between"><h3>Neon Postgres</h3><span class="badge">Scale-to-zero</span></div>
+          <ul>
+            <li><strong>Free Compute:</strong> 100 CU-hours / project / mo</li>
+            <li><strong>Free Storage / Egress:</strong> 1 GB · 5 GB / mo</li>
+            <li><strong>Launch Plan (no min):</strong> <code>$0.106 / CU-hr</code></li>
+            <li><strong>Launch Storage:</strong> <code>$0.35 / GB-mo</code> · 500 GB egress incl.</li>
+            <li><strong>1 CU</strong> = ~1 vCPU + 4 GB RAM (sleeps after 5m idle)</li>
+            <li><em>{{ t('Normal reading sync does NOT wake Neon.', 'المزامنة العادية لا توقظ Neon أبدًا.') }}</em></li>
+          </ul>
+        </article>
       </div>
     </section>
 
-    <!-- Methodology & Privacy Note -->
     <section class="lab-note">
-      <strong>{{ t('Methodology & privacy', 'منهجية القياس والخصوصية') }}</strong>
-      <p>{{ t('Measured values come directly from Gateway HTTP route tracking, WebSocket upgrade/broadcast hooks, Drive quota unit accounting, and Dev-only client action deltas. SQLite R/W and Neon queries are architectural estimates (Control Plane Neon is not woken on reader sync requests). Counters hold integers only — zero book titles, quotes, notes, emails, or OAuth tokens. Strictly disabled in production.', 'الأرقام المقاسة مأخوذة مباشرةً من تتبع مسارات Gateway وأحداث WebSocket ووحدات Google Drive وعدّادات تطبيق الاختبار. عمليات SQLite وNeon تقديرية (لا يتم إيقاظ قاعدة Neon أثناء المزامنة). تُحفظ أرقام صحيحة فقط — بدون أي عناوين كتب أو ملاحظات أو توكنات. هذه الشاشة معطّلة تمامًا في الإنتاج.') }}</p>
+      <strong>{{ t('Privacy & accuracy note', 'ملاحظة الخصوصية والدقة') }}</strong>
+      <p>{{ t('Dev Usage Lab stores integer counters only — zero book titles, quotes, notes, emails, or OAuth tokens. Strictly disabled in production. Drive units match Google Drive API v3 documentation; SQLite rows and Neon CU-hours are architectural estimates.', 'معمل القياس يحفظ أرقام صحيحة فقط — بدون أي عناوين كتب أو ملاحظات أو إيميلات أو توكنات. معطّل تمامًا في الإنتاج. وحدات Google Drive تطابق التوثيق الرسمي؛ وعمليات SQLite وساعات Neon تقديرات معمارية.') }}</p>
     </section>
   }
 
