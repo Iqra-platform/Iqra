@@ -40,7 +40,7 @@ jobs:
       - run: node --test admin/edge/*.test.mjs
       - name: Deploy iqra-admin-dev (preserving existing Worker secrets)
         if: env.CLOUDFLARE_API_TOKEN != ''
-        run: npx --no-install wrangler deploy -c wrangler.admin-dev.jsonc --keep-vars
+        run: npx --yes wrangler@4 deploy -c wrangler.admin-dev.jsonc --keep-vars
       - name: Skip deploy when Cloudflare token secret is not configured
         if: env.CLOUDFLARE_API_TOKEN == ''
         run: |
