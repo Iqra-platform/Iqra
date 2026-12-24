@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../core/app-version';
+import { DEBUG_TOOLS } from '../debug/debug-flag';
 import type { CommunicationSession } from './communication';
 
 export interface GatewayReaderSessionOptions {
@@ -12,7 +13,9 @@ export interface GatewayReaderSessionOptions {
 }
 
 const ALLOWED_PREFIXES = ['/v1/me/', '/v1/sync/', '/v1/books/', '/v1/calendar/'];
-const isAllowedGatewayPath = (value: string): boolean => ALLOWED_PREFIXES.some((prefix) => value.startsWith(prefix));
+const isAllowedGatewayPath = (value: string): boolean =>
+  ALLOWED_PREFIXES.some((prefix) => value.startsWith(prefix)) ||
+  (DEBUG_TOOLS && value === '/v1/dev/metrics');
 
 /** Transport created by the app's Iqra auth provider after it has validated the reader identity. */
 export function gatewayReaderSession(options: GatewayReaderSessionOptions): CommunicationSession {
