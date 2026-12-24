@@ -24,6 +24,9 @@
       <span>{{ error() }}</span>
     </div>
   }
+  @if (exportNotice()) {
+    <div class="lab-toast" role="status" aria-live="polite">{{ exportNotice() }}</div>
+  }
 
   <!-- ==================== TAB 1: LIVE MEASUREMENT ==================== -->
   @if (activeTab() === 'live') {
@@ -57,6 +60,12 @@
           </div>
           <button type="button" class="secondary" [disabled]="loading()" (click)="refresh()">
             {{ loading() ? t('Loading…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
+          </button>
+          <button type="button" class="secondary" [disabled]="!snapshot()" (click)="copySummary()">
+            {{ t('Copy report', 'نسخ التقرير') }}
+          </button>
+          <button type="button" class="secondary" [disabled]="!snapshot()" (click)="downloadJson()">
+            {{ t('JSON', 'تنزيل JSON') }}
           </button>
           <button type="button" class="secondary lab-reset-btn" [disabled]="resetting() || !snapshot()" (click)="resetDialog.showModal()">
             {{ t('Reset run', 'تصفير التجربة') }}
@@ -281,13 +290,73 @@
         </section>
       }
 
+      <!-- Failure & Waste Analysis Card -->
+      <section class="lab-card lab-waste-card" [class.has-errors]="failureAnalysis().failed > 0">
+        <div class="between lab-card-head">
+          <div>
+            <h2>
+              {{ t('Failure & waste analysis', 'تحليل الفشل والهدر في الاستهلاك') }}
+              @if (failureAnalysis().failed === 0) {
+                <span class="lab-tier">{{ t('0% waste', 'بدون هدر') }}</span>
+              } @else {
+                <span class="badge badge-alert">{{ failureAnalysis().ratePct }}% {{ t('failed', 'فشل') }}</span>
+              }
+            </h2>
+            <p>{{ failureAnalysis().failed === 0
+              ? t('Every Gateway request succeeded in this run — zero wasted quota or retries.', 'كل طلبات البوابة نجحت في هذه التجربة — لا يوجد استهلاك مهدر.')
+              : t('Shows which failing requests burned quota, Drive units, and bytes so you can catch self-abuse or retry loops early.', 'يعرض الطلبات الفاشلة اللي استهلكت وحدات أو بيانات عشان تلحق أي أخطاء أو إعادة محاولات مكلفة.') }}</p>
+          </div>
+          @if (failureAnalysis().failed > 0) {
+            <span class="badge badge-alert tabular">{{ failureAnalysis().failed }} {{ t('errors', 'خطأ') }} ({{ snap.totals.errors4xx }} 4xx · {{ snap.totals.errors5xx }} 5xx)</span>
+          }
+        </div>
+        @if (failureAnalysis().failed > 0) {
+          <div class="lab-waste-metrics">
+            <div>
+              <span>{{ t('Wasted Drive units', 'وحدات Drive مهدرة') }}</span>
+              <strong class="tabular">{{ formatNum(failureAnalysis().wastedUnits) }}</strong>
+            </div>
+            <div>
+              <span>{{ t('Wasted data', 'بيانات مهدرة') }}</span>
+              <strong class="tabular"><bdi dir="ltr">{{ formatBytes(failureAnalysis().wastedBytes) }}</bdi></strong>
+            </div>
+            <div>
+              <span>{{ t('Est. wasted CF cost (run)', 'تكلفة Cloudflare مهدرة') }}</span>
+              <strong class="tabular">{{ formatUsd(failureAnalysis().estCostRun) }}</strong>
+            </div>
+            <div>
+              <span>{{ t('Projected waste / 1k DAU / mo', 'هدر شهري لكل ألف قارئ') }}</span>
+              <strong class="tabular">{{ formatUsd(failureAnalysis().estCostMonthlyPer1kDau) }}</strong>
+            </div>
+          </div>
+          <div class="lab-waste-pills">
+            @if (failureAnalysis().statusList.length) {
+              <div class="lab-pill-group">
+                <small>{{ t('HTTP status codes:', 'أكواد الخطأ:') }}</small>
+                @for (s of failureAnalysis().statusList; track s.code) {
+                  <span class="badge badge-alert tabular" dir="ltr">{{ s.code }} × {{ s.count }}</span>
+                }
+              </div>
+            }
+            @if (failureAnalysis().routeList.length) {
+              <div class="lab-pill-group">
+                <small>{{ t('Failing routes:', 'المسارات المتأثرة:') }}</small>
+                @for (r of failureAnalysis().routeList; track r.route) {
+                  <span class="badge badge-dev tabular" dir="ltr">{{ r.route }} × {{ r.count }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+
       <!-- Two-Column Analytics -->
       <div class="lab-two-col">
         <section class="lab-card">
           <div class="between lab-card-head">
             <div>
               <h2>{{ t('Gateway route mix', 'توزيع طلبات البوابة') }}</h2>
-              <p>{{ t('Exact counts per endpoint & WebSocket event in this run.', 'عدد الطلبات الفعلي لكل مسار وأحداث البث المباشر.') }}</p>
+              <p>{{ t('Click ؟ beside any route to see what it does and whether it hits Google Drive.', 'اضغط على «؟» بجوار أي طلب لتعرف وظيفته وهل يستهلك Google Drive أم لا.') }}</p>
             </div>
             <span class="badge">{{ t('Measured', 'مقاس فعليًا') }}</span>
           </div>
@@ -295,9 +364,15 @@
             @for (bar of routeBars(); track bar.key) {
               <div class="lab-bar-row">
                 <div class="lab-bar-label">
-                  <span>{{ t(bar.en, bar.ar) }}</span>
+                  <span class="lab-kpi-label">
+                    {{ t(bar.en, bar.ar) }}
+                    <button type="button" class="lab-q" [attr.aria-expanded]="openRouteHelp() === bar.key" (click)="toggleRouteHelp(bar.key)" [attr.aria-label]="t('Explain ', 'شرح ') + t(bar.en, bar.ar)">؟</button>
+                  </span>
                   <strong class="tabular">{{ formatNum(bar.count) }}</strong>
                 </div>
+                @if (openRouteHelp() === bar.key) {
+                  <p class="lab-help-pop">{{ t(bar.helpEn, bar.helpAr) }}</p>
+                }
                 <div class="lab-bar-track">
                   <div class="lab-bar-fill" [attr.data-tone]="bar.tone" [style.width.%]="barWidth(bar)"></div>
                 </div>
@@ -433,6 +508,12 @@
                 {{ t(opt.en, opt.ar) }}
               </button>
             }
+            <label class="lab-custom-mult">
+              <span>{{ t('Custom:', 'مخصّص:') }}</span>
+              <input type="number" dir="ltr" min="0.1" max="100" step="0.5" [value]="multiplier()"
+                (input)="setNumeric(multiplier, $any($event.target).value, 0.1, 100)">
+              <span>×</span>
+            </label>
           </div>
         </div>
       } @else {
@@ -484,33 +565,44 @@
           <div class="lab-slider">
             <div class="between">
               <label for="calc-mau">{{ t('Monthly active readers (MAU)', 'القراء النشطون شهريًا (MAU)') }}</label>
-              <strong class="tabular">{{ formatNum(mau()) }}</strong>
+              <div class="lab-num-wrap">
+                <input type="number" dir="ltr" min="100" max="1000000" step="100" [value]="mau()" (input)="setNumeric(mau, $any($event.target).value, 100, 1000000)">
+              </div>
             </div>
-            <input id="calc-mau" type="range" min="100" max="500000" step="100" [value]="mau()" (input)="mau.set(+$any($event.target).value)">
+            <input id="calc-mau" type="range" min="100" max="500000" step="100" [value]="mau() > 500000 ? 500000 : mau()" (input)="mau.set(+$any($event.target).value)">
           </div>
 
           <div class="lab-slider">
             <div class="between">
-              <label for="calc-dau">{{ t('Daily active % (DAU / MAU)', 'نسبة النشاط اليومي') }}</label>
-              <strong class="tabular">{{ dauPct() }}% <small>({{ formatCompact(projection().dau) }}/day)</small></strong>
+              <label for="calc-dau">{{ t('Daily active % (DAU / MAU)', 'نسبة النشاط اليومي') }} <small>({{ formatCompact(projection().dau) }}/day)</small></label>
+              <div class="lab-num-wrap">
+                <input type="number" dir="ltr" min="1" max="100" step="1" [value]="dauPct()" (input)="setNumeric(dauPct, $any($event.target).value, 1, 100)">
+                <span>%</span>
+              </div>
             </div>
-            <input id="calc-dau" type="range" min="5" max="60" step="1" [value]="dauPct()" (input)="dauPct.set(+$any($event.target).value)">
+            <input id="calc-dau" type="range" min="5" max="60" step="1" [value]="dauPct() > 60 ? 60 : dauPct()" (input)="dauPct.set(+$any($event.target).value)">
           </div>
 
           <div class="lab-slider">
             <div class="between">
-              <label for="calc-paid">{{ t('Paid conversion %', 'نسبة المشتركين') }}</label>
-              <strong class="tabular">{{ paidPct() }}% <small>({{ formatCompact(projection().paid) }})</small></strong>
+              <label for="calc-paid">{{ t('Paid conversion %', 'نسبة المشتركين') }} <small>({{ formatCompact(projection().paid) }})</small></label>
+              <div class="lab-num-wrap">
+                <input type="number" dir="ltr" min="0" max="100" step="0.5" [value]="paidPct()" (input)="setNumeric(paidPct, $any($event.target).value, 0, 100)">
+                <span>%</span>
+              </div>
             </div>
-            <input id="calc-paid" type="range" min="0" max="20" step="0.5" [value]="paidPct()" (input)="paidPct.set(+$any($event.target).value)">
+            <input id="calc-paid" type="range" min="0" max="20" step="0.5" [value]="paidPct() > 20 ? 20 : paidPct()" (input)="paidPct.set(+$any($event.target).value)">
           </div>
 
           <div class="lab-slider">
             <div class="between">
               <label for="calc-arpu">{{ t('Avg revenue / subscriber / mo', 'متوسط دخل المشترك شهريًا') }}</label>
-              <strong class="tabular">{{ formatUsd(arpu()) }}</strong>
+              <div class="lab-num-wrap">
+                <span>$</span>
+                <input type="number" dir="ltr" min="0" max="100" step="0.5" [value]="arpu()" (input)="setNumeric(arpu, $any($event.target).value, 0, 100)">
+              </div>
             </div>
-            <input id="calc-arpu" type="range" min="1" max="15" step="0.5" [value]="arpu()" (input)="arpu.set(+$any($event.target).value)">
+            <input id="calc-arpu" type="range" min="1" max="15" step="0.5" [value]="arpu() > 15 ? 15 : arpu()" (input)="arpu.set(+$any($event.target).value)">
           </div>
         </div>
       </section>
@@ -563,6 +655,13 @@
           <h2>{{ t('Free-tier meters & itemized monthly cost', 'نسب الباقة المجانية وتفصيل التكلفة لكل خدمة') }}</h2>
           <p>{{ t('Each service flips automatically from FREE to PAID the moment your MAU exceeds its free allowance. Cloudflare Workers & DO share one $5/mo base fee.', 'كل خدمة تتحول تلقائيًا من «مجاني» إلى «مدفوع» بمجرد تجاوز الحد المجاني. Workers وDO يتشاركان اشتراك $5 شهريًا مرة واحدة فقط.') }}</p>
         </div>
+        <div class="lab-drawer-actions">
+          <button type="button" class="secondary" (click)="copySummary()">{{ t('Copy report', 'نسخ التقرير') }}</button>
+          <button type="button" class="secondary" (click)="downloadJson()">{{ t('JSON', 'تنزيل JSON') }}</button>
+          <button type="button" class="secondary" (click)="neonBreakdownOpen.set(!neonBreakdownOpen())">
+            {{ neonBreakdownOpen() ? t('Hide Neon breakdown ▲', 'إخفاء تفاصيل Neon ▲') : t('Neon breakdown ▼', 'تفاصيل Neon ▼') }}
+          </button>
+        </div>
       </div>
       <div class="data-table-wrap">
         <table class="data-table">
@@ -609,6 +708,22 @@
           </tbody>
         </table>
       </div>
+
+      @if (neonBreakdownOpen()) {
+        <div class="lab-neon-drawer">
+          <h3>{{ t('Why Neon uses CU-hours (workload breakdown)', 'فين بيروح استهلاك Neon (تفصيل الحساب CU-hours)') }}</h3>
+          <p>{{ t('Normal reading sync does NOT wake Neon at all (DO SQLite handles 100% of sync). Neon compute is consumed mostly by 5-minute scale-to-zero wake windows (0.25 CU × 5 min = 0.021 CU-hr per wake).', 'المزامنة العادية لا توقظ Neon أبدًا (DO SQLite يشيل 100% من المزامنة). أغلب استهلاك Neon سببه إن كل «إيقاظ» لقاعدة البيانات يفضل شغال 5 دقائق قبل ما تنام تلقائيًا (0.25 CU × 5 د = 0.021 CU-hr لكل إيقاظ).') }}</p>
+          <div class="lab-neon-grid">
+            @for (item of projection().neonBreakdown; track item.key) {
+              <div class="lab-neon-item">
+                <span>{{ t(item.en, item.ar) }}</span>
+                <strong class="tabular">{{ item.cuHrs.toFixed(2) }} CU-h</strong>
+                <small>{{ t(item.noteEn, item.noteAr) }}</small>
+              </div>
+            }
+          </div>
+        </div>
+      }
     </section>
   }
 

@@ -188,7 +188,10 @@ export class AndroidDevGateway implements CommunicationSession {
     const accountId = this.accountId();
     const url = new URL(path, DEV_GATEWAY_CHECK.apiOrigin);
     if (!accountId || !this.saved) return new Response(null, { status: 401 });
-    if (url.origin !== DEV_GATEWAY_CHECK.apiOrigin || !['/v1/me/', '/v1/sync/', '/v1/books/', '/v1/calendar/'].some((p) => url.pathname.startsWith(p))) {
+    if (url.origin !== DEV_GATEWAY_CHECK.apiOrigin || (
+      !['/v1/me/', '/v1/sync/', '/v1/books/', '/v1/calendar/'].some((p) => url.pathname.startsWith(p)) &&
+      !(DEBUG_TOOLS && url.pathname === '/v1/dev/metrics')
+    )) {
       throw new Error('Invalid reader route.');
     }
     if (Math.min(this.active()?.until ?? 0, this.saved.access.expiresAt) <= Date.now() + 30_000) await this.refresh();

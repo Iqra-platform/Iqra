@@ -68,6 +68,8 @@ export type DevLabSnapshot = {
     errors5xx: number;
     driveUnits: number;
     driveRequests?: number;
+    wastedDriveUnits?: number;
+    wastedBytes?: number;
     syncWrites: number;
     syncChecks: number;
     downBytes: number;
@@ -76,6 +78,8 @@ export type DevLabSnapshot = {
     estSqliteWrites: number;
   };
   driveOps?: Partial<Record<DevDriveOpKey, number>>;
+  errorsByRoute?: Record<string, number>;
+  errorsByStatus?: Record<string, number>;
   devices: DevLabDeviceView[];
   readerActions: Record<DevActionKey, number>;
   controlPlane?: {
@@ -93,6 +97,8 @@ type RouteBar = {
   key: string;
   en: string;
   ar: string;
+  helpEn: string;
+  helpAr: string;
   count: number;
   share: number;
   tone: 'cache' | 'sync' | 'write' | 'live' | 'books' | 'muted';
@@ -195,8 +201,11 @@ export class AdminDevUsageLab {
 
   readonly activeTab = signal<LabTab>('live');
   readonly driveBreakdownOpen = signal(false);
-  readonly driveMode = signal<DriveQuotaMode>('units');
+  readonly neonBreakdownOpen = signal(false);
   readonly openHelp = signal<string | null>(null);
+  readonly openRouteHelp = signal<string | null>(null);
+  readonly exportNotice = signal('');
+  readonly driveMode = signal<DriveQuotaMode>('units');
 
   readonly emailQuery = signal('');
   readonly matches = signal<SearchMatch[]>([]);
@@ -241,6 +250,16 @@ export class AdminDevUsageLab {
     this.openHelp.update(curr => curr === key ? null : key);
   }
 
+  toggleRouteHelp(key: string) {
+    this.openRouteHelp.update(curr => curr === key ? null : key);
+  }
+
+  setNumeric(sig: { set(v: number): void }, raw: string, min: number, max: number) {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return;
+    sig.set(Math.min(max, Math.max(min, n)));
+  }
+
   readonly elapsedLabel = computed(() => {
     const snap = this.snapshot();
     if (!snap) return '—';
@@ -264,6 +283,33 @@ export class AdminDevUsageLab {
   readonly totalErrors = computed(() => {
     const t = this.snapshot()?.totals;
     return t ? t.errors4xx + t.errors5xx : 0;
+  });
+
+  readonly failureAnalysis = computed(() => {
+    const snap = this.snapshot();
+    if (!snap) {
+      return {
+        failed: 0, ratePct: 0, wastedUnits: 0, wastedBytes: 0,
+        estCostRun: 0, estCostMonthlyPer1kDau: 0,
+        statusList: [] as { code: string; count: number }[],
+        routeList: [] as { route: string; count: number }[],
+      };
+    }
+    const t = snap.totals;
+    const failed = t.errors4xx + t.errors5xx;
+    const ratePct = t.gatewayRequests > 0 ? Math.round((failed / t.gatewayRequests) * 1000) / 10 : 0;
+    const wastedUnits = t.wastedDriveUnits ?? 0;
+    const wastedBytes = t.wastedBytes ?? 0;
+    // Marginal Cloudflare Paid cost per failed request: Workers ($0.30/M) + DO ($0.15/M) ≈ $0.45/M
+    const estCostRun = (failed / 1_000_000) * 0.45;
+    const estCostMonthlyPer1kDau = estCostRun * this.multiplier() * 1_000 * 30;
+    const statusList = Object.entries(snap.errorsByStatus ?? {})
+      .map(([code, count]) => ({ code, count }))
+      .sort((a, b) => b.count - a.count);
+    const routeList = Object.entries(snap.errorsByRoute ?? {})
+      .map(([route, count]) => ({ route, count }))
+      .sort((a, b) => b.count - a.count);
+    return { failed, ratePct, wastedUnits, wastedBytes, estCostRun, estCostMonthlyPer1kDau, statusList, routeList };
   });
 
   readonly driveTotalRequests = computed(() => {
@@ -318,18 +364,42 @@ export class AdminDevUsageLab {
     if (!snap) return [];
     const t = snap.totals;
     const items: Omit<RouteBar, 'share'>[] = [
-      { key: 'state304', en: 'State check (304 cache hit)', ar: 'فحص الحالة (304 كاش بدون Drive)', count: t.state304, tone: 'cache' },
-      { key: 'state200', en: 'State manifest (200)', ar: 'فهرس التغييرات (200)', count: t.state200, tone: 'sync' },
-      { key: 'shardGet', en: 'Shard GET', ar: 'قراءة أجزاء المزامنة', count: t.shardGet, tone: 'sync' },
-      { key: 'shardPut', en: 'Shard PUT', ar: 'حفظ أجزاء المزامنة', count: t.shardPut, tone: 'write' },
-      { key: 'batch', en: 'Batch writes', ar: 'كتابة مجمّعة (Batch)', count: t.batch, tone: 'write' },
-      { key: 'liveTicket', en: 'Live tickets', ar: 'تذاكر الاتصال المباشر', count: t.liveTicket, tone: 'live' },
-      { key: 'wsUpgrade', en: 'WS upgrades', ar: 'اتصالات WebSocket', count: t.wsUpgrade, tone: 'live' },
-      { key: 'wsBroadcast', en: 'WS broadcasts', ar: 'بث التحديثات المباشر', count: t.wsBroadcast, tone: 'live' },
-      { key: 'books', en: 'Books API', ar: 'طلبات الكتب', count: t.books, tone: 'books' },
-      { key: 'auth', en: 'Auth & refresh', ar: 'الدخول وتحديث الجلسة', count: t.auth, tone: 'muted' },
-      { key: 'calendar', en: 'Calendar', ar: 'التقويم', count: t.calendar, tone: 'muted' },
-      { key: 'other', en: 'Profile & other', ar: 'الملف الشخصي وأخرى', count: t.other, tone: 'muted' },
+      { key: 'state304', en: 'State check (304 cache hit)', ar: 'فحص الحالة (304 كاش بدون Drive)', count: t.state304, tone: 'cache',
+        helpEn: 'Checks whether any device changed data. 304 means "nothing new" — answered from DO SQLite only, 0 Google Drive units.',
+        helpAr: 'يسأل البوابة هل حدث جديد؟ رد 304 يعني «لا جديد» — يُجاب من كاش SQLite مباشرةً بدون لمس Google Drive (0 وحدة).' },
+      { key: 'state200', en: 'State manifest (200)', ar: 'فهرس التغييرات (200)', count: t.state200, tone: 'sync',
+        helpEn: 'Returns the list of shard names and revisions when something changed. Usually 0 Drive units (100 units only on very first adopt).',
+        helpAr: 'يرجع قائمة أسماء الأجزاء وأرقام نسخها عند وجود جديد. عادةً 0 وحدة Drive (100 وحدة فقط أول مرة عند الفهرسة).' },
+      { key: 'shardGet', en: 'Shard GET', ar: 'قراءة أجزاء المزامنة', count: t.shardGet, tone: 'sync',
+        helpEn: 'Downloads one changed JSON shard (library, positions, notes, sessions) through Gateway from Drive (200 Drive units each).',
+        helpAr: 'يحمّل ملف JSON متغير (مكتبة، مواضع، ملاحظات، جلسات) من Google Drive عبر البوابة (200 وحدة Drive لكل قراءة).' },
+      { key: 'shardPut', en: 'Shard PUT', ar: 'حفظ أجزاء المزامنة', count: t.shardPut, tone: 'write',
+        helpEn: 'Uploads one modified JSON shard to Google Drive with optimistic lock (50 Drive units each).',
+        helpAr: 'يرفع ملف JSON معدّل إلى Google Drive مع قفل تزامن يمنع تعارض الأجهزة (50 وحدة Drive لكل حفظ).' },
+      { key: 'batch', en: 'Batch writes', ar: 'كتابة مجمّعة (Batch)', count: t.batch, tone: 'write',
+        helpEn: 'Sends multiple dirty shards in one HTTP call to save Gateway requests. Still costs 50 Drive units per shard saved.',
+        helpAr: 'يرسل عدة ملفات معدّلة في طلب HTTP واحد لتوفير طلبات البوابة. تكلفة Drive تبقى 50 وحدة لكل ملف تم حفظه.' },
+      { key: 'liveTicket', en: 'Live tickets', ar: 'تذاكر الاتصال المباشر', count: t.liveTicket, tone: 'live',
+        helpEn: 'Issues a single-use 60-second ticket so WebSocket can connect securely. 0 Drive units.',
+        helpAr: 'يُصدر تذكرة مشفرة صالحة 60 ثانية للاستخدام مرة واحدة لفتح WebSocket بأمان. 0 وحدة Drive.' },
+      { key: 'wsUpgrade', en: 'WS upgrades', ar: 'اتصالات WebSocket', count: t.wsUpgrade, tone: 'live',
+        helpEn: 'Opens a persistent live-sync socket to receive instant updates from your other device. 0 Drive units.',
+        helpAr: 'يفتح اتصال مباشر لاستقبال التعديلات الفورية من جهازك الآخر. 0 وحدة Drive.' },
+      { key: 'wsBroadcast', en: 'WS broadcasts', ar: 'بث التحديثات المباشر', count: t.wsBroadcast, tone: 'live',
+        helpEn: 'Push notification sent inside Gateway to your other open device right after a shard save. 0 Drive units.',
+        helpAr: 'إشارة فورية يرسلها الـ Gateway لجهازك الآخر المفتوح بمجرد حفظ أي تعديل. 0 وحدة Drive.' },
+      { key: 'books', en: 'Books API', ar: 'طلبات الكتب', count: t.books, tone: 'books',
+        helpEn: 'Start/complete book upload (50 units), download PDF/EPUB (200 units), or delete orphaned Drive file (5 units).',
+        helpAr: 'بدء/إكمال رفع كتاب (50 وحدة)، تحميل كتاب (200 وحدة)، أو حذف ملف كتاب من Drive (5 وحدات).' },
+      { key: 'auth', en: 'Auth & refresh', ar: 'الدخول وتحديث الجلسة', count: t.auth, tone: 'muted',
+        helpEn: 'Google sign-in or renewing the short-lived Iqra access token. 0 Drive units.',
+        helpAr: 'تسجيل الدخول أو تجديد جلسة اقرأ المؤقتة. 0 وحدة Drive.' },
+      { key: 'calendar', en: 'Calendar', ar: 'التقويم', count: t.calendar, tone: 'muted',
+        helpEn: 'Creates or updates Google Calendar reading reminder events (1 unit each).',
+        helpAr: 'إنشاء أو تحديث أحداث تذكير القراءة في Google Calendar (وحدة واحدة لكل استدعاء).' },
+      { key: 'other', en: 'Profile & other', ar: 'الملف الشخصي وأخرى', count: t.other, tone: 'muted',
+        helpEn: 'Requests like GET /v1/me (plan, limits, active devices). 0 Drive units.',
+        helpAr: 'طلبات عامة مثل GET /v1/me لجلب الباقة والحدود والأجهزة المتصلة. 0 وحدة Drive.' },
     ];
     const max = Math.max(1, ...items.map(i => i.count));
     return items
@@ -392,9 +462,20 @@ export class AdminDevUsageLab {
     const monthlyCloudRunVcpu = monthlyCloudRunReq * 0.12; // ~120ms active CPU per Spring request
     const monthlyCloudRunGib = monthlyCloudRunVcpu * 0.5;   // 512 MiB instance
     const monthlyNeonQueries = day.neonQueries * dau * 30;
-    // Estimate active Neon compute hours (scales to zero when idle; ~5 min window per burst + active query time)
-    const monthlyNeonCuHrs = Math.min(720, Math.max(0.5, (monthlyNeonQueries / 5000) * 0.25 + (mau > 0 ? 4 : 0)));
-    const monthlyNeonStorageGb = Math.max(0.05, (mau * 2) / 1024); // ~2 KB metadata per account
+    // Transparent Neon breakdown: scale-to-zero keeps 0.25 CU awake for 5 min per wake burst (= 0.0208 CU-hr/wake)
+    const neonDailyIngestWakes = 30; // 1 daily governor batch rollup/day
+    const neonAuthWakes = Math.min(30 * 24 * 6, mau * 0.06); // occasional sign-ins that wake Neon
+    const neonAdminSupportWakes = Math.min(30 * 12 * 4, Math.max(20, dau * 0.01 * 30));
+    const neonQueryCuHrs = (monthlyNeonQueries / 10_000) * 0.25;
+    const neonWakeCuHrs = (neonDailyIngestWakes + neonAuthWakes + neonAdminSupportWakes) * (5 / 60) * 0.25;
+    const monthlyNeonCuHrs = Math.min(720, neonQueryCuHrs + neonWakeCuHrs);
+    const monthlyNeonStorageGb = Math.max(0.02, (mau * 2) / 1024); // ~2 KB metadata per account
+    const neonBreakdown = [
+      { key: 'wakes-ingest', en: 'Daily usage rollup (wake bursts)', ar: 'تجميع الاستخدام اليومي (إيقاظ يومي)', cuHrs: neonDailyIngestWakes * (5 / 60) * 0.25, noteEn: '30 wakes/mo × 5m × 0.25 CU', noteAr: '30 إيقاظ شهريًا × 5 د × 0.25 CU' },
+      { key: 'wakes-auth', en: 'Sign-in & account events (wakes)', ar: 'أحداث الدخول والحسابات (إيقاظ)', cuHrs: neonAuthWakes * (5 / 60) * 0.25, noteEn: 'New accounts / sign-in sync', noteAr: 'حسابات جديدة وأحداث دخول' },
+      { key: 'wakes-admin', en: 'Admin, payments & support (wakes)', ar: 'الإدارة والمدفوعات والدعم (إيقاظ)', cuHrs: neonAdminSupportWakes * (5 / 60) * 0.25, noteEn: 'Dashboard, coupons, tickets', noteAr: 'لوحة الإدارة والقسائم والتذاكر' },
+      { key: 'queries', en: 'Active SQL execution time', ar: 'وقت تنفيذ الاستعلامات الفعلي', cuHrs: neonQueryCuHrs, noteEn: `${this.formatCompact(monthlyNeonQueries)} est. queries/mo`, noteAr: `${this.formatCompact(monthlyNeonQueries)} استعلام تقديري/شهر` },
+    ];
 
     // Free -> Auto Paid triggers
     const cfWorkersPaid = monthlyGatewayReq > 3_000_000 || dailyGatewayReq > 100_000;
@@ -559,6 +640,9 @@ export class AdminDevUsageLab {
       monthlySqliteW,
       monthlyCloudRunReq,
       monthlyNeonQueries,
+      monthlyNeonCuHrs,
+      monthlyNeonStorageGb,
+      neonBreakdown,
       services,
     };
   });
@@ -707,6 +791,77 @@ export class AdminDevUsageLab {
     } finally {
       if (!silent) this.loading.set(false);
     }
+  }
+
+  async copySummary() {
+    const snap = this.snapshot();
+    const p = this.projection();
+    const lines = [
+      `# Iqra Dev Usage Lab Export`,
+      `asOf: ${new Date(snap?.asOf ?? Date.now()).toISOString()}`,
+      snap ? `elapsed: ${this.elapsedLabel()} | devices: ${snap.devices.length}` : 'source: preset only (no reader selected)',
+      '',
+      ...(snap ? [
+        `## Live KPIs`,
+        `- Gateway requests: ${snap.totals.gatewayRequests} (304 cache hit: ${this.cacheHitRate()}%)`,
+        `- Errors: ${this.totalErrors()} (4xx: ${snap.totals.errors4xx}, 5xx: ${snap.totals.errors5xx}, rate: ${this.failureAnalysis().ratePct}%)`,
+        `- Wasted Drive units: ${this.failureAnalysis().wastedUnits} | Wasted bytes: ${this.formatBytes(this.failureAnalysis().wastedBytes)}`,
+        `- Drive: ${snap.totals.driveUnits} units (${this.driveTotalRequests()} reqs)`,
+        `- Data transferred: down ${this.formatBytes(snap.totals.downBytes)} / up ${this.formatBytes(snap.totals.upBytes)}`,
+        `- Reader actions: ${this.totalReaderActions()} (highlights=${snap.readerActions.highlights}, notes=${snap.readerActions.notes}, bookmarks=${snap.readerActions.bookmarks}, positions=${snap.readerActions.positions}, reviews=${snap.readerActions.reviews}, sessions=${snap.readerActions.sessions})`,
+        `- Est. DO SQLite: ${snap.totals.estSqliteReads}R / ${snap.totals.estSqliteWrites}W | Neon Q: ${snap.controlPlane?.estNeonQueries ?? 0}`,
+        ...(this.failureAnalysis().statusList.length ? [`- Error status codes: ${this.failureAnalysis().statusList.map(s => `${s.code}x${s.count}`).join(', ')}`] : []),
+        ...(this.failureAnalysis().routeList.length ? [`- Failing routes: ${this.failureAnalysis().routeList.map(r => `${r.route}x${r.count}`).join(', ')}`] : []),
+        '',
+        `## Devices`,
+        ...snap.devices.map(d => `- ${d.platform} ${this.shortId(d.installId)}: req=${d.requests}, 304=${d.state304}, get=${d.shardGet}, put=${d.shardPut}, batch=${d.batch}, ws=${d.wsUpgrade}/${d.wsBroadcast}, drive=${d.driveUnits}u, err=${d.errors4xx}/${d.errors5xx}`),
+        '',
+      ] : []),
+      `## Simulator (${this.calcSource()}, ${this.multiplier()}x, MAU=${this.mau()}, DAU=${this.dauPct()}%, Paid=${this.paidPct()}%, ARPU=$${this.arpu()})`,
+      `- Monthly revenue: ${this.formatUsd(p.monthlyRev)} | Total infra: ${this.formatUsd(p.totalInfra)} | Net: ${this.formatUsd(p.net)} (${p.marginPct}%)`,
+      `- Cloudflare: ${this.formatUsd(p.cfTotalCost)} (${p.cfPaidActive ? 'PAID' : 'FREE'}) | Cloud Run: ${this.formatUsd(p.cloudRunCost)} | Neon: ${this.formatUsd(p.neonCost)} (${p.monthlyNeonCuHrs.toFixed(1)} CU-h)`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      this.exportNotice.set(this.t('Summary copied to clipboard.', 'تم نسخ الملخص للحافظة — يمكنك لصقه هنا مباشرةً.'));
+    } catch {
+      this.exportNotice.set(this.t('Could not copy automatically. Use Export JSON.', 'تعذّر النسخ التلقائي — استخدم زر تنزيل JSON.'));
+    }
+    setTimeout(() => this.exportNotice.set(''), 4000);
+  }
+
+  downloadJson() {
+    const snap = this.snapshot();
+    const p = this.projection();
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      environment: 'dev',
+      snapshot: snap ? { ...snap, accountId: '[redacted-dev]' } : null,
+      simulator: {
+        source: this.calcSource(),
+        multiplier: this.multiplier(),
+        driveMode: this.driveMode(),
+        mau: this.mau(),
+        dauPct: this.dauPct(),
+        paidPct: this.paidPct(),
+        arpuUsd: this.arpu(),
+        monthlyRevenueUsd: p.monthlyRev,
+        totalInfraUsd: p.totalInfra,
+        cfTotalCostUsd: p.cfTotalCost,
+        cloudRunCostUsd: p.cloudRunCost,
+        neonCostUsd: p.neonCost,
+        monthlyNeonCuHrs: p.monthlyNeonCuHrs,
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `iqra-dev-usage-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    this.exportNotice.set(this.t('JSON downloaded.', 'تم تنزيل ملف JSON.'));
+    setTimeout(() => this.exportNotice.set(''), 3000);
   }
 
   async resetRun(dialog?: HTMLDialogElement) {

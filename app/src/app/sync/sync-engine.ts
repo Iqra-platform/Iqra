@@ -888,6 +888,7 @@ export class SyncEngine implements OnDestroy {
         await this.drive.deleteFile(pending.fileId);
       } catch (error) {
         if (error instanceof DriveAuthError) throw error;
+        if (isPassAbortError(error)) break;
         continue;
       }
       await this.db.pendingDriveDeletes.delete(pending.fileId);
