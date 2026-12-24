@@ -283,7 +283,7 @@ export class GatewayDrive implements CasDriveAdapter {
       body: JSON.stringify({ sizeBytes: blob.size }),
     });
     if (!doneRes.ok) await this.mapError(doneRes);
-    recordDevBookTransfer('upload', blob.size);
+    recordDevBookTransfer('upload', blob.size, kind);
     onProgress?.(1);
     return {
       id: uploaded.id,

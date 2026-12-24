@@ -20,13 +20,13 @@ export type DevActionKey =
 
 export type DevActionDeltas = Partial<Record<DevActionKey, number>>;
 
-type TransferSink = (kind: 'upload' | 'download', bytes: number) => void;
+type TransferSink = (kind: 'upload' | 'download', bytes: number, item?: 'book' | 'cover') => void;
 let transferSink: TransferSink | null = null;
 
 /** Dev-only hook called by GatewayDrive without adding DI overhead to production or unit tests. */
-export function recordDevBookTransfer(kind: 'upload' | 'download', bytes: number): void {
+export function recordDevBookTransfer(kind: 'upload' | 'download', bytes: number, item: 'book' | 'cover' = 'book'): void {
   if (!DEBUG_TOOLS || !transferSink || !Number.isFinite(bytes) || bytes < 0) return;
-  transferSink(kind, Math.trunc(bytes));
+  transferSink(kind, Math.trunc(bytes), item);
 }
 
 const FLUSH_INTERVAL_MS = 15_000;
@@ -44,9 +44,9 @@ export class DevMetricsService {
   constructor() {
     if (!DEBUG_TOOLS || !this.session) return;
 
-    transferSink = (kind, bytes) => {
+    transferSink = (kind, bytes, item) => {
       if (kind === 'upload') {
-        this.bump('booksUploaded', 1);
+        if (item !== 'cover') this.bump('booksUploaded', 1);
         this.bump('uploadBytes', bytes);
       } else {
         this.bump('booksDownloaded', 1);
