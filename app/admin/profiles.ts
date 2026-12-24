@@ -8,6 +8,8 @@ export type SettingsProfile = {
   nameAr: string;
   descriptionEn: string;
   descriptionAr: string;
+  highlightsEn?: string[];
+  highlightsAr?: string[];
   builtIn?: boolean;
   planOverrides: Record<string, Record<string, ProfileValue>>;
   switches: Record<string, boolean>;
@@ -49,6 +51,8 @@ export function builtInProfiles(): SettingsProfile[] {
       nameAr: 'القيم الافتراضية',
       descriptionEn: 'Matches the catalog defaults across all sync, transfer, session, protection, analytics, and feature-switch settings.',
       descriptionAr: 'تطابق القيم الافتراضية للكتالوج في جميع إعدادات المزامنة والنقل والجلسات والحماية والتحليلات ومفاتيح التشغيل.',
+      highlightsEn: ['Live sync enabled for all plans', 'Sync checks: 30/min (Free)', 'Daily download: 300 MB (Free)'],
+      highlightsAr: ['المزامنة اللحظية مفعّلة لجميع الباقات', 'فحص المزامنة: 30/دقيقة (المجانية)', 'التنزيل اليومي: 300 MB (المجانية)'],
       builtIn: true,
       planOverrides: { free: { ...freeDefaults }, subscriber: { ...subscriberDefaults } },
       switches: { ...baseSwitches },
@@ -60,6 +64,8 @@ export function builtInProfiles(): SettingsProfile[] {
       nameAr: 'متوازن',
       descriptionEn: 'Reduces free-tier sync checks, live sockets, and daily downloads slightly while preserving full subscriber allowances.',
       descriptionAr: 'يخفف فحوص المزامنة والاتصالات الحية والتنزيل اليومي للباقة المجانية مع الحفاظ الكامل على مزايا المشتركين.',
+      highlightsEn: ['1 live socket (Free) · 10 (Subscriber)', 'Sync checks: 15/min (Free)', 'Daily download: 200 MB (Free)'],
+      highlightsAr: ['اتصال حي واحد (المجانية) · 10 (مشترك)', 'فحص المزامنة: 15/دقيقة (المجانية)', 'التنزيل اليومي: 200 MB (المجانية)'],
       builtIn: true,
       planOverrides: {
         free: {
@@ -81,6 +87,8 @@ export function builtInProfiles(): SettingsProfile[] {
       nameAr: 'توفير',
       descriptionEn: 'Tighter free-tier sync and transfer limits and disables live sync globally to conserve quotas without blocking reading.',
       descriptionAr: 'حدود أكثر تحفظًا للباقة المجانية وإيقاف المزامنة اللحظية مؤقتًا للحفاظ على الحصص دون إيقاف القراءة.',
+      highlightsEn: ['Live sync switch disabled globally', 'Sync checks: 6/min · writes: 60/day (Free)', 'Daily download: 120 MB (Free)'],
+      highlightsAr: ['إيقاف المزامنة اللحظية مؤقتًا', 'فحص: 6/دقيقة · كتابة: 60/يوم (المجانية)', 'التنزيل اليومي: 120 MB (المجانية)'],
       builtIn: true,
       planOverrides: {
         free: {

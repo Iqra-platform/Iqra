@@ -12,6 +12,7 @@
             stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="item.path"></path></svg>
           <span>{{ t(item.en, item.ar) }}</span>
           @if ('dev' in item) { <span class="nav-pill">DEV</span> }
+          @else if (badgeFor(item.panel) > 0) { <span class="nav-count">{{ badgeFor(item.panel) }}</span> }
         </button>
       }
     </nav>
@@ -34,30 +35,26 @@
           <h1>{{ t(pageInfo().en, pageInfo().ar) }}</h1>
           @switch (panel()) {
             @case ('today') { <p>{{ t('Review what requires action today using saved snapshots only.', 'راجع ما يتطلب إجراءً اليوم اعتمادًا على الملخصات المحفوظة فقط.') }}</p> }
-            @case ('support') { <p>{{ t('Review reader requests, device details, private replies, and notification campaigns.', 'راجع طلبات القرّاء ومعلومات الأجهزة والردود الخاصة وحملات الإشعارات.') }}</p> }
+            @case ('support') { <p>{{ t('Review reader requests, device details, private replies, campaigns, and reply policy.', 'راجع طلبات القرّاء ومعلومات الأجهزة والردود الخاصة والحملات وسياسة الرد.') }}</p> }
+            @case ('customers') { <p>{{ t('Search reader accounts and inspect Reader 360 operational details.', 'ابحث في حسابات القرّاء وافحص التفاصيل التشغيلية لكل حساب.') }}</p> }
             @case ('protection') { <p>{{ t('Inspect affected accounts, evaluate limit fit, and review where readers reach configured limits.', 'افحص الحسابات المتأثرة وقيّم ملاءمة الحدود وراجع مواضع بلوغ الحدود.') }}</p> }
-            @case ('capacity') { <p>{{ t('Provider quota boundaries and Phase 2 connection plan.', 'حدود حصص المزوّدين وخطة الربط في المرحلة الثانية.') }}</p> }
+            @case ('capacity') { <p>{{ t('Provider quota boundaries, monthly cost view, and Phase 2 connection plan.', 'حدود حصص المزوّدين والتكلفة الشهرية وخطة الربط في المرحلة الثانية.') }}</p> }
             @case ('devLab') { <p>{{ t('Live per-reader telemetry, Drive quota consumption, and monthly cost projections on Dev.', 'قياس فعلي لاستهلاك القارئ ووحدات Google Drive وحساب التكلفة الشهرية على بيئة الاختبار.') }}</p> }
-            @case ('settings') { <p>{{ t('Manage reusable settings profiles, plans, feature switches, advanced limits, and the audit log.', 'أدر ملفات الإعدادات والباقات ومفاتيح التشغيل والحدود المتقدمة وسجل التغييرات.') }}</p> }
+            @case ('settings') { <p>{{ t('Manage reusable settings profiles, plans, feature switches, advanced limits, team roles, and the audit log.', 'أدر ملفات الإعدادات والباقات ومفاتيح التشغيل والحدود المتقدمة وصلاحيات الفريق وسجل التغييرات.') }}</p> }
           }
         </div>
-        @if (panel() === 'settings' && settings() && settingsTab() === 'advanced') {
-          <div class="plan-picker">
-            <label for="plan">{{ t('Reader plan', 'باقة القارئ') }}</label>
-            <select id="plan" [value]="plan()" [disabled]="busy() || hasEdits()" (change)="selectPlan($any($event.target).value)">
-              @for (entry of plans(); track entry.code) {
-                <option [value]="entry.code">{{ planName(entry) }}{{ entry.active ? '' : t(' (disabled)', ' (معطّلة)') }}</option>
-              }
-            </select>
-          </div>
-        }
-        @if (panel() === 'settings' && settings() && settingsTab() === 'switches') {
-          <span class="badge">{{ t('All plans', 'كل الباقات') }}</span>
-        }
       </div>
 
       @if (panel() === 'today') {
-        <iqra-admin-today [language]="language()" [activeProfileName]="activeProfileName()" (navigate)="openTodayDestination($event)"></iqra-admin-today>
+        <iqra-admin-today [language]="language()" [activeProfileName]="activeProfileName()"
+          (countsLoaded)="badges.set($event)" (navigate)="openTodayDestination($event)"></iqra-admin-today>
+      }
+
+      @if (customersOpened()) {
+        <div [hidden]="panel() !== 'customers'">
+          <iqra-admin-customers [language]="language()" [subscriptions]="false" [dates]="null"
+            (openSubscriptions)="openReportDestination('subscriptions')"></iqra-admin-customers>
+        </div>
       }
 
       @if (panel() === 'protection') {
@@ -90,6 +87,7 @@
         <nav class="report-tabs" [attr.aria-label]="t('Messages views', 'تبويبات الرسائل')">
           <button class="secondary" type="button" [attr.aria-current]="messageTab() === 'inbox' ? 'true' : null" (click)="openMessageTab('inbox')">{{ t('Inbox', 'الوارد') }}</button>
           <button class="secondary" type="button" [attr.aria-current]="messageTab() === 'campaigns' ? 'true' : null" (click)="openMessageTab('campaigns')">{{ t('Campaigns', 'حملات الإشعارات') }}</button>
+          <button class="secondary" type="button" [attr.aria-current]="messageTab() === 'policy' ? 'true' : null" (click)="openMessageTab('policy')">{{ t('Reply policy', 'سياسة الرد') }}</button>
         </nav>
       }
       @if (supportOpened()) {
@@ -97,6 +95,9 @@
       }
       @if (campaignsOpened()) {
         <iqra-admin-campaigns [language]="language()" [plans]="plans()" [hidden]="panel() !== 'support' || messageTab() !== 'campaigns'"></iqra-admin-campaigns>
+      }
+      @if (policyOpened()) {
+        <iqra-support-policy [language]="language()" [hidden]="panel() !== 'support' || messageTab() !== 'policy'"></iqra-support-policy>
       }
 
       @if (panel() === 'settings') {
@@ -200,6 +201,11 @@
                     }
                   </div>
                   <small>{{ t(profile.descriptionEn, profile.descriptionAr) }}</small>
+                  @if ((language() === 'ar' ? profile.highlightsAr : profile.highlightsEn); as highlights) {
+                    <ul class="profile-highlights">
+                      @for (line of highlights; track line) { <li>{{ line }}</li> }
+                    </ul>
+                  }
                   <small class="profile-meta">
                     {{ counts.limits }} {{ t('limits', 'حدود') }} · {{ counts.switches }} {{ t('switches', 'مفاتيح') }} · {{ counts.plans }} {{ t('plan(s)', 'باقات') }}
                   </small>
@@ -379,128 +385,172 @@
             </section>
           }
         } @else if (settings()) {
-          <form class="settings-grid" (submit)="$event.preventDefault(); save(reviewDialog)">
+          <form class="full-settings-form" (submit)="$event.preventDefault(); save(reviewDialog)">
             @if (!canEditLimits()) {
-              <section>
+              <section class="report-card">
                 <p>{{ t('The current limits have not arrived. Refresh settings before making changes.', 'الحدود الحالية لم تصل بعد. حدّث الإعدادات قبل التعديل.') }}</p>
                 <button type="button" class="secondary" [disabled]="busy()" (click)="load()">{{ t('Refresh settings', 'تحديث الإعدادات') }}</button>
               </section>
             } @else if (settingsTab() === 'switches') {
-              <section class="settings-card" aria-labelledby="switches-heading">
-                <div class="settings-body">
-                  <h2 id="switches-heading">{{ t('Feature switches', 'مفاتيح التشغيل') }}</h2>
-                  @for (key of allSwitchKeys; track key) {
-                    <div class="field">
-                      <div>
-                        <label [attr.for]="key">{{ label(key) }}</label>
-                        @if (isEmergencySwitch(key)) {
-                          <span class="badge badge-alert">{{ t('Emergency switch', 'مفتاح طوارئ') }}</span>
-                        }
-                        <details class="help">
-                          <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
-                          <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
-                        </details>
-                        <small>{{ t('All plans', 'كل الباقات') }}</small>
-                      </div>
-                      <select [id]="key" [value]="field(key)" [disabled]="busy()" (change)="edit(key, $any($event.target).value)">
-                        <option value="true">{{ t('On', 'مفعّل') }}</option><option value="false">{{ t('Off', 'متوقف') }}</option>
-                      </select>
-                    </div>
-                  }
+              <section class="report-card" aria-labelledby="switches-heading">
+                <div class="between compact-heading">
+                  <div>
+                    <h2 id="switches-heading">{{ t('Feature switches', 'مفاتيح التشغيل') }}</h2>
+                    <small>{{ t('Disabling an emergency switch requires typing OFF (or إيقاف) and stating a reason.', 'يتطلب تعطيل أي مفتاح طوارئ كتابة OFF أو «إيقاف» وذكر السبب.') }}</small>
+                  </div>
+                  <span class="badge">{{ t('All plans', 'كل الباقات') }}</span>
                 </div>
-                <footer class="settings-footer between">
-                  <span>{{ t('Pending changes', 'تغييرات معلّقة') }} <strong>{{ editsInfo().changes.length }}</strong></span>
-                  <button type="button" [disabled]="busy() || !editsInfo().changes.length || hasErrors()" (click)="reviewDialog.showModal()">
-                    {{ t('Review changes', 'مراجعة التغييرات') }}
-                  </button>
-                </footer>
+                <div class="data-table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>{{ t('Switch', 'المفتاح') }}</th>
+                        <th>{{ t('Status', 'الحالة') }}</th>
+                        <th>{{ t('Impact when disabled', 'الأثر عند الإيقاف') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (key of allSwitchKeys; track key) {
+                        <tr>
+                          <td [attr.data-label]="t('Switch', 'المفتاح')">
+                            <div class="row-inline">
+                              <label [attr.for]="key"><strong>{{ label(key) }}</strong></label>
+                              @if (isEmergencySwitch(key)) { <span class="badge badge-alert">{{ t('Emergency switch', 'مفتاح طوارئ') }}</span> }
+                            </div>
+                            <small><bdi>{{ key }}</bdi></small>
+                          </td>
+                          <td [attr.data-label]="t('Status', 'الحالة')">
+                            <select [id]="key" [value]="field('switch', key)" [disabled]="busy()" (change)="edit('switch', key, $any($event.target).value)">
+                              <option value="true">{{ t('On', 'مفعّل') }}</option>
+                              <option value="false">{{ t('Off', 'متوقف') }}</option>
+                            </select>
+                          </td>
+                          <td [attr.data-label]="t('Impact when disabled', 'الأثر عند الإيقاف')" class="wrap-text">{{ switchImpact(key) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               </section>
             } @else {
-              <section class="settings-card" aria-labelledby="adv-settings-heading">
-                <div class="settings-body">
-                  <div class="between compact-heading">
-                    <div>
-                      <h2 id="adv-settings-heading">{{ t('Advanced settings', 'الإعدادات المتقدمة') }}</h2>
-                      <small>{{ t('All numeric and array keys loaded directly from settings-catalog.json.', 'جميع المفاتيح الرقمية ومفاتيح القوائم محمّلة مباشرة من settings-catalog.json.') }}</small>
-                    </div>
+              <section class="report-card" aria-labelledby="adv-settings-heading">
+                <div class="between compact-heading">
+                  <div>
+                    <h2 id="adv-settings-heading">{{ t('Advanced settings', 'الإعدادات المتقدمة') }}</h2>
+                    <small>{{ t('Side-by-side plan comparison loaded directly from settings-catalog.json.', 'مقارنة الباقات جنبًا إلى جنب، محمّلة مباشرة من settings-catalog.json.') }}</small>
                   </div>
-                  <div class="filter-grid">
-                    <label class="filter-field search-field" for="adv-search">{{ t('Search setting', 'البحث عن إعداد') }}
-                      <input id="adv-search" type="search" [value]="advancedSearch()" (input)="advancedSearch.set($any($event.target).value)"
-                        [placeholder]="t('Name or key…', 'الاسم أو المفتاح…')">
-                    </label>
-                    <label class="filter-field" for="adv-group">{{ t('Group', 'المجموعة') }}
-                      <select id="adv-group" [value]="advancedGroupFilter()" (change)="advancedGroupFilter.set($any($event.target).value)">
-                        <option value="">{{ t('All groups', 'كل المجموعات') }}</option>
-                        @for (group of allAdvancedGroups; track group.id) {
-                          <option [value]="group.id">{{ t(group.titleEn, group.titleAr) }}</option>
+                  @if (customPlans().length) {
+                    <label class="filter-inline">
+                      <small>{{ t('Compare extra plan', 'مقارنة باقة إضافية') }}</small>
+                      <select [value]="extraPlan()" (change)="extraPlan.set($any($event.target).value)">
+                        <option value="">{{ t('None', 'لا يوجد') }}</option>
+                        @for (entry of customPlans(); track entry.code) {
+                          <option [value]="entry.code">{{ planName(entry) }}</option>
                         }
                       </select>
                     </label>
-                    <label class="check adv-mod-check">
-                      <input type="checkbox" [checked]="advancedModifiedOnly()" (change)="advancedModifiedOnly.set($any($event.target).checked)">
-                      {{ t('Modified from default only', 'المختلفة عن الافتراضي فقط') }}
-                    </label>
-                  </div>
-
-                  @for (group of filteredAdvancedGroups(); track group.id) {
-                    <details class="adv-details" [open]="true">
-                      <summary>
-                        <span>{{ t(group.titleEn, group.titleAr) }}</span>
-                        <span class="badge">{{ group.keys.length }}</span>
-                        @if (group.sensitive) { <span class="badge badge-alert">{{ t('Sensitive', 'حساس') }}</span> }
-                      </summary>
-                      @for (key of group.keys; track key) {
-                        <div class="field">
-                          <div>
-                            <label [attr.for]="key">{{ label(key) }}</label>
-                        @if (isEmergencySwitch(key)) {
-                          <span class="badge badge-alert">{{ t('Emergency switch', 'مفتاح طوارئ') }}</span>
-                        }
-                            <details class="help">
-                              <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
-                              <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
-                            </details>
-                            @if (definitions[key].unit; as settingUnit) { <small dir="auto">{{ unit(settingUnit) }}</small> }
-                            @if (isModified(key)) { <span class="source-chip estimated">{{ t('Modified', 'معدّل') }}</span> }
-                          </div>
-                          <div class="adv-input-wrap">
-                            <input [id]="key" dir="ltr" [value]="field(key)" [disabled]="busy()" [attr.aria-invalid]="!!editsInfo().errors[key]"
-                              [attr.aria-describedby]="editsInfo().errors[key] ? key + '-error' : null" (input)="edit(key, $any($event.target).value)">
-                            @if (isModified(key)) {
-                              <button type="button" class="quiet reset-key-btn" [disabled]="busy()" (click)="resetToDefault(key)">{{ t('Default', 'الافتراضي') }}</button>
-                            }
-                          </div>
-                          @if (editsInfo().errors[key]) { <p class="error" [id]="key + '-error'">{{ editsInfo().errors[key] }}</p> }
-                        </div>
-                      }
-                    </details>
-                  } @empty {
-                    <p class="empty-cell">{{ t('No settings match the current filters.', 'لا توجد إعدادات تطابق التصفية الحالية.') }}</p>
                   }
                 </div>
-                <footer class="settings-footer between">
-                  <span>{{ t('Pending changes', 'تغييرات معلّقة') }} <strong>{{ editsInfo().changes.length }}</strong></span>
-                  <button type="button" [disabled]="busy() || !editsInfo().changes.length || hasErrors()" (click)="reviewDialog.showModal()">
-                    {{ t('Review changes', 'مراجعة التغييرات') }}
-                  </button>
-                </footer>
+
+                <div class="filter-grid">
+                  <label class="filter-field search-field" for="adv-search">{{ t('Search setting', 'البحث عن إعداد') }}
+                    <input id="adv-search" type="search" [value]="advancedSearch()" (input)="advancedSearch.set($any($event.target).value)"
+                      [placeholder]="t('Name or key…', 'الاسم أو المفتاح…')">
+                  </label>
+                  <label class="filter-field" for="adv-group">{{ t('Group', 'المجموعة') }}
+                    <select id="adv-group" [value]="advancedGroupFilter()" (change)="advancedGroupFilter.set($any($event.target).value)">
+                      <option value="">{{ t('All groups', 'كل المجموعات') }}</option>
+                      @for (group of allAdvancedGroups; track group.id) {
+                        <option [value]="group.id">{{ t(group.titleEn, group.titleAr) }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="check adv-mod-check">
+                    <input type="checkbox" [checked]="advancedModifiedOnly()" (change)="advancedModifiedOnly.set($any($event.target).checked)">
+                    {{ t('Modified from default only', 'المختلفة عن الافتراضي فقط') }}
+                  </label>
+                </div>
+
+                @for (group of filteredAdvancedGroups(); track group.id) {
+                  <details class="adv-details" [open]="true">
+                    <summary>
+                      <span>{{ t(group.titleEn, group.titleAr) }}</span>
+                      <span class="badge">{{ group.keys.length }}</span>
+                      @if (group.sensitive) { <span class="badge badge-alert">{{ t('Sensitive', 'حساس') }}</span> }
+                    </summary>
+                    <div class="data-table-wrap">
+                      <table class="data-table matrix-table">
+                        <thead>
+                          <tr>
+                            <th>{{ t('Setting', 'الإعداد') }}</th>
+                            @for (planCode of visibleMatrixPlans(); track planCode) {
+                              <th class="numeric">{{ planLabelByCode(planCode) }}</th>
+                            }
+                            <th>{{ t('Allowed range', 'النطاق المسموح') }}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (key of group.keys; track key) {
+                            <tr>
+                              <td [attr.data-label]="t('Setting', 'الإعداد')">
+                                <div class="row-inline">
+                                  <strong>{{ label(key) }}</strong>
+                                  <details class="help">
+                                    <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
+                                    <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
+                                  </details>
+                                </div>
+                                <small><bdi>{{ key }}</bdi>@if (definitions[key].unit; as settingUnit) { · {{ unit(settingUnit) }} }</small>
+                              </td>
+                              @for (planCode of visibleMatrixPlans(); track planCode) {
+                                <td class="numeric" [attr.data-label]="planLabelByCode(planCode)">
+                                  <div class="matrix-input-cell">
+                                    <input [id]="planCode + '-' + key" [attr.aria-label]="label(key) + ' (' + planLabelByCode(planCode) + ')'"
+                                      dir="ltr" [class.edited]="isEdited(planCode, key)"
+                                      [value]="field(planCode, key)" [disabled]="busy()"
+                                      [attr.aria-invalid]="!!fieldError(planCode, key)"
+                                      (input)="edit(planCode, key, $any($event.target).value)">
+                                    @if (isModified(planCode, key)) {
+                                      <button type="button" class="quiet reset-key-btn" [disabled]="busy()" (click)="resetKeyToDefault(planCode, key)">{{ t('Default', 'الافتراضي') }}</button>
+                                    }
+                                    @if (fieldError(planCode, key); as err) {
+                                      <small class="error">{{ err }}</small>
+                                    }
+                                  </div>
+                                </td>
+                              }
+                              <td [attr.data-label]="t('Allowed range', 'النطاق المسموح')"><small><bdi>{{ rangeText(key) }}</bdi></small></td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                } @empty {
+                  <p class="empty-cell">{{ t('No settings match the current filters.', 'لا توجد إعدادات تطابق التصفية الحالية.') }}</p>
+                }
               </section>
             }
 
-            @if (canEditLimits()) {
-              <div class="settings-rail">
-                <section class="summary-card">
-                  <span class="bookmark" aria-hidden="true"></span>
-                  <h2>{{ t('Change scope', 'نطاق التعديل') }}</h2>
-                  <p class="scope">{{ settingsTab() === 'switches' ? t('All accounts', 'كل الحسابات') : t(selected()?.nameEn ?? plan(), selected()?.nameAr ?? plan()) }}</p>
-                  <p>{{ t('Review previous and new values before confirming.', 'راجع القيم القديمة والجديدة قبل التأكيد.') }}</p>
-                </section>
-                <section class="guide-card">
-                  <h2>{{ t('Settings guide', 'دليل الإعدادات') }}</h2>
-                  <p>{{ t('Choose the exclamation mark beside any setting to understand its effect. Save reusable combinations under Profiles.', 'اضغط علامة التعجب بجوار أي إعداد لمعرفة أثره، واحفظ المجموعات المتكررة ضمن ملفات الإعدادات.') }}</p>
-                  <button type="button" class="quiet" [disabled]="busy() || !hasEdits()" (click)="reset()">{{ t('Discard edits', 'إلغاء تعديلاتي') }}</button>
-                </section>
+            @if (editsInfo().changes.length > 0 || hasErrors()) {
+              <div class="pending-bar" role="region" [attr.aria-label]="t('Pending changes', 'التغييرات المعلّقة')">
+                <div class="between">
+                  <div>
+                    <strong>{{ editsInfo().changes.length }} {{ t('pending change(s)', 'تغييرات بانتظار الحفظ') }}</strong>
+                    <div class="pending-diffs">
+                      @for (change of editsInfo().changes.slice(0, 4); track change.scope + '::' + change.key) {
+                        <span class="diff-pill">{{ label(change.key) }} ({{ planLabelByCode(change.scope) }}): <bdi><del>{{ change.before }}</del></bdi> → <bdi><ins>{{ change.value }}</ins></bdi></span>
+                      }
+                      @if (editsInfo().changes.length > 4) {
+                        <small>+{{ editsInfo().changes.length - 4 }} {{ t('more', 'أخرى') }}</small>
+                      }
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button type="button" class="secondary" [disabled]="busy()" (click)="reset()">{{ t('Discard', 'إلغاء') }}</button>
+                    <button type="button" [disabled]="busy() || !editsInfo().changes.length || hasErrors()" (click)="reviewDialog.showModal()">{{ t('Review & save', 'مراجعة وحفظ') }}</button>
+                  </div>
+                </div>
               </div>
             }
 
@@ -510,13 +560,10 @@
                 <button type="button" class="quiet dialog-close" [disabled]="busy()" [attr.aria-label]="t('Close', 'إغلاق')" (click)="reviewDialog.close()">×</button>
               </div>
               <ul class="change-list">
-                @for (change of editsInfo().changes; track change.key) {
-                  <li>{{ label(change.key) }} <span><del><bdi>{{ change.before }}</bdi></del> <strong><bdi>{{ change.value }}</bdi></strong></span></li>
+                @for (change of editsInfo().changes; track change.scope + '::' + change.key) {
+                  <li>{{ label(change.key) }} ({{ planLabelByCode(change.scope) }}) <span><del><bdi>{{ change.before }}</bdi></del> <strong><bdi>{{ change.value }}</bdi></strong></span></li>
                 }
               </ul>
-              @if (mixedScope()) {
-                <p class="error">{{ t('Save the plan limits and switches in separate changes.', 'احفظ حدود الباقة ومفاتيح التشغيل في تعديلين منفصلين.') }}</p>
-              }
               @if (reviewDialog.open && status()) { <p role="status" class="error">{{ status() }}</p> }
               <label for="reason">{{ t('Reason for changes', 'سبب التغييرات') }}</label>
               <textarea id="reason" rows="2" maxlength="2000" required [disabled]="busy()" [value]="reason()"
@@ -529,7 +576,7 @@
                 </div>
               }
               <div class="actions">
-                <button type="submit" [disabled]="busy() || !editsInfo().changes.length || hasErrors() || !reason().trim() || mixedScope() || !emergencyConfirmed()">
+                <button type="submit" [disabled]="busy() || !editsInfo().changes.length || hasErrors() || !reason().trim() || !emergencyConfirmed()">
                   {{ t('Save changes', 'حفظ التغييرات') }}
                 </button>
                 <button type="button" class="secondary" [disabled]="busy()" (click)="reviewDialog.close()">{{ t('Back to settings', 'الرجوع للإعدادات') }}</button>

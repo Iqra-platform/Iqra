@@ -14,39 +14,51 @@
 @if (mode() === 'summary') {
   @let current = report?.metrics?.currentAccounts;
   @let activity = report?.metrics?.activity;
-  @let totals = collectionTotals();
-  <section class="metric-strip" aria-label="Overview metrics">
-    <div><span>{{ t('Registered', 'المسجلون') }}</span><strong class="big-number">{{ num(current?.total) }}</strong><small>{{ t('New in period', 'الجدد خلال الفترة') }} {{ num(current?.newAccounts) }}</small></div>
+  <section class="metric-strip" [attr.aria-label]="t('Growth metrics', 'مؤشرات النمو')">
+    <div><span>{{ t('Registered', 'الحسابات المسجّلة') }}</span><strong class="big-number">{{ num(current?.total) }}</strong><small class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</small></div>
+    <div><span>{{ t('New in period', 'حسابات جديدة خلال الفترة') }}</span><strong class="big-number">{{ num(current?.newAccounts) }}</strong><small>{{ t('Observed sign-ups', 'التسجيلات المرصودة') }}</small></div>
     <div><span>{{ t('Subscriber access', 'صلاحية المشتركين') }}</span><strong class="big-number">{{ num(current?.subscribers) }}</strong><small>{{ current ? percentage(current.subscribers,current.total) : '—' }} · {{ t('includes coupons', 'تشمل القسائم') }}</small></div>
     <div><span>DAU / MAU</span><strong class="big-number"><bdi>{{ num(activity?.dau) }} / {{ num(activity?.mau) }}</bdi></strong><small>{{ activity?.mau ? percentage(activity?.dau ?? 0,activity.mau!) : '—' }} · {{ t('Foreground only', 'نشاط المقدمة') }}</small></div>
-    <div><span>{{ t('Net collections', 'صافي التحصيل') }}</span><strong class="big-number"><bdi>{{ totals && !totals.review ? money(totals.gross-totals.refunds,chartCurrency()) : '—' }}</bdi></strong><small>{{ totals ? t('Verified captures and refunds', 'التحصيل والاسترداد المتحقق منهما') : t('Live billing pending', 'الدفع الفعلي قيد الربط') }}</small></div>
   </section>
   <div class="overview-grid">
     <section class="chart-card">
-      <div class="between compact-heading"><div><h2>{{ chart() === 'collections' ? t('Collections before refunds', 'التحصيل قبل الاسترداد') : t('Active accounts over time', 'الحسابات النشطة عبر الوقت') }}</h2><small>{{ chart() === 'collections' ? t('Verified live payments per interval', 'مدفوعات فعلية متحققة لكل فترة') : t('Distinct foreground accounts per interval', 'حسابات مقدمة فريدة لكل فترة') }}</small></div>
-        <div class="segmented"><button type="button" class="secondary" [attr.aria-pressed]="chart()==='collections'" (click)="chartSelection.set('collections')">{{ t('Collections', 'التحصيل') }}</button><button type="button" class="secondary" [attr.aria-pressed]="chart()==='activity'" (click)="chartSelection.set('activity')">{{ t('Activity', 'النشاط') }}</button></div></div>
-      @if (chart() === 'collections' && currencies().length > 1) { <label class="filter-field">{{ t('Currency', 'العملة') }} <select [value]="chartCurrency()" (change)="currency.set($any($event.target).value)">@for(code of currencies();track code){<option [value]="code">{{ code }}</option>}</select></label> }
-      <div class="chart-area" [class.empty-chart]="chart()==='collections' ? !collections().length : !activity?.trend?.length">
-        @if (chart()==='collections') {
-          @for(row of collections();track row.date){ <div class="chart-column" [title]="row.date + ' · ' + money(BigIntView(row.grossMinor),row.currency)"><div class="chart-bar" [style.height.%]="collectionBar(row)"></div></div> }
-          @empty { <div class="chart-empty"><strong>{{ t('No verified live collections', 'لا يوجد تحصيل فعلي متحقق منه') }}</strong><small>{{ t('Available once a live payment provider reports verified events.', 'يتاح بعد وصول حركات مؤكدة من بوابة دفع فعلية.') }}</small></div> }
-        } @else {
-          @for(row of activity?.trend ?? [];track row.date){ <div class="chart-column" [title]="row.date + ' · ' + num(row.accounts)"><div class="chart-bar" [style.height.%]="bar(row.accounts,activityMax())"></div></div> }
-          @empty { <div class="chart-empty"><strong>{{ t('No foreground samples yet', 'لا توجد عينات نشاط بعد') }}</strong><small>{{ t('Refresh after eligible accounts use Reader Dev.', 'حدّث التقرير بعد استخدام حسابات مؤهلة لتطبيق Dev.') }}</small></div> }
-        }
+      <div class="between compact-heading">
+        <div>
+          <h2>{{ t('Active accounts over time', 'الحسابات النشطة عبر الوقت') }}</h2>
+          <small>{{ t('Distinct foreground accounts per interval', 'حسابات مقدمة فريدة لكل فترة') }}</small>
+        </div>
+        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
       </div>
-      <div class="between chart-axis"><small><bdi>{{ (chart()==='collections' ? collections()[0]?.date : activity?.trend?.[0]?.date) ?? (allTime()?t('First observed','أول رصد'):range()?.start) ?? '—' }}</bdi></small><small><bdi>{{ range()?.end ?? '—' }}</bdi></small></div>
-      @if (chart()==='collections') { <div class="data-line"><span>{{ t('Gross','الإجمالي') }}</span><bdi>{{ money(totals?.gross,chartCurrency()) }}</bdi></div><div class="data-line"><span>{{ t('Refunds','الاسترداد') }}</span><bdi>{{ money(totals?.refunds,chartCurrency()) }}</bdi></div> }
-      @else { <div class="data-line"><span>{{ t('Sampled days in MAU window','أيام العينات في نافذة MAU') }}</span><bdi>{{ num(activity?.sampledDays) }} / 30</bdi></div> }
+      <div class="chart-area" [class.empty-chart]="!activity?.trend?.length">
+        @for(row of activity?.trend ?? [];track row.date){ <div class="chart-column" [title]="row.date + ' · ' + num(row.accounts)"><div class="chart-bar" [style.height.%]="bar(row.accounts,activityMax())"></div></div> }
+        @empty { <div class="chart-empty"><strong>{{ t('No foreground samples yet', 'لا توجد عينات نشاط بعد') }}</strong><small>{{ t('Refresh after eligible accounts use Reader Dev.', 'حدّث التقرير بعد استخدام حسابات مؤهلة لتطبيق Dev.') }}</small></div> }
+      </div>
+      <div class="between chart-axis"><small><bdi>{{ activity?.trend?.[0]?.date ?? (allTime()?t('First observed','أول رصد'):range()?.start) ?? '—' }}</bdi></small><small><bdi>{{ range()?.end ?? '—' }}</bdi></small></div>
+      <div class="data-line"><span>{{ t('Sampled days in MAU window','أيام العينات في نافذة MAU') }}</span><bdi>{{ num(activity?.sampledDays) }} / 30</bdi></div>
     </section>
-    <section class="attention-card">
-      <h2>{{ t('Needs attention','تحتاج متابعة') }}</h2><small>{{ t('At snapshot generation','وقت إنشاء التقرير') }}</small>
-      <button class="attention-row" type="button" (click)="navigate.emit('payments')"><span>{{ t('Failed payment events','حركات الدفع الفاشلة') }}</span><strong>{{ num(totals?.failures) }}</strong><span class="arrow">›</span></button>
-      <button class="attention-row" type="button" (click)="navigate.emit('customers')"><span>{{ t('Past-due subscriptions','الاشتراكات المتأخرة') }}</span><strong>{{ num(report?.metrics?.attention?.pastDue) }}</strong><span class="arrow">›</span></button>
-      <button class="attention-row" type="button" (click)="navigate.emit('support')"><span>{{ t('Open reader messages','رسائل القرّاء المفتوحة') }}</span><strong>{{ num(report?.metrics?.attention?.openMessages) }}</strong><span class="arrow">›</span></button>
-      <button class="attention-row" type="button" (click)="navigate.emit('usage')"><span>{{ t('Accounts denied uploads today','حسابات مُنع رفعها اليوم') }}</span><strong>{{ num(report?.metrics?.attention?.uploadDenials) }}</strong><span class="arrow">›</span></button>
+    <section class="chart-card">
+      <div class="between compact-heading">
+        <div>
+          <h2>{{ t('Top countries', 'أعلى الدول') }}</h2>
+          <small>{{ t('Latest observed country per consenting account', 'آخر دولة مرصودة لكل حساب موافق') }}</small>
+        </div>
+        <button type="button" class="table-link" (click)="navigate.emit('countries')">{{ t('All countries', 'كل الدول') }}</button>
+      </div>
+      <div class="data-table-wrap">
+        <table class="data-table compact-table">
+          <thead><tr><th>{{ t('Country', 'الدولة') }}</th><th class="numeric">{{ t('Accounts', 'الحسابات') }}</th></tr></thead>
+          <tbody>
+            @for(row of (activity?.countries ?? []).slice(0, 6); track row.country){
+              <tr><td>{{ countryLabel(row.country) }}</td><td class="numeric">{{ num(row.accounts) }}</td></tr>
+            } @empty {
+              <tr><td colspan="2" class="empty-cell">{{ t('No country samples yet', 'لا توجد عينات دول بعد') }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
+  <p class="report-note">{{ t('For retention, activation, and user funnels, use the existing Iqra Product Dashboard in GA4 rather than duplicating those reports here.', 'للاحتفاظ والتفعيل ومسار المستخدم، نعتمد على لوحة Iqra Product Dashboard في GA4 دون تكرارها هنا.') }} <a class="secondary-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a></p>
 }
 
 @if (mode() === 'subscriptions') {
@@ -116,7 +128,7 @@
   </section>
 }
 
-@if(mode()==='summary'||mode()==='usage'){
+@if(mode()==='usage'){
   <section class="report-card sync-card"><h2>{{t('Sync by route','المزامنة حسب المسار')}}</h2>
     <div class="data-line"><span>{{t('App → Gateway','التطبيق إلى Gateway')}}</span><div><strong>{{num(report?.metrics?.journalOps)}}</strong> <small>{{t('Journal operations','عمليات سجل القراءة')}}</small></div></div>
     <div class="data-line"><span>{{t('Gateway → device','Gateway إلى الجهاز')}}</span><div><strong>{{num(report?.metrics?.syncReadOperations)}}</strong> <small>{{t('Metered sync reads','طلبات قراءة مسجلة')}}</small></div></div>

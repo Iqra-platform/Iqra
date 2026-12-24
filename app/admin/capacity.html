@@ -2,25 +2,43 @@
   <section class="report-card">
     <div class="between compact-heading">
       <div>
-        <h2 id="capacity-heading">{{ t('Provider capacity & cost', 'سعة المزوّدين والتكلفة') }}</h2>
-        <small>{{ t('Live provider snapshots are planned for Phase 2 (read-only API credentials + daily Worker cron). No estimated values are displayed as actual provider data.', 'لقطات استهلاك المزوّدين المباشرة مخططة للمرحلة الثانية (مفاتيح قراءة فقط + مهمة يومية). لا تُعرض أي قيم تقديرية بوصفها بيانات فعلية من المزوّد.') }}</small>
+        <small>{{ t('Nearest quota boundary', 'أقرب حد') }}</small>
+        <h2 id="capacity-heading">{{ t('Waiting for Phase 2 provider snapshots', 'بانتظار لقطات المزوّدين في المرحلة الثانية') }}</h2>
+        <small>{{ t('No estimated values are displayed as actual provider data. Use Usage lab on Dev for per-reader cost projections.', 'لا تُعرض أي قيم تقديرية بوصفها بيانات فعلية من المزوّد. استخدم معمل القياس على بيئة الاختبار لتقدير استهلاك القارئ.') }}</small>
       </div>
       <div class="actions">
-        <span class="source-chip none">{{ t('Phase 2 · Not connected', 'المرحلة الثانية · غير مرتبط') }}</span>
-        <button type="button" class="secondary" (click)="openLab.emit()">{{ t('Open Usage lab (Dev)', 'فتح معمل القياس (Dev)') }}</button>
+        <span class="source-chip actual">{{ t('Provider', 'من المزوّد') }}</span>
+        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
+        <span class="source-chip estimated">{{ t('Estimated', 'تقديري') }}</span>
+        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
       </div>
     </div>
-    <div class="legend-row">
-      <small>{{ t('Limit types:', 'أنواع الحدود:') }}</small>
-      <span class="kind-chip hard">{{ t('Hard limit', 'حد صارم') }}</span>
-      <span class="kind-chip free">{{ t('Free allowance', 'حصة مجانية') }}</span>
-      <span class="kind-chip bill">{{ t('Billable overage', 'مدفوع بعد الحصة') }}</span>
-      <span class="kind-chip rate">{{ t('Rate limit', 'حد معدل') }}</span>
+
+    <div class="between legend-toolbar">
+      <div class="legend-row">
+        <small>{{ t('Limit types:', 'أنواع الحدود:') }}</small>
+        <span class="kind-chip hard">{{ t('Hard limit', 'حد صارم') }}</span>
+        <span class="kind-chip free">{{ t('Free allowance', 'حصة مجانية') }}</span>
+        <span class="kind-chip bill">{{ t('Billable overage', 'مدفوع بعد الحصة') }}</span>
+        <span class="kind-chip rate">{{ t('Rate limit', 'حد معدل') }}</span>
+      </div>
+      <div class="actions">
+        <label class="filter-inline">
+          <small>{{ t('Provider', 'المزوّد') }}</small>
+          <select [value]="vendorFilter()" (change)="vendorFilter.set($any($event.target).value)">
+            <option value="all">{{ t('All providers', 'كل المزوّدين') }}</option>
+            <option value="cloudflare">Cloudflare</option>
+            <option value="google">Google</option>
+            <option value="neon">Neon</option>
+          </select>
+        </label>
+        <button type="button" class="secondary" (click)="openLab.emit()">{{ t('Open Usage lab (Dev)', 'فتح معمل القياس (Dev)') }}</button>
+      </div>
     </div>
   </section>
 
   <div class="provider-grid">
-    @for (provider of providers; track provider.id) {
+    @for (provider of filteredProviders(); track provider.id) {
       <article class="report-card provider-card">
         <div class="between compact-heading">
           <h3>{{ provider.name }}</h3>
@@ -41,4 +59,41 @@
       </article>
     }
   </div>
+
+  <section class="report-card" aria-labelledby="monthly-cost-heading">
+    <h2 id="monthly-cost-heading">{{ t('Monthly cost', 'التكلفة الشهرية') }}</h2>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t('Service', 'الخدمة') }}</th>
+            <th class="numeric">{{ t('Month to date', 'حتى اليوم') }}</th>
+            <th class="numeric">{{ t('Projected month', 'المتوقع للشهر') }}</th>
+            <th>{{ t('Source', 'المصدر') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of costRows; track row.id) {
+            <tr>
+              <td [attr.data-label]="t('Service', 'الخدمة')">{{ t(row.serviceEn, row.serviceAr) }}</td>
+              <td class="numeric" [attr.data-label]="t('Month to date', 'حتى اليوم')"><bdi>{{ row.monthToDate }}</bdi></td>
+              <td class="numeric" [attr.data-label]="t('Projected month', 'المتوقع للشهر')"><bdi>{{ row.projected }}</bdi></td>
+              <td [attr.data-label]="t('Source', 'المصدر')">
+                <span class="source-chip" [class.actual]="row.sourceKind === 'actual'" [class.estimated]="row.sourceKind === 'estimated'" [class.none]="row.sourceKind === 'none'">
+                  {{ t(row.sourceEn, row.sourceAr) }}
+                </span>
+              </td>
+            </tr>
+          }
+          <tr class="cost-total-row">
+            <td><strong>{{ t('Revenue comparison', 'مقارنة الإيرادات') }}</strong></td>
+            <td class="numeric">—</td>
+            <td class="numeric">—</td>
+            <td><span class="source-chip none">{{ t('Revenue: Not connected', 'الإيرادات: غير مرتبطة') }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <small>{{ t('Pricing and limits follow the accepted cost model in docs/system/cost-model-and-billing-protection.md.', 'تستند الحدود والأسعار إلى نموذج التكلفة المعتمد في docs/system/cost-model-and-billing-protection.md.') }}</small>
+  </section>
 </section>

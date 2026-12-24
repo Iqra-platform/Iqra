@@ -1,6 +1,6 @@
 @if (!unavailable()) {
-  <details>
-    <summary>{{ t('Support submission limits', 'حدود إرسال طلبات الدعم') }}</summary>
+  <section class="report-card">
+    <h2>{{ t('Support submission limits', 'حدود إرسال طلبات الدعم') }}</h2>
     <p role="status" aria-live="polite">{{ message() }}</p>
     @if (draft(); as values) {
       <small>{{ t('Applies to each reader account across all devices. Hourly and daily limits use rolling windows.', 'تُطبق الحدود على حساب القارئ عبر جميع أجهزته. تُحسب الحدود لكل ساعة ولكل يوم باستخدام فترات متحركة.') }}</small>
@@ -32,5 +32,5 @@
     } @else {
       <button type="button" class="secondary" [disabled]="busy()" (click)="load()">{{ t('Reload support limits', 'إعادة تحميل حدود الدعم') }}</button>
     }
-  </details>
+  </section>
 }
