@@ -1,0 +1,131 @@
+<nav class="report-tabs" [attr.aria-label]="t('Protection views', 'تبويبات الحماية')">
+  <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'accounts' ? 'true' : null" (click)="activeTab.set('accounts')">{{ t('Accounts', 'الحسابات') }}</button>
+  <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'fit' ? 'true' : null" (click)="activeTab.set('fit')">{{ t('Limit fit', 'ملاءمة الحدود') }}</button>
+  <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'reach' ? 'true' : null" (click)="activeTab.set('reach')">{{ t('Where readers hit limits', 'بلوغ الحدود') }}</button>
+</nav>
+
+@if (activeTab() === 'accounts') {
+  <section class="protection-kpis" [attr.aria-label]="t('Filter accounts by protection state', 'تصفية الحسابات حسب حالة الحماية')">
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="!filterState() && !filterLimitKey()" (click)="drillDown({})">
+      <small>{{ t('All affected or registered', 'كل الحسابات') }}</small>
+      <strong>{{ num(snapshot()?.metrics?.currentAccounts?.total) }}</strong>
+      <span class="kpi-go">{{ t('Show all accounts', 'عرض جميع الحسابات') }}</span>
+    </button>
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'throttled'" (click)="drillDown({ state: 'throttled' })">
+      <small>{{ t('Throttled accounts', 'الحسابات المقيّدة') }}</small>
+      <span class="kpi-go">{{ t('Filter throttled', 'عرض المقيّدين') }}</span>
+    </button>
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'suspended'" (click)="drillDown({ state: 'suspended' })">
+      <small>{{ t('Suspended accounts', 'الحسابات الموقوفة') }}</small>
+      <span class="kpi-go">{{ t('Filter suspended', 'عرض الموقوفين') }}</span>
+    </button>
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'blocked'" (click)="drillDown({ state: 'blocked' })">
+      <small>{{ t('Blocked accounts', 'الحسابات المحظورة') }}</small>
+      <span class="kpi-go">{{ t('Filter blocked', 'عرض المحظورين') }}</span>
+    </button>
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="!!filterLimitKey() && filterLimitKey() === (topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay')"
+      (click)="drillDown({ limitKey: topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay', threshold: 90 })">
+      <small>{{ t('Denied in snapshot', 'حالات رفض في اللقطة') }}</small>
+      <strong>{{ snapshot() ? num(totalDenials()) : '—' }}</strong>
+      <span class="kpi-go">
+        @if (topDeniedLimit(); as top) {
+          {{ t('Filter: ', 'تصفية: ') }}{{ label(top.limitKey) }}
+        } @else {
+          {{ t('Filter upload limit (90%+)', 'تصفية حد الرفع (90%+)') }}
+        }
+      </span>
+    </button>
+  </section>
+
+  @if (filterState() || filterLimitKey()) {
+    <div class="active-filter-bar" role="status">
+      <span class="source-chip measured">
+        @if (filterState()) { {{ t('State:', 'الحالة:') }} {{ filterState() }} }
+        @if (filterLimitKey()) { {{ t('Limit:', 'الحد:') }} {{ label(filterLimitKey()) }} ({{ filterThreshold() }}%+) }
+      </span>
+      <button type="button" class="secondary" (click)="drillDown({})">{{ t('Clear quick filter', 'إزالة التصفية السريعة') }}</button>
+    </div>
+  }
+
+  <iqra-admin-customers
+    [language]="language()"
+    [subscriptions]="false"
+    [dates]="null"
+    [initialState]="filterState()"
+    [initialLimitKey]="filterLimitKey()"
+    [initialThreshold]="filterThreshold()"
+    [filterVersion]="filterVersion()"
+    (openSubscriptions)="navigate.emit('subscriptions')"
+  ></iqra-admin-customers>
+}
+
+@if (activeTab() === 'fit') {
+  <section class="report-card" aria-labelledby="limit-fit-heading">
+    <div class="between compact-heading">
+      <div>
+        <h2 id="limit-fit-heading">{{ t('Are configured limits suitable for real usage?', 'هل تلائم الحدود الاستخدام الفعلي؟') }}</h2>
+        <small>{{ t('Click View accounts on any row to inspect the accounts that reached or were denied that limit.', 'انقر «عرض الحسابات» في أي صف للاطلاع على الحسابات التي بلغت هذا الحد أو رُفض لها طلب.') }}</small>
+      </div>
+      <button type="button" class="secondary" (click)="activeTab.set('reach')">{{ t('Open detailed report', 'فتح التقرير التفصيلي') }}</button>
+    </div>
+
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t('Limit', 'الحد') }}</th>
+            <th class="numeric">{{ t('Measured', 'حسابات مقاسة') }}</th>
+            <th class="numeric">{{ t('Reached', 'بلغوا') }}</th>
+            <th class="numeric">{{ t('Subscribers among reached', 'المشتركون منهم') }}</th>
+            <th class="numeric">{{ t('Denied', 'مُنعوا') }}</th>
+            <th>{{ t('Drill-down', 'الوصول للحسابات') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of limitFitRows(); track row.key) {
+            <tr>
+              <td [attr.data-label]="t('Limit', 'الحد')">
+                <strong>{{ label(row.key) }}</strong>
+                <small><bdi>{{ row.key }}</bdi></small>
+              </td>
+              <td class="numeric" [attr.data-label]="t('Measured', 'حسابات مقاسة')">{{ num(row.observed) }}</td>
+              <td class="numeric" [attr.data-label]="t('Reached', 'بلغوا')">
+                {{ num(row.reached) }} · {{ pct(row.reachedPct) }}
+                <small><bdi>≥{{ row.threshold }}%</bdi></small>
+              </td>
+              <td class="numeric" [attr.data-label]="t('Subscribers among reached', 'المشتركون منهم')">{{ pct(row.subShare) }}</td>
+              <td class="numeric" [attr.data-label]="t('Denied', 'مُنعوا')">
+                <span class="badge" [class.badge-alert]="row.denied > 0">{{ num(row.denied) }}</span>
+              </td>
+              <td [attr.data-label]="t('Drill-down', 'الوصول للحسابات')">
+                <button type="button" class="secondary" (click)="drillDown({ limitKey: row.key, threshold: row.threshold })">
+                  {{ t('View accounts', 'عرض الحسابات') }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty-cell">
+                @if (snapshotState() === 'loading') {
+                  {{ t('Loading saved limit snapshot…', 'جارٍ تحميل لقطة الحدود المحفوظة…') }}
+                } @else {
+                  {{ t('No saved limit measurements yet. Open Where readers hit limits and run a report.', 'لا توجد قياسات حدود محفوظة بعد. افتح تبويب «بلوغ الحدود» وشغّل التقرير.') }}
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (activeTab() === 'reach') {
+  <iqra-usage-report
+    [language]="language()"
+    [dates]="monthRange"
+    [allTime]="false"
+    mode="usage"
+    (navigate)="navigate.emit($event)"
+  ></iqra-usage-report>
+}

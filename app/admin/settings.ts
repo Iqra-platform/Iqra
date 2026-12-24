@@ -5,11 +5,54 @@ import { AdminRequestError } from './plans';
 export type Language = 'en' | 'ar';
 type DefaultPlan = 'free' | 'subscriber';
 export type Plan = string;
-type Value = boolean | number | number[];
+export type Value = boolean | number | number[];
 type Definition = { type: string; unit?: string; min?: number; max?: number; defaults: Record<DefaultPlan, Value> };
 export type Settings = { switches: Record<string, boolean>; limits: Record<Plan, Record<string, Value>> };
 export type Change = { key: string; value: Value; before: Value };
 export const definitions: Record<string, Definition> = catalog;
+
+export type AdvancedGroup = { id: string; titleEn: string; titleAr: string; sensitive?: boolean; keys: string[] };
+
+export function switchKeys(): string[] {
+  return Object.keys(definitions).filter(key => definitions[key].type === 'boolean');
+}
+
+export function numericKeys(): string[] {
+  return Object.keys(definitions).filter(key => definitions[key].type !== 'boolean');
+}
+
+export function advancedGroups(): AdvancedGroup[] {
+  const keys = numericKeys();
+  const used = new Set<string>();
+  const take = (predicate: (key: string) => boolean) => {
+    const matched = keys.filter(key => !used.has(key) && predicate(key));
+    matched.forEach(key => used.add(key));
+    return matched;
+  };
+  const groups: AdvancedGroup[] = [
+    { id: 'sync', titleEn: 'Reading sync', titleAr: 'مزامنة القراءة', keys: take(key => key.startsWith('sync.') || key.startsWith('readingSync.')) },
+    { id: 'books', titleEn: 'Books, transfers and Drive', titleAr: 'الكتب والنقل وDrive', keys: take(key => key.startsWith('books.') || key.startsWith('drive.') || key.startsWith('picker.') || key.startsWith('calendar.')) },
+    { id: 'sessions', titleEn: 'Sessions and devices', titleAr: 'الجلسات والأجهزة', keys: take(key => key.startsWith('session.') || key.startsWith('signup.')) },
+    { id: 'protection', titleEn: 'Governor and protection ladder', titleAr: 'المنظّم وسلّم الحماية', sensitive: true, keys: take(key => key.startsWith('governor.') || key.startsWith('ladder.')) },
+    { id: 'analytics', titleEn: 'Usage thresholds, overage and analytics', titleAr: 'عتبات الاستخدام والتجاوز والتحليلات', keys: take(key => key.startsWith('usage.') || key.startsWith('analytics.')) },
+  ];
+  const remaining = keys.filter(key => !used.has(key));
+  if (remaining.length) {
+    groups.push({ id: 'other', titleEn: 'Other plan features and limits', titleAr: 'مزايا وحدود الباقات الأخرى', keys: remaining });
+  }
+  return groups.filter(group => group.keys.length > 0);
+}
+
+export function defaultValueFor(plan: Plan, key: string): Value {
+  const definition = definitions[key];
+  if (definition.type === 'boolean') return definition.defaults.free;
+  return plan === 'subscriber' ? definition.defaults.subscriber : definition.defaults.free;
+}
+
+export function isModifiedFromDefault(settings: Settings, plan: Plan, key: string): boolean {
+  const value = current(settings, plan, key);
+  return value !== undefined && JSON.stringify(value) !== JSON.stringify(defaultValueFor(plan, key));
+}
 
 export const sections = [
   { title: 'Reading sync', ar: 'مزامنة القراءة', keys: Object.keys(definitions).filter(key => key.startsWith('sync.') && definitions[key].type !== 'boolean') },

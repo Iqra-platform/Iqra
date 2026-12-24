@@ -32,7 +32,7 @@
           <div>
             <label for="campaign-plan">{{ t('Audience plan', 'باقة الجمهور') }}</label>
             <details class="help"><summary [attr.aria-label]="t('Explain audience plan', 'شرح باقة الجمهور')">!</summary>
-              <p>{{ t('The reader’s current plan must match the selected plan.', 'لازم تكون باقة القارئ الحالية مطابقة للباقة المختارة.') }}</p>
+              <p>{{ t('The reader’s current plan must match the selected plan.', 'يجب أن تطابق باقة القارئ الحالية الباقة المختارة.') }}</p>
             </details>
             <select id="campaign-plan" [value]="form().planCode || ''" (change)="edit({ planCode: $any($event.target).value || null })">
               <option value="">{{ t('All plans', 'كل الباقات') }}</option>
@@ -44,7 +44,7 @@
           <div>
             <label for="campaign-age">{{ t('Account age', 'عمر الحساب') }}</label>
             <details class="help"><summary [attr.aria-label]="t('Explain account age', 'شرح عمر الحساب')">!</summary>
-              <p>{{ t('Time since signup, including days the reader was inactive.', 'المدة من وقت التسجيل، حتى لو القارئ ما استخدمش التطبيق خلالها.') }}</p>
+              <p>{{ t('Time since signup, including days the reader was inactive.', 'المدة منذ التسجيل، وتشمل الأيام التي لم يستخدم فيها القارئ التطبيق.') }}</p>
             </details>
             <select id="campaign-age" [value]="form().accountAge" (change)="edit({ accountAge: $any($event.target).value })">
               <option value="all">{{ t('Any age', 'كل الحسابات') }}</option>
@@ -56,7 +56,7 @@
           <div>
             <label for="campaign-channel">{{ t('Channel', 'القناة') }}</label>
             <details class="help"><summary [attr.aria-label]="t('Explain channel', 'شرح القناة')">!</summary>
-              <p>{{ t('The selected channel controls where the message appears. Device delivery is currently unavailable.', 'القناة بتحدد مكان ظهور الرسالة. الإرسال على الجهاز غير متاح حاليًا.') }}</p>
+              <p>{{ t('The selected channel controls where the message appears. Device delivery is currently unavailable.', 'تحدد القناة موضع ظهور الرسالة. الإرسال عبر تنبيهات الجهاز غير متاح حاليًا.') }}</p>
             </details>
             <select id="campaign-channel" [value]="form().channel" (change)="edit({ channel: $any($event.target).value })">
               <option value="in_app">{{ t('In the app', 'داخل التطبيق') }}</option>
@@ -121,7 +121,7 @@
       @if (form().channel === 'in_app' && result.eligibleAccounts !== undefined) {
         <p><strong>{{ result.eligibleAccounts }}</strong> {{ t('eligible for an in-app message', 'مؤهل لاستلام إشعار داخل التطبيق') }}</p>
         @if (result.withinLimit === false && result.eligibleAccounts > 0) {
-          <p>{{ t('This audience exceeds the configured limit. Narrow your filters.', 'الجمهور أكبر من الحد المسموح. اختَر فلاتر أضيق.') }}</p>
+          <p>{{ t('This audience exceeds the configured limit. Narrow your filters.', 'يتجاوز الجمهور الحد المسموح. اختر معايير تصفية أضيق.') }}</p>
         }
       } @else {
         <p>{{ t('Estimated delivery is unavailable.', 'تقدير عدد من سيصلهم التنبيه غير متاح.') }}</p>
@@ -130,7 +130,7 @@
         @if (!reviewing()) {
           <button type="button" [disabled]="busy()" (click)="reviewing.set(true)">{{ t('Review send', 'مراجعة الإرسال') }}</button>
         } @else {
-          <p>{{ t('Confirm delivery to the reviewed in-app audience.', 'أكّد الإرسال للجمهور اللي راجعته داخل التطبيق.') }}</p>
+          <p>{{ t('Confirm delivery to the reviewed in-app audience.', 'أكّد الإرسال للجمهور الذي تمت مراجعته داخل التطبيق.') }}</p>
           @if (isBroadcast()) {
             <label><input type="checkbox" [checked]="confirmAll()" (change)="confirmAll.set($any($event.target).checked)">
               {{ t('I confirm sending to all eligible readers.', 'أؤكد الإرسال لكل القرّاء المؤهلين.') }}

@@ -1,0 +1,143 @@
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { AdminCustomers } from './customers';
+import { AdminUsageReport } from './usage-report';
+import { cairoToday, presetRange } from './report-dates';
+import { labelFor, type Language } from './settings';
+
+type Denial = { limitKey: string; window: string; deniedOperations: number; deniedAccounts: number };
+type Threshold = { limitKey: string; threshold: number; observedAccounts: number; reachedAccounts: number; subscriberObserved: number; subscriberReached: number };
+type Snapshot = {
+  from: string;
+  through: string;
+  generatedAt: string;
+  metrics: {
+    currentAccounts?: { total: number; subscribers: number };
+    attention?: { uploadDenials: number };
+    settledThresholds?: Threshold[];
+    observedDenials: Denial[];
+  };
+};
+
+@Component({
+  selector: 'iqra-admin-protection',
+  imports: [AdminCustomers, AdminUsageReport],
+  templateUrl: './protection.html',
+})
+export class AdminProtection {
+  readonly language = input.required<Language>();
+  readonly initialTab = input<'accounts' | 'fit' | 'reach'>('accounts');
+  readonly initialState = input('');
+  readonly initialLimitKey = input('');
+  readonly navigate = output<string>();
+
+  readonly activeTab = signal<'accounts' | 'fit' | 'reach'>('accounts');
+  readonly filterState = signal('');
+  readonly filterLimitKey = signal('');
+  readonly filterThreshold = signal(90);
+  readonly filterVersion = signal(0);
+  readonly snapshot = signal<Snapshot | null>(null);
+  readonly snapshotState = signal<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
+
+  readonly today = cairoToday();
+  readonly monthRange = presetRange('month', this.today);
+
+  private controller?: AbortController;
+
+  readonly totalDenials = computed(() =>
+    (this.snapshot()?.metrics.observedDenials ?? []).reduce((sum, row) => sum + row.deniedAccounts, 0),
+  );
+
+  readonly uploadDenials = computed(() => this.snapshot()?.metrics.attention?.uploadDenials ?? 0);
+
+  readonly topDeniedLimit = computed<Denial | null>(() => {
+    const denials = [...(this.snapshot()?.metrics.observedDenials ?? [])].sort((a, b) => b.deniedAccounts - a.deniedAccounts);
+    return denials[0] ?? null;
+  });
+
+  readonly limitFitRows = computed(() => {
+    const report = this.snapshot();
+    if (!report) return [];
+    const keys = [...new Set([
+      ...(report.metrics.settledThresholds ?? []).map(row => row.limitKey),
+      ...(report.metrics.observedDenials ?? []).map(row => row.limitKey),
+    ])];
+    return keys.map(key => {
+      const at100 = (report.metrics.settledThresholds ?? []).find(row => row.limitKey === key && row.threshold === 100)
+        ?? (report.metrics.settledThresholds ?? []).find(row => row.limitKey === key && row.threshold === 90);
+      const denial = (report.metrics.observedDenials ?? []).find(row => row.limitKey === key);
+      const observed = at100?.observedAccounts ?? 0;
+      const reached = at100?.reachedAccounts ?? 0;
+      const denied = denial?.deniedAccounts ?? 0;
+      const reachedPct = observed > 0 ? (reached / observed) * 100 : null;
+      const subShare = reached > 0 && at100 ? (at100.subscriberReached / reached) * 100 : null;
+      return { key, threshold: at100?.threshold ?? 100, observed, reached, reachedPct, subShare, denied };
+    }).sort((a, b) => b.denied - a.denied || b.reached - a.reached);
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.controller?.abort());
+    effect(() => {
+      const tab = this.initialTab();
+      untracked(() => this.activeTab.set(tab));
+    });
+    effect(() => {
+      const state = this.initialState();
+      const limitKey = this.initialLimitKey();
+      untracked(() => {
+        if (state || limitKey) {
+          this.filterState.set(state);
+          this.filterLimitKey.set(limitKey);
+          this.filterThreshold.set(limitKey ? 90 : 90);
+          this.filterVersion.update(v => v + 1);
+        }
+      });
+    });
+    void this.loadSnapshot();
+  }
+
+  t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  num(value: number | null | undefined) { return value == null ? '—' : new Intl.NumberFormat(this.language()).format(value); }
+  label(key: string) { return labelFor(key, this.language()); }
+  pct(value: number | null) { return value == null ? '—' : `${value.toFixed(1)}%`; }
+
+  drillDown(options: { state?: string; limitKey?: string; threshold?: number }) {
+    this.filterState.set(options.state ?? '');
+    this.filterLimitKey.set(options.limitKey ?? '');
+    this.filterThreshold.set(options.threshold ?? 90);
+    this.filterVersion.update(v => v + 1);
+    this.activeTab.set('accounts');
+  }
+
+  async loadSnapshot() {
+    this.controller?.abort();
+    const request = new AbortController();
+    this.controller = request;
+    this.snapshotState.set('loading');
+    try {
+      const params = new URLSearchParams({ from: '0001-01-01', through: new Date().toISOString().slice(0, 10) });
+      const response = await fetch('/admin/reports/usage?' + params, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: request.signal,
+      });
+      if (request.signal.aborted) return;
+      if (response.status === 204) {
+        this.snapshot.set(null);
+        this.snapshotState.set('empty');
+        return;
+      }
+      if (!response.ok) {
+        this.snapshot.set(null);
+        this.snapshotState.set('unavailable');
+        return;
+      }
+      this.snapshot.set(await response.json() as Snapshot);
+      this.snapshotState.set('ready');
+    } catch {
+      if (!request.signal.aborted) {
+        this.snapshot.set(null);
+        this.snapshotState.set('unavailable');
+      }
+    }
+  }
+}
