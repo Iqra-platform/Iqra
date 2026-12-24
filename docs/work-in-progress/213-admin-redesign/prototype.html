@@ -1,0 +1,514 @@
+﻿<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إقرأ · لوحة الإدارة · نموذج توضيحي</title>
+<style>
+:root{
+  --bg:#f4f7f6;--paper:#fff;--ink:#163630;--muted:#516962;--line:#dce6e2;
+  --pine:#0f4c46;--pine2:#23615a;--sea:#1e6b64;--mint:#e1f2ec;--gold:#f7cd46;
+  --red:#b42318;--red-bg:#fdecea;--amber:#8a5a00;--amber-bg:#fff4d6;--blue:#1d4e89;--blue-bg:#e6effa;--gray-bg:#eef1f0;
+  font:15px/1.55 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg)
+}
+*{box-sizing:border-box}body{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:7px 12px}
+button.primary{background:var(--pine);border-color:var(--pine);color:#fff}
+button.danger{background:var(--red);border-color:var(--red);color:#fff}
+button.link{border:0;background:none;color:var(--sea);padding:0;text-decoration:underline}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:0 0 6px}
+small,.muted{color:var(--muted)}
+.proto-banner{background:var(--gold);color:#3b2f00;text-align:center;padding:6px 10px;font-size:13px}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 32px)}.shell>*{min-width:0}
+.sidebar{background:var(--pine);color:#e7f5f1;padding:22px 14px;position:sticky;top:0;align-self:start;min-height:100vh}
+.brand{font-size:21px;padding:0 10px 4px}.brand small{display:block;color:#c2dfd7;font-size:12px}
+.sidebar p{margin:20px 10px 6px;color:#b5d7d1;font-size:12px}
+.sidebar nav button{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:transparent;border:0;color:#e7f5f1;padding:9px 10px;margin-bottom:2px}
+.sidebar nav button:hover,.sidebar nav button[aria-current=page]{background:var(--pine2)}
+.sidebar nav button[aria-current=page]{box-shadow:inset -3px 0 0 var(--gold)}
+.count{margin-inline-start:auto;background:var(--gold);color:#3b2f00;border-radius:10px;font-size:11px;padding:0 7px}
+.count.soft{background:#2e6f68;color:#e7f5f1}
+.devtag{margin-inline-start:auto;font-size:10px;border:1px solid #8fc3ba;border-radius:6px;padding:0 5px}
+main{padding:20px 28px 60px;min-width:0}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.topbar .spacer{flex:1}
+.env{background:var(--mint);color:var(--pine);border-radius:6px;padding:2px 8px;font-size:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.stack>*+*{margin-top:14px}
+.chip{display:inline-block;font-size:11px;border-radius:6px;padding:1px 7px;white-space:nowrap;border:1px solid transparent}
+.src-actual{background:var(--mint);color:var(--pine);border-color:#b8dccf}
+.src-measured{background:var(--blue-bg);color:var(--blue);border-color:#bcd0ea}
+.src-estimated{background:var(--amber-bg);color:var(--amber);border-color:#f0d58c;border-style:dashed}
+.src-none{background:var(--gray-bg);color:var(--muted);border-color:var(--line)}
+.sev{width:8px;align-self:stretch;border-radius:4px;flex:none}
+.sev.high{background:var(--red)}.sev.mid{background:#e0a400}.sev.low{background:var(--sea)}
+.attn{display:flex;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.attn+.attn{margin-top:8px}.attn .body{flex:1}.attn .why{font-size:13px;color:var(--muted)}
+.kpi{font-size:26px;font-weight:600;line-height:1.2}
+.delta-up{color:#13795b;font-size:13px}.delta-down{color:var(--red);font-size:13px}
+.tile{display:flex;flex-direction:column;gap:6px}.tile .q{font-size:13px;color:var(--muted)}
+.tile .verdict{font-size:13px;border-radius:6px;padding:2px 8px;align-self:flex-start}
+.ok{background:var(--mint);color:var(--pine)}.warn{background:var(--amber-bg);color:var(--amber)}.bad{background:var(--red-bg);color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:start;font-weight:600;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+tr.clickable:hover{background:#f7faf9;cursor:pointer}
+.num{text-align:end;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--gray-bg);border-radius:6px;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--sea)}
+.bar.w>span{background:#e0a400}.bar.r>span{background:var(--red)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;padding:8px 12px;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--pine);box-shadow:inset 0 -2px 0 var(--pine);font-weight:600}
+.note{font-size:13px;background:var(--gray-bg);border-radius:8px;padding:8px 10px;color:var(--muted)}
+.diag{background:var(--amber-bg);border:1px solid #f0d58c;border-radius:10px;padding:12px}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{display:grid;grid-template-columns:110px 18px 1fr;gap:8px;padding:6px 0}
+.timeline .dot{width:10px;height:10px;border-radius:50%;background:var(--sea);margin-top:7px}
+.timeline .dot.r{background:var(--red)}.timeline .dot.a{background:#e0a400}.timeline .dot.g{background:#9ab}
+.locked{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;background:#fafcfb}
+.provider .meter+.meter{margin-top:10px}
+.meter .between{font-size:13px}
+.kind{font-size:10px;border-radius:4px;padding:0 5px;background:var(--gray-bg);color:var(--muted)}
+.kind.hard{background:var(--red-bg);color:var(--red)}.kind.free{background:var(--mint);color:var(--pine)}.kind.bill{background:var(--amber-bg);color:var(--amber)}.kind.rate{background:var(--blue-bg);color:var(--blue)}.kind.app{background:#efe7fb;color:#5b3a99}
+.pending{position:sticky;bottom:0;background:#fff;border:1px solid var(--pine);border-radius:12px;padding:14px;box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+.diff del{color:var(--red)}.diff ins{color:#13795b;text-decoration:none;font-weight:600}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:start}
+.yes{color:#13795b;font-weight:600}.no{color:#9aa9a5}.part{color:var(--amber)}
+.inbox{display:grid;grid-template-columns:300px minmax(0,1fr) 280px;gap:14px}
+.ticket{padding:10px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.ticket+.ticket{margin-top:6px}.ticket.sel{border-color:var(--pine);box-shadow:inset -3px 0 0 var(--pine)}
+.spark{width:100%;height:36px}
+[data-page]{display:none}[data-page].on{display:block}
+body[data-role=support] .cap-owner,body[data-role=viewer] .cap-owner{display:none!important}
+body[data-role=viewer] .cap-staff{display:none!important}
+body[data-role=support] .cap-biz{display:none!important}
+body[data-role=support] .lock-owner,body[data-role=viewer] .lock-owner{opacity:.45;pointer-events:none}
+.role-hint{display:none;font-size:12px}
+body[data-role=support] .role-hint.support,body[data-role=viewer] .role-hint.viewer{display:block}
+@media (max-width:980px){
+  .shell{display:block}.sidebar{position:static;min-height:auto;padding:10px}
+  .sidebar nav{display:flex;overflow:auto;gap:4px}.sidebar nav p{display:none}.sidebar nav button{white-space:nowrap;width:auto}
+  .brand{display:none}.sidebar nav{max-width:100%}table{display:block;overflow-x:auto;white-space:nowrap}.topbar small{display:none}.g2,.g3,.g4,.inbox{grid-template-columns:1fr}main{padding:14px}
+}
+</style>
+</head>
+<body data-role="owner">
+<div class="proto-banner">نموذج توضيحي للمراجعة فقط · كل الأرقام والأسماء وهمية · مش متوصل بأي بيانات حقيقية</div>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand">إقرأ<small>لوحة الإدارة</small></div>
+  <nav id="nav">
+    <p>الشغل اليومي</p>
+    <button data-go="today" aria-current="page">اليوم <span class="count" title="عناصر محتاجة تدخّلك">4</span></button>
+    <button data-go="support" class="cap-staff">الرسائل <span class="count">2</span></button>
+    <button data-go="readers" class="cap-staff">القرّاء</button>
+    <button data-go="protection" class="cap-staff">الحماية <span class="count">3</span></button>
+    <p class="cap-biz">البيزنس</p>
+    <button data-go="growth" class="cap-biz">النمو والإيراد <span class="count soft">غير مربوط</span></button>
+    <button data-go="capacity" class="cap-biz">السعة والتكلفة</button>
+    <p class="cap-owner">العمليات</p>
+    <button data-go="lab" class="cap-owner">معمل القياس <span class="devtag">Dev</span></button>
+    <p class="cap-owner">الإعدادات</p>
+    <button data-go="settings" class="cap-owner">الإعدادات</button>
+  </nav>
+</aside>
+
+<main>
+  <div class="topbar">
+    <h1 id="title">اليوم</h1>
+    <span class="env">Dev</span>
+    <span class="spacer"></span>
+    <small>آخر تحديث للملخصات: اليوم 08:00 بتوقيت القاهرة</small>
+    <button>تحديث</button>
+    <label class="row" style="gap:6px"><small>عرض كـ</small>
+      <select id="role">
+        <option value="owner">المالك</option>
+        <option value="support">الدعم</option>
+        <option value="viewer">مشاهد</option>
+      </select>
+    </label>
+  </div>
+  <p class="note role-hint support">أنت شايف اللوحة بصلاحيات «الدعم»: الإيميلات مخفية، ومفيش إعدادات ولا تكلفة ولا إيراد، والإجراءات الحساسة بتتحول لطلب مراجعة من المالك.</p>
+  <p class="note role-hint viewer">أنت شايف اللوحة بصلاحيات «مشاهد»: أرقام مجمعة بس، من غير أي بيانات شخصية ومن غير صلاحية تعديل.</p>
+
+  <!-- ============ TODAY ============ -->
+  <section data-page="today" class="on stack">
+    <div class="card">
+      <div class="between"><h2>محتاج تدخّلك</h2><small>بيظهر هنا بس اللي محتاج قرار أو إجراء</small></div>
+      <div class="attn cap-staff"><span class="sev high"></span><div class="body"><strong>3 حسابات اتوقفت تلقائيًا ومستنية مراجعة</strong><div class="why">حساب منهم مشترك وبيستخدم الخدمة بانتظام، وممكن يكون اتوقف غلط.</div></div><button data-go="protection">راجع</button></div>
+      <div class="attn cap-staff"><span class="sev mid"></span><div class="body"><strong>رسالتين دعم من غير رد بقالهم أكتر من 24 ساعة</strong><div class="why">واحدة منهم عن فشل تنزيل كتاب، والتانية عن الاشتراك.</div></div><button data-go="support">افتح الرسائل</button></div>
+      <div class="attn cap-staff"><span class="sev mid"></span><div class="body"><strong>حد «تنزيل الكتب اليومي» رفض عمليات لـ 4.1% من القرّاء النشطين</strong><div class="why">الحد المسموح للتنبيه 2%. و38% من المتأثرين مشتركين. بدأ بعد تغيير إعداد يوم 21 ديسمبر.</div></div><button data-go="protection">شوف ملاءمة الحدود</button></div>
+      <div class="attn cap-biz"><span class="sev low"></span><div class="body"><strong>طلبات Durable Objects وصلت 74% من المسموح الشهري</strong><div class="why">بالمعدل الحالي هنوصل للحد كمان 9 أيام، يعني قبل نهاية الشهر بـ 4 أيام. <span class="chip src-actual">من Cloudflare</span></div></div><button data-go="capacity">السعة</button></div>
+      <p class="note" style="margin-top:10px">لما القايمة تبقى فاضية هيظهر: «مفيش حاجة محتاجاك النهارده ✓».</p>
+    </div>
+
+    <div class="grid g4">
+      <div class="card tile">
+        <span class="q">هل بننمو؟</span>
+        <span class="kpi">+142</span><small>حساب جديد في آخر 7 أيام</small>
+        <span class="delta-up">▲ 18% عن الأسبوع اللي قبله</span>
+        <svg class="spark" viewBox="0 0 100 36"><polyline fill="none" stroke="#1e6b64" stroke-width="2" points="0,30 14,27 28,28 42,22 56,20 70,16 84,12 100,8"/></svg>
+        <span class="chip src-measured">مقاس عندنا</span>
+        <button class="link" data-go="growth">التفاصيل ←</button>
+      </div>
+      <div class="card tile cap-staff">
+        <span class="q">هل القرّاء عندهم مشاكل؟</span>
+        <span class="kpi">2.6%</span><small>من القرّاء النشطين اترفضت لهم عملية</small>
+        <span class="verdict warn">أعلى من المعتاد</span>
+        <svg class="spark" viewBox="0 0 100 36"><polyline fill="none" stroke="#e0a400" stroke-width="2" points="0,30 14,30 28,29 42,28 56,18 70,14 84,12 100,11"/></svg>
+        <span class="chip src-measured">مقاس عندنا</span>
+        <button class="link" data-go="protection">التفاصيل ←</button>
+      </div>
+      <div class="card tile">
+        <span class="q">هل السعة في خطر؟</span>
+        <span class="kpi">74%</span><small>أقرب حد: طلبات Durable Objects</small>
+        <span class="verdict warn">هنوصل للحد كمان 9 أيام</span>
+        <div class="bar w"><span style="width:74%"></span></div>
+        <span class="chip src-actual">من Cloudflare</span>
+        <button class="link" data-go="capacity">التفاصيل ←</button>
+      </div>
+      <div class="card tile cap-biz">
+        <span class="q">هل التكلفة بتزيد أسرع من الإيراد؟</span>
+        <span class="kpi">≈ $6.10</span><small>التكلفة المتوقعة للشهر ده</small>
+        <span class="verdict ok">في حدود الميزانية</span>
+        <small>الإيراد: <span class="chip src-none">غير مربوط</span></small>
+        <span class="chip src-estimated">تقديري</span>
+        <button class="link" data-go="capacity">التفاصيل ←</button>
+      </div>
+    </div>
+
+    <div class="card cap-owner">
+      <div class="between"><h2>آخر تغييرات في الإعدادات</h2><button class="link" data-go="settings" data-tab="audit">سجل التغييرات ←</button></div>
+      <small>بيساعدك تربط بين مشكلة ظهرت وتغيير حصل قبلها.</small>
+      <table style="margin-top:8px"><tr><th>الوقت</th><th>مين</th><th>التغيير</th><th>السبب</th></tr>
+        <tr><td>21 ديسمبر 14:02</td><td>المالك</td><td class="diff">تنزيل الكتب اليومي (مجانية): <bdi><del>300 MB</del></bdi> ← <bdi><ins>150 MB</ins></bdi></td><td>تقليل الضغط على Drive</td></tr>
+        <tr><td>19 ديسمبر 10:40</td><td>المالك</td><td>تشغيل «المزامنة الحية» للمشتركين</td><td>تجربة Sync v2</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ SUPPORT ============ -->
+  <section data-page="support" class="cap-staff">
+    <div class="tabs" data-tabs="support"><button aria-selected="true" data-t="inbox">الوارد</button><button data-t="campaigns" class="cap-owner">إرسال إشعار</button><button data-t="policy" class="cap-owner">سياسة الرد</button></div>
+    <div data-pane="support:inbox" class="inbox">
+      <div>
+        <div class="row" style="margin-bottom:8px"><select><option>مفتوحة</option><option>مستنية القارئ</option><option>مقفولة</option></select><input placeholder="بحث" style="flex:1"></div>
+        <div class="ticket sel"><div class="between"><strong>مش عارف أنزّل الكتاب</strong><span class="chip bad">26 ساعة</span></div><small><span class="email">m•••@gmail.com</span> · مجانية · مصر</small></div>
+        <div class="ticket"><div class="between"><strong>اشتراكي مش ظاهر</strong><span class="chip warn">25 ساعة</span></div><small><span class="email">s•••@outlook.com</span> · مشترك · السعودية</small></div>
+        <div class="ticket"><div class="between"><strong>المزامنة بين الموبايل والتابلت</strong><span class="chip ok">3 ساعات</span></div><small><span class="email">a•••@gmail.com</span> · مشترك · الأردن</small></div>
+      </div>
+      <div class="card stack">
+        <div class="between"><h2>مش عارف أنزّل الكتاب</h2><small>#T-1043</small></div>
+        <p>من امبارح كل ما أحاول أنزّل كتاب من Drive تطلعلي رسالة إني وصلت للحد. أنا مش بنزّل كتير.</p>
+        <div class="diag"><strong>سبب محتمل (تشخيص تلقائي)</strong><br>اترفض للقارئ 3 تنزيلات النهارده بسبب حد «تنزيل الكتب اليومي» (150 MB). الحد اتغير يوم 21 ديسمبر من 300 MB. استهلاكه في آخر 7 أيام عادي.
+          <div class="row" style="margin-top:8px"><button data-go="readers">افتح ملف القارئ</button><button class="lock-owner">استثناء مؤقت 24 ساعة</button></div></div>
+        <textarea rows="3" placeholder="اكتب الرد…"></textarea>
+        <div class="row"><button class="primary">إرسال الرد</button><select><option>قوالب الردود</option><option>شرح حدود التنزيل</option></select></div>
+      </div>
+      <div class="card">
+        <h3>القارئ باختصار</h3>
+        <table><tr><td>الحالة</td><td><span class="chip ok">نشط</span></td></tr><tr><td>الباقة</td><td>مجانية</td></tr><tr><td>انضم</td><td>3 نوفمبر</td></tr><tr><td>آخر ظهور</td><td>من 20 دقيقة</td></tr><tr><td>رفض النهارده</td><td>3 · تنزيل الكتب</td></tr><tr><td>رسائل سابقة</td><td>0</td></tr></table>
+      </div>
+    </div>
+    <div data-pane="support:campaigns" hidden><div class="card"><h2>إرسال إشعار</h2><p class="muted">الشاشة الحالية زي ما هي (الجمهور، القناة، المعاينة، التأكيد). اتنقلت جوه «الرسائل» عشان كل التواصل مع القرّاء يبقى في مكان واحد.</p></div></div>
+    <div data-pane="support:policy" hidden><div class="card"><h2>سياسة الرد</h2><p class="muted">الشاشة الحالية زي ما هي.</p></div></div>
+  </section>
+
+  <!-- ============ READERS ============ -->
+  <section data-page="readers" class="cap-staff stack">
+    <div class="card">
+      <div class="row"><input style="flex:1;min-width:220px" placeholder="ابحث بالإيميل الكامل أو رقم الحساب"><select><option>كل الحالات</option><option>نشط</option><option>مبطّأ</option><option>موقوف</option><option>محظور</option></select><select><option>كل الباقات</option><option>مجانية</option><option>مشترك</option></select><select><option>كل الدول</option></select></div>
+      <small>البحث بالإيميل بيحتاج الإيميل كامل، ومفيش بحث جزئي عشان ما نعرضش بيانات ناس كتير.</small>
+      <table style="margin-top:8px"><tr><th>القارئ</th><th>الحالة</th><th>الباقة</th><th>الدولة</th><th>آخر ظهور</th><th class="num">رفض 7 أيام</th></tr>
+        <tr class="clickable"><td><span class="email">m•••@gmail.com</span><br><small>acc_7f3a…</small></td><td><span class="chip ok">نشط</span></td><td>مجانية</td><td>مصر</td><td>من 20 دقيقة</td><td class="num">3</td></tr>
+        <tr class="clickable"><td><span class="email">k•••@yahoo.com</span><br><small>acc_91bc…</small></td><td><span class="chip bad">موقوف 72 ساعة</span></td><td>مشترك</td><td>الإمارات</td><td>من 5 ساعات</td><td class="num">41</td></tr>
+      </table>
+    </div>
+
+    <div class="card stack">
+      <div class="between">
+        <div><h2 style="margin:0">ملف القارئ · <span class="email">m•••@gmail.com</span> <button class="link cap-owner" title="بيتسجل في سجل التغييرات">إظهار الإيميل</button></h2>
+          <small>acc_7f3a91e2 · انضم 3 نوفمبر 2026 · مصر · جهازين</small></div>
+        <div class="row"><span class="chip ok">نشط</span><span class="chip src-none">مجانية</span></div>
+      </div>
+      <div class="diag"><strong>ملخص المشكلة المحتمل</strong><br>اترفضت له 3 عمليات تنزيل في آخر 24 ساعة بسبب حد «تنزيل الكتب اليومي». مفيش أخطاء مزامنة، والجلسات سليمة، ومفيش مشاكل في ربط Drive.</div>
+      <div class="tabs" data-tabs="reader"><button aria-selected="true" data-t="timeline">الخط الزمني</button><button data-t="usage">الاستهلاك مقابل الحدود</button><button data-t="errors">الأخطاء الأخيرة</button><button data-t="billing">الاشتراك والمدفوعات</button><button data-t="devices">الأجهزة والجلسات</button></div>
+      <div data-pane="reader:timeline">
+        <ul class="timeline">
+          <li><small>اليوم 09:14</small><span class="dot r"></span><span>اترفض تنزيل (حد تنزيل الكتب اليومي) · 3 مرات</span></li>
+          <li><small>اليوم 09:20</small><span class="dot"></span><span>بعت رسالة دعم #T-1043</span></li>
+          <li><small>21 ديسمبر</small><span class="dot a"></span><span>تغيير إعداد عام: حد التنزيل للمجانية بقى 150 MB (من المالك)</span></li>
+          <li><small>12 ديسمبر</small><span class="dot g"></span><span>دخل من جهاز جديد (Android)</span></li>
+          <li><small>3 نوفمبر</small><span class="dot g"></span><span>إنشاء الحساب وربط Google Drive</span></li>
+        </ul>
+        <small>الخط الزمني فيه أحداث تشغيلية بس. أسماء الكتب والملاحظات والاقتباسات عمرها ما بتوصل لوحة الإدارة.</small>
+      </div>
+      <div data-pane="reader:usage" hidden>
+        <table><tr><th>الحد</th><th>المستخدم اليوم</th><th style="width:40%">النسبة</th></tr>
+          <tr><td>تنزيل الكتب اليومي</td><td>150 / 150 MB</td><td><div class="bar r"><span style="width:100%"></span></div></td></tr>
+          <tr><td>كتابات المزامنة اليومية</td><td>34 / 120</td><td><div class="bar"><span style="width:28%"></span></div></td></tr>
+          <tr><td>وحدات Drive اليومية</td><td>6,200 / 25,000</td><td><div class="bar"><span style="width:25%"></span></div></td></tr>
+        </table>
+        <small>الأرقام دي بتتجاب لما تفتح التاب ده بس، بطلب واحد للبوابة. <span class="chip src-measured">مقاس عندنا</span></small>
+      </div>
+      <div data-pane="reader:errors" hidden>
+        <table><tr><th>الوقت</th><th>المسار</th><th>الرمز</th><th>المعنى</th></tr>
+          <tr><td>09:14</td><td>تنزيل كتاب</td><td>429 limit</td><td>الحد اليومي خلص</td></tr>
+          <tr><td>أمس 22:03</td><td>مزامنة</td><td>503 busy</td><td>البوابة كانت في وضع التأجيل لأقل من دقيقة</td></tr>
+        </table>
+        <small>آخر 50 رمز خطأ بس، من غير أي محتوى. محتاج تعديل صغير في البوابة (المرحلة 2).</small>
+      </div>
+      <div data-pane="reader:billing" hidden><div class="locked"><strong>نظام المدفوعات غير مربوط</strong><br><small>هيظهر هنا تاريخ الاشتراك والدفع والاسترداد لما نربط Google Play Billing. سجلات الاشتراك المحفوظة دلوقتي مش دليل على الدفع.</small></div></div>
+      <div data-pane="reader:devices" hidden><table><tr><th>الجهاز</th><th>آخر نشاط</th><th>الإصدار</th><th></th></tr><tr><td>Android</td><td>من 20 دقيقة</td><td>1.11.24</td><td><button class="lock-owner">إنهاء الجلسة</button></td></tr><tr><td>الويب</td><td>من يومين</td><td>web</td><td><button class="lock-owner">إنهاء الجلسة</button></td></tr></table></div>
+      <div class="card" style="background:#fafcfb">
+        <h3>الإجراءات</h3>
+        <div class="row"><button class="lock-owner">استثناء مؤقت من حد</button><button class="lock-owner">إيقاف مؤقت</button><button class="lock-owner">تمديد الاشتراك</button><button class="danger lock-owner">حظر</button><button class="cap-staff">إضافة ملاحظة داخلية</button></div>
+        <small>كل إجراء محتاج سبب مكتوب وبيتسجل. الحظر محتاج تأكيد مرتين. الدعم يقدر يطلب الإجراء والمالك هو اللي يوافق.</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROTECTION ============ -->
+  <section data-page="protection" class="cap-staff stack">
+    <div class="tabs" data-tabs="prot"><button aria-selected="true" data-t="queue">قائمة المراجعة</button><button data-t="fit">ملاءمة الحدود</button><button data-t="reach">بلوغ الحدود (التقرير الحالي)</button></div>
+    <div data-pane="prot:queue" class="stack">
+      <div class="grid g4">
+        <div class="card"><small>اترفض لهم طلب · 7 أيام</small><div class="kpi">61</div><small>2.6% من النشطين</small></div>
+        <div class="card"><small>مبطّأين دلوقتي</small><div class="kpi">5</div></div>
+        <div class="card"><small>موقوفين دلوقتي</small><div class="kpi">3</div><small>الإيقاف بيخلص لوحده بعد 72 ساعة</small></div>
+        <div class="card"><small>ممكن يكونوا اتظلموا</small><div class="kpi" style="color:var(--amber)">1</div><small>مشترك بنمط منتظم أو اشتكى</small></div>
+      </div>
+      <div class="card">
+        <div class="between"><h2>مستنيين مراجعة</h2><small>التصنيف مجرد اقتراح والقرار ليك</small></div>
+        <table><tr><th>القارئ</th><th>الحالة</th><th>اللي حصل</th><th>الحد</th><th>التصنيف المقترح</th><th></th></tr>
+          <tr><td><span class="email">k•••@yahoo.com</span><br><small>مشترك · من 8 شهور</small></td><td><span class="chip bad">موقوف · فاضل 61 ساعة</span></td><td>استهلك 11× الوسيط في يوم واحد</td><td>تنزيل الكتب</td><td><span class="chip warn">غالبًا استخدام كثيف حقيقي</span><br><small>استرجع مكتبته على جهاز جديد</small></td><td><button class="lock-owner">رفع الإيقاف</button></td></tr>
+          <tr><td><span class="email">x•••@proton.me</span><br><small>مجانية · من يومين</small></td><td><span class="chip bad">موقوف</span></td><td>1,900 كتابة مزامنة في ساعة</td><td>كتابات المزامنة</td><td><span class="chip bad">سلوك مشبوه</span><br><small>3 حسابات من نفس الشبكة</small></td><td><button class="lock-owner">حظر</button></td></tr>
+          <tr><td><span class="email">r•••@gmail.com</span><br><small>مجانية · من شهر</small></td><td><span class="chip warn">مبطّأ 24 ساعة</span></td><td>3 مرات رفض في ساعة واحدة</td><td>فحص المزامنة</td><td><span class="chip src-none">غالبًا مشكلة في نسخة التطبيق</span><br><small>نسخة 1.11.19 فيها مشكلة إعادة محاولة معروفة</small></td><td><button>تجاهل</button></td></tr>
+        </table>
+      </div>
+    </div>
+    <div data-pane="prot:fit" hidden class="card">
+      <h2>هل الحدود مناسبة لاستخدام القرّاء الحقيقي؟</h2>
+      <table><tr><th>الحد</th><th class="num">نسبة النشطين اللي اترفض لهم</th><th class="num">نسبة المشتركين منهم</th><th class="num">الاستخدام المعتاد (p50 / p95)</th><th>الحكم</th></tr>
+        <tr><td>تنزيل الكتب اليومي · مجانية</td><td class="num">4.1%</td><td class="num">—</td><td class="num">22% / 100%</td><td><span class="chip bad">ضيق: بيضايق قرّاء عاديين</span></td></tr>
+        <tr><td>كتابات المزامنة · مشترك</td><td class="num">0.3%</td><td class="num">100%</td><td class="num">9% / 41%</td><td><span class="chip ok">مناسب</span></td></tr>
+        <tr><td>فحص المزامنة / دقيقة</td><td class="num">0.8%</td><td class="num">20%</td><td class="num">5% / 30%</td><td><span class="chip warn">الرفض جاي من نسخة تطبيق واحدة</span></td></tr>
+        <tr><td>وحدات Drive اليومية · مجانية</td><td class="num">0%</td><td class="num">—</td><td class="num">3% / 12%</td><td><span class="chip src-none">واسع: ممكن يقل</span></td></tr>
+      </table>
+      <small>القاعدة: لو أكتر من 2% من النشطين اترفض لهم عملية، أو أي مشترك بيوصل للحد بانتظام، يبقى الحد محتاج مراجعة. ولو الـ p95 أقل من 15% من الحد، يبقى الحد واسع زيادة عن اللزوم. <span class="chip src-measured">مقاس عندنا</span></small>
+    </div>
+    <div data-pane="prot:reach" hidden class="card"><h2>أين يصل القرّاء للحدود؟</h2><p class="muted">ده التقرير الحالي اللي في صفحة «الاستخدام»، هيتنقل هنا زي ما هو (العتبات، الحسابات المقاسة، المشتركين، الرفض، المزامنة حسب المسار).</p></div>
+  </section>
+
+  <!-- ============ GROWTH & REVENUE ============ -->
+  <section data-page="growth" class="cap-biz">
+    <div class="tabs" data-tabs="growth"><button aria-selected="true" data-t="g">النمو</button><button data-t="rev">الإيراد</button><button data-t="subs">سجلات الاشتراك</button><button data-t="coupons" class="cap-owner">القسائم</button></div>
+    <div data-pane="growth:g" class="stack">
+      <div class="row"><select><option>آخر 30 يوم</option><option>آخر 7 أيام</option><option>آخر 90 يوم</option><option>من البداية</option><option>فترة مخصصة</option></select><small>بتوقيت القاهرة</small></div>
+      <div class="grid g4">
+        <div class="card"><small>الحسابات المسجلة</small><div class="kpi">2,418</div><span class="chip src-measured">مقاس عندنا</span></div>
+        <div class="card"><small>حسابات جديدة</small><div class="kpi">512</div><span class="delta-up">▲ 11%</span></div>
+        <div class="card"><small>قرّاء نشطين (فتحوا كتاب)</small><div class="kpi">1,130</div><small>من نشاط البوابة</small></div>
+        <div class="card"><small>بيرجعوا الأسبوع التاني</small><div class="kpi">41%</div><span class="chip src-actual">من GA4</span></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3>الحسابات الجديدة يوميًا</h3><svg viewBox="0 0 300 90" style="width:100%;height:120px"><polyline fill="none" stroke="#1e6b64" stroke-width="2" points="0,80 20,72 40,75 60,66 80,70 100,58 120,60 140,52 160,55 180,44 200,46 220,38 240,36 260,30 280,26 300,22"/></svg></div>
+        <div class="card"><h3>أكتر الدول</h3><table><tr><td>مصر</td><td class="num">1,302</td></tr><tr><td>السعودية</td><td class="num">402</td></tr><tr><td>الجزائر</td><td class="num">188</td></tr><tr><td>الأردن</td><td class="num">121</td></tr></table></div>
+      </div>
+      <p class="note">الاحتفاظ والتفعيل ومسار المستخدم بنستخدم فيهم <strong>Iqra Product Dashboard في GA4</strong> ومش هنكررهم هنا. <button class="link">افتح GA4 ↗</button></p>
+    </div>
+    <div data-pane="growth:rev" hidden>
+      <div class="locked stack">
+        <h2>نظام المدفوعات غير مربوط</h2>
+        <p class="muted">الصفحة دي هتتفعّل لما نبدأ نشتغل على نظام المدفوعات (Google Play Billing). لحد ساعتها مش هنعرض أي رقم إيراد عشان ما نعرضش أرقام مش حقيقية.</p>
+        <div class="grid g3" style="text-align:start">
+          <div class="card"><small>MRR · الإيراد الشهري المتكرر</small><div class="kpi">—</div></div>
+          <div class="card"><small>اشتراكات نشطة · جديدة · ملغية</small><div class="kpi">—</div></div>
+          <div class="card"><small>صافي بعد عمولة المتجر (15%)</small><div class="kpi">—</div></div>
+          <div class="card"><small>التحويل من مجاني لمدفوع</small><div class="kpi">—</div></div>
+          <div class="card"><small>دفع فاشل · استرداد</small><div class="kpi">—</div></div>
+          <div class="card"><small>التكلفة لكل مشترك</small><div class="kpi">—</div></div>
+        </div>
+      </div>
+    </div>
+    <div data-pane="growth:subs" hidden class="card"><h2>سجلات الاشتراك</h2><p class="muted">الجدول الحالي زي ما هو، ومكتوب عليه بوضوح إن السجلات دي مش دليل على الدفع.</p></div>
+    <div data-pane="growth:coupons" hidden class="card"><h2>القسائم</h2><p class="muted">الشاشة الحالية زي ما هي (مدة بالشهور يكتبها المالك).</p></div>
+  </section>
+
+  <!-- ============ CAPACITY & COST ============ -->
+  <section data-page="capacity" class="cap-biz stack">
+    <div class="card between">
+      <div><small>أقرب حد هنوصله</small><div class="kpi">طلبات Durable Objects · 74%</div><small>هنوصل للحد كمان 9 أيام بالمعدل الحالي (محسوب من أعلى 7 أيام)</small></div>
+      <div class="row"><span class="chip src-actual">من المزوّد</span><span class="chip src-measured">مقاس عندنا</span><span class="chip src-estimated">تقديري</span><span class="chip src-none">غير مربوط</span></div>
+    </div>
+    <div class="row"><small>نوع الحد:</small><span class="kind hard">حد صلب</span><span class="kind free">مجاني ضمن الباقة</span><span class="kind bill">بيتحاسب عليه</span><span class="kind rate">حد معدل</span><span class="kind app">ميزانية داخلية</span></div>
+    <div class="grid g3">
+      <div class="card provider">
+        <div class="between"><h3>Google Drive API</h3><span class="chip src-none">Standard · مجاني</span></div>
+        <div class="meter"><div class="between"><span>وحدات/دقيقة للمشروع (أعلى دقيقة) <span class="kind rate">حد معدل</span></span><span>3.1%</span></div><div class="bar"><span style="width:3.1%"></span></div><small>31,000 من 1,000,000 · <span class="chip src-measured">من governor البوابة</span></small></div>
+        <div class="meter"><div class="between"><span>نقل البيانات اليومي <span class="kind hard">حد صلب</span></span><span>0.4%</span></div><div class="bar"><span style="width:.4%"></span></div><small>4.2 GB من 1 TiB · <span class="chip src-measured">مقاس عندنا</span></small></div>
+        <div class="meter"><div class="between"><span>أخطاء 429 من Google · 7 أيام</span><span>0</span></div><small><span class="chip src-actual">Cloud Monitoring · المرحلة 2</span></small></div>
+        <p class="note">التكلفة $0. الـ Standard Tier مش بيتحاسب، ولما نوصل للحد Google بترفض الطلبات بدل ما تحاسبنا.</p>
+      </div>
+      <div class="card provider">
+        <div class="between"><h3>Cloudflare Workers</h3><span class="chip src-none">Paid · $5/شهر</span></div>
+        <div class="meter"><div class="between"><span>الطلبات الشهرية <span class="kind free">مجاني ضمن الباقة</span></span><span>12%</span></div><div class="bar"><span style="width:12%"></span></div><small>1.2M من 10M · <span class="chip src-actual">من Cloudflare</span></small></div>
+        <div class="meter"><div class="between"><span>وقت المعالجة CPU <span class="kind free">مجاني ضمن الباقة</span></span><span>8%</span></div><div class="bar"><span style="width:8%"></span></div><small>2.4M من 30M ms</small></div>
+        <p class="note">اللي فوق المسموح بيتحاسب عليه. التكلفة المتوقعة للشهر: $5.00 <span class="chip src-estimated">تقديري</span></p>
+      </div>
+      <div class="card provider">
+        <div class="between"><h3>Durable Objects</h3><span class="chip src-none">ضمن Workers Paid</span></div>
+        <div class="meter"><div class="between"><span>الطلبات الشهرية <span class="kind bill">بيتحاسب فوق المسموح</span></span><span>74%</span></div><div class="bar w"><span style="width:74%"></span></div><small>740K من 1M · هنوصل للحد كمان 9 أيام · <span class="chip src-actual">من Cloudflare</span></small></div>
+        <div class="meter"><div class="between"><span>المدة GB-s</span><span>21%</span></div><div class="bar"><span style="width:21%"></span></div><small>84K من 400K</small></div>
+        <p class="note">التكلفة الزيادة المتوقعة: ≈ $0.30 <span class="chip src-estimated">تقديري</span> · <button class="link">افتح لوحة Cloudflare ↗</button></p>
+      </div>
+      <div class="card provider">
+        <div class="between"><h3>Cloudflare Queues</h3><span class="chip src-none">ضمن Workers Paid</span></div>
+        <div class="meter"><div class="between"><span>العمليات الشهرية <span class="kind free">مجاني ضمن الباقة</span></span><span>6%</span></div><div class="bar"><span style="width:6%"></span></div><small>60K من 1M</small></div>
+        <div class="meter"><div class="between"><span>أعلى رسائل متأخرة (backlog)</span><span>12</span></div><small>الحالة طبيعية · <span class="chip src-actual">من Cloudflare</span></small></div>
+      </div>
+      <div class="card provider">
+        <div class="between"><h3>Google Cloud Run</h3><span class="chip src-none">المجاني الدائم</span></div>
+        <div class="meter"><div class="between"><span>الطلبات الشهرية <span class="kind free">مجاني ضمن الباقة</span></span><span>1%</span></div><div class="bar"><span style="width:1%"></span></div><small>21K من 2M</small></div>
+        <div class="meter"><div class="between"><span>vCPU-seconds</span><span>9%</span></div><div class="bar"><span style="width:9%"></span></div><small>16K من 180K · <span class="chip src-actual">Cloud Monitoring</span></small></div>
+        <p class="note">التكلفة الفعلية من الفاتورة <span class="chip src-none">غير مربوطة</span> وبنعرض تقدير بس.</p>
+      </div>
+      <div class="card provider">
+        <div class="between"><h3>Neon PostgreSQL</h3><span class="chip src-none">Free</span></div>
+        <div class="meter"><div class="between"><span>ساعات الحوسبة الشهرية <span class="kind hard">حد صلب</span></span><span>38%</span></div><div class="bar"><span style="width:38%"></span></div><small>38 من 100 CU-hours · <span class="chip src-actual">من Neon API</span></small></div>
+        <div class="meter"><div class="between"><span>التخزين <span class="kind hard">حد صلب</span></span><span>12%</span></div><div class="bar"><span style="width:12%"></span></div><small>61 MB من 0.5 GB</small></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>التكلفة الشهرية</h2>
+      <table><tr><th>الخدمة</th><th class="num">لحد النهارده</th><th class="num">المتوقع للشهر</th><th>المصدر</th></tr>
+        <tr><td>Cloudflare (Workers + DO + Queues)</td><td class="num">$5.00</td><td class="num">$5.30</td><td><span class="chip src-estimated">تقديري من الاستهلاك × الأسعار</span></td></tr>
+        <tr><td>Google Drive API</td><td class="num">$0</td><td class="num">$0</td><td><span class="chip src-actual">باقة مش بتتحاسب</span></td></tr>
+        <tr><td>Cloud Run</td><td class="num">$0</td><td class="num">$0</td><td><span class="chip src-estimated">تقديري</span></td></tr>
+        <tr><td>Neon</td><td class="num">$0</td><td class="num">$0</td><td><span class="chip src-actual">Free</span></td></tr>
+        <tr><td>الدومين</td><td class="num">$0.80</td><td class="num">$0.80</td><td><span class="chip src-none">مبلغ ثابت مكتوب يدوي</span></td></tr>
+        <tr><th>الإجمالي</th><th class="num">$5.80</th><th class="num">≈ $6.10</th><th>الإيراد: <span class="chip src-none">غير مربوط</span></th></tr>
+      </table>
+      <small>الأسعار والحدود متسجلة في ملف واحد مع تاريخ آخر مراجعة، ومعمل القياس بيستخدم نفس الملف.</small>
+    </div>
+  </section>
+
+  <!-- ============ LAB ============ -->
+  <section data-page="lab" class="cap-owner">
+    <div class="card"><h2>معمل القياس</h2><p class="muted">من غير أي تغيير. بيقيس استهلاك حساب تجريبي على بيئة الـ develop ويحسب الاستهلاك والتكلفة المتوقعين. التعديل الوحيد المقترح بعدين إن الأسعار والحدود تتقري من نفس الملف اللي بتستخدمه صفحة «السعة والتكلفة».</p></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section data-page="settings" class="cap-owner">
+    <div class="tabs" data-tabs="set"><button aria-selected="true" data-t="limits">الباقات والحدود</button><button data-t="switches">مفاتيح التشغيل</button><button data-t="adv">متقدم</button><button data-t="team">الفريق والصلاحيات</button><button data-t="audit">سجل التغييرات</button></div>
+    <div data-pane="set:limits" class="stack">
+      <div class="card">
+        <div class="between"><h2>الحدود حسب الباقة</h2><button>+ باقة جديدة</button></div>
+        <table><tr><th>الحد</th><th class="num">مجانية</th><th class="num">مشترك</th><th>آخر 7 أيام</th></tr>
+          <tr><th colspan="4" style="background:#fafcfb">المزامنة</th></tr>
+          <tr><td>كتابات المزامنة / دقيقة</td><td class="num"><input value="10" size="5"></td><td class="num"><input value="10" size="5"></td><td><small>0.3% اترفض لهم</small></td></tr>
+          <tr><td>كتابات المزامنة / يوم</td><td class="num"><input value="120" size="5"></td><td class="num"><input value="120" size="5"></td><td><small>0.1%</small></td></tr>
+          <tr><th colspan="4" style="background:#fafcfb">الكتب</th></tr>
+          <tr><td>تنزيل الكتب / يوم</td><td class="num"><input value="300 MB" size="7" style="border-color:var(--pine)"></td><td class="num"><input value="1 GB" size="7"></td><td><small style="color:var(--red)">4.1% اترفض لهم</small></td></tr>
+          <tr><td>رفع الكتب / يوم</td><td class="num"><input value="750 MB" size="7"></td><td class="num"><input value="750 MB" size="7"></td><td><small>0%</small></td></tr>
+          <tr><th colspan="4" style="background:#fafcfb">الأجهزة</th></tr>
+          <tr><td>أقصى عدد أجهزة</td><td class="num"><input value="5" size="5"></td><td class="num"><input value="5" size="5"></td><td><small>0%</small></td></tr>
+        </table>
+      </div>
+      <div class="pending">
+        <div class="between"><strong>تغيير واحد مستني الحفظ</strong><button class="link">إلغاء</button></div>
+        <p class="diff" style="margin:6px 0">تنزيل الكتب / يوم · مجانية: <bdi><del>150 MB</del></bdi> ← <bdi><ins>300 MB</ins></bdi></p>
+        <p class="note">التأثير المتوقع: الـ 54 قارئ اللي اترفض لهم تنزيل الأسبوع ده مش هيترفض لهم تاني. نقل بيانات Drive هيزيد في أسوأ الأحوال ≈ 8 GB/يوم (0.8% من الحد اليومي). <span class="chip src-estimated">تقديري</span></p>
+        <div class="row"><input placeholder="سبب التغيير (إجباري)" style="flex:1;min-width:220px"><button class="primary">مراجعة وحفظ</button></div>
+        <small>التطبيق على كل البوابات بياخد ≤ 60 ثانية. أي تغيير ممكن يترجع من سجل التغييرات.</small>
+      </div>
+    </div>
+    <div data-pane="set:switches" hidden class="card">
+      <h2>مفاتيح التشغيل</h2>
+      <table><tr><th>المفتاح</th><th>مجانية</th><th>مشترك</th><th>الأثر لو اتقفل</th></tr>
+        <tr><td><strong>المزامنة</strong> <span class="chip bad">مفتاح طوارئ</span></td><td>شغال</td><td>شغال</td><td>كل القرّاء هيوقفوا مزامنة لحد ما يرجع، والتعديلات بتتحفظ على الجهاز.</td></tr>
+        <tr><td><strong>تنزيل الكتب</strong> <span class="chip bad">مفتاح طوارئ</span></td><td>شغال</td><td>شغال</td><td>محدش هيقدر ينزّل كتب جديدة.</td></tr>
+        <tr><td>رفع الكتب</td><td>شغال</td><td>شغال</td><td>الرفع لـ Drive هيتوقف.</td></tr>
+      </table>
+      <small>قفل أي مفتاح طوارئ محتاج تكتب اسمه للتأكيد وتكتب السبب.</small>
+    </div>
+    <div data-pane="set:adv" hidden class="card">
+      <details><summary><strong>إعدادات متقدمة: نادرًا ما بتتغير</strong></summary>
+        <p class="note">الـ Governor (التأجيل عند 70% والأساسي بس عند 90%)، ومدة الـ lease، ومهلة Drive، وأقصى حجم للـ shard، ومدة صلاحية الجلسة، وأيام الخمول، والحد اللين للتسجيل. تعديلها محتاج تأكيد مرتين، ودايمًا فيه زرار «رجوع للقيمة الافتراضية».</p>
+      </details>
+      <p class="note">إعدادات البنية التحتية زي الـ secrets والـ bindings والدومينات وأماكن الخدمات بتفضل في Cloudflare وGoogle Cloud، ومش هتظهر هنا.</p>
+    </div>
+    <div data-pane="set:team" hidden class="stack">
+      <div class="card">
+        <div class="between"><h2>أعضاء الفريق</h2><button class="primary">+ دعوة عضو</button></div>
+        <table><tr><th>الإيميل</th><th>الدور</th><th>آخر نشاط</th><th></th></tr>
+          <tr><td>owner@…</td><td>المالك</td><td>الآن</td><td></td></tr>
+          <tr><td>support@…</td><td><select><option>الدعم</option><option>مشاهد</option></select></td><td>من يومين</td><td><button>إزالة</button></td></tr>
+        </table>
+        <small>الدخول بيمر على Cloudflare Access، وبعدين الخادم بيتأكد من الدور مع كل طلب. إخفاء أي زرار من الواجهة للراحة بس، ومش ده اللي بيحمي.</small>
+      </div>
+      <div class="card">
+        <h2>الصلاحيات</h2>
+        <table class="matrix"><tr><th>الصلاحية</th><th>المالك</th><th>الدعم</th><th>مشاهد</th></tr>
+          <tr><td>صفحة اليوم</td><td class="yes">✓</td><td class="part">جزء القرّاء</td><td class="part">أرقام مجمعة</td></tr>
+          <tr><td>البحث عن قارئ وملفه</td><td class="yes">✓</td><td class="part">إيميل مخفي</td><td class="no">—</td></tr>
+          <tr><td>إظهار الإيميل الكامل</td><td class="yes">✓ بيتسجل</td><td class="no">—</td><td class="no">—</td></tr>
+          <tr><td>الرد على الرسائل</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td></tr>
+          <tr><td>إيقاف أو رفع إيقاف أو استثناء من حد</td><td class="yes">✓</td><td class="part">طلب مراجعة</td><td class="no">—</td></tr>
+          <tr><td>الحظر وإنهاء الجلسات</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
+          <tr><td>النمو والإيراد والسعة والتكلفة</td><td class="yes">✓</td><td class="no">—</td><td class="yes">✓</td></tr>
+          <tr><td>الإعدادات والباقات والقسائم</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
+          <tr><td>إرسال إشعار جماعي</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
+          <tr><td>إدارة الفريق ومعمل القياس</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
+          <tr><td>سجل التغييرات</td><td class="yes">✓</td><td class="part">إجراءاته بس</td><td class="no">—</td></tr>
+        </table>
+      </div>
+    </div>
+    <div data-pane="set:audit" hidden class="card">
+      <h2>سجل التغييرات</h2>
+      <div class="row" style="margin-bottom:8px"><select><option>كل الأنواع</option><option>إعدادات</option><option>إجراءات على قرّاء</option><option>كشف إيميل</option><option>الفريق</option></select><input placeholder="رقم الحساب أو المفتاح"></div>
+      <table><tr><th>الوقت</th><th>مين</th><th>الإجراء</th><th>السبب</th><th></th></tr>
+        <tr><td>21 ديسمبر 14:02</td><td>المالك</td><td class="diff">تنزيل الكتب / يوم · مجانية: <bdi><del>300 MB</del></bdi> ← <bdi><ins>150 MB</ins></bdi></td><td>تقليل الضغط على Drive</td><td><button>رجوع للقيمة السابقة</button></td></tr>
+        <tr><td>20 ديسمبر 18:11</td><td>الدعم</td><td>طلب رفع إيقاف · acc_91bc…</td><td>القارئ بيسترجع مكتبته</td><td><small>اتوافق عليه</small></td></tr>
+        <tr><td>20 ديسمبر 18:15</td><td>المالك</td><td>إظهار إيميل · acc_91bc…</td><td>تواصل بخصوص الإيقاف</td><td></td></tr>
+      </table>
+      <small>السجل ده بيتضاف عليه بس، محدش يقدر يعدل فيه أو يمسح منه. الرجوع للقيمة السابقة نفسه بيتسجل كتغيير جديد محتاج سبب.</small>
+    </div>
+  </section>
+</main>
+</div>
+<script>
+const titles={today:'اليوم',support:'الرسائل',readers:'القرّاء',protection:'الحماية',growth:'النمو والإيراد',capacity:'السعة والتكلفة',lab:'معمل القياس',settings:'الإعدادات'};
+function go(page,tab){
+  document.querySelectorAll('[data-page]').forEach(s=>s.classList.toggle('on',s.dataset.page===page));
+  document.querySelectorAll('#nav button').forEach(b=>{if(b.dataset.go===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  document.getElementById('title').textContent=titles[page];
+  if(tab){const g=document.querySelector(`[data-page="${page}"] [data-tabs]`);if(g)selectTab(g.dataset.tabs,tab);}
+  window.scrollTo(0,0);
+}
+function selectTab(group,t){
+  document.querySelectorAll(`[data-tabs="${group}"] button`).forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  document.querySelectorAll(`[data-pane^="${group}:"]`).forEach(p=>p.hidden=p.dataset.pane!==`${group}:${t}`);
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go,g.dataset.tab);return;}
+  const t=e.target.closest('[data-tabs] button');if(t){selectTab(t.parentElement.dataset.tabs,t.dataset.t);return;}
+  const tk=e.target.closest('.ticket');if(tk){document.querySelectorAll('.ticket').forEach(x=>x.classList.toggle('sel',x===tk));}
+});
+document.getElementById('role').addEventListener('change',e=>{
+  document.body.dataset.role=e.target.value;
+  const current=document.querySelector('[data-page].on');
+  if(current&&getComputedStyle(current).display==='none')go('today');
+});
+const p=new URLSearchParams(location.search);
+if(p.get('role')){document.body.dataset.role=p.get('role');document.getElementById('role').value=p.get('role');}
+if(p.get('page'))go(p.get('page'),p.get('tab'));
+</script>
+</body>
+</html>
