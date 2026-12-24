@@ -21,44 +21,79 @@
     <p class="error" role="alert">{{ t('Enter valid dates in order, through today.', 'أدخل تواريخ صحيحة بالترتيب وحتى اليوم.') }}</p>
   }
 </div>
-  <p class="report-period" role="status">
-    @if (period() === 'all') {
-      {{ t('All time · available reporting history', 'كل الوقت · سجل التقارير المتاح') }}
-    } @else {
-      <bdi>{{ applied().start }}</bdi> – <bdi>{{ applied().end }}</bdi>
-      <span>{{ t('Cairo time', 'توقيت القاهرة') }}</span>
-    }
-  </p>
-  @if (activeTabs().length) {
-    <nav class="report-tabs" [attr.aria-label]="t('Views', 'طرق العرض')">
-      @for (tab of activeTabs(); track tab[0]; let index = $index) {
-        <button class="secondary" type="button" [attr.aria-current]="activeTab() === index ? 'true' : null"
-          (click)="selectTab(index)">{{ t(tab[0], tab[1]) }}</button>
-      }
-    </nav>
+<p class="report-period" role="status">
+  @if (period() === 'all') {
+    {{ t('All time · available reporting history', 'منذ البداية · سجل التقارير المتاح') }}
+  } @else {
+    <bdi>{{ applied().start }}</bdi> – <bdi>{{ applied().end }}</bdi>
+    <span>{{ t('Cairo time', 'توقيت القاهرة') }}</span>
   }
+</p>
+@if (activeTabs().length) {
+  <nav class="report-tabs" [attr.aria-label]="t('Growth and revenue views', 'تبويبات النمو والإيرادات')">
+    @for (tab of activeTabs(); track tab[0]; let index = $index) {
+      <button class="secondary" type="button" [attr.aria-current]="growthTab() === index ? 'true' : null"
+        (click)="selectTab(index)">{{ t(tab[0], tab[1]) }}</button>
+    }
+  </nav>
+}
 
-@if (page() === 'usage' || page() === 'overview') {
-  <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()" [allTime]="period() === 'all'"
-    (navigate)="navigate.emit($event)" [mode]="page() === 'usage' || activeTab() === 3 ? 'usage' : activeTab() === 0 ? 'summary' : activeTab() === 1 ? 'subscriptions' : 'countries'"></iqra-usage-report>
+@if (page() === 'growth') {
+  @switch (growthTab()) {
+    @case (0) {
+      <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()" [allTime]="period() === 'all'"
+        (navigate)="navigate.emit($event)" mode="summary"></iqra-usage-report>
+    }
+    @case (1) {
+      <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()" [allTime]="period() === 'all'"
+        (navigate)="navigate.emit($event)" mode="countries"></iqra-usage-report>
+    }
+    @case (2) {
+      <section class="locked-panel" aria-labelledby="revenue-status-heading">
+        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
+        <h2 id="revenue-status-heading">{{ t('Payment system not connected yet', 'نظام المدفوعات غير مرتبط بعد') }}</h2>
+        <p>{{ t('Revenue, MRR, conversions, refunds, and failed payments will appear here once Google Play Billing is connected. No placeholder figures are shown.', 'ستظهر هنا الإيرادات والإيراد الشهري المتكرر (MRR) ومعدلات التحويل والاسترداد والدفعات الفاشلة بعد ربط Google Play Billing. لا تُعرض أي أرقام افتراضية.') }}</p>
+        <div class="locked-metrics">
+          <div><small>{{ t('Monthly recurring revenue (MRR)', 'الإيراد الشهري المتكرر (MRR)') }}</small><strong>—</strong></div>
+          <div><small>{{ t('Active · new · cancelled', 'اشتراكات نشطة · جديدة · ملغاة') }}</small><strong>—</strong></div>
+          <div><small>{{ t('Net after store fee (15%)', 'الصافي بعد عمولة المتجر (15%)') }}</small><strong>—</strong></div>
+          <div><small>{{ t('Free-to-paid conversion', 'التحويل من المجانية إلى المدفوعة') }}</small><strong>—</strong></div>
+          <div><small>{{ t('Failed payments · refunds', 'دفعات فاشلة · مبالغ مستردة') }}</small><strong>—</strong></div>
+          <div><small>{{ t('Cost per paying user', 'التكلفة لكل مشترك') }}</small><strong>—</strong></div>
+        </div>
+        <div class="locked-actions">
+          <button type="button" class="secondary" (click)="showTestLedger.set(!showTestLedger())">
+            {{ showTestLedger() ? t('Hide test payment ledger', 'إخفاء سجل المدفوعات التجريبي') : t('Inspect test payment ledger', 'عرض سجل المدفوعات التجريبي') }}
+          </button>
+        </div>
+      </section>
+      @if (showTestLedger()) {
+        <div class="test-ledger-wrap">
+          <small class="test-ledger-note">{{ t('Test-only provider-neutral ledger. Records below do not represent live revenue.', 'سجل تجريبي فقط وغير مرتبط ببوابة دفع فعلية. السجلات أدناه لا تمثّل إيرادات حقيقية.') }}</small>
+          @for (range of [period() === 'all' ? null : applied()]; track range) {
+            <iqra-admin-orders [language]="language()" [dates]="range"></iqra-admin-orders>
+          }
+        </div>
+      }
+    }
+    @case (3) {
+      <p class="report-note">{{ t('Stored subscription records reflect access grants and coupons — they are not proof of live payment.', 'سجلات الاشتراك المحفوظة تعكس منح الصلاحية والقسائم، ولا تُعد إثباتًا للدفع الفعلي.') }}</p>
+      <iqra-admin-customers [language]="language()" [subscriptions]="true"
+        [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all')"></iqra-admin-customers>
+    }
+    @case (4) {
+      @for (range of [period() === 'all' ? null : applied()]; track range) {
+        <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>
+      }
+    }
+  }
+} @else if (page() === 'customers') {
+  <iqra-admin-customers [language]="language()" [subscriptions]="false"
+    [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="navigate.emit('subscriptions')"></iqra-admin-customers>
 } @else if (page() === 'coupons') {
   @for (range of [period() === 'all' ? null : applied()]; track range) {
     <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>
   }
-} @else if (page() === 'payments') {
-  @for (range of [period() === 'all' ? null : applied()]; track range) {
-    <iqra-admin-orders [language]="language()" [dates]="range"></iqra-admin-orders>
-  }
-} @else if (page() === 'customers') {
-  <iqra-admin-customers [language]="language()" [subscriptions]="activeTab() === 1"
-    [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all'); selectTab(1)"></iqra-admin-customers>
 } @else if (page() === 'audit') {
   <iqra-admin-audit [language]="language()" [dates]="period() === 'all' ? null : applied()" />
-} @else {
-<section [attr.aria-label]="t('Data availability', 'توفر البيانات')">
-  @if (activeTabs()[activeTab()]; as tab) {
-    <h2>{{ t(tab[0], tab[1]) }}</h2>
-  }
-  <p>{{ unavailableMessage() }}</p>
-</section>
 }

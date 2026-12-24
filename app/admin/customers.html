@@ -35,7 +35,7 @@
           <td [attr.data-label]="subscriptions()?t('Period','الفترة'):t('Usage','الاستهلاك')">@if(item){<small>{{t('Started','بدأ')}} <bdi>{{item.startedAt.slice(0,10)}}</bdi></small><small>{{t('Ends','ينتهي')}} <bdi>{{item.periodEnd?.slice(0,10) ?? '—'}}</bdi></small>}@else if(filters().limitKey){<span class="badge">{{t('Reached','بلغ')}} {{filters().threshold}}%</span>}@else{<small>{{t('On demand','عند الطلب')}}</small>}</td>
           <td [attr.data-label]="t('Actions','إجراءات')"><div class="table-actions"><button type="button" class="secondary" (click)="selectedAccount.set(selectedAccount()===row.id?null:row.id)">{{selectedAccount()===row.id?t('Hide details','إخفاء التفاصيل'):t('View account','عرض الحساب')}}</button>@if(!subscriptions()){<button type="button" class="table-link" (click)="id.set(user.id);apply();openSubscriptions.emit(user.id)">{{t('View subscriptions','عرض الاشتراكات')}}</button>}</div></td>
         </tr>
-        @if(selectedAccount()===row.id){<tr class="detail-row"><td colspan="5"><iqra-customer-private-details [accountId]="user.id" [accountState]="user.state" [language]="language()" (stateChanged)="updateAccountState(user.id, $event)"/></td></tr>}
+        @if(selectedAccount()===row.id){<tr class="detail-row"><td colspan="5"><iqra-customer-private-details [accountId]="user.id" [accountState]="user.state" [accountPlan]="user.planCode" [accountJoined]="user.joinedAt" [language]="language()" (stateChanged)="updateAccountState(user.id, $event)"/></td></tr>}
       }@empty{<tr><td colspan="5" class="empty-cell">{{t('No records match these filters.','لا توجد سجلات تطابق التصفية.')}}</td></tr>}}
     </tbody>
   </table></div>

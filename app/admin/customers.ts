@@ -19,6 +19,10 @@ export class AdminCustomers {
   readonly language = input.required<Language>();
   readonly subscriptions = input.required<boolean>();
   readonly dates = input<DateRange | null>(null);
+  readonly initialState = input('');
+  readonly initialLimitKey = input('');
+  readonly initialThreshold = input(90);
+  readonly filterVersion = input(0);
   readonly openSubscriptions = output<string>();
   readonly emailQuery = signal('');
   readonly emailMatches = signal<{id: string; maskedEmail: string | null}[]>([]);
@@ -44,6 +48,26 @@ export class AdminCustomers {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.abort());
+    effect(() => {
+      const version = this.filterVersion();
+      if (version === 0) return;
+      const state = this.initialState();
+      const limitKey = this.initialLimitKey();
+      const threshold = this.initialThreshold();
+      untracked(() => {
+        this.accountState.set(state);
+        this.limitFilter.set(this.subscriptions() ? '' : limitKey);
+        this.threshold.set(threshold);
+        this.filters.set({
+          id: this.id().trim(),
+          plan: this.plan().trim(),
+          state,
+          source: this.source(),
+          limitKey: this.subscriptions() ? '' : limitKey,
+          threshold,
+        });
+      });
+    });
     effect(() => {
       this.dates();
       this.subscriptions();

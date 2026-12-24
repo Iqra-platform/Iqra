@@ -1,68 +1,147 @@
-<div class="ticket-customer">
-  @if (email(); as address) {
-    <p><bdi>{{ address }}</bdi> <button type="button" class="secondary" (click)="email.set(null)">{{ t('Hide email', 'إخفاء البريد') }}</button></p>
-  } @else {
-    <label>{{ t('Reason for email reveal', 'سبب كشف البريد') }}
-      <select [value]="reason()" (change)="reason.set($any($event.target).value)">
-        <option value="identity-review">{{ t('Identity review', 'مراجعة الهوية') }}</option>
-        <option value="support">{{ t('Support', 'الدعم') }}</option>
-        <option value="billing">{{ t('Billing', 'الفوترة') }}</option>
-      </select>
-    </label>
-    <button type="button" class="secondary" [disabled]="busy()" (click)="load('email')">{{ t('Reveal email', 'كشف البريد') }}</button>
-  }
-  <button type="button" class="secondary" [disabled]="busy()" (click)="load('usage')">{{ t('Load account usage', 'تحميل استخدام الحساب') }}</button>
-  <button type="button" class="secondary" (click)="showOrders.set(!showOrders())">{{ showOrders() ? t('Hide payment history', 'إخفاء سجل المدفوعات') : t('View payment history', 'عرض سجل المدفوعات') }}</button>
-  @if (showOrders()) { <iqra-admin-orders [language]="language()" [initialAccount]="accountId()" /> }
-  <button type="button" class="secondary" [disabled]="accessBusy()" (click)="loadAccess()">{{ t('Account access controls', 'التحكم في الوصول للحساب') }}</button>
-  <div class="plan">
-    <strong>{{ t('Account suspension & status', 'حالة الحساب والإيقاف المؤقت') }}</strong>
-    <p>{{ t('Current status:', 'الحالة الحالية:') }} <span class="badge" [class.badge-alert]="accountState()==='blocked'||accountState()==='suspended'"><bdi>{{ accountState() }}</bdi></span></p>
-    <label>{{ t('Reason', 'السبب') }} <input maxlength="500" [value]="stateReason()" (input)="stateReason.set($any($event.target).value)"></label>
-    @if (accountState() !== 'active' && accountState() !== 'blocked') {
-      <button type="button" class="secondary" [disabled]="stateBusy() || !stateReason().trim()" (click)="changeState('active')">{{ t('Unsuspend / Activate', 'رفع الإيقاف / تفعيل الحساب') }}</button>
-    }
-    @if (accountState() !== 'blocked') {
-      <div class="table-actions">
-        <label>{{ t('Duration', 'المدة') }} <input type="number" min="1" [attr.max]="suspendUnit() === 'days' ? 90 : 2160" [value]="suspendDuration()" (input)="suspendDuration.set(+$any($event.target).value)"></label>
-        <label>{{ t('Unit', 'الوحدة') }}
-          <select [value]="suspendUnit()" (change)="suspendUnit.set($any($event.target).value)">
-            <option value="days">{{ t('Days', 'أيام') }}</option>
-            <option value="hours">{{ t('Hours', 'ساعات') }}</option>
-          </select>
-        </label>
-        <button type="button" class="secondary" [disabled]="stateBusy() || !stateReason().trim()" (click)="changeState('suspended')">{{ t('Suspend account', 'إيقاف مؤقت للحساب') }}</button>
-      </div>
-    }
-    @if (stateMessage()) { <p role="status">{{ stateMessage() }}</p> }
+<div class="ticket-customer reader360">
+  <div class="reader360-header between">
+    <div class="reader360-meta">
+      <span class="badge" [class.badge-alert]="accountState() === 'blocked' || accountState() === 'suspended'"><bdi>{{ accountState() }}</bdi></span>
+      <span class="badge"><bdi>{{ accountPlan() }}</bdi></span>
+      @if (accountJoined()) {
+        <small>{{ t('Joined', 'انضم') }} <bdi>{{ accountJoined().slice(0, 10) }}</bdi></small>
+      }
+      <small class="record-id"><bdi>{{ accountId() }}</bdi></small>
+    </div>
+    <span class="source-chip measured">{{ t('No book titles or notes', 'دون عناوين كتب أو ملاحظات') }}</span>
   </div>
-  @if (accessMessage()) { <p role="status">{{ accessMessage() }}</p> }
-  @if (access(); as current) {
-    <div class="plan">
-      <strong>{{ t('Manual access restriction', 'تقييد الوصول اليدوي') }}</strong>
-      @if (current.confirmed) {
-        <p>{{ current.blocked ? t('Blocked by Admin', 'محظور من الإدارة') : t('No manual restriction', 'لا يوجد تقييد يدوي') }}</p>
-        <p>{{ t('A block stops cloud operations and new sign-ins. Local reading and existing support access are preserved.', 'الحظر يوقف عمليات السحابة وتسجيل الدخول الجديد. تظل القراءة المحلية والوصول الحالي للدعم متاحين.') }}</p>
-        <label>{{ t('Reason', 'السبب') }} <input maxlength="500" [value]="accessReason()" (input)="accessReason.set($any($event.target).value)"></label>
-      } @else { <p role="status">{{ t('Gateway confirmation pending. Retry the same command.', 'في انتظار تأكيد Gateway. أعد إرسال الأمر نفسه.') }}</p> }
-      <button type="button" class="secondary" [disabled]="accessBusy() || (current.confirmed && !accessReason().trim())" (click)="changeAccess()">{{ !current.confirmed ? t('Retry', 'إعادة المحاولة') : current.blocked ? t('Unblock account', 'رفع الحظر') : t('Block account', 'حظر الحساب') }}</button>
+
+  @if (diagnosis(); as diag) {
+    <div class="reader360-diag" [class.high]="diag.severity === 'high'" role="status">
+      <strong>{{ t('Likely cause', 'السبب المحتمل') }}</strong>
+      <span>{{ diag.text }}</span>
     </div>
   }
+
+  <nav class="report-tabs reader360-tabs" [attr.aria-label]="t('Reader details tabs', 'تبويبات ملف القارئ')">
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'controls' ? 'true' : null" (click)="activeTab.set('controls')">{{ t('Controls & identity', 'الهوية والإجراءات') }}</button>
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'usage' ? 'true' : null" (click)="activeTab.set('usage')">{{ t('Usage vs limits', 'الاستهلاك مقابل الحدود') }}</button>
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'billing' ? 'true' : null" (click)="activeTab.set('billing')">{{ t('Billing', 'الفوترة') }}</button>
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'errors' ? 'true' : null" (click)="activeTab.set('errors')">{{ t('Recent errors', 'آخر الأخطاء') }}</button>
+  </nav>
+
   @if (message()) { <p role="status">{{ message() }}</p> }
-  @if (usage(); as report) {
-    <h3>{{ t('Account usage', 'استخدام الحساب') }}</h3>
-    <p><bdi>{{ isoDate(report.asOf) }}</bdi> · {{ t('Metered counters include reservations; not settled quota percentages.', 'تشمل العدادات الحجوزات ولا تمثل نسب الاستهلاك المسوّى.') }}</p>
-    <label>{{ t('Quota window (UTC)', 'نافذة الاستخدام (UTC)') }}
-      <select [value]="window()" (change)="window.set($any($event.target).value)">
-        <option value="today">{{ t('Today', 'اليوم') }}</option>
-        <option value="week">{{ t('Last 7 days', 'آخر ٧ أيام') }}</option>
-        <option value="month">{{ t('This month', 'هذا الشهر') }}</option>
-      </select>
-    </label>
-    <dl class="ticket-device">
-      @for (metric of metrics; track metric.key) {
-        <dt>{{ t(metric.en, metric.ar) }}</dt><dd>{{ report[window()][metric.key] ?? '—' }}</dd>
+
+  @if (activeTab() === 'controls') {
+    <div class="plan">
+      <strong>{{ t('Identity (audited reveal)', 'الهوية (كشف مُسجَّل في السجل)') }}</strong>
+      @if (email(); as address) {
+        <p><bdi>{{ address }}</bdi> <button type="button" class="secondary" (click)="email.set(null)">{{ t('Hide email', 'إخفاء البريد') }}</button></p>
+      } @else {
+        <div class="table-actions">
+          <label>{{ t('Reason for email reveal', 'سبب كشف البريد') }}
+            <select [value]="reason()" (change)="reason.set($any($event.target).value)">
+              <option value="identity-review">{{ t('Identity review', 'مراجعة الهوية') }}</option>
+              <option value="support">{{ t('Support', 'الدعم') }}</option>
+              <option value="billing">{{ t('Billing', 'الفوترة') }}</option>
+            </select>
+          </label>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="load('email')">{{ t('Reveal email', 'كشف البريد') }}</button>
+        </div>
       }
-    </dl>
+    </div>
+
+    <div class="plan">
+      <strong>{{ t('Account suspension & status', 'حالة الحساب والإيقاف المؤقت') }}</strong>
+      <p>{{ t('Current status:', 'الحالة الحالية:') }} <span class="badge" [class.badge-alert]="accountState()==='blocked'||accountState()==='suspended'"><bdi>{{ accountState() }}</bdi></span></p>
+      <label>{{ t('Reason', 'السبب') }} <input maxlength="500" [value]="stateReason()" (input)="stateReason.set($any($event.target).value)"></label>
+      @if (accountState() !== 'active' && accountState() !== 'blocked') {
+        <button type="button" class="secondary" [disabled]="stateBusy() || !stateReason().trim()" (click)="changeState('active')">{{ t('Unsuspend / Activate', 'رفع الإيقاف / تفعيل الحساب') }}</button>
+      }
+      @if (accountState() !== 'blocked') {
+        <div class="table-actions">
+          <label>{{ t('Duration', 'المدة') }} <input type="number" min="1" [attr.max]="suspendUnit() === 'days' ? 90 : 2160" [value]="suspendDuration()" (input)="suspendDuration.set(+$any($event.target).value)"></label>
+          <label>{{ t('Unit', 'الوحدة') }}
+            <select [value]="suspendUnit()" (change)="suspendUnit.set($any($event.target).value)">
+              <option value="days">{{ t('Days', 'أيام') }}</option>
+              <option value="hours">{{ t('Hours', 'ساعات') }}</option>
+            </select>
+          </label>
+          <button type="button" class="secondary" [disabled]="stateBusy() || !stateReason().trim()" (click)="changeState('suspended')">{{ t('Suspend account', 'إيقاف مؤقت للحساب') }}</button>
+        </div>
+      }
+      @if (stateMessage()) { <p role="status">{{ stateMessage() }}</p> }
+    </div>
+
+    <div class="plan">
+      <div class="between">
+        <strong>{{ t('Manual access restriction', 'تقييد الوصول اليدوي') }}</strong>
+        <button type="button" class="secondary" [disabled]="accessBusy()" (click)="loadAccess()">{{ t('Account access controls', 'التحكم في الوصول للحساب') }}</button>
+      </div>
+      @if (accessMessage()) { <p role="status">{{ accessMessage() }}</p> }
+      @if (access(); as current) {
+        @if (current.confirmed) {
+          <p>{{ current.blocked ? t('Blocked by Admin', 'محظور من الإدارة') : t('No manual restriction', 'لا يوجد تقييد يدوي') }}</p>
+          <p>{{ t('A block stops cloud operations and new sign-ins. Local reading and existing support access are preserved.', 'الحظر يوقف عمليات السحابة وتسجيل الدخول الجديد. تظل القراءة المحلية والوصول الحالي للدعم متاحين.') }}</p>
+          <label>{{ t('Reason', 'السبب') }} <input maxlength="500" [value]="accessReason()" (input)="accessReason.set($any($event.target).value)"></label>
+        } @else { <p role="status">{{ t('Gateway confirmation pending. Retry the same command.', 'في انتظار تأكيد Gateway. أعد إرسال الأمر نفسه.') }}</p> }
+        <button type="button" class="secondary" [disabled]="accessBusy() || (current.confirmed && !accessReason().trim())" (click)="changeAccess()">{{ !current.confirmed ? t('Retry', 'إعادة المحاولة') : current.blocked ? t('Unblock account', 'رفع الحظر') : t('Block account', 'حظر الحساب') }}</button>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'usage') {
+    <div class="plan">
+      <div class="between">
+        <strong>{{ t('Account usage vs plan default limits', 'استخدام الحساب مقارنة بالحدود الافتراضية للباقة') }}</strong>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="load('usage')">{{ usage() ? t('Refresh usage', 'تحديث الاستخدام') : t('Load account usage', 'تحميل استخدام الحساب') }}</button>
+      </div>
+      @if (usage(); as report) {
+        <p><bdi>{{ isoDate(report.asOf) }}</bdi> · {{ t('Metered counters include reservations; fetched on demand via a single Gateway request.', 'تشمل العدادات الحجوزات؛ تُجلب عند الطلب عبر طلب واحد للبوابة.') }}</p>
+        <label>{{ t('Quota window (UTC)', 'نافذة الاستخدام (UTC)') }}
+          <select [value]="window()" (change)="window.set($any($event.target).value)">
+            <option value="today">{{ t('Today', 'اليوم') }}</option>
+            <option value="week">{{ t('Last 7 days', 'آخر 7 أيام') }}</option>
+            <option value="month">{{ t('This month', 'هذا الشهر') }}</option>
+          </select>
+        </label>
+        <div class="usage-bars">
+          @for (metric of metrics; track metric.key) {
+            @let pct = usagePct(metric, report);
+            @let limit = limitFor(metric, window());
+            <div class="usage-bar-row">
+              <div class="between">
+                <span>{{ t(metric.en, metric.ar) }}</span>
+                <small><bdi>{{ num(report[window()][metric.key]) }}</bdi>@if (limit !== null) { / <bdi>{{ num(limit) }}</bdi> ({{ pct }}%) }</small>
+              </div>
+              @if (pct !== null) {
+                <progress [value]="pct" max="100" [class.high]="pct >= 90"></progress>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <small>{{ t('Click Load account usage to fetch current counters from the Gateway.', 'انقر «تحميل استخدام الحساب» لجلب العدادات الحالية من البوابة.') }}</small>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'billing') {
+    <div class="plan">
+      <div class="between">
+        <strong>{{ t('Live billing not connected', 'الفوترة الفعلية غير مرتبطة') }}</strong>
+        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
+      </div>
+      <small>{{ t('Verified payments and refunds will appear here after Google Play Billing integration.', 'ستظهر هنا المدفوعات والاستردادات المتحققة بعد ربط Google Play Billing.') }}</small>
+      <div class="actions">
+        <button type="button" class="secondary" (click)="showOrders.set(!showOrders())">{{ showOrders() ? t('Hide payment history', 'إخفاء سجل المدفوعات') : t('View payment history', 'عرض سجل المدفوعات') }}</button>
+      </div>
+      @if (showOrders()) { <iqra-admin-orders [language]="language()" [initialAccount]="accountId()" /> }
+    </div>
+  }
+
+  @if (activeTab() === 'errors') {
+    <div class="plan">
+      <div class="between">
+        <strong>{{ t('Recent error codes', 'آخر رموز الأخطاء') }}</strong>
+        <span class="source-chip none">{{ t('Phase 2 · Not connected', 'المرحلة الثانية · غير مرتبط') }}</span>
+      </div>
+      <p>{{ t('The last 50 operational error codes per reader (without book titles, notes, or file contents) will appear here once the Phase 2 Gateway logging change is enabled.', 'ستظهر هنا آخر 50 رمز خطأ تشغيلي لكل قارئ (دون عناوين الكتب أو الملاحظات أو المحتوى) عند تفعيل تعديل التسجيل في البوابة ضمن المرحلة الثانية.') }}</p>
+    </div>
   }
 </div>

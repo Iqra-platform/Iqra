@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { cairoToday, periods, presetRange, validRange, type DateRange, type Period } from './report-dates';
 import { AdminAudit } from './audit';
 import { AdminUsageReport } from './usage-report';
@@ -7,21 +7,15 @@ import { AdminOrders } from './orders';
 import { AdminCustomers } from './customers';
 import type { Language } from './settings';
 
-export type ReportPage = 'overview' | 'customers' | 'payments' | 'usage' | 'coupons' | 'audit';
+export type ReportPage = 'growth' | 'customers' | 'coupons' | 'audit';
 
-const tabs = {
-  overview: [['Summary', 'الملخص'], ['Subscriptions', 'الاشتراكات'], ['Countries', 'الدول'], ['Reports', 'التقارير']],
-  customers: [['Accounts', 'الحسابات'], ['Subscriptions', 'الاشتراكات']],
-} as const;
-
-const unavailable = {
-  overview: ['Overview data is not available yet.', 'بيانات النظرة العامة غير متاحة حاليًا.'],
-  customers: ['Customer records are not available yet.', 'سجلات العملاء غير متاحة حاليًا.'],
-  payments: ['Payment history is not available yet.', 'سجل المدفوعات غير متاح حاليًا.'],
-  usage: ['Usage reports are not available yet.', 'تقارير الاستخدام غير متاحة حاليًا.'],
-  coupons: ['Coupon management is not available yet.', 'إدارة القسائم غير متاحة حاليًا.'],
-  audit: ['Audit history is not available yet.', 'سجل تغييرات الإدارة غير متاح حاليًا.'],
-} as const;
+const growthTabs = [
+  ['Growth', 'النمو'],
+  ['Countries', 'الدول'],
+  ['Revenue', 'الإيرادات'],
+  ['Subscriptions', 'سجلات الاشتراك'],
+  ['Coupons', 'القسائم'],
+] as const;
 
 @Component({
   selector: 'iqra-admin-reports',
@@ -32,6 +26,7 @@ export class AdminReports {
   readonly navigate = output<string>();
   readonly page = input.required<ReportPage>();
   readonly language = input.required<Language>();
+  readonly initialGrowthTab = input<number>(0);
   readonly periods = periods;
   readonly period = signal<Period>('month');
   readonly today = cairoToday();
@@ -39,29 +34,37 @@ export class AdminReports {
   readonly end = signal(this.today);
   readonly applied = signal<DateRange>(presetRange('month', this.today));
   readonly error = signal(false);
-  readonly selection = signal({ overview: 0, customers: 0 });
-  readonly activeTabs = computed(() => {
-    const page = this.page();
-    return page === 'overview' || page === 'customers' ? tabs[page] : [];
-  });
-  readonly activeTab = computed(() => {
-    const page = this.page();
-    return page === 'overview' || page === 'customers' ? this.selection()[page] : 0;
-  });
+  readonly growthTab = signal(0);
+  readonly showTestLedger = signal(false);
+
+  readonly activeTabs = computed(() => this.page() === 'growth' ? growthTabs : []);
   readonly labels: Record<Period, readonly [string, string]> = {
-    today: ['Today', 'اليوم'], week: ['Last 7 days', 'آخر ٧ أيام'],
-    month: ['Last 30 days', 'آخر ٣٠ يومًا'], quarter: ['Last 90 days', 'آخر ٩٠ يومًا'],
-    all: ['All time', 'كل الوقت'], custom: ['Custom range', 'فترة مخصصة'],
+    today: ['Today', 'اليوم'], week: ['Last 7 days', 'آخر 7 أيام'],
+    month: ['Last 30 days', 'آخر 30 يومًا'], quarter: ['Last 90 days', 'آخر 90 يومًا'],
+    all: ['All time', 'منذ البداية'], custom: ['Custom range', 'فترة مخصصة'],
   };
 
-  title() { const labels:Record<ReportPage,[string,string]> = {overview:["Overview","نظرة عامة"],customers:["Users","المستخدمون"],payments:["Payments","المدفوعات"],usage:["Usage","الاستخدام"],coupons:["Coupons","القسائم"],audit:["Audit log","سجل التغييرات"]}; return this.t(...labels[this.page()]); }
+  constructor() {
+    effect(() => {
+      const tab = this.initialGrowthTab();
+      untracked(() => this.growthTab.set(tab));
+    });
+  }
+
+  title() {
+    const map: Record<ReportPage, [string, string]> = {
+      growth: ['Growth & revenue', 'النمو والإيرادات'],
+      customers: ['Readers', 'القرّاء'],
+      coupons: ['Coupons', 'القسائم'],
+      audit: ['Audit log', 'سجل التغييرات'],
+    };
+    return this.t(...map[this.page()]);
+  }
+
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
 
   selectTab(index: number) {
-    const page = this.page();
-    if (page === 'overview' || page === 'customers') {
-      this.selection.update(selection => ({ ...selection, [page]: index }));
-    }
+    if (this.page() === 'growth') this.growthTab.set(index);
   }
 
   selectPeriod(value: Period) {
@@ -81,10 +84,5 @@ export class AdminReports {
     const valid = validRange(start, end, this.today);
     this.error.set(!valid);
     if (valid) this.applied.set({ start, end });
-  }
-
-  unavailableMessage() {
-    const [en, ar] = unavailable[this.page()];
-    return this.t(en, ar);
   }
 }

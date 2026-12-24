@@ -1,9 +1,18 @@
-import { Component, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { AdminOrders } from './orders';
-import type { Language } from './settings';
+import { defaultValueFor, type Language } from './settings';
 
 type Access = { revision: number; operationId: string | null; blocked: boolean; confirmed: boolean };
 type Usage = { accountId: string; asOf: number; today: Record<string, number>; week: Record<string, number>; month: Record<string, number> };
+type ReaderTab = 'controls' | 'usage' | 'billing' | 'errors';
+
+type MetricSpec = {
+  key: string;
+  en: string;
+  ar: string;
+  todayLimitKey?: string;
+  weekLimitKey?: string;
+};
 
 @Component({
   selector: 'iqra-customer-private-details',
@@ -13,8 +22,12 @@ type Usage = { accountId: string; asOf: number; today: Record<string, number>; w
 export class CustomerPrivateDetails {
   readonly accountId = input.required<string>();
   readonly accountState = input<string>('active');
+  readonly accountPlan = input<string>('free');
+  readonly accountJoined = input<string>('');
   readonly stateChanged = output<string>();
   readonly language = input.required<Language>();
+
+  readonly activeTab = signal<ReaderTab>('controls');
   readonly stateReason = signal('');
   readonly suspendDuration = signal(3);
   readonly suspendUnit = signal<'days' | 'hours'>('days');
@@ -31,20 +44,59 @@ export class CustomerPrivateDetails {
   readonly message = signal('');
   readonly busy = signal(false);
   readonly window = signal<'today' | 'week' | 'month'>('today');
-  readonly metrics = [
-    { key: 'upBytes', en: 'Book uploads (bytes)', ar: 'رفع الكتب (بايت)' },
-    { key: 'downBytes', en: 'Book downloads (bytes)', ar: 'تنزيل الكتب (بايت)' },
+
+  readonly metrics: readonly MetricSpec[] = [
+    { key: 'upBytes', en: 'Book uploads (bytes)', ar: 'رفع الكتب (بايت)', todayLimitKey: 'books.up.bytesPerDay' },
+    { key: 'downBytes', en: 'Book downloads (bytes)', ar: 'تنزيل الكتب (بايت)', todayLimitKey: 'books.down.bytesPerDay', weekLimitKey: 'books.down.bytesPer7Days' },
     { key: 'restoreBytes', en: 'Restored books (bytes)', ar: 'استعادة الكتب (بايت)' },
-    { key: 'driveUnits', en: 'Drive units', ar: 'وحدات Drive' },
+    { key: 'driveUnits', en: 'Drive units', ar: 'وحدات Drive', todayLimitKey: 'drive.unitsPerDay' },
     { key: 'syncReads', en: 'Sync reads', ar: 'طلبات قراءة المزامنة' },
-    { key: 'syncWrites', en: 'Sync writes', ar: 'طلبات كتابة المزامنة' },
+    { key: 'syncWrites', en: 'Sync writes', ar: 'طلبات كتابة المزامنة', todayLimitKey: 'sync.writes.perDay' },
     { key: 'syncChecks', en: 'Sync checks', ar: 'فحوص المزامنة' },
-    { key: 'calendarCalls', en: 'Calendar requests', ar: 'طلبات التقويم' },
+    { key: 'calendarCalls', en: 'Calendar requests', ar: 'طلبات التقويم', todayLimitKey: 'calendar.callsPerDay' },
   ];
+
+  readonly diagnosis = computed(() => {
+    const state = this.accountState();
+    if (state === 'blocked') {
+      return {
+        severity: 'high' as const,
+        text: this.t('Account is blocked by admin. Cloud operations and new sign-ins are stopped; local reading remains available.', 'الحساب محظور من الإدارة. أُوقفت العمليات السحابية وتسجيل الدخول الجديد مع بقاء القراءة المحلية.'),
+      };
+    }
+    if (state === 'suspended') {
+      return {
+        severity: 'high' as const,
+        text: this.t('Account is temporarily suspended. Review recent usage before lifting the suspension.', 'الحساب موقوف مؤقتًا. راجع الاستخدام الأخير قبل رفع الإيقاف.'),
+      };
+    }
+    if (state === 'throttled') {
+      return {
+        severity: 'mid' as const,
+        text: this.t('Account is throttled after hitting protection limits. Check the Usage vs limits tab.', 'الحساب مقيّد مؤقتًا بعد بلوغ حدود الحماية. راجع تبويب «الاستهلاك مقابل الحدود».'),
+      };
+    }
+    const report = this.usage();
+    if (report) {
+      const hit = this.metrics.find(metric => {
+        const limit = this.limitFor(metric, 'today');
+        const value = report.today[metric.key];
+        return limit != null && limit > 0 && value != null && value >= limit;
+      });
+      if (hit) {
+        return {
+          severity: 'mid' as const,
+          text: this.t(`Today's metered usage reached the catalog default for ${hit.en}.`, `بلغ الاستخدام المقاس اليوم القيمة الافتراضية لحد «${hit.ar}».`),
+        };
+      }
+    }
+    return null;
+  });
 
   constructor() {
     effect(() => {
       this.accountId();
+      this.activeTab.set('controls');
       this.access.set(null);
       this.accessReason.set('');
       this.accessMessage.set('');
@@ -60,6 +112,22 @@ export class CustomerPrivateDetails {
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  num(value: number | null | undefined) { return value == null ? '—' : new Intl.NumberFormat(this.language()).format(value); }
+
+  limitFor(metric: MetricSpec, window: 'today' | 'week' | 'month'): number | null {
+    const key = window === 'today' ? metric.todayLimitKey : window === 'week' ? metric.weekLimitKey : undefined;
+    if (!key) return null;
+    const plan = this.accountPlan() === 'subscriber' ? 'subscriber' : 'free';
+    const raw = defaultValueFor(plan, key);
+    return typeof raw === 'number' && raw > 0 ? raw : null;
+  }
+
+  usagePct(metric: MetricSpec, report: Usage): number | null {
+    const limit = this.limitFor(metric, this.window());
+    const value = report[this.window()][metric.key];
+    if (!limit || value == null) return null;
+    return Math.min(100, Math.round((value / limit) * 100));
+  }
 
   async load(kind: 'email' | 'usage') {
     if (this.busy()) return;
@@ -72,7 +140,7 @@ export class CustomerPrivateDetails {
       });
       if (id !== this.accountId()) return;
       if (!response.ok) {
-        this.message.set(response.status === 403 ? this.t('Permission required.', 'توجد حاجة إلى صلاحية.')
+        this.message.set(response.status === 403 ? this.t('Permission required.', 'يلزم توفر صلاحية مناسبة.')
           : this.t('This detail is currently unavailable.', 'هذه البيانات غير متاحة حاليًا.'));
         return;
       }
@@ -129,7 +197,7 @@ export class CustomerPrivateDetails {
       const value = Math.floor(Number(this.suspendDuration()));
       durationHours = this.suspendUnit() === 'days' ? value * 24 : value;
       if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 2160) {
-        this.stateMessage.set(this.t('Enter a valid duration between 1 hour and 90 days.', 'أدخل مدة صالحة بين ساعة واحدة و٩٠ يومًا.'));
+        this.stateMessage.set(this.t('Enter a valid duration between 1 hour and 90 days.', 'أدخل مدة صالحة بين ساعة واحدة و90 يومًا.'));
         return;
       }
     }

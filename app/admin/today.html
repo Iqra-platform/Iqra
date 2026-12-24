@@ -1,0 +1,109 @@
+@let report = snapshot();
+<section class="today-stack" aria-labelledby="today-attention-heading">
+  <div class="report-context between">
+    <div>
+      @if (report) {
+        <small>{{ t('Saved snapshot', 'لقطة محفوظة') }} · <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC · {{ t('No live Gateway calls on launch', 'لا تُجرى طلبات حية إلى البوابة عند الفتح') }}</small>
+      } @else if (state() === 'loading') {
+        <small role="status">{{ t('Loading saved summary…', 'جارٍ تحميل الملخص المحفوظ…') }}</small>
+      } @else if (state() === 'empty') {
+        <small role="status">{{ t('No saved summary snapshot yet. Run a report from Growth or Protection to generate one.', 'لا توجد لقطة ملخص محفوظة بعد. شغّل تقريرًا من قسم النمو أو الحماية لإنشاء لقطة.') }}</small>
+      } @else if (state() === 'denied') {
+        <small role="alert">{{ t('Owner permission required to view saved summaries.', 'يلزم إذن المالك لعرض الملخصات المحفوظة.') }}</small>
+      } @else {
+        <small role="alert">{{ t('Saved summary is currently unavailable.', 'الملخص المحفوظ غير متاح حاليًا.') }}</small>
+      }
+    </div>
+    <button type="button" class="secondary" [disabled]="state() === 'loading'" (click)="load()">{{ t('Reload summary', 'إعادة تحميل الملخص') }}</button>
+  </div>
+
+  <section class="report-card attention-panel" aria-labelledby="today-attention-heading">
+    <div class="between compact-heading">
+      <div>
+        <h2 id="today-attention-heading">{{ t('Needs attention', 'يتطلب انتباهك') }}</h2>
+        <small>{{ t('Only items requiring a decision or follow-up appear here.', 'تظهر هنا العناصر التي تستدعي قرارًا أو متابعة فقط.') }}</small>
+      </div>
+      @if (attentionItems().length) {
+        <span class="badge badge-alert">{{ num(attentionItems().length) }}</span>
+      }
+    </div>
+    @for (item of attentionItems(); track item.id) {
+      <article class="attn-item">
+        <span class="attn-sev" [class.high]="item.severity === 'high'" [class.mid]="item.severity === 'mid'" [class.low]="item.severity === 'low'" aria-hidden="true"></span>
+        <div class="attn-body">
+          <strong>{{ item.title }}</strong>
+          <small>{{ item.reason }}</small>
+        </div>
+        <button type="button" class="secondary" (click)="navigate.emit(item.destination)">{{ item.actionLabel }}</button>
+      </article>
+    } @empty {
+      <p class="empty-calm" role="status">
+        @if (state() === 'ready') {
+          {{ t('Nothing requires your attention today.', 'لا توجد عناصر تتطلب إجراءً اليوم.') }}
+        } @else if (state() === 'loading') {
+          {{ t('Checking saved summary…', 'جارٍ فحص الملخص المحفوظ…') }}
+        } @else {
+          {{ t('No actionable alerts are available until a summary snapshot is generated.', 'لا تتاح تنبيهات حتى تُنشأ لقطة ملخص محفوظة.') }}
+        }
+      </p>
+    }
+  </section>
+
+  <section class="today-tiles" [attr.aria-label]="t('Daily overview questions', 'أسئلة المتابعة اليومية')">
+    <article class="question-tile">
+      <span class="tile-q">{{ t('Is the product growing?', 'هل ينمو المنتج؟') }}</span>
+      <strong class="big-number">{{ num(report?.metrics?.currentAccounts?.total) }}</strong>
+      <small>{{ t('Registered accounts', 'الحسابات المسجّلة') }}@if (report?.metrics?.currentAccounts?.newAccounts != null) { · +{{ num(report?.metrics?.currentAccounts?.newAccounts) }} {{ t('new', 'جديد') }} }</small>
+      <div class="tile-footer">
+        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
+        <button type="button" class="table-link" (click)="navigate.emit({ target: 'growth', tab: 'growth' })">{{ t('Growth details', 'تفاصيل النمو') }}</button>
+      </div>
+    </article>
+
+    <article class="question-tile">
+      <span class="tile-q">{{ t('Are readers facing issues?', 'هل يواجه القرّاء مشكلات؟') }}</span>
+      <strong class="big-number">{{ report ? num(totalDeniedAccounts()) : '—' }}</strong>
+      <small>{{ t('Account denials recorded in snapshot', 'حالات رفض حسابات مسجّلة في اللقطة') }}</small>
+      <div class="tile-footer">
+        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
+        <button type="button" class="table-link" (click)="navigate.emit({ target: 'protection', tab: 'accounts' })">{{ t('Inspect protection', 'عرض الحماية') }}</button>
+      </div>
+    </article>
+
+    <article class="question-tile">
+      <span class="tile-q">{{ t('Is capacity at risk?', 'هل السعة معرّضة للخطر؟') }}</span>
+      <strong class="big-number">—</strong>
+      <small>{{ t('Provider quota snapshots are planned for Phase 2.', 'لقطات حصص المزوّدين مخططة للمرحلة الثانية.') }}</small>
+      <div class="tile-footer">
+        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
+        <button type="button" class="table-link" (click)="navigate.emit({ target: 'capacity' })">{{ t('Capacity & cost', 'السعة والتكلفة') }}</button>
+      </div>
+    </article>
+
+    <article class="question-tile">
+      <span class="tile-q">{{ t('Are costs outpacing revenue?', 'هل تنمو التكلفة أسرع من الإيرادات؟') }}</span>
+      <strong class="big-number">—</strong>
+      <small>{{ t('Live payment billing is not connected yet.', 'نظام المدفوعات الفعلي غير مرتبط بعد.') }}</small>
+      <div class="tile-footer">
+        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
+        <button type="button" class="table-link" (click)="navigate.emit({ target: 'revenue' })">{{ t('Revenue status', 'حالة الإيرادات') }}</button>
+      </div>
+    </article>
+  </section>
+
+  <section class="report-card operational-bar" aria-labelledby="today-ops-heading">
+    <div class="between">
+      <div>
+        <h2 id="today-ops-heading">{{ t('Operational state', 'الحالة التشغيلية') }}</h2>
+        <small>
+          {{ t('Active settings profile:', 'ملف الإعدادات النشط:') }}
+          <strong>{{ activeProfileName() ?? t('Custom / unloaded', 'مخصّص / غير محمّل') }}</strong>
+        </small>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-profiles' })">{{ t('Settings profiles', 'ملفات الإعدادات') }}</button>
+        <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-audit' })">{{ t('Audit log', 'سجل التغييرات') }}</button>
+      </div>
+    </div>
+  </section>
+</section>
