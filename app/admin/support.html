@@ -1,99 +1,121 @@
 <p role="status" aria-live="polite">{{ message() }}</p>
-<div class="communication-grid support-layout">
-<section aria-labelledby="ticket-list-heading">
-  <h2 id="ticket-list-heading">{{ t('Reader messages', 'رسائل القرّاء') }}</h2>
-  <form class="filter-grid" (submit)="$event.preventDefault(); load()">
-    <div><label for="ticket-kind">{{ t('Type', 'النوع') }}</label>
-      <select id="ticket-kind" [value]="kind()" (change)="kind.set($any($event.target).value)">
+<div class="inbox-3col">
+  <aside class="report-card inbox-list-col" aria-labelledby="ticket-list-heading">
+    <h2 id="ticket-list-heading">{{ t('Reader messages', 'رسائل القرّاء') }}</h2>
+    <form class="inbox-filters" (submit)="$event.preventDefault(); load()">
+      <select id="ticket-state" [attr.aria-label]="t('Status', 'الحالة')" [value]="status()" (change)="status.set($any($event.target).value)">
+        <option value="">{{ t('All statuses', 'كل الحالات') }}</option>
+        @for (value of statuses; track value) { <option [value]="value">{{ statusLabel(value) }}</option> }
+      </select>
+      <select id="ticket-kind" [attr.aria-label]="t('Type', 'النوع')" [value]="kind()" (change)="kind.set($any($event.target).value)">
         <option value="">{{ t('All types', 'كل الأنواع') }}</option>
         <option value="idea">{{ kindLabel('idea') }}</option>
         <option value="bug">{{ kindLabel('bug') }}</option>
       </select>
-    </div>
-    <div><label for="ticket-state">{{ t('Status', 'الحالة') }}</label>
-      <select id="ticket-state" [value]="status()" (change)="status.set($any($event.target).value)">
-        <option value="">{{ t('All statuses', 'كل الحالات') }}</option>
-        @for (value of statuses; track value) { <option [value]="value">{{ statusLabel(value) }}</option> }
-      </select>
-    </div>
-    <div><label for="ticket-reference">{{ t('Reference', 'رقم الطلب') }}</label>
-      <input id="ticket-reference" dir="ltr" inputmode="numeric" maxlength="15" [value]="reference()"
+      <input id="ticket-reference" dir="ltr" inputmode="numeric" maxlength="15" [attr.aria-label]="t('Reference', 'رقم الطلب')" [placeholder]="t('Reference #', 'رقم الطلب')" [value]="reference()"
         (input)="reference.set($any($event.target).value)">
-    </div>
-    <label class="filter-field">{{t('From','من')}}<input type="date" [value]="from()" (input)="from.set($any($event.target).value)"></label>
-    <label class="filter-field">{{t('To','حتى')}}<input type="date" [value]="through()" (input)="through.set($any($event.target).value)"></label>
-    <button type="submit" [disabled]="busy() || !canSearch()">{{ t('Filter', 'تصفية') }}</button>
-  </form>
-  @if (busy()) { <small role="status">{{t('Loading…','جارٍ التحميل…')}}</small> }
-  <div class="data-table-wrap"><table class="data-table"><thead><tr><th>{{t('Message','الرسالة')}}</th><th>{{t('Sender','المرسل')}}</th><th>{{t('Status','الحالة')}}</th><th>{{t('Review','مراجعة')}}</th></tr></thead><tbody>
-  @for(ticket of tickets();track ticket.id){<tr class="ticket-row" [attr.aria-current]="detail()?.id===ticket.id?'true':null">
-    <td [attr.data-label]="t('Message','الرسالة')"><button type="button" class="table-link wrap-text" [disabled]="busy()||hasDraft()" (click)="open(ticket.id)" dir="auto">{{ticket.subject}}</button><small><bdi>#{{ticket.reference}}</bdi> · {{kindLabel(ticket.kind)}} · <bdi>{{ticket.createdAt.slice(0,10)}}</bdi></small></td>
-    <td [attr.data-label]="t('Sender','المرسل')"><strong><bdi>{{ticket.maskedEmail??ticket.accountId??'—'}}</bdi></strong><small>{{country(ticket.country)}}</small>@if(ticket.accountId){<small class="record-id"><bdi>{{ticket.accountId}}</bdi></small>}</td>
-    <td [attr.data-label]="t('Status','الحالة')"><span class="badge">{{statusLabel(ticket.status)}}</span></td>
-    <td [attr.data-label]="t('Review','مراجعة')"><button type="button" class="secondary" [disabled]="busy()||hasDraft()" (click)="open(ticket.id)">{{t('Open ticket','فتح الطلب')}} <bdi>#{{ticket.reference}}</bdi></button></td>
-  </tr>}@empty{<tr><td colspan="4" class="empty-cell">{{t('No tickets match these filters.','لا توجد طلبات تطابق البحث.')}}</td></tr>}
-  </tbody></table></div>
-  @if(total()!==null){<iqra-admin-pagination [count]="total()!" [page]="currentPage()" [size]="pageSize()" [language]="language()" (pageChange)="load($event,false)" (sizeChange)="resize($event)"/>}
-  @else if(cursors().length>1){<nav class="admin-pager"><button class="secondary" type="button" [disabled]="currentPage()===1||busy()" (click)="load(currentPage()-1,false)">{{t('Previous','السابق')}}</button>@for(c of cursors();track $index){<button class="secondary" type="button" [attr.aria-current]="$index+1===currentPage()?'page':null" (click)="load($index+1,false)">{{$index+1}}</button>}<button class="secondary" type="button" [disabled]="!cursor()||busy()" (click)="load(currentPage()+1,false)">{{t('Next','التالي')}}</button></nav>}
-</section>
-@if (detail(); as ticket) {
-  <section aria-labelledby="ticket-detail-heading">
-    <div class="between">
-      <h2 id="ticket-detail-heading" dir="auto">{{ ticket.subject }}</h2>
-      <bdi>#{{ ticket.reference }}</bdi>
-    </div>
-    @if (ticket.steps) {
-      <h3>{{ t('Steps to reproduce', 'خطوات التكرار') }}</h3>
-      <p class="message-body" dir="auto">{{ ticket.steps }}</p>
-    }
-    @if (ticket.diagnostics; as device) {
-      <h3>{{ t('Device details', 'معلومات الجهاز') }}</h3>
-      <dl class="ticket-device">
-        <dt>{{ t('Iqra version', 'إصدار اقرأ') }}</dt><dd><bdi>{{ device.appVersion }}</bdi></dd>
-        <dt>{{ t('Device type', 'نوع الجهاز') }}</dt><dd><bdi>{{ device.deviceClass }}</bdi></dd>
-        <dt>{{ t('Platform', 'النظام') }}</dt><dd><bdi>{{ device.platform }}</bdi></dd>
-        <dt>{{ t('OS version', 'إصدار النظام') }}</dt><dd><bdi>{{ device.osVersion }}</bdi></dd>
-      </dl>
-    }
-    <iqra-ticket-customer [ticketId]="ticket.id" [language]="language()"></iqra-ticket-customer>
-    <h3>{{ t('Conversation', 'المحادثة') }}</h3>
-    @for (entry of ticket.messages; track entry.id) {
-      <article class="ticket-message">
-        <small>{{ entry.authorKind === 'staff' ? t('Support', 'الدعم') : t('Reader', 'القارئ') }}</small>
-        <p dir="auto" class="message-body">{{ entry.body }}</p>
-      </article>
-    }
-    @if (conflict()) {
-      <button type="button" class="secondary" [disabled]="busy()" (click)="open(ticket.id, true)">
-        {{ t('Reload ticket', 'إعادة تحميل الطلب') }}
-      </button>
-    }
-    <form class="reply-form" (submit)="$event.preventDefault(); save()">
-      <fieldset [disabled]="busy() || conflict()">
-        <label for="update-state">{{ t('Update status', 'تحديث الحالة') }}</label>
-        <select id="update-state" [value]="nextStatus()" (change)="nextStatus.set($any($event.target).value)">
-          @for (value of availableStatuses(ticket.status); track value) { <option [value]="value">{{ statusLabel(value) }}</option> }
-        </select>
-        <label for="staff-reply">{{ t('Private reply', 'رد خاص') }}</label>
-        <textarea id="staff-reply" rows="4" dir="auto" [value]="body()" (input)="body.set($any($event.target).value)"></textarea>
-        @if (nextStatus() === 'needs_details' && ticket.status !== 'needs_details') {
-          <small>{{ t('Tell the reader which details you need.', 'وضّح للقارئ ما التفاصيل المطلوبة.') }}</small>
-        }
-        <label for="staff-reason">{{ t('Reason for reopening', 'سبب إعادة فتح الطلب') }}</label>
-        <textarea id="staff-reason" rows="2" maxlength="500" dir="auto" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
-        <div class="actions">
-          <button type="submit" [disabled]="!canSave()">{{ t('Save ticket update', 'حفظ تحديث الطلب') }}</button>
-          <button type="button" class="secondary" [disabled]="!hasDraft()" (click)="discard()">{{ t('Discard reply', 'إلغاء الرد') }}</button>
-        </div>
-      </fieldset>
+      <div class="inbox-dates">
+        <label class="filter-field">{{t('From','من')}}<input type="date" [value]="from()" (input)="from.set($any($event.target).value)"></label>
+        <label class="filter-field">{{t('To','حتى')}}<input type="date" [value]="through()" (input)="through.set($any($event.target).value)"></label>
+      </div>
+      <button type="submit" [disabled]="busy() || !canSearch()">{{ t('Filter', 'تصفية') }}</button>
     </form>
+    @if (busy()) { <small role="status">{{t('Loading…','جارٍ التحميل…')}}</small> }
+
+    <div class="ticket-cards">
+      @for (ticket of tickets(); track ticket.id) {
+        <button type="button" class="ticket-card" [class.selected]="detail()?.id === ticket.id" [attr.aria-current]="detail()?.id === ticket.id ? 'true' : null"
+          [disabled]="busy() || hasDraft()" (click)="open(ticket.id)">
+          <div class="between">
+            <strong dir="auto">{{ ticket.subject }}</strong>
+            <span class="badge">{{ statusLabel(ticket.status) }}</span>
+          </div>
+          <small><bdi>{{ ticket.maskedEmail ?? ticket.accountId ?? '—' }}</bdi> · {{ country(ticket.country) }}</small>
+          <small><bdi>#{{ ticket.reference }}</bdi> · {{ kindLabel(ticket.kind) }} · <bdi>{{ ticket.createdAt.slice(0, 10) }}</bdi></small>
+        </button>
+      } @empty {
+        <p class="empty-cell">{{ t('No tickets match these filters.', 'لا توجد طلبات تطابق البحث.') }}</p>
+      }
+    </div>
+
+    @if (total() !== null) {
+      <iqra-admin-pagination [count]="total()!" [page]="currentPage()" [size]="pageSize()" [language]="language()" (pageChange)="load($event, false)" (sizeChange)="resize($event)" />
+    } @else if (cursors().length > 1) {
+      <nav class="admin-pager"><button class="secondary" type="button" [disabled]="currentPage() === 1 || busy()" (click)="load(currentPage() - 1, false)">{{ t('Previous', 'السابق') }}</button>@for (c of cursors(); track $index) { <button class="secondary" type="button" [attr.aria-current]="$index + 1 === currentPage() ? 'page' : null" (click)="load($index + 1, false)">{{ $index + 1 }}</button> }<button class="secondary" type="button" [disabled]="!cursor() || busy()" (click)="load(currentPage() + 1, false)">{{ t('Next', 'التالي') }}</button></nav>
+    }
+  </aside>
+
+  <section class="report-card inbox-thread-col" aria-labelledby="ticket-detail-heading">
+    @if (detail(); as ticket) {
+      <div class="between compact-heading">
+        <div>
+          <h2 id="ticket-detail-heading" dir="auto">{{ ticket.subject }}</h2>
+          <small><bdi>#{{ ticket.reference }}</bdi> · {{ kindLabel(ticket.kind) }} · {{ statusLabel(ticket.status) }}</small>
+        </div>
+        <span class="badge">{{ statusLabel(ticket.status) }}</span>
+      </div>
+      @if (ticket.steps) {
+        <div class="reader360-diag">
+          <strong>{{ t('Steps to reproduce', 'خطوات التكرار') }}</strong>
+          <span class="message-body" dir="auto">{{ ticket.steps }}</span>
+        </div>
+      }
+      @if (ticket.diagnostics; as device) {
+        <h3>{{ t('Device details', 'معلومات الجهاز') }}</h3>
+        <dl class="ticket-device">
+          <dt>{{ t('Iqra version', 'إصدار اقرأ') }}</dt><dd><bdi>{{ device.appVersion }}</bdi></dd>
+          <dt>{{ t('Device type', 'نوع الجهاز') }}</dt><dd><bdi>{{ device.deviceClass }}</bdi></dd>
+          <dt>{{ t('Platform', 'النظام') }}</dt><dd><bdi>{{ device.platform }}</bdi></dd>
+          <dt>{{ t('OS version', 'إصدار النظام') }}</dt><dd><bdi>{{ device.osVersion }}</bdi></dd>
+        </dl>
+      }
+      <h3>{{ t('Conversation', 'المحادثة') }}</h3>
+      <div class="conversation-list">
+        @for (entry of ticket.messages; track entry.id) {
+          <article class="ticket-message" [class.staff]="entry.authorKind === 'staff'">
+            <small>{{ entry.authorKind === 'staff' ? t('Support', 'الدعم') : t('Reader', 'القارئ') }}</small>
+            <p dir="auto" class="message-body">{{ entry.body }}</p>
+          </article>
+        }
+      </div>
+      @if (conflict()) {
+        <button type="button" class="secondary" [disabled]="busy()" (click)="open(ticket.id, true)">
+          {{ t('Reload ticket', 'إعادة تحميل الطلب') }}
+        </button>
+      }
+      <form class="reply-form" (submit)="$event.preventDefault(); save()">
+        <fieldset [disabled]="busy() || conflict()">
+          <label for="update-state">{{ t('Update status', 'تحديث الحالة') }}</label>
+          <select id="update-state" [value]="nextStatus()" (change)="nextStatus.set($any($event.target).value)">
+            @for (value of availableStatuses(ticket.status); track value) { <option [value]="value">{{ statusLabel(value) }}</option> }
+          </select>
+          <label for="staff-reply">{{ t('Private reply', 'رد خاص') }}</label>
+          <textarea id="staff-reply" rows="4" dir="auto" [value]="body()" (input)="body.set($any($event.target).value)"></textarea>
+          @if (nextStatus() === 'needs_details' && ticket.status !== 'needs_details') {
+            <small>{{ t('Tell the reader which details you need.', 'وضّح للقارئ ما التفاصيل المطلوبة.') }}</small>
+          }
+          <label for="staff-reason">{{ t('Reason for reopening', 'سبب إعادة فتح الطلب') }}</label>
+          <textarea id="staff-reason" rows="2" maxlength="500" dir="auto" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+          <div class="actions">
+            <button type="submit" [disabled]="!canSave()">{{ t('Save ticket update', 'حفظ تحديث الطلب') }}</button>
+            <button type="button" class="secondary" [disabled]="!hasDraft()" (click)="discard()">{{ t('Discard reply', 'إلغاء الرد') }}</button>
+          </div>
+        </fieldset>
+      </form>
+    } @else {
+      <div class="empty-calm">
+        <h2 id="ticket-detail-heading">{{ t('Ticket details', 'تفاصيل الطلب') }}</h2>
+        <p>{{ t('Select a message from the list to view the conversation and reply.', 'اختر رسالة من القائمة لعرض المحادثة والرد عليها.') }}</p>
+      </div>
+    }
   </section>
-} @else {
-  <section class="summary-card">
-    <span class="bookmark" aria-hidden="true"></span>
-    <h2>{{ t('Ticket details', 'تفاصيل الطلب') }}</h2>
-    <p>{{ t('Open a ticket to view its conversation and device details.', 'افتح طلبًا لعرض المحادثة ومعلومات الجهاز.') }}</p>
-  </section>
-}
+
+  <aside class="report-card inbox-reader-col" [attr.aria-label]="t('Reader summary', 'ملخص القارئ')">
+    @if (detail(); as ticket) {
+      <iqra-ticket-customer [ticketId]="ticket.id" [language]="language()"></iqra-ticket-customer>
+    } @else {
+      <h3>{{ t('Reader summary', 'ملخص القارئ') }}</h3>
+      <small>{{ t('Linked account details appear here when a message is selected.', 'تظهر بيانات الحساب المرتبط هنا عند اختيار رسالة.') }}</small>
+    }
+  </aside>
 </div>
-<iqra-support-policy [language]="language()"></iqra-support-policy>

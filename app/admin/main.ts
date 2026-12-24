@@ -3,12 +3,14 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { AdminAudit } from './audit';
 import { AdminCampaigns } from './campaigns';
 import { AdminCapacity } from './capacity';
+import { AdminCustomers } from './customers';
 import { AdminDevUsageLab } from './dev-usage-lab';
 import { AdminPagination } from './pagination';
 import { AdminProtection } from './protection';
 import { AdminReports, type ReportPage } from './reports';
 import { AdminSupport } from './support';
-import { AdminToday, type TodayDestination } from './today';
+import { AdminSupportPolicy } from './support-policy';
+import { AdminToday, type TodayCounts, type TodayDestination } from './today';
 import {
   deleteCustomProfile, diffProfile, exportProfileJson, importProfileJson, loadProfiles, matchesProfile, profileKeyCount,
   saveCustomProfile, snapshotFromSettings, type SettingsProfile,
@@ -33,10 +35,18 @@ type PlanEdit = {
   confirmed: boolean;
 };
 
+type ScopedChange = Change & { scope: string };
 type NavPanel = 'today' | 'support' | 'customers' | 'protection' | 'growth' | 'capacity' | 'devLab' | 'settings';
 type SettingsTab = 'profiles' | 'plans' | 'switches' | 'advanced' | 'team' | 'audit';
+type MessageTab = 'inbox' | 'campaigns' | 'policy';
 
 const EMERGENCY_SWITCHES = new Set(['sync.enabled', 'transfer.uploads.enabled', 'transfer.downloads.enabled']);
+const SWITCH_IMPACTS: Record<string, readonly [string, string]> = {
+  'sync.enabled': ['Stops cloud sync for all readers until re-enabled. Local edits remain saved on device.', 'تتوقف المزامنة السحابية لجميع القرّاء حتى إعادة التفعيل، وتُحفظ التعديلات على الجهاز.'],
+  'sync.live.switch': ['Disables real-time peer sync. Devices fall back to scheduled sync checks.', 'تتعطّل المزامنة اللحظية وتعود الأجهزة إلى الفحص الدوري للمزامنة.'],
+  'transfer.uploads.enabled': ['Stops new book uploads to Google Drive.', 'يتوقف رفع الكتب الجديدة إلى Google Drive.'],
+  'transfer.downloads.enabled': ['Prevents readers from downloading new books from Google Drive.', 'يتعذّر على القرّاء تنزيل كتب جديدة من Google Drive.'],
+};
 
 @Component({
   selector: 'iqra-admin-settings',
@@ -45,11 +55,13 @@ const EMERGENCY_SWITCHES = new Set(['sync.enabled', 'transfer.uploads.enabled', 
     AdminAudit,
     AdminCampaigns,
     AdminCapacity,
+    AdminCustomers,
     AdminDevUsageLab,
     AdminPagination,
     AdminProtection,
     AdminReports,
     AdminSupport,
+    AdminSupportPolicy,
     AdminToday,
   ],
 })
@@ -58,13 +70,15 @@ class AdminSettings {
   readonly settings = signal<Settings | null>(null);
   readonly catalog = signal<PlanCatalog | null>(null);
   readonly plan = signal('free');
+  readonly extraPlan = signal('');
   readonly panel = signal<NavPanel>('today');
-  readonly messageTab = signal<'inbox' | 'campaigns'>('inbox');
+  readonly messageTab = signal<MessageTab>('inbox');
   readonly settingsTab = signal<SettingsTab>('profiles');
   readonly growthInitialTab = signal(0);
   readonly protectionInitialTab = signal<'accounts' | 'fit' | 'reach'>('accounts');
   readonly protectionInitialState = signal('');
   readonly protectionInitialLimitKey = signal('');
+  readonly badges = signal<TodayCounts>({ attention: 0, openMessages: 0, protection: 0 });
 
   readonly navigation = [
     { panel: 'today' as const, groupLabel: ['Daily work', 'العمل اليومي'], en: 'Today', ar: 'اليوم', path: 'M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z' },
@@ -80,7 +94,9 @@ class AdminSettings {
   readonly pageInfo = computed(() => this.navigation.find(item => item.panel === this.panel())!);
   readonly supportOpened = signal(false);
   readonly campaignsOpened = signal(false);
+  readonly policyOpened = signal(false);
   readonly devLabOpened = signal(false);
+  readonly customersOpened = signal(false);
 
   readonly reason = signal('');
   readonly emergencyConfirm = signal('');
@@ -90,6 +106,13 @@ class AdminSettings {
   readonly busy = signal(false);
   readonly definitions = definitions;
   readonly plans = computed(() => this.catalog()?.plans ?? legacyPlans);
+  readonly customPlans = computed(() => this.plans().filter(p => p.code !== 'free' && p.code !== 'subscriber'));
+  readonly visibleMatrixPlans = computed(() => {
+    const base = ['free', 'subscriber'].filter(code => this.plans().some(p => p.code === code));
+    const extra = this.extraPlan();
+    if (extra && !base.includes(extra) && this.plans().some(p => p.code === extra)) base.push(extra);
+    return base;
+  });
   readonly planPage = signal(1);
   readonly plansPerPage = signal(5);
   readonly currentPlanPage = computed(() => Math.min(this.planPage(), Math.max(1, Math.ceil(this.plans().length / this.plansPerPage()))));
@@ -110,13 +133,13 @@ class AdminSettings {
     const groupFilter = this.advancedGroupFilter();
     const modifiedOnly = this.advancedModifiedOnly();
     const settings = this.settings();
-    const plan = this.plan();
+    const shownPlans = this.visibleMatrixPlans();
     return this.allAdvancedGroups
       .filter(group => !groupFilter || group.id === groupFilter)
       .map(group => ({
         ...group,
         keys: group.keys.filter(key => {
-          if (modifiedOnly && settings && !isModifiedFromDefault(settings, plan, key)) return false;
+          if (modifiedOnly && settings && !shownPlans.some(p => isModifiedFromDefault(settings, p, key))) return false;
           if (!query) return true;
           return key.toLowerCase().includes(query)
             || labelFor(key, 'en').toLowerCase().includes(query)
@@ -152,41 +175,36 @@ class AdminSettings {
   });
   readonly diffPlanCodes = computed(() => Object.keys(this.selectedProfileDiff()?.planLimits ?? {}));
 
-  readonly reportPage = computed<ReportPage | null>(() => {
-    const panel = this.panel();
-    return panel === 'growth' || panel === 'customers' ? panel : null;
-  });
+  readonly reportPage = computed<ReportPage | null>(() => this.panel() === 'growth' ? 'growth' : null);
   readonly catalogWritable = computed(() => this.catalog()?.writable === true);
-  readonly selected = computed(() => this.plans().find(entry => entry.code === this.plan()));
   private retry: { signature: string; key: string } | null = null;
 
   readonly canEditLimits = computed(() => {
     const settings = this.settings();
-    const code = this.plan();
-    const writable = this.catalogWritable() || code === 'free' || code === 'subscriber';
-    return writable && !!settings && Object.keys(definitions).every(key => current(settings, code, key) !== undefined);
+    return !!settings && this.plans().some(p => p.code === 'free') && this.plans().some(p => p.code === 'subscriber');
   });
 
   readonly editsInfo = computed(() => {
-    const changes: Change[] = [];
+    const changes: ScopedChange[] = [];
     const errors: Record<string, string> = {};
     const settings = this.settings();
     if (!settings) return { changes, errors };
-    for (const [key, raw] of Object.entries(this.edits())) {
+    for (const [token, raw] of Object.entries(this.edits())) {
+      const sep = token.indexOf('::');
+      const scope = sep > -1 ? token.slice(0, sep) : 'switch';
+      const key = sep > -1 ? token.slice(sep + 2) : token;
       try {
         const value = parseValue(key, raw, this.language());
-        const before = current(settings, this.plan(), key);
-        if (before !== undefined && JSON.stringify(value) !== JSON.stringify(before)) changes.push({ key, value, before });
+        const before = current(settings, scope === 'switch' ? 'free' : scope, key);
+        if (before !== undefined && JSON.stringify(value) !== JSON.stringify(before)) {
+          changes.push({ scope, key, value, before });
+        }
       } catch (error) {
-        errors[key] = (error as Error).message;
+        errors[token] = (error as Error).message;
       }
     }
     return { changes, errors };
   });
-
-  readonly mixedScope = computed(() => this.catalogWritable() &&
-    this.editsInfo().changes.some(change => typeof change.value === 'boolean') &&
-    this.editsInfo().changes.some(change => typeof change.value !== 'boolean'));
 
   readonly disablingEmergencySwitch = computed(() =>
     this.editsInfo().changes.some(change =>
@@ -213,8 +231,6 @@ class AdminSettings {
     { en: 'Audit log', ar: 'سجل التغييرات', owner: '✓', support: 'Own actions', supportAr: 'إجراءاته فقط', viewer: '—', viewerAr: '—' },
   ] as const;
 
-  isEmergencySwitch(key: string) { return EMERGENCY_SWITCHES.has(key); }
-
   private loaded = false;
 
   constructor() {
@@ -226,19 +242,59 @@ class AdminSettings {
   explanation(key: string) { return helpFor(key, this.language()); }
   unit(unit: string) { return unitFor(unit, this.language()); }
   planName(plan: PlanEntry) { return this.t(plan.nameEn, plan.nameAr); }
+  planLabelByCode(code: string) {
+    if (code === 'switch') return this.t('Global switch', 'مفتاح عام');
+    const found = this.plans().find(p => p.code === code);
+    return found ? this.planName(found) : code;
+  }
+  isEmergencySwitch(key: string) { return EMERGENCY_SWITCHES.has(key); }
+  switchImpact(key: string) {
+    const pair = SWITCH_IMPACTS[key];
+    return pair ? this.t(pair[0], pair[1]) : this.t('Applies across all reader plans.', 'ينطبق على جميع باقات القرّاء.');
+  }
   profileCounts(profile: SettingsProfile) { return profileKeyCount(profile); }
   isProfileActive(profile: SettingsProfile) {
     const settings = this.settings();
     return !!settings && matchesProfile(profile, settings, this.plans());
   }
-  defaultFor(key: string) { return defaultValueFor(this.plan(), key); }
-  isModified(key: string) {
-    const settings = this.settings();
-    return !!settings && isModifiedFromDefault(settings, this.plan(), key);
+  badgeFor(panel: NavPanel): number {
+    const b = this.badges();
+    if (panel === 'today') return b.attention;
+    if (panel === 'support') return b.openMessages;
+    if (panel === 'protection') return b.protection;
+    return 0;
   }
-  resetToDefault(key: string) {
-    const def = defaultValueFor(this.plan(), key);
-    this.edit(key, Array.isArray(def) ? def.join(',') : String(def));
+  rangeText(key: string) {
+    const def = definitions[key];
+    if (!def || def.min === undefined || def.max === undefined) return '—';
+    return `${def.min} – ${def.max}`;
+  }
+  fieldToken(scope: string, key: string) { return `${scope}::${key}`; }
+  field(scope: string, key: string) {
+    const token = this.fieldToken(scope, key);
+    return this.edits()[token] ?? String(current(this.settings()!, scope === 'switch' ? 'free' : scope, key) ?? '');
+  }
+  fieldError(scope: string, key: string) { return this.editsInfo().errors[this.fieldToken(scope, key)]; }
+  isModified(scope: string, key: string) {
+    const settings = this.settings();
+    return !!settings && isModifiedFromDefault(settings, scope, key);
+  }
+  isEdited(scope: string, key: string) { return this.fieldToken(scope, key) in this.edits(); }
+  hasErrors() { return Object.keys(this.editsInfo().errors).length > 0; }
+  hasEdits() { return Object.keys(this.edits()).length > 0; }
+  edit(scope: string, key: string, value: string) {
+    const token = this.fieldToken(scope, key);
+    this.edits.update(edits => {
+      const next = { ...edits };
+      const orig = String(current(this.settings()!, scope === 'switch' ? 'free' : scope, key));
+      if (value === orig) delete next[token];
+      else next[token] = value;
+      return next;
+    });
+  }
+  resetKeyToDefault(scope: string, key: string) {
+    const def = defaultValueFor(scope, key);
+    this.edit(scope, key, Array.isArray(def) ? def.join(',') : String(def));
   }
 
   openTodayDestination(dest: TodayDestination) {
@@ -247,6 +303,7 @@ class AdminSettings {
       this.messageTab.set('inbox');
       this.panel.set('support');
     } else if (dest.target === 'customers') {
+      this.customersOpened.set(true);
       this.panel.set('customers');
     } else if (dest.target === 'protection') {
       this.protectionInitialTab.set(dest.tab === 'fit' ? 'fit' : dest.tab === 'reach' ? 'reach' : 'accounts');
@@ -270,22 +327,24 @@ class AdminSettings {
 
   openReportDestination(destination: string) {
     if (destination === 'usage-limits') this.openSettingsTab('advanced');
+    else if (destination === 'countries') { this.growthInitialTab.set(1); this.panel.set('growth'); }
     else if (destination === 'payments') { this.growthInitialTab.set(2); this.panel.set('growth'); }
     else if (destination === 'subscriptions') { this.growthInitialTab.set(3); this.panel.set('growth'); }
     else if (destination === 'usage') { this.protectionInitialTab.set('reach'); this.panel.set('protection'); }
     else if (destination === 'support') { this.supportOpened.set(true); this.messageTab.set('inbox'); this.panel.set('support'); }
-    else if (destination === 'customers') this.panel.set('customers');
+    else if (destination === 'customers') { this.customersOpened.set(true); this.panel.set('customers'); }
   }
 
   openSettingsTab(tab: SettingsTab) {
     this.settingsTab.set(tab);
     this.panel.set('settings');
-    if (!this.loaded && tab !== 'audit') void this.load();
+    if (!this.loaded && tab !== 'audit' && tab !== 'team') void this.load();
   }
 
-  openMessageTab(tab: 'inbox' | 'campaigns') {
+  openMessageTab(tab: MessageTab) {
     this.messageTab.set(tab);
     if (tab === 'inbox') this.supportOpened.set(true);
+    if (tab === 'policy') this.policyOpened.set(true);
     if (tab === 'campaigns') {
       this.campaignsOpened.set(true);
       if (!this.loaded) void this.load();
@@ -299,10 +358,12 @@ class AdminSettings {
         this.campaignsOpened.set(true);
         if (!this.loaded) void this.load();
       }
+      if (this.messageTab() === 'policy') this.policyOpened.set(true);
     }
+    if (item.panel === 'customers') this.customersOpened.set(true);
     if (item.panel === 'devLab') this.devLabOpened.set(true);
     this.panel.set(item.panel);
-    if (item.panel === 'settings' && !this.loaded && this.settingsTab() !== 'audit') void this.load();
+    if (item.panel === 'settings' && !this.loaded && this.settingsTab() !== 'audit' && this.settingsTab() !== 'team') void this.load();
   }
 
   toggleLanguage() {
@@ -319,6 +380,7 @@ class AdminSettings {
     this.settings.set(settings);
     this.catalog.set(catalog);
     if (!this.plans().some(entry => entry.code === this.plan())) this.plan.set('free');
+    if (this.extraPlan() && !this.plans().some(entry => entry.code === this.extraPlan())) this.extraPlan.set('');
   }
 
   async load() {
@@ -335,27 +397,11 @@ class AdminSettings {
     }
   }
 
-  field(key: string) { return this.edits()[key] ?? String(current(this.settings()!, this.plan(), key) ?? ''); }
-  hasErrors() { return Object.keys(this.editsInfo().errors).length > 0; }
-  hasEdits() { return Object.keys(this.edits()).length > 0; }
-  edit(key: string, value: string) {
-    this.edits.update(edits => {
-      const next = { ...edits };
-      if (value === String(current(this.settings()!, this.plan(), key))) delete next[key];
-      else next[key] = value;
-      return next;
-    });
-  }
-  selectPlan(value: string) {
-    if (this.plans().some(entry => entry.code === value) && !this.hasEdits()) this.plan.set(value);
-  }
-
   openLimits(code: string) {
-    this.selectPlan(code);
-    if (this.plan() === code) {
-      this.settingsTab.set('advanced');
-      this.panel.set('settings');
-    }
+    if (code !== 'free' && code !== 'subscriber') this.extraPlan.set(code);
+    this.plan.set(code);
+    this.settingsTab.set('advanced');
+    this.panel.set('settings');
   }
 
   reset() { this.edits.set({}); this.reason.set(''); this.emergencyConfirm.set(''); this.status.set(''); }
@@ -385,19 +431,39 @@ class AdminSettings {
     if (review && !review.open) return;
     const { changes, errors } = this.editsInfo();
     const reason = this.reason().trim();
-    if (this.busy() || !changes.length || Object.keys(errors).length || !reason || this.mixedScope() || !this.emergencyConfirmed()) return;
+    if (this.busy() || !changes.length || Object.keys(errors).length || !reason || !this.emergencyConfirmed()) return;
     this.busy.set(true);
     try {
-      const catalog = this.catalog();
-      const plan = this.plan();
+      const switchChanges = changes.filter(c => c.scope === 'switch');
+      const byPlan = new Map<string, Change[]>();
+      for (const c of changes) {
+        if (c.scope === 'switch') continue;
+        const list = byPlan.get(c.scope) ?? [];
+        list.push({ key: c.key, value: c.value, before: c.before });
+        byPlan.set(c.scope, list);
+      }
+
       let pending = false;
-      if (catalog?.writable && changes.every(change => typeof change.value !== 'boolean')) {
-        const limits: Record<string, number | number[]> = {};
-        for (const change of changes) if (typeof change.value !== 'boolean') limits[change.key] = change.value;
-        pending = await savePlanLimits(plan, limits, catalog.revision, reason,
-          this.requestKey(JSON.stringify(['limits', plan, limits, catalog.revision, reason])));
-      } else {
-        await saveSettings(plan, changes, reason);
+      if (switchChanges.length) {
+        await saveSettings('free', switchChanges.map(c => ({ key: c.key, value: c.value, before: c.before })), reason);
+      }
+      const catalog = this.catalog();
+      let revision = catalog?.revision ?? 0;
+      for (const [planCode, planChanges] of byPlan.entries()) {
+        if (catalog?.writable) {
+          const limits: Record<string, number | number[]> = {};
+          for (const change of planChanges) if (typeof change.value !== 'boolean') limits[change.key] = change.value;
+          const isPending = await savePlanLimits(planCode, limits, revision, reason,
+            this.requestKey(JSON.stringify(['limits', planCode, limits, revision, reason])));
+          pending = pending || isPending;
+          const refreshed = await readWithRetry(getPlans);
+          if (refreshed) {
+            this.catalog.set(refreshed);
+            revision = refreshed.revision;
+          }
+        } else {
+          await saveSettings(planCode, planChanges, reason);
+        }
       }
       this.reset();
       review?.close();
@@ -450,13 +516,6 @@ class AdminSettings {
     this.profileStatus.set(this.t('Profile duplicated locally.', 'تم نسخ ملف الإعدادات محليًا.'));
   }
 
-  removeProfile(profile: SettingsProfile) {
-    if (profile.builtIn) return;
-    this.profiles.set(deleteCustomProfile(profile.id));
-    if (this.selectedProfileId() === profile.id) this.selectedProfileId.set(null);
-    this.profileStatus.set(this.t('Profile deleted.', 'تم حذف ملف الإعدادات.'));
-  }
-
   updateProfileFromCurrent(profile: SettingsProfile) {
     const settings = this.settings();
     if (profile.builtIn || !settings) return;
@@ -468,6 +527,13 @@ class AdminSettings {
     });
     this.profiles.set(saveCustomProfile({ ...refreshed, id: profile.id }));
     this.profileStatus.set(this.t('Profile updated from current live settings.', 'تم تحديث ملف الإعدادات من القيم الحالية.'));
+  }
+
+  removeProfile(profile: SettingsProfile) {
+    if (profile.builtIn) return;
+    this.profiles.set(deleteCustomProfile(profile.id));
+    if (this.selectedProfileId() === profile.id) this.selectedProfileId.set(null);
+    this.profileStatus.set(this.t('Profile deleted.', 'تم حذف ملف الإعدادات.'));
   }
 
   exportProfile(profile: SettingsProfile) {

@@ -149,6 +149,14 @@ const server = createServer(async (request, response) => {
       items: subscriptions ? [subscription] : accounts.slice((Number(url.searchParams.get('page')||1)-1)*10,Number(url.searchParams.get('page')||1)*10), nextCursor:null, total:subscriptions?1:accounts.length,
     }));
   }
+  if (url.pathname === '/admin/audit') {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      items: [
+        { id: 'aud-1', at: '2026-12-21T14:02:00Z', actor: 'owner@example.com', action: 'limits.update', targetType: 'plan', targetId: 'free', reason: 'Reduce Drive load' },
+      ],
+      total: 1,
+    }));
+  }
   if (url.pathname === '/admin/tickets') {
     const kind = url.searchParams.get('kind');
     const status = url.searchParams.get('status');
@@ -252,6 +260,11 @@ try {
   // Today page: saved snapshots only, zero POST refresh and zero settings reads on launch.
   await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Needs attention', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Recent setting & admin changes', exact: true }).waitFor();
+  await page.getByText('Reduce Drive load', { exact: true }).waitFor();
+  await expect(sidebar.getByRole('button', { name: /Today/ }).locator('.nav-count')).toHaveText('3');
+  await expect(sidebar.getByRole('button', { name: /Messages/ }).locator('.nav-count')).toHaveText('3');
+  await expect(sidebar.getByRole('button', { name: /Protection/ }).locator('.nav-count')).toHaveText('2');
   assert.equal(settingsReads, 0);
   assert.equal(usageReportWrites, 0);
   await expect(sidebar.locator('p').filter({ hasText: 'Daily work' })).toBeVisible();
@@ -259,9 +272,9 @@ try {
   await expect(sidebar.locator('p').filter({ hasText: 'Operations' })).toBeVisible();
   await expect(sidebar.locator('p').filter({ hasText: 'Settings' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: /Usage lab/ })).toBeVisible();
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v4-today.png'), fullPage: true });
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '01-today.png'), fullPage: true });
 
-  // Growth & revenue workspace (Growth, Countries, Revenue Not Connected, Subscriptions, Coupons).
+  // Growth & revenue workspace (pure Growth tab without collections, Countries, Revenue Not Connected, Subscriptions, Coupons).
   await sidebar.getByRole('button', { name: /Growth & revenue/ }).click();
   await page.getByRole('heading', { name: 'Growth & revenue', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Countries', exact: true }).click();
@@ -269,10 +282,12 @@ try {
   await page.getByLabel('Reporting period').selectOption('all');
   await page.getByText('All time · available reporting history').waitFor();
   await page.getByRole('button', { name: 'Growth', exact: true }).click();
+  await page.getByRole('heading', { name: 'Active accounts over time', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Top countries', exact: true }).waitFor();
   await expect(page.locator('.chart-bar')).toHaveCount(2);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-overview.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Activity', exact: true }).click();
-  await expect(page.locator('.chart-bar')).toHaveCount(2);
+  assert.equal(await page.getByText('Collections before refunds').count(), 0);
+  assert.equal(await page.getByText('Net collections').count(), 0);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '05-growth.png'), fullPage: true });
   await page.getByRole('button', { name: 'Countries', exact: true }).click();
   await page.getByRole('button', { name: 'Page 2', exact: true }).click();
   await page.getByText('New Zealand', { exact: true }).waitFor();
@@ -292,6 +307,7 @@ try {
   // Revenue tab shows honest "Not connected" state plus optional test payment ledger.
   await page.getByRole('button', { name: 'Revenue', exact: true }).click();
   await page.getByRole('heading', { name: 'Payment system not connected yet', exact: true }).waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '05b-revenue.png'), fullPage: true });
   await page.getByRole('button', { name: 'Inspect test payment ledger', exact: true }).click();
   const orders = page.locator('iqra-admin-orders');
   await orders.getByRole('button', { name: 'Details', exact: true }).click();
@@ -313,15 +329,21 @@ try {
   await coupons.getByText('Flexible duration', { exact: true }).waitFor();
   assert.equal(couponInput.durationMonths,18);
 
-  // Capacity & cost honest Phase 1 state.
+  // Capacity & cost with vendor filter and monthly cost table.
   await sidebar.getByRole('button', { name: 'Capacity & cost', exact: true }).click();
-  await page.getByRole('heading', { name: 'Provider capacity & cost', exact: true }).waitFor();
-  await expect(page.getByText('Google Drive API', { exact: true })).toBeVisible();
-  await expect(page.getByText('Neon PostgreSQL', { exact: true })).toBeVisible();
+  await page.getByRole('heading', { name: /Waiting for Phase 2 provider snapshots/ }).waitFor();
+  await page.getByRole('heading', { name: 'Monthly cost', exact: true }).waitFor();
+  await expect(page.getByText('Google Drive API', { exact: true }).first()).toBeVisible();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '06-capacity.png'), fullPage: true });
+  await page.locator('iqra-admin-capacity select').selectOption('neon');
+  await expect(page.locator('.provider-card')).toHaveCount(1);
+  await page.locator('iqra-admin-capacity select').selectOption('all');
 
-  // Protection hub: KPI drill-down into filtered accounts + existing Where readers hit limits report.
-  await sidebar.getByRole('button', { name: 'Protection', exact: true }).click();
+  // Protection hub: KPI counts + drill-down into filtered accounts + existing Where readers hit limits report.
+  await sidebar.getByRole('button', { name: /Protection/ }).click();
   await page.getByRole('heading', { name: 'Protection', exact: true }).waitFor();
+  await expect(page.getByRole('button', { name: /Suspended accounts/ }).locator('strong')).toBeVisible();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04-protection.png'), fullPage: true });
   await page.getByRole('button', { name: /Suspended accounts/ }).click();
   await expect(page.locator('iqra-admin-protection').getByLabel('Account state')).toHaveValue('suspended');
   await page.getByRole('button', { name: 'Clear quick filter', exact: true }).click();
@@ -330,12 +352,12 @@ try {
   await page.getByRole('button', { name: 'Run report', exact: true }).click();
   await page.getByRole('button', { name: 'Book uploads to Drive / day', exact: true }).waitFor();
   assert.equal(usageReportWrites, 1);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-usage.png'), fullPage:true });
 
-  // Readers list and pagination.
+  // Readers list (clean heading, no Reporting period) and Reader 360 card below table.
   await sidebar.getByRole('button', { name: 'Readers', exact: true }).click();
-  await page.getByLabel('Reporting period').selectOption('all');
-  const customers = page.locator('iqra-admin-reports iqra-admin-customers');
+  await page.getByRole('heading', { name: 'Readers', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Reporting period').isVisible(), false);
+  const customers = page.locator('main > div > iqra-admin-customers');
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
   await expect(customers.getByLabel('Rows per page')).toHaveValue('10');
   const customerPages = customers.getByRole('navigation', { name: 'Page navigation' });
@@ -344,7 +366,6 @@ try {
   await customers.getByText('t•••@example.com', { exact: true }).waitFor();
   await customerPages.getByRole('button', { name: 'Previous' }).click();
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-users.png'), fullPage: true });
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View account' }).click();
   const r360 = customers.locator('iqra-customer-private-details');
   await r360.getByRole('button', { name: 'Usage vs limits', exact: true }).click();
@@ -354,11 +375,12 @@ try {
   await r360.getByRole('button', { name: 'Recent errors', exact: true }).click();
   await r360.getByText('Phase 2 · Not connected', { exact: true }).waitFor();
   await r360.getByRole('button', { name: 'Controls & identity', exact: true }).click();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '03-readers-r360.png'), fullPage: true });
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
   const subCustomers = page.locator('iqra-admin-reports iqra-admin-customers');
   await subCustomers.getByRole('table').getByText('manual', { exact: true }).waitFor();
 
-  // Settings: Profiles, Advanced settings, Feature switches, Plans, Audit log.
+  // Settings: Profiles, Team & roles, Advanced settings multi-plan matrix + sticky pending bar, Feature switches table, Plans CRUD.
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('heading', { name: 'Settings profiles', exact: true }).waitFor();
   assert.equal(settingsReads, 1);
@@ -369,6 +391,7 @@ try {
   await page.getByText('Smoke profile', { exact: true }).waitFor();
   const smokeCard = page.locator('.profile-card').filter({ hasText: 'Smoke profile' });
   await expect(smokeCard.getByRole('button', { name: 'Update from current', exact: true })).toBeVisible();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07a-settings-profiles.png'), fullPage: true });
   await page.getByRole('button', { name: 'Team & roles', exact: true }).click();
   await page.getByRole('heading', { name: /Team & roles/ }).waitFor();
   await expect(page.getByText('Backend pending', { exact: true })).toBeVisible();
@@ -377,25 +400,23 @@ try {
   await balancedCard.getByRole('button', { name: 'Preview & apply', exact: true }).click();
   await page.getByRole('heading', { name: /Preview profile: Balanced/ }).waitFor();
   await page.getByRole('button', { name: 'Close preview', exact: true }).click();
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v4-profiles.png'), fullPage: true });
 
   await page.getByRole('button', { name: 'Advanced settings', exact: true }).click();
-  const lease = page.getByLabel('Lease duration', { exact: true });
-  await lease.waitFor();
-  const review = page.getByRole('button', { name: 'Review changes' });
-  await page.getByRole('heading', { name: 'Change scope' }).waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-en.png') });
-  assert.equal(await lease.inputValue(), '30');
+  const leaseFree = page.locator('#free-sync\\.lease\\.sec');
+  const leaseSub = page.locator('#subscriber-sync\\.lease\\.sec');
+  await leaseFree.waitFor();
+  assert.equal(await leaseFree.inputValue(), '30');
+  assert.equal(await leaseSub.inputValue(), '30');
   await page.getByLabel('Search setting', { exact: true }).fill('sync.lease.sec');
-  await expect(lease).toBeVisible();
+  await expect(leaseFree).toBeVisible();
   await page.getByLabel('Search setting', { exact: true }).fill('');
-  await lease.fill('301');
+  await leaseFree.fill('301');
   await page.getByText('Enter a value from 1 to 300.').waitFor();
-  assert.equal(await review.isDisabled(), true);
-  await lease.fill('3');
-  await page.getByLabel('Sync shard size', { exact: true }).fill('2097152');
-  await review.click();
+  await expect(page.getByRole('button', { name: 'Review & save', exact: true })).toBeDisabled();
+  await leaseFree.fill('3');
+  await page.locator('#free-sync\\.shard\\.maxBytes').fill('2097152');
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07b-settings-advanced.png') });
+  await page.getByRole('button', { name: 'Review & save', exact: true }).click();
   assert.equal(await page.getByRole('button', { name: 'Save changes' }).isDisabled(), true);
   await page.getByLabel('Reason for changes').fill('Synthetic local verification');
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -406,20 +427,20 @@ try {
   await page.reload();
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Advanced settings', exact: true }).click();
-  await lease.waitFor();
-  assert.equal(await lease.inputValue(), '3');
-  await page.getByLabel('Reader plan').selectOption('subscriber');
-  assert.equal(await lease.inputValue(), '30');
-  assert.equal(await page.getByLabel('Live connection limit', { exact: true }).inputValue(), '10');
-  assert.equal(await page.getByLabel('Device limit', { exact: true }).inputValue(), '10');
-  assert.equal(await page.getByLabel('Daily download', { exact: true }).inputValue(), '1500000000');
-  await page.getByLabel('Reader plan').selectOption('free');
-  assert.equal(await page.getByLabel('Device limit', { exact: true }).inputValue(), '5');
-  assert.equal(await page.getByLabel('Live connection limit', { exact: true }).inputValue(), '2');
-  await page.getByLabel('Reader plan').selectOption('subscriber');
+  await leaseFree.waitFor();
+  assert.equal(await leaseFree.inputValue(), '3');
+  assert.equal(await leaseSub.inputValue(), '30');
+  assert.equal(await page.locator('#subscriber-sync\\.live\\.maxSocketsPerReader').inputValue(), '10');
+  assert.equal(await page.locator('#free-sync\\.live\\.maxSocketsPerReader').inputValue(), '2');
+  assert.equal(await page.locator('#subscriber-session\\.maxDevices').inputValue(), '10');
+  assert.equal(await page.locator('#free-session\\.maxDevices').inputValue(), '5');
+  assert.equal(await page.locator('#subscriber-books\\.down\\.bytesPerDay').inputValue(), '1500000000');
+
   await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
+  await page.getByText('Impact when disabled', { exact: true }).waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07c-settings-switches.png'), fullPage: true });
   await page.getByLabel('Data sync', { exact: true }).selectOption('false');
-  await review.click();
+  await page.getByRole('button', { name: 'Review & save', exact: true }).click();
   await page.getByLabel('Reason for changes').fill('Synthetic switch verification');
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   await page.getByLabel(/Type OFF to confirm/).fill('OFF');
@@ -456,24 +477,23 @@ try {
   }
   const plus = page.locator('.plan').filter({ hasText: 'Plus' });
   await plus.getByRole('button', { name: 'Edit limits' }).click();
-  await lease.fill('4');
-  await review.click();
+  const leasePlus = page.locator('#plus-sync\\.lease\\.sec');
+  await leasePlus.fill('4');
+  await page.getByRole('button', { name: 'Review & save', exact: true }).click();
   await page.getByLabel('Reason for changes').fill('Independent quota');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await page.waitForFunction(() => document.querySelector('#plan')?.disabled === false);
+  await page.waitForFunction(() => document.querySelector('#plus-sync\\.lease\\.sec')?.disabled === false);
   assert.equal(state.limits.plus['sync.lease.sec'], 4);
   assert.equal(state.limits.premium['sync.lease.sec'], 30);
   assert.equal(state.limits.free['sync.lease.sec'], 3);
 
-  await page.getByLabel('Reader plan').selectOption('premium');
-  assert.equal(await lease.inputValue(), '30');
   await page.getByRole('button', { name: 'العربية' }).click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   await page.evaluate(() => document.fonts.ready);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-ar.png') });
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '08-ar-settings.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-dev-ar-mobile.png') });
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '09-ar-mobile.png') });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel('شرح مدة القفل').click();
   await page.getByText(/مهلة حجز العملية قبل إمكان إعادة المحاولة/).waitFor();
@@ -493,9 +513,9 @@ try {
   await plus.waitFor({ state: 'hidden' });
   assert.deepEqual(planChanges.map(change => change.method), ['POST', 'POST', 'PUT', 'PATCH', 'PATCH', 'PATCH', 'DELETE']);
 
-  await sidebar.getByRole('button', { name: 'Messages', exact: true }).click();
+  await sidebar.getByRole('button', { name: /Messages/ }).click();
+  await page.getByRole('button', { name: 'Reply policy', exact: true }).click();
   const policy = page.locator('iqra-support-policy');
-  await policy.getByText('Support submission limits').click();
   const hourly = policy.getByLabel('Maximum per hour');
   const daily = policy.getByLabel('Maximum per day');
   const savePolicy = policy.getByRole('button', { name: 'Save support limits' });
@@ -515,20 +535,22 @@ try {
   assert.deepEqual(supportPolicyWrites, [{
     revision: 1, reason: 'Synthetic support quota change', cooldownSeconds: 60, perHour: 6, perDay: 8,
   }]);
-  await page.getByRole('button', { name: 'Open ticket #123' }).waitFor();
+  await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+  await page.locator('.ticket-card').filter({ hasText: '#123' }).waitFor();
   await page.getByLabel('Type', { exact: true }).selectOption('idea');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByText('No tickets match these filters.').waitFor();
   await page.getByLabel('Type', { exact: true }).selectOption('bug');
   await page.getByLabel('Reference', { exact: true }).fill('123');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
-  await page.getByRole('button', { name: 'Open ticket #123' }).click();
+  await page.locator('.ticket-card').filter({ hasText: '#123' }).click();
   await page.getByRole('heading', { name: 'Device details' }).waitFor();
   assert.equal(customerReads, 0);
   await page.getByRole('button', { name: 'View linked customer' }).click();
   await page.locator('iqra-ticket-customer').getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).first().waitFor();
   await page.locator('.ticket-subscriptions').getByText('manual', { exact: true }).waitFor();
   assert.equal(customerReads, 1);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '02-messages-3col.png'), fullPage: true });
   await page.getByText('2.0.0', { exact: true }).waitFor();
   await page.getByLabel('Update status').selectOption('needs_details');
   assert.equal(await page.getByRole('button', { name: 'Save ticket update' }).isDisabled(), true);

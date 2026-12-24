@@ -37,6 +37,9 @@ export class AdminProtection {
   readonly filterVersion = signal(0);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly snapshotState = signal<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
+  readonly stateCounts = signal<{ throttled: number | null; suspended: number | null; blocked: number | null }>({
+    throttled: null, suspended: null, blocked: null,
+  });
 
   readonly today = cairoToday();
   readonly monthRange = presetRange('month', this.today);
@@ -93,6 +96,28 @@ export class AdminProtection {
       });
     });
     void this.loadSnapshot();
+    void this.loadStateCounts();
+  }
+
+  async loadStateCounts() {
+    const fetchCount = async (state: 'throttled' | 'suspended' | 'blocked'): Promise<number | null> => {
+      try {
+        const res = await fetch(`/admin/customers?state=${state}&limit=1&page=1&includeTotal=true`, {
+          credentials: 'same-origin', cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const data = await res.json() as { total?: number | null };
+        return typeof data.total === 'number' ? data.total : null;
+      } catch {
+        return null;
+      }
+    };
+    const [throttled, suspended, blocked] = await Promise.all([
+      fetchCount('throttled'),
+      fetchCount('suspended'),
+      fetchCount('blocked'),
+    ]);
+    this.stateCounts.set({ throttled, suspended, blocked });
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }

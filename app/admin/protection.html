@@ -13,14 +13,17 @@
     </button>
     <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'throttled'" (click)="drillDown({ state: 'throttled' })">
       <small>{{ t('Throttled accounts', 'الحسابات المقيّدة') }}</small>
+      <strong>{{ num(stateCounts().throttled) }}</strong>
       <span class="kpi-go">{{ t('Filter throttled', 'عرض المقيّدين') }}</span>
     </button>
     <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'suspended'" (click)="drillDown({ state: 'suspended' })">
       <small>{{ t('Suspended accounts', 'الحسابات الموقوفة') }}</small>
+      <strong>{{ num(stateCounts().suspended) }}</strong>
       <span class="kpi-go">{{ t('Filter suspended', 'عرض الموقوفين') }}</span>
     </button>
     <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'blocked'" (click)="drillDown({ state: 'blocked' })">
       <small>{{ t('Blocked accounts', 'الحسابات المحظورة') }}</small>
+      <strong>{{ num(stateCounts().blocked) }}</strong>
       <span class="kpi-go">{{ t('Filter blocked', 'عرض المحظورين') }}</span>
     </button>
     <button type="button" class="kpi-drill" [attr.aria-pressed]="!!filterLimitKey() && filterLimitKey() === (topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay')"

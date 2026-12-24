@@ -3,6 +3,7 @@ import { definitions, labelFor, type Language } from './settings';
 
 type Denial = { limitKey: string; window: string; deniedOperations: number; deniedAccounts: number };
 type Threshold = { limitKey: string; threshold: number; observedAccounts: number; reachedAccounts: number; subscriberObserved: number; subscriberReached: number };
+type AuditEntry = { id: string; at: string; actor: string; action: string; targetType: string; targetId: string; reason: string };
 type Snapshot = {
   from: string;
   through: string;
@@ -17,6 +18,8 @@ type Snapshot = {
     observedDenials: Denial[];
   };
 };
+
+export type TodayCounts = { attention: number; openMessages: number; protection: number };
 
 export type TodayDestination = {
   target: 'support' | 'customers' | 'protection' | 'growth' | 'revenue' | 'capacity' | 'settings-profiles' | 'settings-audit';
@@ -43,15 +46,23 @@ export class AdminToday {
   readonly language = input.required<Language>();
   readonly activeProfileName = input<string | null>(null);
   readonly navigate = output<TodayDestination>();
+  readonly countsLoaded = output<TodayCounts>();
 
   readonly snapshot = signal<Snapshot | null>(null);
   readonly state = signal<'loading' | 'ready' | 'empty' | 'unavailable' | 'denied' | 'failed'>('loading');
+  readonly recentAudit = signal<AuditEntry[]>([]);
+  readonly auditState = signal<'loading' | 'ready' | 'unavailable'>('loading');
 
   private controller?: AbortController;
 
   readonly totalDeniedAccounts = computed(() => {
     const denials = this.snapshot()?.metrics.observedDenials ?? [];
     return denials.reduce((sum, row) => sum + row.deniedAccounts, 0);
+  });
+
+  readonly readerIssuesCount = computed(() => {
+    const uploadDenials = this.snapshot()?.metrics.attention?.uploadDenials ?? 0;
+    return Math.max(this.totalDeniedAccounts(), uploadDenials);
   });
 
   readonly attentionItems = computed<AttentionItem[]>(() => {
@@ -138,34 +149,68 @@ export class AdminToday {
     const request = new AbortController();
     this.controller = request;
     this.state.set('loading');
+    this.auditState.set('loading');
     const today = new Date().toISOString().slice(0, 10);
-    try {
-      const params = new URLSearchParams({ from: '0001-01-01', through: today });
-      const response = await fetch('/admin/reports/usage?' + params, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: request.signal,
-      });
-      if (request.signal.aborted) return;
-      if (response.status === 204) {
-        this.snapshot.set(null);
-        this.state.set('empty');
-        return;
+    const params = new URLSearchParams({ from: '0001-01-01', through: today });
+    const snapshotTask = (async () => {
+      try {
+        const response = await fetch('/admin/reports/usage?' + params, {
+          credentials: 'same-origin', cache: 'no-store', signal: request.signal,
+        });
+        if (request.signal.aborted) return;
+        if (response.status === 204) {
+          this.snapshot.set(null);
+          this.state.set('empty');
+          return;
+        }
+        if (!response.ok) {
+          this.snapshot.set(null);
+          this.state.set(response.status === 404 ? 'unavailable' : [401, 403].includes(response.status) ? 'denied' : 'failed');
+          return;
+        }
+        const data = await response.json() as Snapshot;
+        if (request.signal.aborted) return;
+        this.snapshot.set(data);
+        this.state.set('ready');
+        this.countsLoaded.emit({
+          attention: this.attentionItems().length,
+          openMessages: data.metrics.attention?.openMessages ?? 0,
+          protection: Math.max(
+            (data.metrics.observedDenials ?? []).reduce((s, r) => s + r.deniedAccounts, 0),
+            data.metrics.attention?.uploadDenials ?? 0,
+          ),
+        });
+      } catch {
+        if (!request.signal.aborted) {
+          this.snapshot.set(null);
+          this.state.set('failed');
+        }
       }
-      if (!response.ok) {
-        this.snapshot.set(null);
-        this.state.set(response.status === 404 ? 'unavailable' : [401, 403].includes(response.status) ? 'denied' : 'failed');
-        return;
+    })();
+
+    const auditTask = (async () => {
+      try {
+        const response = await fetch('/admin/audit?page=1&limit=5', {
+          credentials: 'same-origin', cache: 'no-store', signal: request.signal,
+        });
+        if (request.signal.aborted) return;
+        if (!response.ok) {
+          this.recentAudit.set([]);
+          this.auditState.set('unavailable');
+          return;
+        }
+        const data = await response.json() as { items?: AuditEntry[] };
+        if (request.signal.aborted) return;
+        this.recentAudit.set(data.items ?? []);
+        this.auditState.set('ready');
+      } catch {
+        if (!request.signal.aborted) {
+          this.recentAudit.set([]);
+          this.auditState.set('unavailable');
+        }
       }
-      const data = await response.json() as Snapshot;
-      if (request.signal.aborted) return;
-      this.snapshot.set(data);
-      this.state.set('ready');
-    } catch {
-      if (!request.signal.aborted) {
-        this.snapshot.set(null);
-        this.state.set('failed');
-      }
-    }
+    })();
+
+    await Promise.all([snapshotTask, auditTask]);
   }
 }

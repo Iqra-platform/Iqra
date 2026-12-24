@@ -422,3 +422,62 @@ main { max-width: 1520px; }
 .role-matrix th.center, .role-matrix td.center { text-align: center; }
 .role-matrix td.yes { color: #13795b; font-weight: 600; }
 .role-matrix td.muted-cell { color: var(--muted-admin); }
+
+/* Prototype Fidelity Pass: Sidebar badges, 3-col Inbox, Readers toolbar/card, Settings matrix & sticky bar */
+.nav-count { margin-inline-start: auto; background: var(--gold); color: #3b2f00; border-radius: 10px; font-size: 11px; font-weight: 600; padding: 0 7px; line-height: 18px; }
+.verdict-chip { display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+.verdict-chip.ok { background: var(--mint); color: var(--pine); }
+.verdict-chip.warn { background: #fff4d6; color: #8a5a00; }
+.filter-inline { display: inline-flex; align-items: center; gap: 6px; }
+.legend-toolbar { margin-block-start: 12px; gap: 10px; align-items: center; }
+.legend-toolbar .legend-row { margin-block-start: 0; }
+.cost-total-row td { background: #f4f7f6; }
+.compact-table { min-width: 0; }
+
+/* 3-column Messages inbox */
+.inbox-3col { display: grid; grid-template-columns: 280px minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+.inbox-3col > .report-card { margin-block-start: 0; padding: 14px; min-width: 0; }
+.inbox-reader-col .reader360-tabs { flex-wrap: wrap; gap: 6px 12px; overflow: visible; }
+.inbox-reader-col .reader360-tabs button.secondary { padding: 6px 2px; font-size: 13px; }
+.inbox-reader-col .table-actions { flex-wrap: wrap; }
+.inbox-reader-col input, .inbox-reader-col select { max-width: 100%; }
+.inbox-filters { display: flex; flex-direction: column; gap: 8px; margin-block-end: 10px; }
+.inbox-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.inbox-dates .filter-field { max-width: none; min-width: 0; }
+.ticket-cards { display: flex; flex-direction: column; gap: 6px; margin-block-end: 10px; }
+.ticket-card { text-align: start; width: 100%; border: 1px solid var(--line-admin); background: var(--paper); border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 4px; color: inherit; cursor: pointer; }
+.ticket-card:hover { border-color: var(--sea); }
+.ticket-card.selected { border-color: var(--pine); box-shadow: inset -3px 0 0 var(--pine); background: #f4faf7; }
+[dir="ltr"] .ticket-card.selected { box-shadow: inset 3px 0 0 var(--pine); }
+.ticket-card strong { font-size: 14px; overflow-wrap: anywhere; }
+.conversation-list { display: flex; flex-direction: column; gap: 8px; margin-block-end: 12px; }
+.ticket-message.staff { background: #f1f8f5; border-inline-start: 3px solid var(--sea); }
+
+/* Readers unified toolbar & Reader 360 card below table */
+.readers-toolbar { display: flex; flex-direction: column; gap: 6px; }
+.email-search.inline-search { padding-block: 4px 0; }
+tr.selected-row > td { background: #f1f8f5; }
+.reader360-card { border-color: var(--pine); }
+
+/* Settings full-width matrix, profiles highlights & sticky pending bar */
+.full-settings-form { display: flex; flex-direction: column; gap: 14px; }
+.row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.matrix-table td.numeric, .matrix-table th.numeric { vertical-align: top; }
+.matrix-input-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.matrix-input-cell input { width: 132px; max-width: 100%; }
+.matrix-input-cell input.edited { border-color: var(--pine); box-shadow: 0 0 0 1px var(--pine); }
+.profile-highlights { margin: 0; padding-inline-start: 18px; font-size: 13px; color: #2b4a43; display: flex; flex-direction: column; gap: 2px; }
+.pending-bar { position: sticky; inset-block-end: 12px; z-index: 20; background: var(--paper); border: 1px solid var(--pine); border-radius: 12px; padding: 14px 16px; box-shadow: 0 -4px 18px rgba(15, 76, 70, 0.12); }
+.pending-diffs { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 6px; }
+.diff-pill { font-size: 12px; background: #f4f7f6; border-radius: 6px; padding: 2px 8px; }
+.diff-pill del { color: #b42318; }
+.diff-pill ins { color: #13795b; text-decoration: none; font-weight: 600; }
+
+@media (max-width: 1120px) {
+  .inbox-3col { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .matrix-input-cell { align-items: stretch; }
+  .matrix-input-cell input { width: 100%; }
+  .pending-bar { inset-block-end: 0; border-radius: 10px 10px 0 0; }
+}

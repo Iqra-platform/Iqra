@@ -97,11 +97,48 @@ export class AdminCustomers {
     finally { this.emailQuery.set(''); this.emailBusy.set(false); }
   }
 
+  readonly selectedRow = signal<Account | null>(null);
+  selectAccount(row: Row) {
+    const user = this.account(row);
+    if (this.selectedAccount() === row.id) {
+      this.selectedAccount.set(null);
+      this.selectedRow.set(null);
+    } else {
+      this.selectedAccount.set(row.id);
+      this.selectedRow.set(user);
+    }
+  }
+  closeDetails() {
+    this.selectedAccount.set(null);
+    this.selectedRow.set(null);
+  }
+  exportCsv() {
+    const items = this.data()?.items ?? [];
+    if (!items.length) return;
+    const header = ['account_id', 'masked_email', 'plan', 'state', 'country', 'joined_at'];
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [
+      header.join(','),
+      ...items.map(row => {
+        const u = this.account(row);
+        return [u.id, u.maskedEmail ?? '', u.planCode, u.state, u.country ?? '', u.joinedAt.slice(0, 10)].map(esc).join(',');
+      }),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'iqra-accounts-masked.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   selectMatch(id: string) {
     this.emailMatches.set([]); this.id.set(id); this.apply();
   }
 
   updateAccountState(accountId: string, nextState: string) {
+    this.selectedRow.update(row => row && row.id === accountId ? { ...row, state: nextState } : row);
     this.data.update(page => {
       if (!page) return page;
       return {

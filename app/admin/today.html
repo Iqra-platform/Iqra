@@ -62,8 +62,13 @@
 
     <article class="question-tile">
       <span class="tile-q">{{ t('Are readers facing issues?', 'هل يواجه القرّاء مشكلات؟') }}</span>
-      <strong class="big-number">{{ report ? num(totalDeniedAccounts()) : '—' }}</strong>
-      <small>{{ t('Account denials recorded in snapshot', 'حالات رفض حسابات مسجّلة في اللقطة') }}</small>
+      <strong class="big-number">{{ report ? num(readerIssuesCount()) : '—' }}</strong>
+      <small>{{ t('Accounts with recorded denials', 'حسابات سُجّلت لها حالات رفض') }}</small>
+      @if (report) {
+        <span class="verdict-chip" [class.warn]="readerIssuesCount() > 0" [class.ok]="readerIssuesCount() === 0">
+          {{ readerIssuesCount() > 0 ? t('Higher than usual', 'أعلى من المعتاد') : t('Normal', 'ضمن المعدل الطبيعي') }}
+        </span>
+      }
       <div class="tile-footer">
         <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
         <button type="button" class="table-link" (click)="navigate.emit({ target: 'protection', tab: 'accounts' })">{{ t('Inspect protection', 'عرض الحماية') }}</button>
@@ -104,6 +109,46 @@
         <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-profiles' })">{{ t('Settings profiles', 'ملفات الإعدادات') }}</button>
         <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-audit' })">{{ t('Audit log', 'سجل التغييرات') }}</button>
       </div>
+    </div>
+  </section>
+
+  <section class="report-card" aria-labelledby="today-audit-heading">
+    <div class="between compact-heading">
+      <div>
+        <h2 id="today-audit-heading">{{ t('Recent setting & admin changes', 'أحدث تغييرات الإعدادات والإدارة') }}</h2>
+        <small>{{ t('Helps correlate a new issue with a recent change.', 'يساعد على الربط بين أي مشكلة جديدة وتغيير سبقها.') }}</small>
+      </div>
+      <button type="button" class="table-link" (click)="navigate.emit({ target: 'settings-audit' })">{{ t('Open audit log', 'فتح سجل التغييرات') }}</button>
+    </div>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t('Time', 'الوقت') }}</th>
+            <th>{{ t('Actor', 'المنفّذ') }}</th>
+            <th>{{ t('Action', 'الإجراء') }}</th>
+            <th>{{ t('Target', 'الهدف') }}</th>
+            <th>{{ t('Reason', 'السبب') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of recentAudit(); track row.id) {
+            <tr>
+              <td [attr.data-label]="t('Time', 'الوقت')"><bdi>{{ row.at.slice(0, 16).replace('T', ' ') }}</bdi></td>
+              <td [attr.data-label]="t('Actor', 'المنفّذ')"><bdi>{{ row.actor }}</bdi></td>
+              <td [attr.data-label]="t('Action', 'الإجراء')"><bdi>{{ row.action }}</bdi></td>
+              <td [attr.data-label]="t('Target', 'الهدف')"><small>{{ row.targetType }}</small> <bdi class="record-id">{{ row.targetId }}</bdi></td>
+              <td [attr.data-label]="t('Reason', 'السبب')" class="wrap-text">{{ row.reason }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-cell">
+                {{ auditState() === 'loading' ? t('Loading recent changes…', 'جارٍ تحميل أحدث التغييرات…') : t('No recent changes available.', 'لا توجد تغييرات حديثة متاحة.') }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   </section>
 </section>

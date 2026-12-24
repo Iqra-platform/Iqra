@@ -1,8 +1,9 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import type { Language } from './settings';
 
 type ProviderCard = {
   id: string;
+  vendor: 'google' | 'cloudflare' | 'neon';
   name: string;
   planEn: string;
   planAr: string;
@@ -14,6 +15,17 @@ type ProviderCard = {
   consoleUrl: string;
 };
 
+type CostRow = {
+  id: string;
+  serviceEn: string;
+  serviceAr: string;
+  monthToDate: string;
+  projected: string;
+  sourceKind: 'actual' | 'estimated' | 'none';
+  sourceEn: string;
+  sourceAr: string;
+};
+
 @Component({
   selector: 'iqra-admin-capacity',
   templateUrl: './capacity.html',
@@ -22,9 +34,12 @@ export class AdminCapacity {
   readonly language = input.required<Language>();
   readonly openLab = output<void>();
 
+  readonly vendorFilter = signal<'all' | 'cloudflare' | 'google' | 'neon'>('all');
+
   readonly providers: readonly ProviderCard[] = [
     {
       id: 'drive',
+      vendor: 'google',
       name: 'Google Drive API',
       planEn: 'Standard Tier · Free',
       planAr: 'الفئة القياسية · مجانية',
@@ -37,6 +52,7 @@ export class AdminCapacity {
     },
     {
       id: 'workers',
+      vendor: 'cloudflare',
       name: 'Cloudflare Workers',
       planEn: 'Free / Workers Paid',
       planAr: 'مجانية / مدفوعة ($5 شهريًا)',
@@ -49,6 +65,7 @@ export class AdminCapacity {
     },
     {
       id: 'do',
+      vendor: 'cloudflare',
       name: 'Cloudflare Durable Objects',
       planEn: 'Included in Workers Paid',
       planAr: 'ضمن باقة Workers المدفوعة',
@@ -61,6 +78,7 @@ export class AdminCapacity {
     },
     {
       id: 'queues',
+      vendor: 'cloudflare',
       name: 'Cloudflare Queues',
       planEn: 'Included in Workers Paid',
       planAr: 'ضمن باقة Workers المدفوعة',
@@ -73,6 +91,7 @@ export class AdminCapacity {
     },
     {
       id: 'cloud-run',
+      vendor: 'google',
       name: 'Google Cloud Run',
       planEn: 'Always Free allowance',
       planAr: 'الحصة المجانية الدائمة',
@@ -85,6 +104,7 @@ export class AdminCapacity {
     },
     {
       id: 'neon',
+      vendor: 'neon',
       name: 'Neon PostgreSQL',
       planEn: 'Free plan (scale-to-zero)',
       planAr: 'الخطة المجانية (إيقاف تلقائي عند الخمول)',
@@ -95,6 +115,19 @@ export class AdminCapacity {
       plannedSourceAr: 'Neon API GET /projects/{id}',
       consoleUrl: 'https://console.neon.tech/',
     },
+  ];
+
+  readonly filteredProviders = computed(() => {
+    const filter = this.vendorFilter();
+    return filter === 'all' ? this.providers : this.providers.filter(p => p.vendor === filter);
+  });
+
+  readonly costRows: readonly CostRow[] = [
+    { id: 'cf', serviceEn: 'Cloudflare (Workers + DO + Queues)', serviceAr: 'Cloudflare (Workers + DO + Queues)', monthToDate: '—', projected: '—', sourceKind: 'none', sourceEn: 'Phase 2 · Not connected', sourceAr: 'المرحلة الثانية · غير مرتبط' },
+    { id: 'drive', serviceEn: 'Google Drive API', serviceAr: 'Google Drive API', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Non-billable Standard Tier', sourceAr: 'فئة غير قابلة للمحاسبة' },
+    { id: 'run', serviceEn: 'Google Cloud Run', serviceAr: 'Google Cloud Run', monthToDate: '—', projected: '—', sourceKind: 'none', sourceEn: 'Phase 2 · Not connected', sourceAr: 'المرحلة الثانية · غير مرتبط' },
+    { id: 'neon', serviceEn: 'Neon PostgreSQL', serviceAr: 'Neon PostgreSQL', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free plan', sourceAr: 'مجانية' },
+    { id: 'domain', serviceEn: 'Domain', serviceAr: 'النطاق', monthToDate: '~$0.80', projected: '~$0.80', sourceKind: 'estimated', sourceEn: 'Fixed manual estimate', sourceAr: 'مبلغ ثابت تقديري' },
   ];
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
