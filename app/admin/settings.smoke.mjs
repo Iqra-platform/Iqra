@@ -345,6 +345,15 @@ try {
   await customerPages.getByRole('button', { name: 'Previous' }).click();
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, 'admin-v3-users.png'), fullPage: true });
+  await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View account' }).click();
+  const r360 = customers.locator('iqra-customer-private-details');
+  await r360.getByRole('button', { name: 'Usage vs limits', exact: true }).click();
+  await r360.getByRole('button', { name: 'Load account usage', exact: true }).waitFor();
+  await r360.getByRole('button', { name: 'Billing', exact: true }).click();
+  await r360.getByText('Live billing not connected', { exact: true }).waitFor();
+  await r360.getByRole('button', { name: 'Recent errors', exact: true }).click();
+  await r360.getByText('Phase 2 · Not connected', { exact: true }).waitFor();
+  await r360.getByRole('button', { name: 'Controls & identity', exact: true }).click();
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
   const subCustomers = page.locator('iqra-admin-reports iqra-admin-customers');
   await subCustomers.getByRole('table').getByText('manual', { exact: true }).waitFor();
@@ -358,6 +367,12 @@ try {
   await page.getByLabel('English name').fill('Smoke profile');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await page.getByText('Smoke profile', { exact: true }).waitFor();
+  const smokeCard = page.locator('.profile-card').filter({ hasText: 'Smoke profile' });
+  await expect(smokeCard.getByRole('button', { name: 'Update from current', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Team & roles', exact: true }).click();
+  await page.getByRole('heading', { name: /Team & roles/ }).waitFor();
+  await expect(page.getByText('Backend pending', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Profiles', exact: true }).click();
   const balancedCard = page.locator('.profile-card').filter({ hasText: 'Balanced' });
   await balancedCard.getByRole('button', { name: 'Preview & apply', exact: true }).click();
   await page.getByRole('heading', { name: /Preview profile: Balanced/ }).waitFor();
@@ -406,6 +421,9 @@ try {
   await page.getByLabel('Data sync', { exact: true }).selectOption('false');
   await review.click();
   await page.getByLabel('Reason for changes').fill('Synthetic switch verification');
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await page.getByLabel(/Type OFF to confirm/).fill('OFF');
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.getByText('Settings saved.').waitFor();
   assert.deepEqual(saved[1], { reason: 'Synthetic switch verification', switches: { 'sync.enabled': false } });
@@ -508,7 +526,7 @@ try {
   await page.getByRole('heading', { name: 'Device details' }).waitFor();
   assert.equal(customerReads, 0);
   await page.getByRole('button', { name: 'View linked customer' }).click();
-  await page.getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).waitFor();
+  await page.locator('iqra-ticket-customer').getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).first().waitFor();
   await page.locator('.ticket-subscriptions').getByText('manual', { exact: true }).waitFor();
   assert.equal(customerReads, 1);
   await page.getByText('2.0.0', { exact: true }).waitFor();

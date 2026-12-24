@@ -70,7 +70,12 @@ Calls are signed with HMAC in both directions (see [Gateway API › internal](..
 
 - The separate Angular admin build serves [Admin Dev](https://iqra-admin-dev.ibrahim0diab.workers.dev/) on its own Worker. Its same-origin API proxy forwards allowed dashboard routes to private Cloud Run.
 - **Cloudflare Access** allows only listed Google accounts. The backend checks `admin_users` again on every call.
-- Before-launch screens: reader search, reader detail with actions, top consumers, abuse queue, switches and limits, audit log.
+- Workflow navigation ([redesign #213](../../work-in-progress/213-admin-redesign/README.md)):
+  - **Daily work:** Today (saved snapshot only, zero Gateway fan-out), Messages (inbox + campaigns), Readers (search, paginated list, tabbed **Reader 360** with on-demand usage bars vs plan defaults), Protection (clickable KPI drill-down into filtered accounts, limit fit, existing limit-reach report).
+  - **Business:** Growth & revenue (growth summary, countries, **Revenue: Not connected** with optional test ledger, subscriptions, coupons), Capacity & cost (honest Phase 2 placeholder provider cards).
+  - **Operations:** Dev **Usage lab** (`app/admin/dev-usage-lab.*`, unchanged).
+  - **Settings:** **Settings profiles** (data-driven across every key in `settings-catalog.json`, including future plan entitlements/flags; custom profiles stored locally until Control Plane profile storage is enabled), Plans, Feature switches (typed `OFF` / `إيقاف` confirmation for emergency switches), Advanced settings (grouped, searchable, modified-only filter, reset to default), Team & roles (capability matrix reference; server-side role expansion pending), Audit log.
+- Capacity Autopilot is deferred to backlog issue [#214](https://github.com/Iqra-platform/Iqra/issues/214).
 
 ## Rules and edge cases
 

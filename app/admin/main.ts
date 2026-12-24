@@ -34,7 +34,9 @@ type PlanEdit = {
 };
 
 type NavPanel = 'today' | 'support' | 'customers' | 'protection' | 'growth' | 'capacity' | 'devLab' | 'settings';
-type SettingsTab = 'profiles' | 'plans' | 'switches' | 'advanced' | 'audit';
+type SettingsTab = 'profiles' | 'plans' | 'switches' | 'advanced' | 'team' | 'audit';
+
+const EMERGENCY_SWITCHES = new Set(['sync.enabled', 'transfer.uploads.enabled', 'transfer.downloads.enabled']);
 
 @Component({
   selector: 'iqra-admin-settings',
@@ -81,6 +83,7 @@ class AdminSettings {
   readonly devLabOpened = signal(false);
 
   readonly reason = signal('');
+  readonly emergencyConfirm = signal('');
   readonly edits = signal<Record<string, string>>({});
   readonly planEdit = signal<PlanEdit | null>(null);
   readonly status = signal('');
@@ -184,6 +187,33 @@ class AdminSettings {
   readonly mixedScope = computed(() => this.catalogWritable() &&
     this.editsInfo().changes.some(change => typeof change.value === 'boolean') &&
     this.editsInfo().changes.some(change => typeof change.value !== 'boolean'));
+
+  readonly disablingEmergencySwitch = computed(() =>
+    this.editsInfo().changes.some(change =>
+      EMERGENCY_SWITCHES.has(change.key) && change.before === true && change.value === false,
+    ));
+
+  readonly emergencyConfirmed = computed(() => {
+    if (!this.disablingEmergencySwitch()) return true;
+    const text = this.emergencyConfirm().trim().toLowerCase();
+    return text === 'off' || text === 'إيقاف';
+  });
+
+  readonly roleMatrix = [
+    { en: 'Today page', ar: 'صفحة اليوم', owner: '✓', support: 'Readers only', supportAr: 'قسم القرّاء فقط', viewer: 'Aggregates', viewerAr: 'أرقام مجمّعة' },
+    { en: 'Reader search & Reader 360', ar: 'البحث عن قارئ وملف القارئ', owner: '✓', support: 'Masked email', supportAr: 'بريد مخفي', viewer: '—', viewerAr: '—' },
+    { en: 'Reveal full email (audited)', ar: 'إظهار البريد الكامل (مُسجَّل)', owner: '✓', support: '—', supportAr: '—', viewer: '—', viewerAr: '—' },
+    { en: 'Reply to support messages', ar: 'الرد على رسائل الدعم', owner: '✓', support: '✓', supportAr: '✓', viewer: '—', viewerAr: '—' },
+    { en: 'Suspend / unsuspend / limit override', ar: 'إيقاف / رفع إيقاف / استثناء حد', owner: '✓', support: 'Request only', supportAr: 'طلب للاعتماد', viewer: '—', viewerAr: '—' },
+    { en: 'Block account & revoke sessions', ar: 'الحظر وإنهاء الجلسات', owner: '✓', support: '—', supportAr: '—', viewer: '—', viewerAr: '—' },
+    { en: 'Growth, revenue & capacity', ar: 'النمو والإيرادات والسعة والتكلفة', owner: '✓', support: '—', supportAr: '—', viewer: '✓', viewerAr: '✓' },
+    { en: 'Settings, profiles, plans & coupons', ar: 'الإعدادات والملفات والباقات والقسائم', owner: '✓', support: '—', supportAr: '—', viewer: '—', viewerAr: '—' },
+    { en: 'Broadcast campaigns', ar: 'إرسال إشعار جماعي', owner: '✓', support: '—', supportAr: '—', viewer: '—', viewerAr: '—' },
+    { en: 'Team management & Usage lab', ar: 'إدارة الفريق ومعمل القياس', owner: '✓', support: '—', supportAr: '—', viewer: '—', viewerAr: '—' },
+    { en: 'Audit log', ar: 'سجل التغييرات', owner: '✓', support: 'Own actions', supportAr: 'إجراءاته فقط', viewer: '—', viewerAr: '—' },
+  ] as const;
+
+  isEmergencySwitch(key: string) { return EMERGENCY_SWITCHES.has(key); }
 
   private loaded = false;
 
@@ -328,7 +358,7 @@ class AdminSettings {
     }
   }
 
-  reset() { this.edits.set({}); this.reason.set(''); this.status.set(''); }
+  reset() { this.edits.set({}); this.reason.set(''); this.emergencyConfirm.set(''); this.status.set(''); }
 
   private requestKey(signature: string) {
     if (this.retry?.signature !== signature) this.retry = { signature, key: crypto.randomUUID() };
@@ -355,7 +385,7 @@ class AdminSettings {
     if (review && !review.open) return;
     const { changes, errors } = this.editsInfo();
     const reason = this.reason().trim();
-    if (this.busy() || !changes.length || Object.keys(errors).length || !reason || this.mixedScope()) return;
+    if (this.busy() || !changes.length || Object.keys(errors).length || !reason || this.mixedScope() || !this.emergencyConfirmed()) return;
     this.busy.set(true);
     try {
       const catalog = this.catalog();
@@ -425,6 +455,19 @@ class AdminSettings {
     this.profiles.set(deleteCustomProfile(profile.id));
     if (this.selectedProfileId() === profile.id) this.selectedProfileId.set(null);
     this.profileStatus.set(this.t('Profile deleted.', 'تم حذف ملف الإعدادات.'));
+  }
+
+  updateProfileFromCurrent(profile: SettingsProfile) {
+    const settings = this.settings();
+    if (profile.builtIn || !settings) return;
+    const refreshed = snapshotFromSettings(settings, this.plans(), {
+      nameEn: profile.nameEn,
+      nameAr: profile.nameAr,
+      descriptionEn: profile.descriptionEn,
+      descriptionAr: profile.descriptionAr,
+    });
+    this.profiles.set(saveCustomProfile({ ...refreshed, id: profile.id }));
+    this.profileStatus.set(this.t('Profile updated from current live settings.', 'تم تحديث ملف الإعدادات من القيم الحالية.'));
   }
 
   exportProfile(profile: SettingsProfile) {

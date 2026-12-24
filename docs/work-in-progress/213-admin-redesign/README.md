@@ -2,8 +2,8 @@
 
 - Issue: [#213](https://github.com/Iqra-platform/Iqra/issues/213). Deferred Autopilot backlog item: [#214](https://github.com/Iqra-platform/Iqra/issues/214).
 - Assignee: agent (Antigravity). Branch: `admin_dashboard_ux_redesign` in its own worktree.
-- Status: **Phase 1 frontend implemented and locally verified.** Ready for PR review / Dev deployment once reviewed.
-- Next action: open PR to `develop`, wait for CI, and review deployed Admin Dev build.
+- Status: **Phase 1 frontend complete — opening PR to `develop`.**
+- Next action: verify PR CI, merge to `develop`, confirm `deploy-admin-dev.yml`, and hand off Dev test steps.
 
 ## Requirements
 

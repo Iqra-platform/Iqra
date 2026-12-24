@@ -105,13 +105,47 @@
           <button class="secondary" type="button" [attr.aria-current]="settingsTab() === 'plans' ? 'true' : null" (click)="openSettingsTab('plans')">{{ t('Plans', 'الباقات') }}</button>
           <button class="secondary" type="button" [attr.aria-current]="settingsTab() === 'switches' ? 'true' : null" (click)="openSettingsTab('switches')">{{ t('Feature switches', 'مفاتيح التشغيل') }}</button>
           <button class="secondary" type="button" [attr.aria-current]="settingsTab() === 'advanced' ? 'true' : null" (click)="openSettingsTab('advanced')">{{ t('Advanced settings', 'الإعدادات المتقدمة') }}</button>
+          <button class="secondary" type="button" [attr.aria-current]="settingsTab() === 'team' ? 'true' : null" (click)="openSettingsTab('team')">{{ t('Team & roles', 'الفريق والصلاحيات') }}</button>
           <button class="secondary" type="button" [attr.aria-current]="settingsTab() === 'audit' ? 'true' : null" (click)="openSettingsTab('audit')">{{ t('Audit log', 'سجل التغييرات') }}</button>
         </nav>
 
-        <p role="status" aria-live="polite" [hidden]="settingsTab() === 'audit'">{{ status() }}</p>
+        <p role="status" aria-live="polite" [hidden]="settingsTab() === 'audit' || settingsTab() === 'team'">{{ status() }}</p>
 
         @if (settingsTab() === 'audit') {
           <iqra-admin-audit [language]="language()"></iqra-admin-audit>
+        } @else if (settingsTab() === 'team') {
+          <section class="report-card" aria-labelledby="team-roles-heading">
+            <div class="between compact-heading">
+              <div>
+                <h2 id="team-roles-heading">{{ t('Team & roles (capability matrix)', 'الفريق والصلاحيات (مصفوفة القدرات)') }}</h2>
+                <small>{{ t('Server-side enforcement and team invitations are pending the Control Plane migration in iqra-backend. Hiding UI controls is never used as a security boundary.', 'تفعيل التحقق على الخادم ودعوات أعضاء الفريق قيد الإعداد ضمن هجرة قاعدة البيانات في iqra-backend. لا يُعتمد على إخفاء عناصر الواجهة بوصفه وسيلة حماية.') }}</small>
+              </div>
+              <span class="source-chip none">{{ t('Backend pending', 'بانتظار الخادم') }}</span>
+            </div>
+            <div class="data-table-wrap">
+              <table class="data-table role-matrix">
+                <thead>
+                  <tr>
+                    <th>{{ t('Capability', 'الصلاحية') }}</th>
+                    <th class="center">{{ t('Owner', 'المالك') }}</th>
+                    <th class="center">{{ t('Support', 'الدعم') }}</th>
+                    <th class="center">{{ t('Viewer', 'مُطّلع') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of roleMatrix; track row.en) {
+                    <tr>
+                      <td [attr.data-label]="t('Capability', 'الصلاحية')">{{ t(row.en, row.ar) }}</td>
+                      <td class="center yes" [attr.data-label]="t('Owner', 'المالك')">{{ row.owner }}</td>
+                      <td class="center" [class.yes]="row.support === '✓'" [class.muted-cell]="row.support === '—'" [attr.data-label]="t('Support', 'الدعم')">{{ t(row.support, row.supportAr) }}</td>
+                      <td class="center" [class.yes]="row.viewer === '✓'" [class.muted-cell]="row.viewer === '—'" [attr.data-label]="t('Viewer', 'مُطّلع')">{{ t(row.viewer, row.viewerAr) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="report-note">{{ t('Access is gated by Cloudflare Access and verified again against admin_users on every Control Plane request.', 'يمر الدخول عبر Cloudflare Access ثم يتحقق الخادم من جدول admin_users مع كل طلب.') }}</p>
+          </section>
         } @else if (settingsTab() === 'profiles') {
           <section class="report-card" aria-labelledby="profiles-heading">
             <div class="between compact-heading">
@@ -174,6 +208,7 @@
                     <button type="button" class="secondary" (click)="duplicateProfile(profile)">{{ t('Duplicate', 'نسخ') }}</button>
                     <button type="button" class="secondary" (click)="exportProfile(profile)">{{ t('Export', 'تصدير') }}</button>
                     @if (!profile.builtIn) {
+                      <button type="button" class="secondary" [disabled]="!settings()" (click)="updateProfileFromCurrent(profile)">{{ t('Update from current', 'تحديث من الحالي') }}</button>
                       <button type="button" class="secondary archive" (click)="removeProfile(profile)">{{ t('Delete', 'حذف') }}</button>
                     }
                   </div>
@@ -358,6 +393,9 @@
                     <div class="field">
                       <div>
                         <label [attr.for]="key">{{ label(key) }}</label>
+                        @if (isEmergencySwitch(key)) {
+                          <span class="badge badge-alert">{{ t('Emergency switch', 'مفتاح طوارئ') }}</span>
+                        }
                         <details class="help">
                           <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
                           <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
@@ -416,6 +454,9 @@
                         <div class="field">
                           <div>
                             <label [attr.for]="key">{{ label(key) }}</label>
+                        @if (isEmergencySwitch(key)) {
+                          <span class="badge badge-alert">{{ t('Emergency switch', 'مفتاح طوارئ') }}</span>
+                        }
                             <details class="help">
                               <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
                               <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
@@ -480,8 +521,15 @@
               <label for="reason">{{ t('Reason for changes', 'سبب التغييرات') }}</label>
               <textarea id="reason" rows="2" maxlength="2000" required [disabled]="busy()" [value]="reason()"
                 (input)="reason.set($any($event.target).value)"></textarea>
+              @if (disablingEmergencySwitch()) {
+                <div class="emergency-confirm">
+                  <label for="emergency-confirm">{{ t('Type OFF to confirm disabling an emergency switch', 'اكتب «إيقاف» أو OFF لتأكيد تعطيل مفتاح طوارئ') }}</label>
+                  <input id="emergency-confirm" dir="auto" autocomplete="off" [disabled]="busy()" [value]="emergencyConfirm()"
+                    (input)="emergencyConfirm.set($any($event.target).value)" [placeholder]="t('OFF', 'إيقاف')">
+                </div>
+              }
               <div class="actions">
-                <button type="submit" [disabled]="busy() || !editsInfo().changes.length || hasErrors() || !reason().trim() || mixedScope()">
+                <button type="submit" [disabled]="busy() || !editsInfo().changes.length || hasErrors() || !reason().trim() || mixedScope() || !emergencyConfirmed()">
                   {{ t('Save changes', 'حفظ التغييرات') }}
                 </button>
                 <button type="button" class="secondary" [disabled]="busy()" (click)="reviewDialog.close()">{{ t('Back to settings', 'الرجوع للإعدادات') }}</button>
