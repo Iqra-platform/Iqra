@@ -182,7 +182,8 @@ export class FilesService {
     }
 
     const shard = await db.syncState.get(shardFor('annotations', { ...b, bookId: b.id }));
-    const fileIds = [b.driveFileId, b.coverFileId, shard?.remoteId].filter((id): id is string => !!id);
+    const shardFileId = shard?.remoteId && !shard.remoteId.endsWith('.json') ? shard.remoteId : undefined;
+    const fileIds = [b.driveFileId, b.coverFileId, shardFileId].filter((id): id is string => !!id);
     const notBefore = this.clock.now() + UNDO_MS + UNDO_MARGIN_MS;
     await db.pendingDriveDeletes.bulkPut(fileIds.map((fileId) => ({ fileId, notBefore })));
 

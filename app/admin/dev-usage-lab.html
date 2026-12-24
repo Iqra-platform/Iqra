@@ -189,7 +189,7 @@
           </div>
           <strong class="tabular"><bdi dir="ltr">{{ formatBytes(totalTransferredBytes()) }}</bdi></strong>
           @if (openHelp() === 'bytes') {
-            <p class="lab-help-pop">{{ t('Total bytes downloaded (↓) and uploaded (↑) through Gateway — automatically scaled from B → KB → MB → GB.', 'إجمالي حجم البيانات المحمّلة (↓) والمرفوعة (↑) عبر البوابة، ويتحول تلقائيًا من بايت إلى كيلوبايت وميجابايت وجيجابايت.') }}</p>
+            <p class="lab-help-pop">{{ t('Total bytes downloaded (↓) and uploaded (↑) through Gateway only (B → KB → MB → GB). Book PDF/EPUB uploads go DIRECTLY to Google Drive via resumable upload URL to save Cloudflare bandwidth — so Upload bytes in Reader Actions are intentionally larger than Gateway ↑.', 'إجمالي حجم البيانات المحمّلة (↓) والمرفوعة (↑) عبر البوابة فقط (B → KB → MB → GB). رفع ملفات الكتب PDF/EPUB يتم مباشرةً من جهازك إلى Google Drive لتوفير تكلفة Cloudflare — لذا من الطبيعي أن يكون حجم الرفع في نشاط القارئ أكبر من ↑ هنا.') }}</p>
           }
           <div class="lab-kpi-foot lab-split">
             <span>↓ <bdi dir="ltr">{{ formatBytes(snap.totals.downBytes) }}</bdi></span>
@@ -224,11 +224,11 @@
           </div>
           <strong class="tabular">{{ formatNum(snap.totals.estSqliteReads + snap.totals.estSqliteWrites) }}</strong>
           @if (openHelp() === 'db') {
-            <p class="lab-help-pop">{{ t('Labeled "Estimated" because Cloudflare DO SQLite and Neon Postgres do not return exact billing row counters inside each HTTP request. We assign realistic architectural estimates per route (and Neon stays near 0 during normal reading sync because Sync v2 runs on DO SQLite!).', 'مكتوب «تقديري» لأن Cloudflare DO SQLite وNeon لا يُرجعان عدّاد الفوترة الدقيق للصفوف داخل كل طلب HTTP. لذلك نستخدم تقديرات معمارية دقيقة لكل مسار (وNeon يظل قريب جدًا من الصفر وقت المزامنة لأن Sync v2 يعمل على DO SQLite).') }}</p>
+            <p class="lab-help-pop">{{ t('Labeled "Estimated" because Cloudflare DO SQLite and Neon do not return exact billing row counters inside each HTTP request. IMPORTANT: "Admin Q" counts Neon lookups triggered by opening/refreshing THIS Admin dashboard — normal reading sync triggers 0 Neon queries!', 'مكتوب «تقديري» لأن DO SQLite وNeon لا يُرجعان عدّاد الفوترة الدقيق داخل كل طلب. مهم جدًا: رقم «Admin Q» يعد استعلامات Neon الناتجة عن فتح/تحديث لوحة الإدارة نفسها — أما المزامنة العادية للقارئ فتنفّذ 0 استعلام Neon!') }}</p>
           }
           <div class="lab-kpi-foot lab-split">
             <span>SQLite {{ formatCompact(snap.totals.estSqliteReads) }}R / {{ formatCompact(snap.totals.estSqliteWrites) }}W</span>
-            <span>Neon {{ formatCompact(snap.controlPlane?.estNeonQueries ?? 0) }}Q</span>
+            <span>Admin Q {{ formatCompact(snap.controlPlane?.estNeonQueries ?? 0) }}</span>
           </div>
         </article>
       </div>

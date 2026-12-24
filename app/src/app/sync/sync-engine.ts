@@ -883,6 +883,11 @@ export class SyncEngine implements OnDestroy {
       });
     }
     for (const pending of due) {
+      if (pending.fileId.endsWith('.json')) {
+        // Legacy Gateway shard filenames were mistakenly queued on book delete; they are not Drive book fileIds.
+        await this.db.pendingDriveDeletes.delete(pending.fileId);
+        continue;
+      }
       if (inUse.has(pending.fileId)) continue;
       try {
         await this.drive.deleteFile(pending.fileId);
