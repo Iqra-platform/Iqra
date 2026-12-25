@@ -65,23 +65,25 @@ interface Slot {
     >
       @if (zoomed()) {
         <div #pan class="pan" [class.settling]="animating()" [style.touch-action]="panTouch()" [style.transform]="stageTransform()">
-          <iqra-page-view
-            [class.zoom-preview]="zoomPreviewing()"
-            [style.transform]="previewTransform()"
-            [renderer]="renderer()"
-            [page]="page()"
-            [fitWidthPx]="width()"
-            [zoom]="zoom()"
-            [theme]="theme()"
-            [annotations]="onPage(page())"
-            [flashId]="flashId()"
-            [areaTool]="tool() === 'area'"
-            (areaDrawn)="areaDrawn.emit($event)"
-            (annotationTap)="annotationTap.emit($event)"
-            (linkJump)="linkJump.emit($event)"
-            (rendered)="zoomedRendered()"
-            (pageTap)="tap.emit()"
-          />
+          <div class="pan-clip">
+            <iqra-page-view
+              [class.zoom-preview]="zoomPreviewing()"
+              [style.transform]="previewTransform()"
+              [renderer]="renderer()"
+              [page]="page()"
+              [fitWidthPx]="width()"
+              [zoom]="zoom()"
+              [theme]="theme()"
+              [annotations]="onPage(page())"
+              [flashId]="flashId()"
+              [areaTool]="tool() === 'area'"
+              (areaDrawn)="areaDrawn.emit($event)"
+              (annotationTap)="annotationTap.emit($event)"
+              (linkJump)="linkJump.emit($event)"
+              (rendered)="zoomedRendered()"
+              (pageTap)="tap.emit()"
+            />
+          </div>
         </div>
         @for (n of neighbors(); track n.page) {
           <div class="neighbor" [class.settling]="animating()" [attr.data-side]="n.side" [style.transform]="'translate3d(' + n.x + 'px,' + n.y + 'px,0)'">
@@ -103,28 +105,30 @@ interface Slot {
           @for (slot of slots(); track slot.page ?? slot.role) {
             <div class="slot" [attr.data-slot]="slot.role" [attr.tabindex]="slot.role === 'cur' ? 0 : -1" [style.width.px]="width()">
               @if (slot.page !== null) {
-                <iqra-page-view
-                  [class.zoom-preview]="slot.role === 'cur' && zoomPreviewing()"
-                  [style.transform]="slot.role === 'cur' ? previewTransform() : null"
-                  [class.zoom-out]="slot.role === 'cur' && zoomOutFrom() !== null"
-                  [style.--zoom-from]="slot.role === 'cur' ? zoomOutFrom() : null"
-                  [style.transform-origin]="slot.role === 'cur' ? zoomOutOrigin() : null"
-                  [renderer]="renderer()"
-                  [page]="slot.page"
-                  [withText]="slot.role === 'cur'"
-                  [fold]="slot.role === 'cur' ? fold() : null"
-                  [fitWidthPx]="width()"
-                  [zoom]="zoom()"
-                  [theme]="theme()"
-                  [annotations]="onPage(slot.page)"
-                  [flashId]="flashId()"
-                  [areaTool]="tool() === 'area'"
-                  (areaDrawn)="areaDrawn.emit($event)"
-                  (annotationTap)="annotationTap.emit($event)"
-                  (linkJump)="linkJump.emit($event)"
-                  (rendered)="slot.role === 'cur' && alignLink()"
-                  (pageTap)="tap.emit()"
-                />
+                <div class="slot-clip">
+                  <iqra-page-view
+                    [class.zoom-preview]="slot.role === 'cur' && zoomPreviewing()"
+                    [style.transform]="slot.role === 'cur' ? previewTransform() : null"
+                    [class.zoom-out]="slot.role === 'cur' && zoomOutFrom() !== null"
+                    [style.--zoom-from]="slot.role === 'cur' ? zoomOutFrom() : null"
+                    [style.transform-origin]="slot.role === 'cur' ? zoomOutOrigin() : null"
+                    [renderer]="renderer()"
+                    [page]="slot.page"
+                    [withText]="slot.role === 'cur'"
+                    [fold]="slot.role === 'cur' ? fold() : null"
+                    [fitWidthPx]="width()"
+                    [zoom]="zoom()"
+                    [theme]="theme()"
+                    [annotations]="onPage(slot.page)"
+                    [flashId]="flashId()"
+                    [areaTool]="tool() === 'area'"
+                    (areaDrawn)="areaDrawn.emit($event)"
+                    (annotationTap)="annotationTap.emit($event)"
+                    (linkJump)="linkJump.emit($event)"
+                    (rendered)="slot.role === 'cur' && alignLink()"
+                    (pageTap)="tap.emit()"
+                  />
+                </div>
               }
             </div>
           }
@@ -156,7 +160,12 @@ interface Slot {
       flex: none; box-sizing: border-box; height: 100%; display: flex; align-items: flex-start; justify-content: center;
       overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; outline: none;
     }
+    .slot-clip {
+      position: relative; display: flex; align-items: flex-start; justify-content: center;
+      min-width: 100%; min-height: 100%; overflow: hidden;
+    }
     .pan { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; }
+    .pan-clip { position: relative; min-width: 100%; min-height: 100%; width: max-content; overflow: hidden; }
   `,
 })
 export class PagerComponent implements OnDestroy {

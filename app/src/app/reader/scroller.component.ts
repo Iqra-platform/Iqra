@@ -48,42 +48,45 @@ const DEFAULT_RATIO = 1.414;
       (pointerup)="up($event)"
       (pointercancel)="press = undefined"
     >
-      <div class="column" [class.zoom-preview]="previewing()" [style.transform]="previewTransform()" [style.width.px]="columnWidth()" [style.height.px]="totalHeight()">
-        @for (box of boxes(); track box.index) {
-          <div
-            class="page"
-            [attr.data-page]="box.index + 1"
-            [style.top.px]="box.top"
-            [style.left.px]="pageLeft()"
-            [style.width.px]="pageWidth()"
-            [style.height.px]="box.height"
-          >
-            @if (box.rendered) {
-              <iqra-page-view
-                [renderer]="renderer()"
-                [page]="box.index + 1"
-                [withText]="box.textual"
-                [fitWidthPx]="fitWidth()"
-                [zoom]="zoom()"
-                [theme]="theme()"
-                [annotations]="onPage(box.index + 1)"
-                [flashId]="flashId()"
-                [areaTool]="tool() === 'area'"
-                (areaDrawn)="areaDrawn.emit($event)"
-                (annotationTap)="annotationTap.emit($event)"
-                (linkJump)="linkJump.emit($event)"
-                (pageTap)="tap.emit()"
-              />
-            }
-          </div>
-        }
+      <div class="stage" [style.width.px]="columnWidth()" [style.height.px]="totalHeight()">
+        <div class="column" [class.zoom-preview]="previewing()" [style.transform]="previewTransform()" [style.width.px]="columnWidth()" [style.height.px]="totalHeight()">
+          @for (box of boxes(); track box.index) {
+            <div
+              class="page"
+              [attr.data-page]="box.index + 1"
+              [style.top.px]="box.top"
+              [style.left.px]="pageLeft()"
+              [style.width.px]="pageWidth()"
+              [style.height.px]="box.height"
+            >
+              @if (box.rendered) {
+                <iqra-page-view
+                  [renderer]="renderer()"
+                  [page]="box.index + 1"
+                  [withText]="box.textual"
+                  [fitWidthPx]="fitWidth()"
+                  [zoom]="zoom()"
+                  [theme]="theme()"
+                  [annotations]="onPage(box.index + 1)"
+                  [flashId]="flashId()"
+                  [areaTool]="tool() === 'area'"
+                  (areaDrawn)="areaDrawn.emit($event)"
+                  (annotationTap)="annotationTap.emit($event)"
+                  (linkJump)="linkJump.emit($event)"
+                  (pageTap)="tap.emit()"
+                />
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
   `,
   styles: `
     :host { display: block; width: 100%; height: 100%; }
     .viewport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: pan-x pan-y; }
-    .column { position: relative; margin: 0 auto; }
+    .stage { position: relative; margin: 0 auto; overflow: hidden; }
+    .column { position: relative; width: 100%; height: 100%; }
     .column.zoom-preview { transform-origin: 0 0; will-change: transform; }
     .page { position: absolute; }
   `,
@@ -114,7 +117,7 @@ export class ScrollerComponent implements OnDestroy {
 
   protected readonly fitWidth = signal(0);
   private readonly viewportH = signal(0);
-  private readonly scrollTop = signal(0);
+  private readonly scrollState = signal<{ top: number; zoom: number }>({ top: 0, zoom: 1 });
   /** Height / width per page; `undefined` until that page's own size has resolved. */
   private readonly ratios = signal<(number | undefined)[]>([]);
   private readonly defaultRatio = signal<number | undefined>(undefined);
@@ -149,25 +152,33 @@ export class ScrollerComponent implements OnDestroy {
     const h = this.heights();
     return h.length === 0 ? 0 : this.tops()[h.length - 1] + Math.max(h[h.length - 1], this.viewportH());
   });
-  private readonly range = computed(() =>
-    visibleRange({
-      scrollTop: this.scrollTop(),
+  private readonly range = computed(() => {
+    const tops = this.tops();
+    const heights = this.heights();
+    const state = this.scrollState();
+    const scrollTop = state.zoom === this.zoom() ? state.top : this.targetScrollTop(tops, heights);
+    return visibleRange({
+      scrollTop,
       viewportH: this.viewportH(),
-      tops: this.tops(),
-      heights: this.heights(),
+      tops,
+      heights,
       overscanPx: this.viewportH(),
-    }),
-  );
+    });
+  });
   /** Pages within half a viewport of the screen get a text layer; the rest of the render window is picture only. */
-  private readonly textRange = computed(() =>
-    visibleRange({
-      scrollTop: this.scrollTop(),
+  private readonly textRange = computed(() => {
+    const tops = this.tops();
+    const heights = this.heights();
+    const state = this.scrollState();
+    const scrollTop = state.zoom === this.zoom() ? state.top : this.targetScrollTop(tops, heights);
+    return visibleRange({
+      scrollTop,
       viewportH: this.viewportH(),
-      tops: this.tops(),
-      heights: this.heights(),
+      tops,
+      heights,
       overscanPx: this.viewportH() / 2,
-    }),
-  );
+    });
+  });
   protected readonly boxes = computed(() => {
     const { first, last } = this.range();
     const text = this.textRange();
@@ -192,6 +203,7 @@ export class ScrollerComponent implements OnDestroy {
   private anchor: { index: number; frac: number } = { index: 0, frac: 0 };
   private gestureOrigin: { ox: number; oy: number; startX: number; startY: number } | undefined;
   private pendingFocal: { index: number; frac: number; fx: number; screenX: number; screenY: number } | undefined;
+  private pendingZoomRestore = false;
   private lastZoom: number | undefined;
   /**
    * While the viewport width changes (resize, full screen, rotation) the pages are re-laid out; the place at the top
@@ -261,6 +273,7 @@ export class ScrollerComponent implements OnDestroy {
       const z = this.zoom();
       if (z > 1.05) this.lastCustomZoom.set(z);
       if (this.lastZoom !== undefined && this.lastZoom !== z && untracked(() => this.heights().length) > 0) {
+        this.pendingZoomRestore = true;
         afterNextRender(() => this.restoreAnchor(), { injector: this.injector });
       }
       this.lastZoom = z;
@@ -337,10 +350,10 @@ export class ScrollerComponent implements OnDestroy {
       this.gestureOrigin = undefined;
       return;
     }
-    const col = this.viewport().nativeElement.querySelector<HTMLElement>('.column');
-    if (!col) return;
+    const stage = this.viewport().nativeElement.querySelector<HTMLElement>('.stage');
+    if (!stage) return;
     if (!this.gestureOrigin || this.gestureOrigin.startX !== preview.startX || this.gestureOrigin.startY !== preview.startY) {
-      const rect = col.getBoundingClientRect();
+      const rect = stage.getBoundingClientRect();
       this.gestureOrigin = {
         ox: preview.startX - rect.left,
         oy: preview.startY - rect.top,
@@ -382,7 +395,28 @@ export class ScrollerComponent implements OnDestroy {
     this.zoomChange.emit(commit.zoom);
   }
 
+  private targetScrollTop(tops: number[], heights: number[]): number {
+    const focal = this.pendingFocal;
+    if (focal && focal.index < tops.length) {
+      return Math.max(0, tops[focal.index] + focal.frac * heights[focal.index] + this.topPad() - focal.screenY);
+    }
+    const { index, frac } = this.anchor;
+    if (index >= tops.length) return 0;
+    return Math.max(0, tops[index] + frac * heights[index] - this.viewportH() / 2 + this.topPad());
+  }
+
+  private cancelFrame(): void {
+    if (this.frame !== undefined) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.frame as number);
+      clearTimeout(this.frame as ReturnType<typeof setTimeout>);
+      this.frame = undefined;
+    }
+  }
+
   private restoreAnchor(): void {
+    this.cancelFrame();
+    this.pendingZoomRestore = false;
+    if (this.destroyed) return;
     const tops = this.tops();
     const heights = this.heights();
     const el = this.viewport().nativeElement;
@@ -407,7 +441,7 @@ export class ScrollerComponent implements OnDestroy {
   }
 
   protected onScroll(): void {
-    if (this.frame !== undefined) return;
+    if (this.pendingZoomRestore || this.frame !== undefined) return;
     const flush = () => {
       this.frame = undefined;
       this.sync();
@@ -420,7 +454,7 @@ export class ScrollerComponent implements OnDestroy {
     if (!this.ready) return;
     const el = this.viewport().nativeElement;
     const top = el.scrollTop;
-    this.scrollTop.set(top);
+    this.scrollState.set({ top, zoom: this.zoom() });
     const tops = this.tops();
     const heights = this.heights();
     // A layout change is being undone: what is on screen now is not the reader's place.

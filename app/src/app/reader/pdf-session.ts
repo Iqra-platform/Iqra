@@ -24,6 +24,8 @@ export interface PageRenderer {
   pageSize(page: number): Promise<PageSize>;
   /** Sets the canvas pixel size and draws the page. Rejects with an AbortError-named error when aborted. */
   renderPage(page: number, canvas: HTMLCanvasElement, cssWidthPx: number, signal: AbortSignal): Promise<void>;
+  /** Synchronously paints the most recently rendered bitmap for `page`, if cached. Returns true when painted. */
+  paintCached?(page: number, canvas: HTMLCanvasElement): boolean;
   /**
    * Fills `container` with one transparent span per non-empty text item, each tagged `data-item="<index in textItems(page)>"`.
    * Rejects with an AbortError-named error when aborted.
@@ -107,6 +109,7 @@ export class PdfSession implements PageRenderer {
   private rendersSinceCleanup = 0;
   private cleanupTimer: ReturnType<typeof setTimeout> | undefined;
   private cleaning: Promise<void> | undefined;
+  private cachedBitmap: { page: number; canvas: HTMLCanvasElement } | undefined;
 
   private constructor(
     private readonly doc: PDFDocumentProxy,
@@ -198,7 +201,7 @@ export class PdfSession implements PageRenderer {
       await this.cleaning;
       const p = await this.doc.getPage(page);
       try {
-        await this.drawPage(p, canvas, cssWidthPx, signal);
+        await this.drawPage(page, p, canvas, cssWidthPx, signal);
       } finally {
         // Releases the page's operator list and decoded images; a no-op while another render of it is running.
         p.cleanup();
@@ -242,7 +245,23 @@ export class PdfSession implements PageRenderer {
     this.cleaning = done;
   }
 
+  paintCached(page: number, canvas: HTMLCanvasElement): boolean {
+    const cached = this.cachedBitmap;
+    if (!cached || cached.page !== page || cached.canvas.width <= 0 || cached.canvas.height <= 0) return false;
+    const target = canvas.getContext('2d');
+    if (!target) return false;
+    if (canvas.width !== cached.canvas.width || canvas.height !== cached.canvas.height) {
+      canvas.width = cached.canvas.width;
+      canvas.height = cached.canvas.height;
+    } else {
+      target.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    target.drawImage(cached.canvas, 0, 0);
+    return true;
+  }
+
   private async drawPage(
+    page: number,
     p: Awaited<ReturnType<PDFDocumentProxy['getPage']>>,
     canvas: HTMLCanvasElement,
     cssWidthPx: number,
@@ -281,6 +300,19 @@ export class PdfSession implements PageRenderer {
         target.clearRect(0, 0, work.width, work.height);
       }
       target.drawImage(work, 0, 0);
+      const cache = this.cachedBitmap?.canvas ?? makeCanvas();
+      if (cache !== work) {
+        if (cache.width !== work.width || cache.height !== work.height) {
+          cache.width = work.width;
+          cache.height = work.height;
+        }
+        const cacheCtx = cache.getContext('2d');
+        if (cacheCtx) {
+          cacheCtx.clearRect(0, 0, cache.width, cache.height);
+          cacheCtx.drawImage(work, 0, 0);
+          this.cachedBitmap = { page, canvas: cache };
+        }
+      }
     } finally {
       signal.removeEventListener('abort', onAbort);
       work.width = 0;
@@ -404,6 +436,11 @@ export class PdfSession implements PageRenderer {
     this.raws.clear();
     this.ordered.clear();
     this.texts.clear();
+    if (this.cachedBitmap) {
+      this.cachedBitmap.canvas.width = 0;
+      this.cachedBitmap.canvas.height = 0;
+      this.cachedBitmap = undefined;
+    }
     // pdf.js exposes teardown on the loading task: it also stops the worker's network requests.
     void this.task.destroy();
   }

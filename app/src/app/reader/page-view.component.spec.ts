@@ -19,6 +19,7 @@ class FakeRenderer implements PageRenderer {
   calls: Call[] = [];
   size: PageSize = { widthPt: 500, heightPt: 700 };
   orderChoice?: () => 'rtl' | 'ltr' | undefined;
+  paintCached?: (page: number, canvas: HTMLCanvasElement) => boolean;
   async pageSize(): Promise<PageSize> {
     return this.size;
   }
@@ -369,5 +370,16 @@ describe('PageViewComponent', () => {
       expect(data.getData('text/plain')).toBe('');
       expect(e.defaultPrevented).toBe(false);
     });
+  });
+
+  it('paints the cached bitmap on mount so .box does not shimmer while renderPage is pending', async () => {
+    const fx = TestBed.createComponent(HostComponent);
+    fx.componentInstance.renderer.paintCached = vi.fn(() => true);
+    fx.detectChanges();
+    const box = fx.nativeElement.querySelector('.box') as HTMLElement;
+    expect(fx.componentInstance.renderer.paintCached).toHaveBeenCalledWith(1, expect.anything());
+    expect(box.classList.contains('shimmer')).toBe(false);
+    expect(fx.componentInstance.renderer.calls).toHaveLength(1);
+    fx.destroy();
   });
 });

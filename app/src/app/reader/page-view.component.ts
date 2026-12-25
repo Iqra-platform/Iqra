@@ -28,7 +28,7 @@ import { noteMarkerPosition, type NoteMarkerPosition } from './note-marker-posit
 import type { PdfLink, PageRenderer } from './pdf-session';
 import type { Place } from './jump-history';
 
-const ZOOM_DEBOUNCE_MS = 140;
+const ZOOM_DEBOUNCE_MS = 80;
 const DEFAULT_RATIO = 1.414;
 
 export type PageTheme = 'paper' | 'sepia' | 'night';
@@ -371,6 +371,9 @@ export class PageViewComponent implements OnDestroy {
     const controller = new AbortController();
     this.controller = controller;
     const generation = ++this.generation;
+    if (!this.painted() && renderer.paintCached?.(page, this.canvas().nativeElement)) {
+      this.painted.set(true);
+    }
     renderer.renderPage(page, this.canvas().nativeElement, width, controller.signal).then(
       () => {
         if (generation !== this.generation || controller.signal.aborted) return;
