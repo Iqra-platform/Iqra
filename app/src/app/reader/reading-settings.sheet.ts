@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { DB } from '../core/db';
 import { translate } from '../core/app-language';
 import type { Book, MarginCrop, PageCrop } from '../core/models';
@@ -6,6 +7,7 @@ import { pageTurnFields, pageTurnForBook, type PageTurnPreference } from '../cor
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
 import { COPY } from '../ui/copy';
+import { icon } from '../ui/icons';
 import { CHROME_COPY } from './chrome-copy';
 import { cropsEqual, MANUAL_MAX_PCT, sanitizeCrop, ZERO_CROP, type ResolvedCrop } from './margin-crop';
 import { SheetComponent } from '../ui/sheet.component';
@@ -55,7 +57,6 @@ interface Choice<T> {
                 [attr.aria-checked]="textDirection() === c.value" [class.on]="textDirection() === c.value" (click)="setDirection(c.value)">{{ c.label }}</button>
             }
           </div>
-          <p class="hint">{{ chrome.textDirectionHint }}</p>
         </section>
       }
 
@@ -68,17 +69,6 @@ interface Choice<T> {
         </div>
       </section>
 
-      @if (state()) {
-        <section class="group">
-          <h4 id="rs-progress">{{ details.progressMode }}</h4>
-          <div class="seg" role="radiogroup" aria-labelledby="rs-progress">
-            @for (c of progressModes; track c.value) {
-              <button type="button" role="radio" [attr.aria-checked]="book().progressMode === c.value" [class.on]="book().progressMode === c.value" (click)="pickProgress(c.value)">{{ c.label }}</button>
-            }
-          </div>
-        </section>
-      }
-
       @if (epub(); as reading) {
         <section class="group">
           <h4 id="rs-spacing">{{ lineSpacing }}</h4>
@@ -87,64 +77,91 @@ interface Choice<T> {
         </section>
       }
 
-      <section class="group">
-        <label class="toggle-row">
-          <span class="toggle-text">
-            <span class="toggle-label">{{ oneTapLabel }}</span>
-            <span class="hint">{{ oneTapHint }}</span>
-          </span>
-          <input type="checkbox" role="switch" [checked]="oneTapParagraphSelect()"
-            (change)="setOneTapParagraphSelect($any($event.target).checked)" />
-        </label>
-      </section>
+      <section class="group advanced">
+        <button
+          type="button"
+          class="adv-toggle"
+          data-testid="reading-advanced-toggle"
+          [attr.aria-expanded]="advancedVisible()"
+          (click)="advancedOpen.set(!advancedVisible())"
+        >
+          <span>{{ advancedLabel }}</span>
+          <span class="adv-chev" [class.open]="advancedVisible()" aria-hidden="true" [innerHTML]="chevronIcon"></span>
+        </button>
+        @if (advancedVisible()) {
+          <div class="adv-body" data-testid="reading-advanced-body">
+            @if (state()) {
+              <section class="group">
+                <h4 id="rs-progress">{{ details.progressMode }}</h4>
+                <div class="seg" role="radiogroup" aria-labelledby="rs-progress">
+                  @for (c of progressModes; track c.value) {
+                    <button type="button" role="radio" [attr.aria-checked]="book().progressMode === c.value" [class.on]="book().progressMode === c.value" (click)="pickProgress(c.value)">{{ c.label }}</button>
+                  }
+                </div>
+              </section>
+            }
 
-      @if (state()) {
-        <section class="group" data-testid="margin-crop-section">
-          <h4 id="rs-crop">{{ cropTitle }}</h4>
-          <div class="seg" role="radiogroup" aria-labelledby="rs-crop" data-testid="margin-crop-mode">
-            @for (c of cropModes; track c.value) {
-              <button type="button" role="radio"
-                [attr.aria-checked]="cropMode() === c.value"
-                [class.on]="cropMode() === c.value"
-                (click)="setCropMode(c.value)">{{ c.label }}</button>
+            <section class="group">
+              <label class="toggle-row">
+                <span class="toggle-text">
+                  <span class="toggle-label">{{ oneTapLabel }}</span>
+                  <span class="hint">{{ oneTapHint }}</span>
+                </span>
+                <input type="checkbox" role="switch" [checked]="oneTapParagraphSelect()"
+                  (change)="setOneTapParagraphSelect($any($event.target).checked)" />
+              </label>
+            </section>
+
+            @if (state()) {
+              <section class="group" data-testid="margin-crop-section">
+                <h4 id="rs-crop">{{ cropTitle }}</h4>
+                <div class="seg" role="radiogroup" aria-labelledby="rs-crop" data-testid="margin-crop-mode">
+                  @for (c of cropModes; track c.value) {
+                    <button type="button" role="radio"
+                      [attr.aria-checked]="cropMode() === c.value"
+                      [class.on]="cropMode() === c.value"
+                      (click)="setCropMode(c.value)">{{ c.label }}</button>
+                  }
+                </div>
+                @if (cropMode() === 'auto') {
+                  <p class="hint" data-testid="margin-crop-status">{{ detectingCrop() ? cropDetectingHint : cropAutoHint }}</p>
+                } @else if (cropMode() === 'manual') {
+                  <label class="toggle-row crop-odd-even">
+                    <span class="toggle-text">
+                      <span class="toggle-label">{{ oddEvenLabel }}</span>
+                    </span>
+                    <input type="checkbox" role="switch" data-testid="margin-crop-odd-even"
+                      [checked]="!!activeCrop().oddEven"
+                      (change)="setCropOddEven($any($event.target).checked)" />
+                  </label>
+                  @if (activeCrop().oddEven) {
+                    <div class="seg crop-parity" role="radiogroup" [attr.aria-label]="oddEvenLabel" data-testid="margin-crop-parity">
+                      <button type="button" role="radio" [attr.aria-checked]="cropParity() === 'odd'" [class.on]="cropParity() === 'odd'" (click)="cropParity.set('odd')">{{ oddLabel }}</button>
+                      <button type="button" role="radio" [attr.aria-checked]="cropParity() === 'even'" [class.on]="cropParity() === 'even'" (click)="cropParity.set('even')">{{ evenLabel }}</button>
+                    </div>
+                  }
+                  <div class="crop-sliders">
+                    @for (edge of cropEdges; track edge.key) {
+                      <label class="crop-slider">
+                        <span class="crop-slider-head">
+                          <span>{{ edge.label }}</span>
+                          <span>{{ edgePct(edge.key) }}%</span>
+                        </span>
+                        <input type="range" min="0" [max]="maxCropPct" step="1"
+                          [attr.data-testid]="'margin-crop-' + edge.key"
+                          [value]="edgePct(edge.key)"
+                          (input)="previewEdge(edge.key, $any($event.target).valueAsNumber)"
+                          (change)="commitEdge(edge.key, $any($event.target).valueAsNumber)" />
+                      </label>
+                    }
+                  </div>
+                  <button type="button" class="crop-reset" data-testid="margin-crop-reset" (click)="resetCrop()">{{ resetCropLabel }}</button>
+                }
+              </section>
             }
           </div>
-          @if (cropMode() === 'auto') {
-            <p class="hint" data-testid="margin-crop-status">{{ detectingCrop() ? cropDetectingHint : cropAutoHint }}</p>
-          } @else if (cropMode() === 'manual') {
-            <label class="toggle-row crop-odd-even">
-              <span class="toggle-text">
-                <span class="toggle-label">{{ oddEvenLabel }}</span>
-              </span>
-              <input type="checkbox" role="switch" data-testid="margin-crop-odd-even"
-                [checked]="!!activeCrop().oddEven"
-                (change)="setCropOddEven($any($event.target).checked)" />
-            </label>
-            @if (activeCrop().oddEven) {
-              <div class="seg crop-parity" role="radiogroup" [attr.aria-label]="oddEvenLabel" data-testid="margin-crop-parity">
-                <button type="button" role="radio" [attr.aria-checked]="cropParity() === 'odd'" [class.on]="cropParity() === 'odd'" (click)="cropParity.set('odd')">{{ oddLabel }}</button>
-                <button type="button" role="radio" [attr.aria-checked]="cropParity() === 'even'" [class.on]="cropParity() === 'even'" (click)="cropParity.set('even')">{{ evenLabel }}</button>
-              </div>
-            }
-            <div class="crop-sliders">
-              @for (edge of cropEdges; track edge.key) {
-                <label class="crop-slider">
-                  <span class="crop-slider-head">
-                    <span>{{ edge.label }}</span>
-                    <span>{{ edgePct(edge.key) }}%</span>
-                  </span>
-                  <input type="range" min="0" [max]="maxCropPct" step="1"
-                    [attr.data-testid]="'margin-crop-' + edge.key"
-                    [value]="edgePct(edge.key)"
-                    (input)="previewEdge(edge.key, $any($event.target).valueAsNumber)"
-                    (change)="commitEdge(edge.key, $any($event.target).valueAsNumber)" />
-                </label>
-              }
-            </div>
-            <button type="button" class="crop-reset" data-testid="margin-crop-reset" (click)="resetCrop()">{{ resetCropLabel }}</button>
-          }
-        </section>
-      }
+        }
+      </section>
     </f-sheet>
   `,
   styles: `
@@ -165,6 +182,13 @@ interface Choice<T> {
     .crop-slider input[type='range'] { width: 100%; accent-color: var(--accent); }
     .crop-reset { margin-top: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 13px var(--ui); cursor: pointer; }
     .crop-reset:hover { background: var(--surface-2); }
+    .advanced { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 4px; }
+    .adv-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: var(--surface-2); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
+    .adv-toggle:hover { background: color-mix(in srgb, var(--fg) 7%, var(--surface-2)); }
+    .adv-chev { display: grid; place-items: center; color: var(--muted); transition: transform 150ms ease; }
+    .adv-chev.open { transform: rotate(180deg); }
+    .adv-body { margin-top: 14px; }
+    .adv-body .group:last-child { margin-bottom: 0; }
     .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
     .toggle-text { display: flex; flex-direction: column; min-width: 0; }
     .toggle-label { font-size: 14px; font-weight: 600; color: var(--fg); }
@@ -229,6 +253,10 @@ export class ReadingSettingsSheetComponent {
     { key: 'left', label: translate('Left', 'يسار') },
     { key: 'right', label: translate('Right', 'يمين') },
   ];
+  protected readonly advancedLabel = translate('Advanced settings', 'إعدادات متقدمة');
+  protected readonly chevronIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('chevD', 16));
+  protected readonly advancedOpen = signal(false);
+  protected readonly advancedVisible = computed(() => this.advancedOpen() || !!this.guide()?.needsProgressControl());
   protected readonly cropParity = signal<'odd' | 'even'>('odd');
   private readonly cropDraft = signal<MarginCrop | null>(null);
   protected readonly activeCrop = computed<MarginCrop>(() => this.cropDraft() ?? this.book().marginCrop ?? { mode: 'off' });
@@ -272,6 +300,7 @@ export class ReadingSettingsSheetComponent {
   }
 
   protected onSheetClosed(): void {
+    this.advancedOpen.set(false);
     this.cropDraft.set(null);
     this.marginCropPreview.emit(null);
     this.closed.emit();

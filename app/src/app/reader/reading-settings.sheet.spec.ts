@@ -58,11 +58,21 @@ describe('ReadingSettingsSheetComponent', () => {
 
   const radio = (name: string) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('[role=radio]')).find((b) => b.textContent!.trim() === name)!;
+  const openAdvanced = () => {
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="reading-advanced-toggle"]')!;
+    if (toggle.getAttribute('aria-expanded') !== 'true') {
+      toggle.click();
+      fixture.detectChanges();
+    }
+  };
 
-  it('uses the reading-settings copy and shows the current choices', () => {
+  it('uses the reading-settings copy, omits the direction hint, and keeps Advanced settings collapsed by default', () => {
     expect(el.querySelector('h3')!.textContent).toBe(COPY.reader.settings);
     expect(radio(COPY.reader.swipe).getAttribute('aria-checked')).toBe('true');
     expect(radio(COPY.reader.paper).getAttribute('aria-checked')).toBe('true');
+    expect(el.textContent).not.toContain('Auto follows the language of the book');
+    expect(el.querySelector('[data-testid="reading-advanced-toggle"]')?.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('[data-testid="reading-advanced-body"]')).toBeNull();
   });
 
   it('leaves view and zoom controls to the reader toolbar', () => {
@@ -104,6 +114,7 @@ describe('ReadingSettingsSheetComponent', () => {
   });
 
   it('Progress mode is a per-book choice here: it shows the book\u2019s mode and reports a change', () => {
+    openAdvanced();
     expect(el.textContent).toContain(COPY.details.progressMode);
     expect(radio(COPY.details.lastPage).getAttribute('aria-checked')).toBe('true');
     expect(radio(COPY.details.marked).getAttribute('aria-checked')).toBe('false');
@@ -121,6 +132,7 @@ describe('ReadingSettingsSheetComponent', () => {
   });
 
   it('One-tap paragraph select switch persists settings.oneTapParagraphSelect', async () => {
+    openAdvanced();
     const toggle = el.querySelector<HTMLInputElement>('input[type="checkbox"][role="switch"]')!;
     expect(toggle.checked).toBe(false);
     toggle.click();
@@ -130,6 +142,7 @@ describe('ReadingSettingsSheetComponent', () => {
   });
 
   it('Margin crop defaults to Off, saves Auto, pre-seeds Manual from autoCrop, supports odd/even preview and Reset', async () => {
+    openAdvanced();
     const modeBtn = (label: string) =>
       Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="margin-crop-mode"] [role="radio"]'))
         .find((b) => b.textContent!.trim() === label)!;

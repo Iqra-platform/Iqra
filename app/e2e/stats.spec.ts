@@ -83,6 +83,7 @@ async function trackMarkedPages(page: Page): Promise<void> {
   await showToolbar(page);
   await page.getByRole('button', { name: 'Reading settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  await settings.getByRole('button', { name: 'Advanced settings' }).click();
   const marked = settings.getByRole('radio', { name: 'Pages I mark as read' });
   await marked.click();
   await expect(marked).toBeChecked();

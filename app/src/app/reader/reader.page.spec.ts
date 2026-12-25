@@ -1110,6 +1110,11 @@ describe('ReaderPage', () => {
       expect(tool('progress')).toBeNull();
       tool('settings')!.click();
       fixture.detectChanges();
+      const adv = el.querySelector<HTMLButtonElement>('[data-testid="reading-advanced-toggle"]');
+      if (adv && adv.getAttribute('aria-expanded') !== 'true') {
+        adv.click();
+        fixture.detectChanges();
+      }
       Array.from(el.querySelectorAll<HTMLButtonElement>('iqra-reading-settings-sheet [role=radio]')).find((b) => b.textContent!.includes(label))!.click();
     };
 
