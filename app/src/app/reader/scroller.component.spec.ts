@@ -272,4 +272,27 @@ describe('ScrollerComponent', () => {
     expect(column.style.transform).toBe('');
     expect(host.zooms).toEqual([2]);
   });
+
+  it('clips transformed zoom previews inside .stage matching column size', async () => {
+    await create();
+    const stage = el.querySelector('.stage') as HTMLElement;
+    const column = el.querySelector('.column') as HTMLElement;
+    expect(stage).not.toBeNull();
+    expect(getComputedStyle(stage).overflow).toBe('hidden');
+    expect(stage.style.width).toBe(column.style.width);
+    expect(stage.style.height).toBe(column.style.height);
+  });
+
+  it('keeps the current page rendered during the synchronous zoom pass before afterNextRender', async () => {
+    await create();
+    await scrollTo(3000);
+    const step = RATIO * VIEW_W + GAP;
+    const currentPage = Math.floor((3000 + VIEW_H / 2) / step) + 1;
+    expect(renderedPages()).toContain(currentPage);
+
+    host.zoom.set(2);
+    fixture.detectChanges();
+    // Immediately after zoom input changes, the visible page must not be evicted before restoreAnchor runs.
+    expect(renderedPages()).toContain(currentPage);
+  });
 });

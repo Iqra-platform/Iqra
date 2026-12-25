@@ -439,6 +439,18 @@ describe('PagerComponent', () => {
     expect(pan.scrollLeft).toBeCloseTo(200, 0);
     expect(pan.scrollTop).toBeCloseTo(280, 0);
   });
+
+  it('clips transformed zoom previews inside .slot-clip and .pan-clip', () => {
+    const slotClip = el.querySelector('.slot[data-slot="cur"] .slot-clip') as HTMLElement;
+    expect(slotClip).not.toBeNull();
+    expect(getComputedStyle(slotClip).overflow).toBe('hidden');
+
+    host.zoom.set(2);
+    fixture.detectChanges();
+    const panClip = el.querySelector('.pan .pan-clip') as HTMLElement;
+    expect(panClip).not.toBeNull();
+    expect(getComputedStyle(panClip).overflow).toBe('hidden');
+  });
 });
 
 describe('PagerComponent with a selection', () => {

@@ -375,6 +375,33 @@ describe('PdfSession', () => {
     });
   });
 
+  it('caches the last rendered bitmap and paints it synchronously for the same page only', async () => {
+    const c = install();
+    c.render.mockImplementation(() => ({ promise: Promise.resolve(), cancel: c.cancel }));
+    const s = await PdfSession.open(local());
+    const canvases: ReturnType<typeof fakeCanvas>[] = [];
+    setCanvasFactoryForTests(() => {
+      const f = fakeCanvas();
+      canvases.push(f);
+      return f.c;
+    });
+    const visible = fakeCanvas(10, 10);
+    await s.renderPage(2, visible.c, 300, new AbortController().signal);
+    const cache = canvases[1];
+    expect(cache.raw.width).toBeGreaterThan(0);
+    expect(cache.ctx.drawImage).toHaveBeenCalledWith(canvases[0].c, 0, 0);
+
+    const remount = fakeCanvas();
+    expect(s.paintCached(1, remount.c)).toBe(false);
+    expect(s.paintCached(2, remount.c)).toBe(true);
+    expect(remount.raw.width).toBe(cache.raw.width);
+    expect(remount.ctx.drawImage).toHaveBeenCalledWith(cache.c, 0, 0);
+
+    s.destroy();
+    expect(cache.raw.width).toBe(0);
+    expect(s.paintCached(2, remount.c)).toBe(false);
+  });
+
   it('destroy destroys the document', async () => {
     const c = install();
     const s = await PdfSession.open(local());
