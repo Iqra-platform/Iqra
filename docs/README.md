@@ -8,7 +8,7 @@ One place for how Iqra works: product scope, architecture, data model, APIs, flo
 
 | Area | Start here | What it covers |
 | --- | --- | --- |
-| **System** | [system/](system/README.md) | Architecture, the whole data model, environments, security, costs, decisions (ADRs) |
+| **System** | [system/](system/README.md) | Architecture, [product strategy and roadmap](system/product-strategy.md), the whole data model, environments, security, costs, decisions (ADRs) |
 | **Features** | [features/](features/README.md) | Mega features, each split into sub-features with data, APIs, flows, edge cases and scenarios |
 | **Runbooks** | below | How to deploy, release, configure and operate |
 | **Design language** | [design/](design/voice-and-tone.md) | Voice and tone, palette, mockups |
