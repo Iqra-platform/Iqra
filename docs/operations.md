@@ -42,18 +42,20 @@ Both `Iqra` and `iqra-backend` run under the **Balanced** CI/CD quota policy (ad
 
 ### CI/CD quota policy
 
-| Repository | Workflow | Trigger (Balanced — active) | Notes |
-| --- | --- | --- | --- |
-| `Iqra` | `verify.yml` (`verify` job) | PR to `develop`/`main` (ignores `docs/**`, `**/*.md`, `LICENSE`, `app/admin/**`) + manual | Unit tests + production web build. No redundant `push: main` run. |
-| `Iqra` | `verify.yml` (`browser` job) | Promotion PR to `main`, `run-e2e` label on any PR, or manual | Single non-sharded Playwright job. Day-to-day PRs run affected specs locally. |
-| `Iqra` | `verify-admin.yml` | PR to `develop`/`main` touching `app/admin/**`, `app/angular.json`, `app/package*.json`, or workflow + manual | Builds admin, runs edge tests and `settings.smoke.mjs`. |
-| `Iqra` | `deploy-admin-dev.yml` | `push` to `develop` (path-filtered) + manual | Deploys `iqra-admin-dev` Worker (~1 billed min/run). |
-| `Iqra` | `android-dev.yml` | Manual (`workflow_dispatch`) only | Builds and publishes signed Dev pre-release APK (~2–3 billed min). |
-| `Iqra` | `android.yml` | `push` to `main`, `android-apk` label on PR, or manual | Release publish is merged into `apk` (no extra job minute or prod artifact). Debug APK artifacts expire in 7 days. |
-| `iqra-backend` | `verify-gateway.yml` | PR to `develop` touching `gateway/**`, `packages/**`, `test/**`, root config/lockfile, or workflow + manual | Gateway + `@iqra/contracts` checks. No duplicate `push: develop` run. |
-| `iqra-backend` | `verify-control-plane.yml` | PR to `develop` touching `control-plane/**`, `packages/contracts/**`, or workflow + manual | Uses Gradle cache; `postgres-schema` artifact retention is 3 days. No duplicate `push: develop` run. |
-| `iqra-backend` | `deploy-gateway-dev.yml` | `push` to `develop` (path-filtered) + manual | Runs Gateway lint/typecheck/test and deploys `iqra-gateway-dev`. |
-| `iqra-backend` | `deploy-control-plane-dev.yml` | `push` to `develop` (path-filtered) + manual | Uses Gradle cache, tests, builds container, and deploys `control-plane-dev`. |
+| Repository | Workflow | Branch / Trigger (Balanced — active) | Mode | Duration / Billed | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `Iqra` | `verify.yml` (`verify` job) | PR to `develop`/`main` (ignores `docs/**`, `**/*.md`, `LICENSE`, `app/admin/**`, and `labeled` events) + `workflow_dispatch` | Auto / Manual | ~1–1.5 min / **2 min** | Unit tests + production web build. No redundant `push: main` run. |
+| `Iqra` | `verify.yml` (`browser` job) | Promotion PR to `main`, `run-e2e` label on any PR, or `workflow_dispatch` | Auto on `main` PR / Manual | ~7.5–8 min / **~8 min** | Single non-sharded Playwright job. Day-to-day PRs run affected specs locally. |
+| `Iqra` | `verify-admin.yml` | PR to `develop`/`main` touching `app/admin/**`, `app/angular.json`, `app/package*.json`, or workflow + `workflow_dispatch` | Auto / Manual | ~50–75 s / **1–2 min** | Builds admin, runs edge tests and `settings.smoke.mjs`. |
+| `Iqra` | `deploy-admin-dev.yml` | `push` to `develop` (path-filtered) + `workflow_dispatch` | Auto / Manual | ~43–48 s / **1 min** | Deploys `iqra-admin-dev` Worker. |
+| `Iqra` | `android-dev.yml` | Selected branch (normally `develop`) via `workflow_dispatch` | Manual only | ~1.8–2.2 min / **2–3 min** | Builds and publishes signed Dev pre-release APK. |
+| `Iqra` | `android.yml` | `push` to `main` (release), `android-apk` label on PR, or `workflow_dispatch` | Auto on `main` / Manual | ~2.3–2.5 min / **3 min** | Release publish is merged into `apk` (no extra job minute or prod artifact). Debug APK artifacts expire in 7 days. |
+| `iqra-backend` | `verify-gateway.yml` | PR to `develop` touching `gateway/**`, `packages/**`, `test/**`, root config/lockfile, or workflow + `workflow_dispatch` | Auto / Manual | ~30–48 s / **1 min** | Gateway + `@iqra/contracts` checks. No duplicate `push: develop` run. |
+| `iqra-backend` | `verify-control-plane.yml` | PR to `develop` touching `control-plane/**`, `packages/contracts/**`, or workflow + `workflow_dispatch` | Auto / Manual | ~1–1.5 min / **1–2 min** | Uses Gradle cache; `postgres-schema` artifact retention is 3 days. No duplicate `push: develop` run. |
+| `iqra-backend` | `deploy-gateway-dev.yml` | `push` to `develop` (path-filtered) + `workflow_dispatch` | Auto / Manual | ~29–43 s / **1 min** | Runs Gateway lint/typecheck/test and deploys `iqra-gateway-dev`. |
+| `iqra-backend` | `deploy-control-plane-dev.yml` | `push` to `develop` (path-filtered) + `workflow_dispatch` | Auto / Manual | ~2.5–2.9 min / **3 min** | Uses Gradle cache (may drop toward ~2 min warm), tests, builds container, and deploys `control-plane-dev`. |
+
+- **Note on web builds:** `Workers Builds: iqra` runs on Cloudflare (~58 s) and uses **0** GitHub Actions minutes. GitHub bills each Actions job rounded up to the nearest whole minute.
 
 - **Why Balanced:** Before this change, both repos together ran ~4,900–5,300 billed minutes/month (~3,800–4,100 in `Iqra` and ~1,100–1,200 in `iqra-backend`), more than 2.5× the free org quota. Balanced cuts expected usage to ~550–900 minutes/month while keeping fast PR checks, release E2E gating, and automated Dev/Prod deploys.
 - **Local checks before PR:** In `Iqra` (`app/`), run focused unit specs (`npm test -- --watch=false`) and relevant Playwright specs (`npm run e2e -- e2e/<spec>.spec.ts`), or `npx ng build admin && node --test admin/edge/*.test.mjs && node admin/settings.smoke.mjs` for admin changes. Add the `run-e2e` label on a PR when you want full CI Playwright on `develop`. In `iqra-backend`, run `npm run lint && npm run typecheck && npm test` (plus `-w @iqra/contracts`) for Gateway changes and `./gradlew test` in `control-plane/` (requires Java 21 + Docker) for Control Plane changes.
