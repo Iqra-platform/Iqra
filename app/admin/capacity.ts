@@ -72,7 +72,7 @@ export class AdminCapacity {
 
   readonly vendorFilter = signal<'all' | 'cloudflare' | 'google' | 'neon'>('all');
   readonly snapshot = signal<CapacitySnapshot | null>(null);
-  readonly state = signal<'loading' | 'live' | 'unconnected' | 'error'>('loading');
+  readonly state = signal<'loading' | 'live' | 'empty' | 'unconnected' | 'error'>('loading');
   readonly refreshing = signal(false);
   readonly statusMessage = signal('');
 
@@ -179,7 +179,12 @@ export class AdminCapacity {
     this.statusMessage.set('');
     try {
       const res = await fetch('/admin/capacity/latest', { credentials: 'same-origin', cache: 'no-store' });
-      if (res.status === 204 || res.status === 404) {
+      if (res.status === 204) {
+        this.snapshot.set(null);
+        this.state.set('empty');
+        return;
+      }
+      if (res.status === 404) {
         this.snapshot.set(null);
         this.state.set('unconnected');
         return;
@@ -205,6 +210,16 @@ export class AdminCapacity {
       const res = await fetch('/admin/capacity/refresh', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
       });
+      if (res.status === 204) {
+        this.snapshot.set(null);
+        this.state.set('empty');
+        this.statusMessage.set(this.t('No connected providers returned data yet. Check provider credentials and server logs.', 'لم يُرجع أي مزوّد بيانات بعد. تحقّق من مفاتيح المزوّدين وسجلات الخادم.'));
+        return;
+      }
+      if (res.status === 403) {
+        this.statusMessage.set(this.t('Only the owner can refresh provider snapshots.', 'تحديث لقطات المزوّدين متاح للمالك فقط.'));
+        return;
+      }
       if (res.status === 404) {
         this.statusMessage.set(this.t('Provider snapshot refresh is not enabled on this server yet.', 'تحديث لقطات المزوّدين غير مفعّل على الخادم الحالي بعد.'));
         return;
