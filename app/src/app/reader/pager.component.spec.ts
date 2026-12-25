@@ -36,6 +36,7 @@ class FakeRenderer implements PageRenderer {
     [renderer]="renderer"
     [page]="page()"
     [zoom]="zoom()"
+    [liveZoom]="liveZoom()"
     [rtl]="rtl()"
     [curl]="curl()"
     theme="paper"
@@ -49,6 +50,7 @@ class HostComponent {
   renderer = new FakeRenderer();
   page = signal(5);
   zoom = signal(1);
+  liveZoom = signal<{ zoom: number; scale: number; startX: number; startY: number; clientX: number; clientY: number } | null>(null);
   rtl = signal(false);
   curl = signal(false);
   tool = signal<'none' | 'area'>('none');
@@ -396,6 +398,46 @@ describe('PagerComponent', () => {
     host.rtl.set(true);
     fixture.detectChanges();
     expect(roles()).toEqual(['next', 'cur', 'prev']);
+  });
+
+  it('applies GPU liveZoom transform without flipping to the zoomed template mid-pinch', async () => {
+    const pageEl = el.querySelector('.slot[data-slot="cur"] iqra-page-view') as HTMLElement;
+    expect(pageEl).not.toBeNull();
+    host.liveZoom.set({ zoom: 2, scale: 2, startX: 200, startY: 300, clientX: 210, clientY: 310 });
+    fixture.detectChanges();
+    expect(el.querySelector('.pan')).toBeNull();
+    const after = el.querySelector('.slot[data-slot="cur"] iqra-page-view') as HTMLElement;
+    expect(after).toBe(pageEl);
+    expect(after.classList.contains('zoom-preview')).toBe(true);
+    expect(after.style.transform).toContain('scale(2)');
+
+    host.liveZoom.set(null);
+    fixture.detectChanges();
+    expect(after.classList.contains('zoom-preview')).toBe(false);
+    expect(after.style.transform).toBe('');
+  });
+
+  it('prepares and applies focal scroll on zoom commit', async () => {
+    const pager = fixture.debugElement.children[0].componentInstance as PagerComponent;
+    const vp = viewport();
+    const pageEl = el.querySelector('.slot[data-slot="cur"] iqra-page-view') as HTMLElement;
+    vi.spyOn(vp, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 600));
+    vi.spyOn(pageEl, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
+
+    pager.prepareZoomCommit({ zoom: 2, startX: 200, startY: 280, clientX: 200, clientY: 280 });
+    host.zoom.set(2);
+    fixture.detectChanges();
+    const pan = el.querySelector('.pan') as HTMLElement;
+    const zoomedPage = pan.querySelector('iqra-page-view') as HTMLElement;
+    Object.defineProperty(zoomedPage, 'offsetWidth', { configurable: true, value: 800 });
+    Object.defineProperty(zoomedPage, 'offsetHeight', { configurable: true, value: 1120 });
+    Object.defineProperty(zoomedPage, 'offsetLeft', { configurable: true, value: 0 });
+    Object.defineProperty(zoomedPage, 'offsetTop', { configurable: true, value: 0 });
+    (pager as unknown as { zoomedRendered: () => void }).zoomedRendered();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(pan.scrollLeft).toBeCloseTo(200, 0);
+    expect(pan.scrollTop).toBeCloseTo(280, 0);
   });
 });
 

@@ -28,7 +28,7 @@ import { noteMarkerPosition, type NoteMarkerPosition } from './note-marker-posit
 import type { PdfLink, PageRenderer } from './pdf-session';
 import type { Place } from './jump-history';
 
-const ZOOM_DEBOUNCE_MS = 60;
+const ZOOM_DEBOUNCE_MS = 140;
 const DEFAULT_RATIO = 1.414;
 
 export type PageTheme = 'paper' | 'sepia' | 'night';
@@ -194,6 +194,7 @@ export class PageViewComponent implements OnDestroy {
   protected readonly links = signal<PdfLink[]>([]);
   private readonly ratio = signal(DEFAULT_RATIO);
   private readonly laidOut = signal<{ page: number; items: TextItem[] } | null>(null);
+  private readonly zoomTick = signal(0);
 
   protected readonly drawnAnnotations = computed(() => {
     const annotations = this.annotations();
@@ -231,6 +232,7 @@ export class PageViewComponent implements OnDestroy {
 
   /** Keep the measured lines for this render so editing a note does not remeasure every word. */
   private readonly noteTextLayout = computed(() => {
+    this.zoomTick();
     if (this.laidOut()?.page !== this.page()) return undefined;
     const layer = this.textLayer().nativeElement;
     const page = layer.getBoundingClientRect();
@@ -258,6 +260,8 @@ export class PageViewComponent implements OnDestroy {
   private hasText = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lastPage: number | undefined;
+  private lastOrderChoice: unknown = undefined;
+  private pageWidthPt = 0;
   private generation = 0;
   private started = false;
 
@@ -274,36 +278,44 @@ export class PageViewComponent implements OnDestroy {
         if (current) this.links.set(links);
       }, () => undefined);
     });
-    // Re-render on every change of page, width or zoom. Page changes draw at once; zoom/width changes wait 60 ms.
+    // Re-render on every change of page, width or zoom. Page/direction changes rebuild the text layer; zoom-only changes rescale it in place.
     effect(() => {
       const page = this.page();
       const width = this.cssWidth();
       const renderer = this.renderer();
       // A new text direction choice changes the order of the text layer: draw it again.
-      renderer.orderChoice?.();
+      const orderChoice = renderer.orderChoice?.();
       untracked(() => {
         const pageChanged = page !== this.lastPage;
+        const orderChanged = orderChoice !== this.lastOrderChoice;
         this.lastPage = page;
+        this.lastOrderChoice = orderChoice;
         clearTimeout(this.timer);
         this.timer = undefined;
         // Abort now so a stale render never lands while the debounce waits.
         this.controller?.abort();
         this.controller = undefined;
         this.generation++;
-        this.textController?.abort();
-        this.textController = undefined;
-        this.laidOut.set(null);
-        if (pageChanged) {
+        if (pageChanged || orderChanged || !this.started) {
+          this.textController?.abort();
+          this.textController = undefined;
+          this.laidOut.set(null);
           this.textLayer().nativeElement.replaceChildren();
           this.hasText = false;
-        }
-        if (pageChanged || !this.started) {
+          if (pageChanged) this.pageWidthPt = 0;
           void renderer.pageSize(page).then((s) => {
-            if (this.page() === page) this.ratio.set(s.heightPt / s.widthPt);
+            if (this.page() === page) {
+              this.pageWidthPt = s.widthPt;
+              this.ratio.set(s.heightPt / s.widthPt);
+            }
           }, () => undefined);
-          this.start(renderer, page, width);
+          this.start(renderer, page, width, true);
         } else {
-          this.timer = setTimeout(() => this.start(renderer, page, width), ZOOM_DEBOUNCE_MS);
+          if (this.hasText && this.pageWidthPt > 0) {
+            this.textLayer().nativeElement.style.setProperty('--total-scale-factor', String(width / this.pageWidthPt));
+            this.zoomTick.update((v) => v + 1);
+          }
+          this.timer = setTimeout(() => this.start(renderer, page, width, false), ZOOM_DEBOUNCE_MS);
         }
       });
     });
@@ -348,10 +360,10 @@ export class PageViewComponent implements OnDestroy {
   }
 
   protected retry(): void {
-    this.start(this.renderer(), this.page(), this.cssWidth());
+    this.start(this.renderer(), this.page(), this.cssWidth(), !this.hasText);
   }
 
-  private start(renderer: PageRenderer, page: number, width: number): void {
+  private start(renderer: PageRenderer, page: number, width: number, rebuildText = true): void {
     this.controller?.abort();
     this.failed.set(false);
     if (width <= 0) return;
@@ -364,8 +376,11 @@ export class PageViewComponent implements OnDestroy {
         if (generation !== this.generation || controller.signal.aborted) return;
         this.painted.set(true);
         this.rendered.emit(page);
-        if (this.withText()) this.layText(renderer, page, width);
-        else this.dropText();
+        if (this.withText()) {
+          if (rebuildText || !this.hasText) this.layText(renderer, page, width);
+        } else {
+          this.dropText();
+        }
       },
       (err: unknown) => {
         if (generation !== this.generation || controller.signal.aborted) return;

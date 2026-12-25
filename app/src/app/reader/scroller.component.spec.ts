@@ -248,4 +248,28 @@ describe('ScrollerComponent', () => {
     viewport().dispatchEvent(new MouseEvent('pointerup', init));
     expect(host.taps).toBe(1);
   });
+
+  it('applies GPU transform on zoom preview without changing column layout size and clears it on commit', async () => {
+    await create();
+    const scroller = fixture.debugElement.children[0].componentInstance as ScrollerComponent & {
+      onZoomPreview: (p: { zoom: number; scale: number; startX: number; startY: number; clientX: number; clientY: number } | null) => void;
+      onZoomCommit: (c: { zoom: number; startX: number; startY: number; clientX: number; clientY: number }) => void;
+    };
+    const column = el.querySelector('.column') as HTMLElement;
+    const heightBefore = column.style.height;
+    const widthBefore = column.style.width;
+
+    scroller.onZoomPreview({ zoom: 2, scale: 2, startX: 200, startY: 400, clientX: 200, clientY: 400 });
+    fixture.detectChanges();
+    expect(column.classList.contains('zoom-preview')).toBe(true);
+    expect(column.style.transform).toContain('scale(2)');
+    expect(column.style.height).toBe(heightBefore);
+    expect(column.style.width).toBe(widthBefore);
+
+    scroller.onZoomCommit({ zoom: 2, startX: 200, startY: 400, clientX: 200, clientY: 400 });
+    fixture.detectChanges();
+    expect(column.classList.contains('zoom-preview')).toBe(false);
+    expect(column.style.transform).toBe('');
+    expect(host.zooms).toEqual([2]);
+  });
 });

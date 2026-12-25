@@ -24,6 +24,7 @@ import { PageViewComponent, type PageTheme } from './page-view.component';
 import type { PageRenderer } from './pdf-session';
 import { SelectionService } from './selection.service';
 import { annotationsByPage } from './annotations-by-page';
+import type { ZoomCommit, ZoomPreview } from './zoom-gestures.directive';
 
 const SWIPE_MAX_ZOOM = 1.05;
 const ANIMATION_MS = PAGE_CURL_MS;
@@ -65,6 +66,8 @@ interface Slot {
       @if (zoomed()) {
         <div #pan class="pan" [class.settling]="animating()" [style.touch-action]="panTouch()" [style.transform]="stageTransform()">
           <iqra-page-view
+            [class.zoom-preview]="zoomPreviewing()"
+            [style.transform]="previewTransform()"
             [renderer]="renderer()"
             [page]="page()"
             [fitWidthPx]="width()"
@@ -101,6 +104,8 @@ interface Slot {
             <div class="slot" [attr.data-slot]="slot.role" [attr.tabindex]="slot.role === 'cur' ? 0 : -1" [style.width.px]="width()">
               @if (slot.page !== null) {
                 <iqra-page-view
+                  [class.zoom-preview]="slot.role === 'cur' && zoomPreviewing()"
+                  [style.transform]="slot.role === 'cur' ? previewTransform() : null"
                   [class.zoom-out]="slot.role === 'cur' && zoomOutFrom() !== null"
                   [style.--zoom-from]="slot.role === 'cur' ? zoomOutFrom() : null"
                   [style.transform-origin]="slot.role === 'cur' ? zoomOutOrigin() : null"
@@ -138,6 +143,7 @@ interface Slot {
     .viewport.zoomed { background: color-mix(in srgb, var(--fg, #000) 8%, transparent); }
     .pan.settling, .neighbor.settling { transition: transform var(--turn-time) ease-out; }
     /* Slow and gentle, like a camera pulling back, before the curl takes over. */
+    iqra-page-view.zoom-preview { transform-origin: 0 0; will-change: transform; }
     .zoom-out { animation: zoom-out 480ms cubic-bezier(.33, 0, .2, 1); /* ZOOM_OUT_MS */ }
     @keyframes zoom-out { from { scale: var(--zoom-from); } to { scale: 1; } }
     .track { display: flex; height: 100%; will-change: transform; }
@@ -157,6 +163,7 @@ export class PagerComponent implements OnDestroy {
   readonly renderer = input.required<PageRenderer>();
   readonly page = input.required<number>();
   readonly zoom = input<number>(1);
+  readonly liveZoom = input<ZoomPreview | null>(null);
   readonly rtl = input<boolean>(false);
   readonly curl = input(false);
   readonly theme = input<PageTheme>('paper');
@@ -198,6 +205,27 @@ export class PagerComponent implements OnDestroy {
     return this.paper()?.fold.pickup.x === 0 ? 'right' : 'left';
   });
   protected readonly zoomed = computed(() => this.zoom() > SWIPE_MAX_ZOOM);
+  protected readonly zoomPreviewing = computed(() => this.liveZoom() !== null);
+  private previewOrigin: { ox: number; oy: number; startX: number; startY: number } | undefined;
+  private pendingZoomScroll: { fx: number; fy: number; screenX: number; screenY: number } | undefined;
+  protected readonly previewTransform = computed(() => {
+    const p = this.liveZoom();
+    if (!p) return null;
+    if (!this.previewOrigin || this.previewOrigin.startX !== p.startX || this.previewOrigin.startY !== p.startY) {
+      const pageEl = this.currentPageEl();
+      const rect = pageEl?.getBoundingClientRect();
+      this.previewOrigin = {
+        ox: rect ? p.startX - rect.left : 0,
+        oy: rect ? p.startY - rect.top : 0,
+        startX: p.startX,
+        startY: p.startY,
+      };
+    }
+    const { ox, oy } = this.previewOrigin;
+    const tx = (p.clientX - p.startX) + ox * (1 - p.scale);
+    const ty = (p.clientY - p.startY) + oy * (1 - p.scale);
+    return `translate3d(${tx}px,${ty}px,0) scale(${p.scale})`;
+  });
 
   /** Which side edges of the zoomed-in page are on screen. */
   private readonly edges = signal<{ left: boolean; right: boolean }>({ left: false, right: false });
@@ -273,6 +301,15 @@ export class PagerComponent implements OnDestroy {
   private aligned: Place | undefined;
 
   constructor() {
+    effect(() => {
+      if (!this.liveZoom()) this.previewOrigin = undefined;
+    });
+    effect(() => {
+      this.zoom();
+      if (this.pendingZoomScroll) {
+        afterNextRender(() => this.applyPendingZoomScroll(), { injector: this.injector });
+      }
+    });
     // Switching between the zoomed and unzoomed templates destroys the element that got the pointer's up/cancel.
     effect(() => {
       this.zoomed();
@@ -361,9 +398,52 @@ export class PagerComponent implements OnDestroy {
     if (now.left !== left || now.right !== right) this.edges.set({ left, right });
   }
 
+  private currentPageEl(): HTMLElement | null {
+    return this.pan()?.nativeElement.querySelector<HTMLElement>('iqra-page-view')
+      ?? this.host.nativeElement.querySelector<HTMLElement>('.slot[data-slot="cur"] iqra-page-view');
+  }
+
+  /** Captures the focal point on the current page before a committed zoom changes layout. */
+  prepareZoomCommit(commit: ZoomCommit): void {
+    if (commit.clientX === undefined || commit.clientY === undefined) {
+      this.pendingZoomScroll = undefined;
+      return;
+    }
+    const pageEl = this.currentPageEl();
+    if (!pageEl) return;
+    const vpRect = this.viewport().nativeElement.getBoundingClientRect();
+    const pageRect = pageEl.getBoundingClientRect();
+    if (pageRect.width <= 0 || pageRect.height <= 0) return;
+    const startX = commit.startX ?? commit.clientX;
+    const startY = commit.startY ?? commit.clientY;
+    this.pendingZoomScroll = {
+      fx: Math.min(1, Math.max(0, (startX - pageRect.left) / pageRect.width)),
+      fy: Math.min(1, Math.max(0, (startY - pageRect.top) / pageRect.height)),
+      screenX: commit.clientX - vpRect.left,
+      screenY: commit.clientY - vpRect.top,
+    };
+  }
+
+  private applyPendingZoomScroll(): boolean {
+    const pending = this.pendingZoomScroll;
+    if (!pending) return false;
+    const container = this.pan()?.nativeElement
+      ?? this.host.nativeElement.querySelector<HTMLElement>('.slot[data-slot="cur"]');
+    const pageEl = container?.querySelector<HTMLElement>('iqra-page-view');
+    if (!container || !pageEl) return false;
+    const pageW = pageEl.offsetWidth || pageEl.getBoundingClientRect().width;
+    const pageH = pageEl.offsetHeight || pageEl.getBoundingClientRect().height;
+    if (pageH <= 0) return false;
+    container.scrollLeft = Math.max(0, pageEl.offsetLeft + pending.fx * pageW - pending.screenX);
+    container.scrollTop = Math.max(0, pageEl.offsetTop + pending.fy * pageH - pending.screenY);
+    this.pendingZoomScroll = undefined;
+    if (this.zoomed()) this.measureEdges(container);
+    return true;
+  }
+
   /** The zoomed-in page has drawn: open it where it should land, then let go of the page held over it. */
   protected zoomedRendered(): void {
-    this.alignLink();
+    if (!this.applyPendingZoomScroll()) this.alignLink();
     const pan = this.pan()?.nativeElement;
     if (pan) this.measureEdges(pan);
     if (!this.landing && this.landed()) this.clearLanded();
@@ -375,6 +455,7 @@ export class PagerComponent implements OnDestroy {
   }
 
   protected alignLink(): void {
+    if (this.applyPendingZoomScroll()) return;
     const page = this.page();
     const offset = this.placeOffset();
     const pan = this.pan()?.nativeElement;

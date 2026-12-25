@@ -166,6 +166,24 @@ describe('PositionService', () => {
       expect(await service.restore(book)).toMatchObject({ place: { page: 7 }, view: 'page' });
     });
 
+    it('falls back strictly to page view when defaultView is missing or invalid', async () => {
+      const book = await addBook();
+      expect(await service.restore(book)).toMatchObject({ view: 'page' });
+      await db.settings.put({
+        id: 'settings',
+        deviceId: THIS_DEVICE,
+        updatedAt: 1,
+        defaultProgressMode: 'last-page',
+        defaultPageMode: 'scroll',
+        defaultView: 'invalid' as 'page',
+        readerTheme: 'paper',
+        weekStartsOn: 6,
+        reminders: {},
+        cardDirection: 'en-ar',
+      });
+      expect(await service.restore(book)).toMatchObject({ view: 'page' });
+    });
+
     it('resumes the saved page in Page view after reading in reflow', async () => {
       const book = await addBook();
       await otherDevicePosition({ page: 7, offset: 0.7, zoom: 1.5, view: 'reflow', updatedAt: 1000 });
