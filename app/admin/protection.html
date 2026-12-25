@@ -154,17 +154,25 @@
 }
 
 @if (selectedRow(); as selectedUser) {
-  <div class="drawer-backdrop" (click)="selectedRow.set(null)" role="presentation">
-    <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="prot-reader360-heading" (click)="$event.stopPropagation()">
-      <header class="drawer-header between">
+  <div class="modal-backdrop" (click)="selectedRow.set(null)" role="presentation">
+    <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="prot-reader360-heading" (click)="$event.stopPropagation()">
+      <header class="modal-header between">
         <div>
           <h2 id="prot-reader360-heading">{{ t('Reader 360', 'ملف القارئ') }} · <bdi>{{ selectedUser.maskedEmail ?? selectedUser.id }}</bdi></h2>
-          <small>{{ country(selectedUser.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ selectedUser.joinedAt.slice(0, 10) }}</bdi></small>
+          <small>{{ t('Operational metadata only — no reading content.', 'بيانات تشغيلية فقط — دون محتوى القراءة.') }}</small>
         </div>
         <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="selectedRow.set(null)">×</button>
       </header>
-      <div class="drawer-body">
-        <iqra-customer-private-details [accountId]="selectedUser.id" [accountState]="selectedUser.state" [accountPlan]="selectedUser.planCode" [accountJoined]="selectedUser.joinedAt" [language]="language()" (stateChanged)="updateAccountState(selectedUser.id, $event)" />
+      <div class="modal-body">
+        <iqra-customer-private-details
+          [accountId]="selectedUser.id"
+          [accountState]="selectedUser.state"
+          [accountPlan]="selectedUser.planCode"
+          [accountJoined]="selectedUser.joinedAt"
+          [accountCountry]="country(selectedUser.country)"
+          [language]="language()"
+          (stateChanged)="updateAccountState(selectedUser.id, $event)"
+        />
       </div>
     </div>
   </div>

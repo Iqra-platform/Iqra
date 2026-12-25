@@ -413,6 +413,7 @@ try {
   await page.getByRole('button', { name: 'Flagged queue', exact: true }).click();
   await page.getByRole('button', { name: /Denied in snapshot/ }).click();
   await expect(page.getByRole('heading', { name: 'Readers', exact: true })).toBeVisible();
+  await page.locator('main > div > iqra-admin-customers').getByRole('button', { name: 'More filters', exact: true }).waitFor();
   await expect(page.locator('main > div > iqra-admin-customers').getByLabel('Usage limit reached')).toHaveValue('books.up.bytesPerDay');
   await page.locator('main > div > iqra-admin-customers').getByRole('button', { name: 'Clear filter', exact: true }).click();
 
@@ -434,14 +435,14 @@ try {
   await expect(customers.getByRole('dialog')).toBeVisible();
   await r360.getByRole('button', { name: 'Timeline', exact: true }).waitFor();
   await r360.getByRole('button', { name: 'Usage vs limits', exact: true }).click();
-  await r360.getByRole('button', { name: 'Load account usage', exact: true }).waitFor();
+  await r360.getByText('Usage vs plan defaults', { exact: true }).waitFor();
   await r360.getByRole('button', { name: 'Recent errors', exact: true }).click();
   await r360.getByText('429 limit_exceeded', { exact: true }).waitFor();
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '03-readers-r360-errors.png'), fullPage: true });
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '03-readers-r360-errors.png') });
   await r360.getByRole('button', { name: 'Billing', exact: true }).click();
   await r360.getByText('Live billing not connected', { exact: true }).waitFor();
-  await r360.getByRole('button', { name: 'Actions & access', exact: true }).click();
-  await r360.getByRole('button', { name: 'Account access controls', exact: true }).waitFor();
+  await r360.getByRole('button', { name: 'Actions', exact: true }).click();
+  await r360.getByText('Suspension & status', { exact: true }).waitFor();
   await customers.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(customers.getByRole('dialog')).toBeHidden();
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
@@ -605,6 +606,7 @@ try {
     revision: 1, reason: 'Synthetic support quota change', cooldownSeconds: 60, perHour: 6, perDay: 8,
   }]);
   await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.locator('.ticket-card').filter({ hasText: '#123' }).waitFor();
   await page.getByLabel('Type', { exact: true }).selectOption('idea');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -617,11 +619,9 @@ try {
   await page.getByText('2.0.0', { exact: true }).waitFor();
   assert.equal(customerReads, 0);
   await page.getByRole('button', { name: 'Reader info', exact: true }).click();
-  await page.getByRole('button', { name: 'View linked customer' }).click();
   await page.locator('iqra-ticket-customer').getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).first().waitFor();
-  await page.locator('.ticket-subscriptions').getByText('manual', { exact: true }).waitFor();
   assert.equal(customerReads, 1);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '02-messages-3col.png'), fullPage: true });
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '02-messages-reader-popup.png') });
   await page.locator('iqra-admin-support').getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByLabel('Update status').selectOption('needs_details');
   assert.equal(await page.getByRole('button', { name: 'Save ticket update' }).isDisabled(), true);

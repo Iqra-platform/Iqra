@@ -59,7 +59,7 @@ export class AdminSupport {
   readonly busy = signal(false);
   readonly conflict = signal(false);
   readonly message = signal('');
-  readonly showFilters = signal(true);
+  readonly showFilters = signal(false);
   readonly showReaderDrawer = signal(false);
   readonly statuses = statuses;
 

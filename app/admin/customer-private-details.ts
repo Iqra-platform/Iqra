@@ -2,6 +2,7 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
 import { AdminOrders } from './orders';
 import { defaultValueFor, type Language } from './settings';
 
+export type LinkedSubscription = { planCode: string; source: string; status: string; periodEnd: string | null };
 type Access = { revision: number; operationId: string | null; blocked: boolean; confirmed: boolean };
 type Usage = { accountId: string; asOf: number; today: Record<string, number>; week: Record<string, number>; month: Record<string, number> };
 type ReaderError = { at: string; route: string; code: string; status: number; meaningEn?: string; meaningAr?: string };
@@ -12,6 +13,7 @@ type MetricSpec = {
   key: string;
   en: string;
   ar: string;
+  isBytes?: boolean;
   todayLimitKey?: string;
   weekLimitKey?: string;
 };
@@ -26,6 +28,8 @@ export class CustomerPrivateDetails {
   readonly accountState = input<string>('active');
   readonly accountPlan = input<string>('free');
   readonly accountJoined = input<string>('');
+  readonly accountCountry = input<string>('');
+  readonly subscriptions = input<LinkedSubscription[] | null>(null);
   readonly stateChanged = output<string>();
   readonly language = input.required<Language>();
 
@@ -44,6 +48,7 @@ export class CustomerPrivateDetails {
   readonly showEmailReveal = signal(false);
   readonly email = signal<string | null>(null);
   readonly usage = signal<Usage | null>(null);
+  readonly usageError = signal('');
   readonly errors = signal<ReaderError[]>([]);
   readonly errorsState = signal<'idle' | 'loading' | 'ready' | 'unconnected' | 'failed'>('idle');
   readonly errorRouteFilter = signal('');
@@ -54,12 +59,12 @@ export class CustomerPrivateDetails {
   readonly window = signal<'today' | 'week' | 'month'>('today');
 
   readonly metrics: readonly MetricSpec[] = [
-    { key: 'upBytes', en: 'Book uploads (bytes)', ar: 'رفع الكتب (بايت)', todayLimitKey: 'books.up.bytesPerDay' },
-    { key: 'downBytes', en: 'Book downloads (bytes)', ar: 'تنزيل الكتب (بايت)', todayLimitKey: 'books.down.bytesPerDay', weekLimitKey: 'books.down.bytesPer7Days' },
-    { key: 'restoreBytes', en: 'Restored books (bytes)', ar: 'استعادة الكتب (بايت)' },
+    { key: 'upBytes', en: 'Book uploads', ar: 'رفع الكتب', isBytes: true, todayLimitKey: 'books.up.bytesPerDay' },
+    { key: 'downBytes', en: 'Book downloads', ar: 'تنزيل الكتب', isBytes: true, todayLimitKey: 'books.down.bytesPerDay', weekLimitKey: 'books.down.bytesPer7Days' },
+    { key: 'restoreBytes', en: 'Restored books', ar: 'استعادة الكتب', isBytes: true },
     { key: 'driveUnits', en: 'Drive units', ar: 'وحدات Drive', todayLimitKey: 'drive.unitsPerDay' },
-    { key: 'syncReads', en: 'Sync reads', ar: 'طلبات قراءة المزامنة' },
-    { key: 'syncWrites', en: 'Sync writes', ar: 'طلبات كتابة المزامنة', todayLimitKey: 'sync.writes.perDay' },
+    { key: 'syncReads', en: 'Sync reads', ar: 'قراءة المزامنة' },
+    { key: 'syncWrites', en: 'Sync writes', ar: 'كتابة المزامنة', todayLimitKey: 'sync.writes.perDay' },
     { key: 'syncChecks', en: 'Sync checks', ar: 'فحوص المزامنة' },
     { key: 'calendarCalls', en: 'Calendar requests', ar: 'طلبات التقويم', todayLimitKey: 'calendar.callsPerDay' },
   ];
@@ -161,6 +166,7 @@ export class CustomerPrivateDetails {
       this.showEmailReveal.set(false);
       this.email.set(null);
       this.usage.set(null);
+      this.usageError.set('');
       this.errors.set([]);
       this.errorsState.set('idle');
       this.errorRouteFilter.set('');
@@ -171,12 +177,26 @@ export class CustomerPrivateDetails {
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   num(value: number | null | undefined) { return value == null ? '—' : new Intl.NumberFormat(this.language()).format(value); }
+  formatMetricValue(metric: MetricSpec, value: number | null | undefined): string {
+    if (value == null) return '—';
+    if (!metric.isBytes) return this.num(value);
+    if (value >= 1024 * 1024 * 1024) return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    if (value >= 1024) return `${(value / 1024).toFixed(1)} KB`;
+    return `${value} B`;
+  }
   errorMeaning(err: ReaderError) { return this.language() === 'ar' ? (err.meaningAr ?? err.meaningEn ?? '') : (err.meaningEn ?? err.meaningAr ?? ''); }
 
   selectTab(tab: ReaderTab) {
     this.activeTab.set(tab);
+    if (tab === 'usage' && !this.usage() && !this.busy()) {
+      void this.load('usage');
+    }
     if (tab === 'errors' && this.errorsState() === 'idle') {
       void this.loadErrors();
+    }
+    if (tab === 'controls' && !this.access() && !this.accessBusy()) {
+      void this.loadAccess();
     }
   }
 
@@ -225,7 +245,9 @@ export class CustomerPrivateDetails {
   async load(kind: 'email' | 'usage') {
     if (this.busy()) return;
     const id = this.accountId();
-    this.busy.set(true); this.message.set('');
+    this.busy.set(true);
+    this.message.set('');
+    if (kind === 'usage') this.usageError.set('');
     try {
       const response = await fetch('/admin/customers/' + encodeURIComponent(id) + '/' + kind, {
         credentials: 'same-origin', cache: 'no-store', method: kind === 'email' ? 'POST' : 'GET',
@@ -233,8 +255,10 @@ export class CustomerPrivateDetails {
       });
       if (id !== this.accountId()) return;
       if (!response.ok) {
-        this.message.set(response.status === 403 ? this.t('Permission required.', 'يلزم توفر صلاحية مناسبة.')
-          : this.t('This detail is currently unavailable.', 'هذه البيانات غير متاحة حاليًا.'));
+        const msg = response.status === 403 ? this.t('Permission required.', 'يلزم توفر صلاحية مناسبة.')
+          : this.t('This detail is currently unavailable.', 'هذه البيانات غير متاحة حاليًا.');
+        if (kind === 'usage') this.usageError.set(msg);
+        else this.message.set(msg);
         return;
       }
       if (kind === 'email') {
@@ -247,8 +271,13 @@ export class CustomerPrivateDetails {
         const data = await response.json() as Usage;
         if (id === this.accountId() && data.accountId === id) this.usage.set(data);
       }
-    } catch { if (id === this.accountId()) this.message.set(this.t('Could not load details.', 'تعذّر تحميل البيانات.')); }
-    finally { this.busy.set(false); }
+    } catch {
+      if (id === this.accountId()) {
+        const msg = this.t('Could not load details.', 'تعذّر تحميل البيانات.');
+        if (kind === 'usage') this.usageError.set(msg);
+        else this.message.set(msg);
+      }
+    } finally { this.busy.set(false); }
   }
 
   async loadAccess() {

@@ -2,31 +2,27 @@
   <div class="between compact-heading">
     <div>
       <h2 id="customer-list-heading">{{ subscriptions() ? t('Subscription records', 'سجلات الاشتراكات') : t('User accounts', 'حسابات المستخدمين') }}</h2>
-      <small>{{ subscriptions() ? t('Filter by subscription start', 'التصفية بتاريخ بدء الاشتراك') : filters().limitKey ? t('Filter by measured usage period', 'التصفية بفترة الاستهلاك المقاس') : t('Search by full email or account ID, then filter by plan, state, or limit.', 'ابحث بالبريد الكامل أو معرّف الحساب، ثم صفِّ حسب الباقة أو الحالة أو الحد.') }}</small>
+      <small>{{ subscriptions() ? t('Filter by subscription start', 'التصفية بتاريخ بدء الاشتراك') : t('Search by full email or account ID, or narrow down with plan and status.', 'ابحث بالبريد الكامل أو معرّف الحساب، أو صفِّ حسب الباقة والحالة.') }}</small>
     </div>
     @if (data()?.items?.length && !subscriptions()) {
-      <button type="button" class="secondary" (click)="exportCsv()">{{ t('Export CSV (no email)', 'تصدير CSV (دون بريد)') }}</button>
+      <button type="button" class="secondary" (click)="exportCsv()">{{ t('Export CSV', 'تصدير CSV') }}</button>
     }
   </div>
 
-  <div class="filter-bar">
-    <form class="filter-row" (submit)="$event.preventDefault(); findEmail()">
-      <label class="filter-field search-field" for="customer-email-search">{{ t('Exact email search', 'البحث بالبريد الكامل') }}
-        <input id="customer-email-search" required type="email" maxlength="254" autocomplete="off" dir="ltr" [value]="emailQuery()" (input)="emailQuery.set($any($event.target).value)" placeholder="name@example.com">
+  <form class="filter-bar" (submit)="$event.preventDefault(); submitSmartSearch()">
+    <div class="filter-row single-row-filters">
+      <label class="filter-field search-field" for="customer-search">{{ t('Search', 'بحث') }}
+        <input id="customer-search" type="search" maxlength="254" autocomplete="off" dir="ltr" [value]="searchText()" (input)="searchText.set($any($event.target).value)"
+          [placeholder]="t('Full email or account ID…', 'البريد الكامل أو معرّف الحساب…')">
       </label>
-      <div class="filter-actions">
-        <button type="submit" class="secondary" [disabled]="emailBusy()">{{ t('Find account', 'البحث عن حساب') }}</button>
-      </div>
-    </form>
-
-    <form class="filter-row" (submit)="$event.preventDefault(); apply()">
-      <label class="filter-field search-field" for="customer-account-id">{{ t('Account ID', 'معرّف الحساب') }}
-        <input id="customer-account-id" type="search" maxlength="36" dir="ltr" [value]="id()" (input)="id.set($any($event.target).value)" [placeholder]="t('Search account ID', 'البحث بمعرف الحساب')">
+      <label class="filter-field compact-select" for="customer-plan">{{ t('Plan', 'الباقة') }}
+        <select id="customer-plan" [value]="plan()" (change)="plan.set($any($event.target).value)">
+          <option value="" [selected]="plan() === ''">{{ t('All plans', 'كل الباقات') }}</option>
+          <option value="free" [selected]="plan() === 'free'">{{ t('Free', 'المجانية') }}</option>
+          <option value="subscriber" [selected]="plan() === 'subscriber'">{{ t('Subscriber', 'المشتركون') }}</option>
+        </select>
       </label>
-      <label class="filter-field" for="customer-plan">{{ t('Plan code', 'رمز الباقة') }}
-        <input id="customer-plan" maxlength="40" dir="ltr" [value]="plan()" (input)="plan.set($any($event.target).value)" [placeholder]="t('All plans', 'كل الباقات')">
-      </label>
-      <label class="filter-field" for="customer-state">{{ t('Account state', 'حالة الحساب') }}
+      <label class="filter-field compact-select" for="customer-state">{{ t('Status', 'الحالة') }}
         <select id="customer-state" [value]="accountState()" (change)="accountState.set($any($event.target).value)">
           <option value="" [selected]="accountState() === ''">{{ t('All states', 'كل الحالات') }}</option>
           <option value="active" [selected]="accountState() === 'active'">{{ t('Active', 'نشط') }}</option>
@@ -36,13 +32,28 @@
         </select>
       </label>
       @if (subscriptions()) {
-        <label class="filter-field" for="customer-source">{{ t('Source', 'المصدر') }}
+        <label class="filter-field compact-select" for="customer-source">{{ t('Source', 'المصدر') }}
           <select id="customer-source" [value]="source()" (change)="source.set($any($event.target).value)">
             <option value="">{{ t('All sources', 'كل المصادر') }}</option>
             @for (item of ['play', 'web', 'manual']; track item) { <option [value]="item">{{ item }}</option> }
           </select>
         </label>
-      } @else {
+      }
+      <div class="filter-actions">
+        @if (!subscriptions()) {
+          <button type="button" class="secondary" [attr.aria-expanded]="showMoreFilters()" (click)="showMoreFilters.set(!showMoreFilters())">
+            {{ t('More filters', 'تصفية متقدمة') }}
+          </button>
+        }
+        <button type="submit" [disabled]="emailBusy()">{{ t('Filter', 'تصفية') }}</button>
+        @if (hasActiveFilters()) {
+          <button type="button" class="quiet" (click)="reset()">{{ t('Reset', 'مسح') }}</button>
+        }
+      </div>
+    </div>
+
+    @if (!subscriptions() && showMoreFilters()) {
+      <div class="filter-row">
         <label class="filter-field" for="customer-limit">{{ t('Usage limit reached', 'حد الاستخدام الذي تم بلوغه') }}
           <select id="customer-limit" [value]="limitFilter()" (change)="limitFilter.set($any($event.target).value)">
             <option value="" [selected]="limitFilter() === ''">{{ t('Any limit', 'أي حد') }}</option>
@@ -54,13 +65,9 @@
             <input id="customer-threshold" type="number" min="1" max="100" [value]="threshold()" (input)="threshold.set(+$any($event.target).value)">
           </label>
         }
-      }
-      <div class="filter-actions">
-        <button type="submit">{{ t('Filter', 'تصفية') }}</button>
-        <button type="button" class="secondary" (click)="reset()">{{ t('Reset', 'مسح') }}</button>
       </div>
-    </form>
-  </div>
+    }
+  </form>
 
   @if (filters().state || filters().limitKey) {
     <div class="active-filter-bar" role="status">
@@ -114,17 +121,25 @@
 </section>
 
 @if (selectedRow(); as selectedUser) {
-  <div class="drawer-backdrop" (click)="closeDetails()" role="presentation">
-    <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="reader360-heading" (click)="$event.stopPropagation()">
-      <header class="drawer-header between">
+  <div class="modal-backdrop" (click)="closeDetails()" role="presentation">
+    <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="reader360-heading" (click)="$event.stopPropagation()">
+      <header class="modal-header between">
         <div>
           <h2 id="reader360-heading">{{ t('Reader 360', 'ملف القارئ') }} · <bdi>{{ selectedUser.maskedEmail ?? selectedUser.id }}</bdi></h2>
-          <small>{{ country(selectedUser.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ selectedUser.joinedAt.slice(0, 10) }}</bdi></small>
+          <small>{{ t('Operational metadata only — no reading content.', 'بيانات تشغيلية فقط — دون محتوى القراءة.') }}</small>
         </div>
         <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="closeDetails()">×</button>
       </header>
-      <div class="drawer-body">
-        <iqra-customer-private-details [accountId]="selectedUser.id" [accountState]="selectedUser.state" [accountPlan]="selectedUser.planCode" [accountJoined]="selectedUser.joinedAt" [language]="language()" (stateChanged)="updateAccountState(selectedUser.id, $event)" />
+      <div class="modal-body">
+        <iqra-customer-private-details
+          [accountId]="selectedUser.id"
+          [accountState]="selectedUser.state"
+          [accountPlan]="selectedUser.planCode"
+          [accountJoined]="selectedUser.joinedAt"
+          [accountCountry]="country(selectedUser.country)"
+          [language]="language()"
+          (stateChanged)="updateAccountState(selectedUser.id, $event)"
+        />
       </div>
     </div>
   </div>

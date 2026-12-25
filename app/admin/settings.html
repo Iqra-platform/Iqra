@@ -248,21 +248,34 @@
             @if (profileStatus()) { <p role="status">{{ profileStatus() }}</p> }
 
             @if (newProfileOpen()) {
-              <form class="coupon-editor" (submit)="$event.preventDefault(); createProfileFromCurrent()">
-                <h3>{{ t('New profile from current settings', 'ملف جديد من الإعدادات الحالية') }}</h3>
-                <label for="prof-ar">{{ t('Arabic name', 'الاسم بالعربية') }}</label>
-                <input id="prof-ar" lang="ar" dir="rtl" required [value]="newProfileNameAr()" (input)="newProfileNameAr.set($any($event.target).value)">
-                <label for="prof-en">{{ t('English name', 'الاسم بالإنجليزية') }}</label>
-                <input id="prof-en" lang="en" dir="ltr" required [value]="newProfileNameEn()" (input)="newProfileNameEn.set($any($event.target).value)">
-                <label for="prof-desc-ar">{{ t('Arabic description', 'الوصف بالعربية') }}</label>
-                <textarea id="prof-desc-ar" lang="ar" dir="rtl" rows="2" [value]="newProfileDescAr()" (input)="newProfileDescAr.set($any($event.target).value)"></textarea>
-                <label for="prof-desc-en">{{ t('English description', 'الوصف بالإنجليزية') }}</label>
-                <textarea id="prof-desc-en" lang="en" dir="ltr" rows="2" [value]="newProfileDescEn()" (input)="newProfileDescEn.set($any($event.target).value)"></textarea>
-                <div class="actions">
-                  <button type="submit" [disabled]="!newProfileNameAr().trim() && !newProfileNameEn().trim()">{{ t('Save profile', 'حفظ الملف') }}</button>
-                  <button type="button" class="secondary" (click)="newProfileOpen.set(false)">{{ t('Cancel', 'إلغاء') }}</button>
+              <div class="modal-backdrop" (click)="newProfileOpen.set(false)" role="presentation">
+                <div class="modal-window modal-sm" role="dialog" aria-modal="true" aria-labelledby="new-profile-heading" (click)="$event.stopPropagation()">
+                  <header class="modal-header between">
+                    <h2 id="new-profile-heading">{{ t('New profile from current settings', 'ملف جديد من الإعدادات الحالية') }}</h2>
+                    <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="newProfileOpen.set(false)">×</button>
+                  </header>
+                  <form class="modal-body" (submit)="$event.preventDefault(); createProfileFromCurrent()">
+                    <div class="form-grid">
+                      <label class="form-field" for="prof-ar">{{ t('Arabic name', 'الاسم بالعربية') }}
+                        <input id="prof-ar" lang="ar" dir="rtl" required [value]="newProfileNameAr()" (input)="newProfileNameAr.set($any($event.target).value)">
+                      </label>
+                      <label class="form-field" for="prof-en">{{ t('English name', 'الاسم بالإنجليزية') }}
+                        <input id="prof-en" lang="en" dir="ltr" required [value]="newProfileNameEn()" (input)="newProfileNameEn.set($any($event.target).value)">
+                      </label>
+                      <label class="form-field full-span" for="prof-desc-ar">{{ t('Arabic description', 'الوصف بالعربية') }}
+                        <textarea id="prof-desc-ar" lang="ar" dir="rtl" rows="2" [value]="newProfileDescAr()" (input)="newProfileDescAr.set($any($event.target).value)"></textarea>
+                      </label>
+                      <label class="form-field full-span" for="prof-desc-en">{{ t('English description', 'الوصف بالإنجليزية') }}
+                        <textarea id="prof-desc-en" lang="en" dir="ltr" rows="2" [value]="newProfileDescEn()" (input)="newProfileDescEn.set($any($event.target).value)"></textarea>
+                      </label>
+                    </div>
+                    <div class="actions">
+                      <button type="submit" [disabled]="!newProfileNameAr().trim() && !newProfileNameEn().trim()">{{ t('Save profile', 'حفظ الملف') }}</button>
+                      <button type="button" class="secondary" (click)="newProfileOpen.set(false)">{{ t('Cancel', 'إلغاء') }}</button>
+                    </div>
+                  </form>
                 </div>
-              </form>
+              </div>
             }
 
             <div class="profile-grid">
@@ -303,16 +316,16 @@
           </section>
 
           @if (selectedProfile(); as profile) {
-            <div class="drawer-backdrop" (click)="selectProfile(null)" role="presentation">
-              <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="profile-preview-heading" (click)="$event.stopPropagation()">
-                <header class="drawer-header between">
+            <div class="modal-backdrop" (click)="selectProfile(null)" role="presentation">
+              <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="profile-preview-heading" (click)="$event.stopPropagation()">
+                <header class="modal-header between">
                   <div>
                     <h2 id="profile-preview-heading">{{ t('Preview profile:', 'معاينة الملف:') }} {{ t(profile.nameEn, profile.nameAr) }}</h2>
                     <small>{{ t('Only keys differing from current live values will be written.', 'ستُحدَّث فقط المفاتيح التي تختلف عن القيم الحالية.') }}</small>
                   </div>
                   <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="selectProfile(null)">×</button>
                 </header>
-                <div class="drawer-body">
+                <div class="modal-body">
                   <div class="filter-bar">
                     <label class="filter-field">{{ t('Apply scope', 'نطاق التطبيق') }}
                       <select [value]="profileScope()" (change)="profileScope.set($any($event.target).value)">
@@ -392,85 +405,106 @@
                 <p>{{ t('The catalog is read-only. You can view existing plans and adjust the original settings.', 'كتالوج الباقات للعرض. يمكنك عرض الباقات الحالية وتعديل الإعدادات الأصلية.') }}</p>
               }
               @if (hasEdits()) { <p>{{ t('Review or discard pending settings before changing a plan.', 'راجع تعديلات الإعدادات أو ألغها قبل تغيير الباقة.') }}</p> }
-              @for (entry of visiblePlans(); track entry.code) {
-                <div class="plan between">
-                  <div>
-                    <strong>{{ planName(entry) }}</strong>
-                    <small><code dir="ltr">{{ entry.code }}</code> · {{ entry.active ? t('Active', 'متاحة') : t('Disabled', 'معطّلة') }}</small>
-                    <small>{{ entry.accounts }} {{ t('accounts', 'حساب') }}</small>
-                  </div>
-                  <div class="actions">
-                    @if (catalogWritable() || entry.code === 'free' || entry.code === 'subscriber') {
-                      <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="openLimits(entry.code)">{{ t('Edit limits', 'تعديل الحدود') }}</button>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>{{ t('Plan', 'الباقة') }}</th>
+                      <th>{{ t('Code', 'المعرّف') }}</th>
+                      <th>{{ t('Status', 'الحالة') }}</th>
+                      <th class="numeric">{{ t('Accounts', 'الحسابات') }}</th>
+                      <th>{{ t('Actions', 'إجراءات') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (entry of visiblePlans(); track entry.code) {
+                      <tr class="plan">
+                        <td [attr.data-label]="t('Plan', 'الباقة')"><strong>{{ planName(entry) }}</strong></td>
+                        <td [attr.data-label]="t('Code', 'المعرّف')"><code dir="ltr">{{ entry.code }}</code></td>
+                        <td [attr.data-label]="t('Status', 'الحالة')"><span class="badge" [class.badge-alert]="!entry.active">{{ entry.active ? t('Active', 'متاحة') : t('Disabled', 'معطّلة') }}</span></td>
+                        <td class="numeric" [attr.data-label]="t('Accounts', 'الحسابات')">{{ entry.accounts }}</td>
+                        <td [attr.data-label]="t('Actions', 'إجراءات')">
+                          <div class="table-actions">
+                            @if (catalogWritable() || entry.code === 'free' || entry.code === 'subscriber') {
+                              <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="openLimits(entry.code)">{{ t('Edit limits', 'تعديل الحدود') }}</button>
+                            }
+                            @if (catalogWritable() && entry.code !== 'free') {
+                              <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('rename', entry)">{{ t('Rename', 'تعديل الاسم') }}</button>
+                            }
+                            @if (catalogWritable() && entry.code !== 'free' && entry.code !== 'subscriber') {
+                              <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('toggle', entry)">
+                                {{ entry.active ? t('Disable', 'تعطيل') : t('Enable', 'تفعيل') }}
+                              </button>
+                              <button type="button" class="secondary archive" [disabled]="entry.archiveBlocked || entry.accounts > 0 || busy() || hasEdits()"
+                                (click)="beginPlanEdit('archive', entry)">{{ t('Remove', 'حذف') }}</button>
+                              @if (entry.archiveBlocked || entry.accounts > 0) {
+                                <small>{{ t('In use', 'مستخدمة') }}</small>
+                              }
+                            }
+                          </div>
+                        </td>
+                      </tr>
                     }
-                    @if (catalogWritable() && entry.code !== 'free') {
-                      <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('rename', entry)">{{ t('Rename', 'تعديل الاسم') }}</button>
-                    }
-                    @if (catalogWritable() && entry.code !== 'free' && entry.code !== 'subscriber') {
-                      <button type="button" class="secondary" [disabled]="busy() || hasEdits()" (click)="beginPlanEdit('toggle', entry)">
-                        {{ entry.active ? t('Disable', 'تعطيل') : t('Enable', 'تفعيل') }}
-                      </button>
-                      <div>
-                        <button type="button" class="secondary archive" [disabled]="entry.archiveBlocked || entry.accounts > 0 || busy() || hasEdits()"
-                          (click)="beginPlanEdit('archive', entry)">{{ t('Remove', 'حذف') }}</button>
-                        @if (entry.archiveBlocked || entry.accounts > 0) {
-                          <small>{{ t('Still in use', 'ما زالت مستخدمة') }}</small>
-                        }
-                      </div>
-                    }
-                  </div>
-                </div>
-              }
+                  </tbody>
+                </table>
+              </div>
               <iqra-admin-pagination [count]="plans().length" [page]="currentPlanPage()" [size]="plansPerPage()"
                 [language]="language()" (pageChange)="planPage.set($event)"
                 (sizeChange)="plansPerPage.set($event); planPage.set(1)"></iqra-admin-pagination>
             }
           </section>
           @if (catalogWritable() && planEdit(); as edit) {
-            <section aria-labelledby="plan-form-heading">
-              <h2 id="plan-form-heading">{{ t('Review plan change', 'مراجعة تغيير الباقة') }}</h2>
-              <form (submit)="$event.preventDefault(); savePlan()">
-                <fieldset [disabled]="busy()">
-                  @if (edit.kind === 'create') {
-                    <label for="plan-code">{{ t('Plan code', 'معرّف الباقة') }}</label>
-                    <input id="plan-code" dir="ltr" minlength="2" maxlength="40" pattern="[a-z][a-z0-9_]{1,39}" required
-                      [value]="edit.code" (input)="updatePlanEdit({ code: $any($event.target).value })">
-                    <small>{{ t('Use lowercase letters, digits or underscores. Start with a letter. The code stays the same after creation.',
-                      'استخدم حروفًا إنجليزية صغيرة وأرقامًا وشرطة سفلية. ابدأ بحرف. المعرّف ثابت بعد الإنشاء.') }}</small>
-                    <label for="plan-template">{{ t('Copy starting limits from', 'نسخ الحدود المبدئية من') }}</label>
-                    <select id="plan-template" [value]="edit.templateCode" (change)="updatePlanEdit({ templateCode: $any($event.target).value })">
-                      @for (entry of plans(); track entry.code) { <option [value]="entry.code">{{ planName(entry) }}</option> }
-                    </select>
-                  }
-                  @if (edit.kind === 'create' || edit.kind === 'rename') {
-                    <label for="plan-ar">{{ t('Arabic name', 'الاسم بالعربية') }}</label>
-                    <input id="plan-ar" lang="ar" dir="rtl" required [value]="edit.nameAr"
-                      (input)="updatePlanEdit({ nameAr: $any($event.target).value })">
-                    <label for="plan-en">{{ t('English name', 'الاسم بالإنجليزية') }}</label>
-                    <input id="plan-en" lang="en" dir="ltr" required [value]="edit.nameEn"
-                      (input)="updatePlanEdit({ nameEn: $any($event.target).value })">
-                    <small>{{ t('Enter unique names with up to 40 characters each.', 'أدخل اسمًا غير مكرر بحد أقصى 40 حرفًا لكل لغة.') }}</small>
-                  }
-                  @if (edit.kind === 'toggle') {
-                    <p><code dir="ltr">{{ edit.code }}</code> · {{ edit.active
-                      ? t('Allow new assignments again.', 'السماح بالاشتراكات الجديدة مرة أخرى.')
-                      : t('Stop new assignments. Current subscribers keep their existing limits.', 'إيقاف الاشتراكات الجديدة. يحتفظ المشتركون الحاليون بحدودهم.') }}</p>
-                  }
-                  @if (edit.kind === 'archive') {
-                    <p><code dir="ltr">{{ edit.code }}</code> · {{ t('Remove this plan from the catalog and keep its historical records.', 'حذف الباقة من الكتالوج مع الاحتفاظ بسجلها.') }}</p>
-                    <label class="check"><input type="checkbox" [checked]="edit.confirmed"
-                      (change)="updatePlanEdit({ confirmed: $any($event.target).checked })">{{ t('Confirm removal', 'تأكيد الحذف') }}</label>
-                  }
-                  <label for="plan-reason">{{ t('Reason for plan change', 'سبب تغيير الباقة') }}</label>
-                  <textarea id="plan-reason" rows="2" maxlength="2000" required [value]="edit.reason"
-                    (input)="updatePlanEdit({ reason: $any($event.target).value })"></textarea>
-                  <div class="actions">
-                    <button type="submit" [disabled]="!validEdit(edit)">{{ t('Confirm plan change', 'تأكيد تعديل الباقة') }}</button>
-                    <button type="button" class="secondary" (click)="planEdit.set(null)">{{ t('Cancel', 'إلغاء') }}</button>
-                  </div>
-                </fieldset>
-              </form>
-            </section>
+            <div class="modal-backdrop" (click)="planEdit.set(null)" role="presentation">
+              <div class="modal-window modal-sm" role="dialog" aria-modal="true" aria-labelledby="plan-form-heading" (click)="$event.stopPropagation()">
+                <header class="modal-header between">
+                  <h2 id="plan-form-heading">{{ t('Review plan change', 'مراجعة تغيير الباقة') }}</h2>
+                  <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="planEdit.set(null)">×</button>
+                </header>
+                <form class="modal-body" (submit)="$event.preventDefault(); savePlan()">
+                  <fieldset [disabled]="busy()" class="form-grid">
+                    @if (edit.kind === 'create') {
+                      <label class="form-field" for="plan-code">{{ t('Plan code', 'معرّف الباقة') }}
+                        <input id="plan-code" dir="ltr" minlength="2" maxlength="40" pattern="[a-z][a-z0-9_]{1,39}" required
+                          [value]="edit.code" (input)="updatePlanEdit({ code: $any($event.target).value })">
+                      </label>
+                      <label class="form-field" for="plan-template">{{ t('Copy starting limits from', 'نسخ الحدود المبدئية من') }}
+                        <select id="plan-template" [value]="edit.templateCode" (change)="updatePlanEdit({ templateCode: $any($event.target).value })">
+                          @for (entry of plans(); track entry.code) { <option [value]="entry.code">{{ planName(entry) }}</option> }
+                        </select>
+                      </label>
+                    }
+                    @if (edit.kind === 'create' || edit.kind === 'rename') {
+                      <label class="form-field" for="plan-ar">{{ t('Arabic name', 'الاسم بالعربية') }}
+                        <input id="plan-ar" lang="ar" dir="rtl" required [value]="edit.nameAr"
+                          (input)="updatePlanEdit({ nameAr: $any($event.target).value })">
+                      </label>
+                      <label class="form-field" for="plan-en">{{ t('English name', 'الاسم بالإنجليزية') }}
+                        <input id="plan-en" lang="en" dir="ltr" required [value]="edit.nameEn"
+                          (input)="updatePlanEdit({ nameEn: $any($event.target).value })">
+                      </label>
+                    }
+                    @if (edit.kind === 'toggle') {
+                      <p class="full-span"><code dir="ltr">{{ edit.code }}</code> · {{ edit.active
+                        ? t('Allow new assignments again.', 'السماح بالاشتراكات الجديدة مرة أخرى.')
+                        : t('Stop new assignments. Current subscribers keep their existing limits.', 'إيقاف الاشتراكات الجديدة. يحتفظ المشتركون الحاليون بحدودهم.') }}</p>
+                    }
+                    @if (edit.kind === 'archive') {
+                      <p class="full-span"><code dir="ltr">{{ edit.code }}</code> · {{ t('Remove this plan from the catalog and keep its historical records.', 'حذف الباقة من الكتالوج مع الاحتفاظ بسجلها.') }}</p>
+                      <label class="check full-span"><input type="checkbox" [checked]="edit.confirmed"
+                        (change)="updatePlanEdit({ confirmed: $any($event.target).checked })">{{ t('Confirm removal', 'تأكيد الحذف') }}</label>
+                    }
+                    <label class="form-field full-span" for="plan-reason">{{ t('Reason for plan change', 'سبب تغيير الباقة') }}
+                      <textarea id="plan-reason" rows="2" maxlength="2000" required [value]="edit.reason"
+                        (input)="updatePlanEdit({ reason: $any($event.target).value })"></textarea>
+                    </label>
+                    <div class="actions full-span">
+                      <button type="submit" [disabled]="!validEdit(edit)">{{ t('Confirm plan change', 'تأكيد تعديل الباقة') }}</button>
+                      <button type="button" class="secondary" (click)="planEdit.set(null)">{{ t('Cancel', 'إلغاء') }}</button>
+                    </div>
+                  </fieldset>
+                </form>
+              </div>
+            </div>
           }
         } @else if (settings()) {
           <form class="full-settings-form" (submit)="$event.preventDefault(); save(reviewDialog)">
