@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { COPY } from '../ui/copy';
-import type { Annotation } from '../core/models';
+import type { Annotation, PageCrop } from '../core/models';
 import { PageRenderer, PageSize } from './pdf-session';
 import { PageViewComponent } from './page-view.component';
 import type { TextItem } from './text';
@@ -57,6 +57,7 @@ class FakeRenderer implements PageRenderer {
     [page]="page()"
     [fitWidthPx]="fit()"
     [zoom]="zoom()"
+    [crop]="crop()"
     [theme]="theme()"
     [withText]="withText()"
     [paragraphSelect]="paragraphSelect()"
@@ -71,6 +72,7 @@ class HostComponent {
   page = signal(1);
   fit = signal(400);
   zoom = signal(1);
+  crop = signal<PageCrop>({ top: 0, right: 0, bottom: 0, left: 0 });
   withText = signal(true);
   paragraphSelect = signal(false);
   theme = signal<'paper' | 'sepia' | 'night'>('paper');
@@ -529,5 +531,24 @@ describe('PageViewComponent', () => {
   it('keeps .text-layer user-select: none so empty gaps cannot anchor selection to the bottom of the page', () => {
     const layer = el.querySelector('.text-layer') as HTMLElement;
     expect(getComputedStyle(layer).userSelect).toBe('none');
+  });
+
+  it('crops via .crop-frame while keeping .box at full page dimensions and passing fullWidth to renderPage', async () => {
+    host.crop.set({ top: 0.1, right: 0.1, bottom: 0.1, left: 0.1 });
+    await settle();
+    await vi.waitFor(() => expect(host.renderer.calls.length).toBeGreaterThanOrEqual(2));
+
+    const frame = el.querySelector('.crop-frame') as HTMLElement;
+    const box = el.querySelector('.box') as HTMLElement;
+    const fullW = 400 / 0.8;
+    const fullH = fullW * (700 / 500);
+
+    expect(parseFloat(frame.style.width)).toBeCloseTo(400, 1);
+    expect(parseFloat(frame.style.height)).toBeCloseTo(fullH * 0.8, 1);
+    expect(parseFloat(box.style.width)).toBeCloseTo(fullW, 1);
+    expect(parseFloat(box.style.height)).toBeCloseTo(fullH, 1);
+    expect(parseFloat(box.style.left)).toBeCloseTo(-fullW * 0.1, 1);
+    expect(parseFloat(box.style.top)).toBeCloseTo(-fullH * 0.1, 1);
+    expect(host.renderer.calls.at(-1)!.cssWidthPx).toBeCloseTo(fullW, 1);
   });
 });

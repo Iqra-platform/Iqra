@@ -155,7 +155,7 @@ describe('PagerComponent', () => {
       t.dispatchEvent(pointer('pointermove', 200 + delta, 110));
       fixture.detectChanges();
       expect(track().classList.contains('curl')).toBe(true);
-      expect(paper.querySelector<HTMLElement>('.box')?.style.clipPath).toContain('polygon');
+      expect(paper.querySelector<HTMLElement>('.crop-frame')?.style.clipPath).toContain('polygon');
       expect(paper.querySelector('.fold-back')).not.toBeNull();
       expect(track().dataset['turnSide']).toBe(rtl ? 'right' : 'left');
       expect(track().style.getPropertyValue('--paper-bounds')).toBe('inset(0px 5px 0px 35px)');

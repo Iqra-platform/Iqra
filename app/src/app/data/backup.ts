@@ -63,6 +63,17 @@ const scope: Check = (v) => {
   return v['kind'] === 'outline' && str(v['nodeKey']) && str(v['title']) && num(v['fromPage']) && num(v['toPage']);
 };
 const outlineNode: Check = (v) => isObject(v) && str(v['key']) && str(v['title']) && num(v['page']) && list(outlineNode)(v['children']);
+const edgeCrop: Check = (v) => num(v) && (v as number) >= 0 && (v as number) <= 0.35;
+const pageCrop: Check = (v) =>
+  isObject(v) && edgeCrop(v['top']) && edgeCrop(v['right']) && edgeCrop(v['bottom']) && edgeCrop(v['left'])
+  && (v['left'] as number) + (v['right'] as number) <= 0.6 + 1e-6
+  && (v['top'] as number) + (v['bottom'] as number) <= 0.6 + 1e-6;
+const marginCrop: Check = shape({
+  mode: oneOf('off', 'auto', 'manual'),
+  all: opt(pageCrop),
+  even: opt(pageCrop),
+  oddEven: opt(bool),
+});
 
 /** The fields the app dereferences, per table (on top of the common id, updatedAt, deviceId, deleted). */
 const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
@@ -72,6 +83,7 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
     outline: list(outlineNode), categoryIds: list(str), tags: list(str),
     language: oneOf('en', 'ar', 'other'), direction: oneOf('ltr', 'rtl'), textDirection: opt(oneOf('auto', 'rtl', 'ltr')), status: oneOf('to-read', 'reading', 'paused', 'finished'),
     progressMode: oneOf('last-page', 'marked'), pageMode: oneOf('swipe', 'scroll'), pageCurl: opt(bool),
+    marginCrop: opt(marginCrop),
     coverFileId: opt(str), lastOpenedAt: opt(num), startedAt: opt(num), finishedAt: opt(num), rating: opt(num), review: opt(str), subject: opt(str), favorite: opt(bool),
   },
   categories: { name: str, order: num },

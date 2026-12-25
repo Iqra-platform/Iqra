@@ -21,7 +21,7 @@ import { TextEditorSheet } from '../annotations/text-editor.sheet';
 import { TagCatalog } from '../annotations/tag-catalog.service';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
-import type { Annotation, Book } from '../core/models';
+import type { Annotation, Book, MarginCrop } from '../core/models';
 import { Repo } from '../core/repo';
 import { BookCompletionService } from '../progress/book-completion.service';
 import { SubjectPromptService } from '../books/subject/subject-prompt.service';
@@ -37,6 +37,7 @@ import { ToastService } from '../ui/toast.service';
 import type { Place } from './jump-history';
 import { measureTextLayer } from './text-layer';
 import { isReaderKeyIgnored } from './keys';
+import { detectBookCrop, resolveMarginCrop, type ResolvedCrop } from './margin-crop';
 import { chapterTitleAt, sectionTitleAt } from './outline';
 import { BookPanelDrawerComponent, type PanelTab } from './book-panel.drawer';
 import { PagerComponent } from './pager.component';
@@ -149,6 +150,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                 [renderer]="r"
                 [startPlace]="s.place()"
                 [zoom]="s.zoom()"
+                [crop]="resolvedCrop()"
                 [theme]="theme()"
                 [annotations]="annotations()"
                 [flashId]="s.flash()"
@@ -179,6 +181,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                   [page]="s.page()"
                   [placeOffset]="s.offset()"
                   [zoom]="s.zoom()"
+                  [crop]="resolvedCrop()"
                   [liveZoom]="zoomPreview()"
                   [rtl]="rtl()"
                   [forced]="directionChoice() !== undefined"
@@ -271,10 +274,13 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
               [open]="settingsOpen()"
               [book]="b"
               [state]="s"
+              [autoCrop]="autoCrop()"
+              [detectingCrop]="detectingCrop()"
               [contentsOpen]="panel() !== null"
               (guideSettingsChange)="settingsOpen.set($event)"
               (guideCloseContents)="panel.set(null)"
-              (closed)="settingsOpen.set(false)"
+              (marginCropPreview)="cropPreview.set($event)"
+              (closed)="cropPreview.set(null); settingsOpen.set(false)"
               (bookChange)="book.set($event)"
               (progressModeChange)="setProgressMode($event)"
             />
@@ -369,6 +375,12 @@ export class ReaderPage implements OnDestroy {
   protected readonly helpOpen = signal(false);
   protected readonly fullscreen = signal(false);
   protected readonly zoomPreview = signal<ZoomPreview | null>(null);
+  protected readonly autoCrop = signal<ResolvedCrop | null>(null);
+  protected readonly detectingCrop = signal(false);
+  protected readonly cropPreview = signal<MarginCrop | null>(null);
+  protected readonly resolvedCrop = computed<ResolvedCrop>(() =>
+    resolveMarginCrop(this.cropPreview() ?? this.book()?.marginCrop, this.autoCrop()),
+  );
   /** Where the page-actions menu is open, in viewport coordinates. */
   protected readonly menuAt = signal<{ x: number; y: number; keyboard?: boolean } | null>(null);
   protected readonly menuModel = computed(() =>
@@ -406,8 +418,26 @@ export class ReaderPage implements OnDestroy {
   private stopListening: () => void = () => undefined;
   private destroyed = false;
   private loadId = 0;
+  private cropDetectId = 0;
 
   constructor() {
+    // Run local offline margin detection once per book when Auto mode is active.
+    effect(() => {
+      const mode = (this.cropPreview() ?? this.book()?.marginCrop)?.mode;
+      const session = this.session();
+      const state = this.state();
+      if (mode !== 'auto' || !session || !state || this.autoCrop() !== null) return;
+      const id = ++this.cropDetectId;
+      const startPage = untracked(() => state.page());
+      untracked(() => this.detectingCrop.set(true));
+      void detectBookCrop(session, startPage).then((detected) => {
+        if (this.destroyed || id !== this.cropDetectId) return;
+        this.autoCrop.set(detected);
+        this.detectingCrop.set(false);
+      }, () => {
+        if (id === this.cropDetectId) this.detectingCrop.set(false);
+      });
+    });
     // The reader's own text direction overrides detection in the text layer order, the selection quote and search.
     effect(() => {
       const choice = this.directionChoice();
@@ -471,6 +501,10 @@ export class ReaderPage implements OnDestroy {
   async load(): Promise<void> {
     operationStarted('book_open');
     const id = ++this.loadId;
+    this.cropDetectId++;
+    this.autoCrop.set(null);
+    this.detectingCrop.set(false);
+    this.cropPreview.set(null);
     this.status.set('loading');
     let opened: ReaderSession | undefined;
     try {

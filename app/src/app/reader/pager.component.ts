@@ -21,6 +21,7 @@ import { animateFold, foldAt, foldPaper, PAGE_CURL_MS, prefersReducedMotion, typ
 import { resolveSwipe } from './gestures';
 import { isReaderKeyIgnored } from './keys';
 import { PageViewComponent, type PageTheme } from './page-view.component';
+import { cropForPage, NO_CROP, type ResolvedCrop } from './margin-crop';
 import type { PageRenderer } from './pdf-session';
 import { SelectionService } from './selection.service';
 import { annotationsByPage } from './annotations-by-page';
@@ -73,6 +74,7 @@ interface Slot {
               [page]="page()"
               [fitWidthPx]="width()"
               [zoom]="zoom()"
+              [crop]="cropForPage(crop(), page())"
               [theme]="theme()"
               [annotations]="onPage(page())"
               [flashId]="flashId()"
@@ -90,7 +92,7 @@ interface Slot {
         </div>
         @for (n of neighbors(); track n.page) {
           <div class="neighbor" [class.settling]="animating()" [attr.data-side]="n.side" [style.transform]="'translate3d(' + n.x + 'px,' + n.y + 'px,0)'">
-            <iqra-page-view [renderer]="renderer()" [page]="n.page" [withText]="false" [fitWidthPx]="width()" [zoom]="zoom()" [theme]="theme()" [annotations]="onPage(n.page)" />
+            <iqra-page-view [renderer]="renderer()" [page]="n.page" [withText]="false" [fitWidthPx]="width()" [zoom]="zoom()" [crop]="cropForPage(crop(), n.page)" [theme]="theme()" [annotations]="onPage(n.page)" />
           </div>
         }
       } @else {
@@ -121,6 +123,7 @@ interface Slot {
                     [fold]="slot.role === 'cur' ? fold() : null"
                     [fitWidthPx]="width()"
                     [zoom]="zoom()"
+                    [crop]="cropForPage(crop(), slot.page)"
                     [theme]="theme()"
                     [annotations]="onPage(slot.page)"
                     [flashId]="flashId()"
@@ -178,6 +181,7 @@ export class PagerComponent implements OnDestroy {
   readonly renderer = input.required<PageRenderer>();
   readonly page = input.required<number>();
   readonly zoom = input<number>(1);
+  readonly crop = input<ResolvedCrop>(NO_CROP);
   readonly liveZoom = input<ZoomPreview | null>(null);
   readonly rtl = input<boolean>(false);
   readonly forced = input(false);
@@ -195,6 +199,8 @@ export class PagerComponent implements OnDestroy {
   readonly tool = input<'none' | 'area'>('none');
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
   readonly tap = output<void>();
+
+  protected readonly cropForPage = cropForPage;
 
   private readonly byPage = computed(() => annotationsByPage(this.annotations()));
   protected onPage(page: number): Annotation[] {

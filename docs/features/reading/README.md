@@ -32,6 +32,7 @@ Opening a book and reading it: PDF and EPUB rendering on the device, page turnin
 - Optional `Settings.oneTapParagraphSelect` (default off) shows a highlighter pen icon beside paragraphs (`>= 12` chars) on hover (desktop) or for the last-touched paragraph (mobile) to select the full paragraph in one tap in PDF Page Mode, PDF Reading Mode, and EPUB without mutating paragraph/chapter DOM offsets.
 - Live PDF Page Mode text selections render through an isolated `.sel-group` overlay using merged same-line rects (`measureSelectionRange`) with `--sel-fill` and `--sel-alpha`, keeping native `::selection` as fallback when empty.
 - New PDFs without a saved position default strictly to Page view (`'page'`) unless the reader explicitly chose Reading Mode in Reading preferences.
+- Optional per-book **Margin crop** (`Book.marginCrop`: Off, Auto, or Manual with odd/even split) detects blank margins locally from sampled odd/even pages (`margin-crop.ts`, `PdfSession.detectPageCrop`) and clips via a `.crop-frame` wrapper around the full-size `.box` so highlights, notes, links, selection, and area tool coordinates stay unchanged.
 - Rendering is on the device only; no book content leaves it except to the reader's own Drive.
 - Page turns are local writes. They do not start a sync; the position is pushed when the reader closes or at its 15-minute max wait ([sync policy](../sync/sync-policy.md)).
 - The active-time clock pauses while the app is in the background.

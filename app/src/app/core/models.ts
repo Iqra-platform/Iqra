@@ -28,6 +28,25 @@ export type BookSubject =
   | 'arts'
   | 'other';
 
+/** Fractional margins trimmed from each edge of a PDF page (0..0.35 each, opposite edges <= 0.6). */
+export interface PageCrop {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** Per-book PDF margin cropping preference. */
+export interface MarginCrop {
+  mode: 'off' | 'auto' | 'manual';
+  /** Manual crop for all pages, or odd pages (1, 3, 5…) when `oddEven` is true. */
+  all?: PageCrop;
+  /** Manual crop for even pages (2, 4, 6…) when `oddEven` is true. */
+  even?: PageCrop;
+  /** When true in manual mode, odd pages use `all` and even pages use `even`. */
+  oddEven?: boolean;
+}
+
 export interface Book extends SyncMeta {
   /** Existing books without a format are PDFs. EPUB pageCount counts spine items. */
   format?: 'pdf' | 'epub';
@@ -59,6 +78,7 @@ export interface Book extends SyncMeta {
   progressMode: 'last-page' | 'marked'; // per book [decided]
   pageMode: 'swipe' | 'scroll'; // per book
   pageCurl?: boolean; // optional for older books and backups
+  marginCrop?: MarginCrop; // per-book PDF margin cropping preference
   lastPageReached: number; // furthest page opened (for last-page mode)
 }
 

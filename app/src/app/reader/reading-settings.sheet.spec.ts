@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
 import { newId } from '../core/ids';
-import type { Book } from '../core/models';
+import type { Book, MarginCrop } from '../core/models';
+import type { ResolvedCrop } from './margin-crop';
 import { CHROME_COPY } from './chrome-copy';
 import { COPY } from '../ui/copy';
 import type { PositionService } from './position.service';
@@ -15,14 +16,16 @@ const BOOK = { id: 'b1', pageCount: 10, pageMode: 'swipe', progressMode: 'last-p
 
 @Component({
   imports: [ReadingSettingsSheetComponent],
-  template: `<iqra-reading-settings-sheet [open]="true" [book]="book" [state]="state" (closed)="closes = closes + 1" (bookChange)="changed.push($event)" (progressModeChange)="modes.push($event)" />`,
+  template: `<iqra-reading-settings-sheet [open]="true" [book]="book()" [state]="state" [autoCrop]="autoCrop()" (closed)="closes = closes + 1" (bookChange)="changed.push($event)" (progressModeChange)="modes.push($event)" (marginCropPreview)="previews.push($event)" />`,
 })
 class HostComponent {
-  book = BOOK;
+  book = signal(BOOK);
+  autoCrop = signal<ResolvedCrop | null>(null);
   state = new ReaderState(BOOK, { schedule: () => undefined, flush: async () => undefined } as unknown as PositionService);
   closes = 0;
   changed: Book[] = [];
   modes: Book['progressMode'][] = [];
+  previews: (MarginCrop | null)[] = [];
 }
 
 describe('ReadingSettingsSheetComponent', () => {
@@ -91,7 +94,7 @@ describe('ReadingSettingsSheetComponent', () => {
   it('Page direction stays visible and is disabled when pages scroll', async () => {
     expect(el.querySelector('#rs-dir')!.textContent).toBe('Page direction');
     const scrolling = TestBed.createComponent(HostComponent);
-    scrolling.componentInstance.book = { ...BOOK, pageMode: 'scroll' };
+    scrolling.componentInstance.book.set({ ...BOOK, pageMode: 'scroll' });
     scrolling.detectChanges();
     const root = scrolling.nativeElement as HTMLElement;
     expect(root.querySelector('#rs-dir')?.textContent).toBe('Page direction');
@@ -124,6 +127,49 @@ describe('ReadingSettingsSheetComponent', () => {
     await vi.waitFor(async () => expect((await db.settings.get('settings'))?.oneTapParagraphSelect).toBe(true));
     fixture.detectChanges();
     expect(toggle.checked).toBe(true);
+  });
+
+  it('Margin crop defaults to Off, saves Auto, pre-seeds Manual from autoCrop, supports odd/even preview and Reset', async () => {
+    const modeBtn = (label: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="margin-crop-mode"] [role="radio"]'))
+        .find((b) => b.textContent!.trim() === label)!;
+
+    expect(modeBtn('Off').getAttribute('aria-checked')).toBe('true');
+
+    modeBtn('Auto').click();
+    await vi.waitFor(async () => expect((await db.books.get('b1'))?.marginCrop).toEqual({ mode: 'auto' }));
+    host.book.set((await db.books.get('b1'))!);
+    fixture.detectChanges();
+    expect(modeBtn('Auto').getAttribute('aria-checked')).toBe('true');
+    expect(el.querySelector('[data-testid="margin-crop-status"]')).not.toBeNull();
+
+    // Switching to Manual with autoCrop pre-seeds odd/even margins.
+    const detected = {
+      odd: { top: 0.1, right: 0.05, bottom: 0.1, left: 0.15 },
+      even: { top: 0.1, right: 0.15, bottom: 0.1, left: 0.05 },
+    };
+    host.autoCrop.set(detected);
+    fixture.detectChanges();
+    modeBtn('Manual').click();
+    await vi.waitFor(async () => expect((await db.books.get('b1'))?.marginCrop?.mode).toBe('manual'));
+    host.book.set((await db.books.get('b1'))!);
+    fixture.detectChanges();
+    expect(host.book().marginCrop).toMatchObject({ mode: 'manual', oddEven: true, all: detected.odd, even: detected.even });
+
+    const leftSlider = el.querySelector<HTMLInputElement>('[data-testid="margin-crop-left"]')!;
+    expect(leftSlider.value).toBe('15');
+    leftSlider.value = '20';
+    leftSlider.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(host.previews.at(-1)).toMatchObject({ mode: 'manual', all: { left: 0.2 } });
+
+    leftSlider.dispatchEvent(new Event('change'));
+    await vi.waitFor(async () => expect((await db.books.get('b1'))?.marginCrop?.all?.left).toBe(0.2));
+    host.book.set((await db.books.get('b1'))!);
+    fixture.detectChanges();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="margin-crop-reset"]')!.click();
+    await vi.waitFor(async () => expect((await db.books.get('b1'))?.marginCrop?.all).toEqual({ top: 0, right: 0, bottom: 0, left: 0 }));
   });
 
 });
