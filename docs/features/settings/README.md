@@ -12,6 +12,7 @@ The settings index with search, each settings section, reading and review remind
 | --- | --- | --- | --- | --- |
 | Settings index, search and sections | Live | Page pending | `settings/settings.page.ts` | [settings.spec.ts](../../../app/src/app/../../e2e/settings.spec.ts) |
 | Reading defaults | Live | See [Reading](../reading/README.md) | `settings/reading.section.ts` | reading-preferences tests |
+| Review preferences (daily card limit, delete linked review card) | Live | See [Review](../review/README.md) | `settings/review.section.ts` | `review.section.spec.ts` |
 | Appearance and themes | Live | See [Platform](../platform/README.md) | `settings/appearance.section.ts` | settings tests |
 | Reminders: Reading and Review; phone and Google Calendar | Live | Page pending | `reminders/`, `settings/reminders.section.ts` | `reminders/*.spec.ts` |
 | Privacy and analytics consent | Live | Page pending | `analytics/`, `/settings/privacy` route | settings tests |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added **Delete linked review card** under **Settings → Review preferences** (on by default): deleting a highlight, note, or area highlight now atomically soft-deletes its linked Review card(s), and Undo/Redo restores or removes both together without affecting standalone vocabulary cards or highlight merges.
+
 - Fixed an issue where starting a mouse drag between words or lines on a dense PDF page could suddenly select text all the way to the bottom of the page.
 
 - Off-center pinch and `Ctrl+wheel` zoom previews now stay within post-commit horizontal and vertical bounds (centered when zoomed out), avoiding a snap or micro-shake when zooming ends (with `scrollbar-gutter: stable`, untransformed focal commits, and cached aspect ratios on remount). PDF highlights and live text selections now both render in a single uniform tone without double-shaded stripes across overlapping Arabic words, English lines, or bidi runs, and upright Arabic text-layer spans are calibrated against PDF widths. Mobile touch selection handles stay anchored across line breaks and trailing taps no longer dismiss freshly adjusted selections. An optional **One-tap paragraph select** setting (off by default) reveals a highlighter pen beside paragraphs on hover (desktop) or on the last-touched paragraph (mobile) to select them in one tap in PDF Page Mode, Reading Mode, and EPUB.
