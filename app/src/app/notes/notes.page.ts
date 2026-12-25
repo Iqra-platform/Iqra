@@ -23,6 +23,7 @@ import { importedStatus, readingImportSources } from '../data/reading-imports/re
 import { normalizeWithMap } from '../reader/text';
 import { Repo } from '../core/repo';
 import { COPY } from '../ui/copy';
+import { EditorialArtComponent } from '../ui/editorial-art.component';
 import { icon, type IconName } from '../ui/icons';
 import { ToastService } from '../ui/toast.service';
 import { NOTES_COPY } from './notes-copy';
@@ -77,7 +78,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
 @Component({
   selector: 'iqra-notes-page',
   imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet,
-    IconComponent, SheetComponent, SwipeActionsDirective, BookCoverComponent, QuoteShareSheet],
+    IconComponent, SheetComponent, SwipeActionsDirective, BookCoverComponent, QuoteShareSheet, EditorialArtComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -92,7 +93,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
       </div>
       @if (total() === 0) {
         <section class="empty notes-empty" aria-labelledby="notes-empty-title">
-          <span class="notes-empty-icon" aria-hidden="true" [innerHTML]="emptyIcon"></span>
+          <iqra-art class="notes-empty-icon" name="notes" />
           <h2 id="notes-empty-title">{{ copy.hubEmptyTitle }}</h2>
           <p>{{ copy.hubEmpty }}</p>
           <p>{{ copy.hubEmptyHint }}</p>
@@ -322,7 +323,6 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
 })
 export class NotesPage {
   protected readonly translate = translate;
-  protected readonly emptyIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 30));
   protected readonly copy = COPY.annotations;
   protected readonly nc = NOTES_COPY;
   protected readonly wide = inject(ViewportLayout).wideWeb;

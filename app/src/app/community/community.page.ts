@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { EditorialArtComponent } from '../ui/editorial-art.component';
 import { COMMUNITY_COPY } from './community-copy';
 
 /** The Community tab: calm Reading Circles preview, coming soon. Works offline; nothing talks to a server. */
 @Component({
   selector: 'iqra-community-page',
+  imports: [EditorialArtComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -32,6 +34,7 @@ import { COMMUNITY_COPY } from './community-copy';
           </ul>
 
           <div class="soon-box">
+            <iqra-art name="community" [width]="132" [height]="82" style="margin-bottom:10px" />
             <h2 id="community-circles-heading">{{ c.circles.heading }}</h2>
             <p>{{ c.circles.body }}</p>
           </div>

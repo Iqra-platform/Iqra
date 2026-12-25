@@ -24,6 +24,7 @@ import { REVIEW_COPY } from './review-copy';
 import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
 import { IconComponent } from '../ui/icon.component';
+import { EditorialArtComponent } from '../ui/editorial-art.component';
 import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
 import { dueDayOffset, dueForecast, groupByDue, markReviewTipSeen, minutesFor, pageGroups, questionOf, reviewTipSeen, type DueBucket } from './review-view';
 import { canSpeak, speak } from './translation';
@@ -33,7 +34,7 @@ import { canSpeak, speak } from './translation';
 @Component({
   selector: 'iqra-review-page',
   imports: [NgTemplateOutlet, PracticeComponent, ReviewAreaComponent, SheetComponent, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, TagInputComponent,
-    IconComponent, SwipeActionsDirective],
+    IconComponent, EditorialArtComponent, SwipeActionsDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -54,6 +55,7 @@ import { canSpeak, speak } from './translation';
         <iqra-practice [cards]="cards" (exit)="practice.set(null)" />
       } @else if (all().length === 0) {
         <div class="empty" data-testid="review-empty">
+          <iqra-art name="review" style="margin-bottom:14px" />
           <h2>{{ e.title }}</h2>
           <p>{{ e.body }}</p>
         </div>
