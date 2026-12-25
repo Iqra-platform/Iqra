@@ -62,9 +62,13 @@ interface Choice<T> {
 
       <section class="group">
         <h4 id="rs-theme">{{ copy.pageColor }}</h4>
-        <div class="seg" role="radiogroup" aria-labelledby="rs-theme">
+        <div class="paper-swatches" role="radiogroup" aria-labelledby="rs-theme">
           @for (c of themes; track c.value) {
-            <button type="button" role="radio" [attr.aria-checked]="theme() === c.value" [class.on]="theme() === c.value" (click)="setTheme(c.value)">{{ c.label }}</button>
+            <button type="button" class="paper-swatch" [attr.data-tone]="c.value" role="radio"
+              [attr.aria-checked]="theme() === c.value" [class.on]="theme() === c.value" (click)="setTheme(c.value)">
+              <span class="swatch-page" aria-hidden="true"><i></i></span>
+              <span class="swatch-label">{{ c.label }}</span>
+            </button>
           }
         </div>
       </section>
@@ -77,7 +81,7 @@ interface Choice<T> {
         </section>
       }
 
-      <section class="group advanced">
+      <div class="adv-card" [class.expanded]="advancedVisible()">
         <button
           type="button"
           class="adv-toggle"
@@ -123,6 +127,23 @@ interface Choice<T> {
                       (click)="setCropMode(c.value)">{{ c.label }}</button>
                   }
                 </div>
+                @if (cropMode() !== 'off') {
+                  <div class="mini-crop-stage" aria-hidden="true">
+                    <div class="mini-page">
+                      <span class="mini-line w72"></span>
+                      <span class="mini-line w94"></span>
+                      <span class="mini-line w86"></span>
+                      <span class="mini-line w96"></span>
+                      <span class="mini-line w64"></span>
+                      <span class="mini-line w90"></span>
+                      <span class="mini-crop-frame"
+                        [style.top.%]="previewBox().top"
+                        [style.right.%]="previewBox().right"
+                        [style.bottom.%]="previewBox().bottom"
+                        [style.left.%]="previewBox().left"></span>
+                    </div>
+                  </div>
+                }
                 @if (cropMode() === 'auto') {
                   <p class="hint" data-testid="margin-crop-status">{{ detectingCrop() ? cropDetectingHint : cropAutoHint }}</p>
                 } @else if (cropMode() === 'manual') {
@@ -161,19 +182,85 @@ interface Choice<T> {
             }
           </div>
         }
-      </section>
+      </div>
     </f-sheet>
   `,
   styles: `
     .group { margin: 0 0 18px; }
-    .hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
-    h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-    .seg { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-control); background: var(--surface-2); }
-    .seg button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 14px var(--ui); cursor: pointer; }
-    .seg button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
-    .direction.dimmed { opacity: .65; }
+    .hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .03em; }
+    .seg {
+      display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line);
+      border-radius: var(--radius-control); background: var(--surface-2);
+    }
+    .seg button {
+      flex: 1; min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--muted);
+      font: 600 13.5px var(--ui); cursor: pointer;
+      transition: background-color 150ms var(--ease-out), color 150ms, box-shadow 150ms;
+    }
+    .seg button:hover:not(:disabled):not(.on) { color: var(--fg); }
+    .seg button.on { background: var(--surface-elev, var(--surface)); color: var(--fg); box-shadow: var(--shadow-sm); }
+    .paper-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .paper-swatch {
+      display: grid; justify-items: center; gap: 7px; padding: 9px 6px 8px;
+      border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface);
+      color: var(--muted); font: 600 13px var(--ui); cursor: pointer;
+      transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out), background-color 160ms;
+    }
+    .paper-swatch:hover { border-color: var(--line-strong); transform: translateY(-1px); color: var(--fg); }
+    .paper-swatch.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .swatch-page {
+      display: grid; align-items: center; justify-items: center; width: 100%; height: 40px; padding: 6px 10px;
+      border-radius: 8px; border: 1px solid rgba(0, 0, 0, .09); background: var(--sw-bg);
+    }
+    .swatch-page i {
+      display: block; width: 100%; height: 22px; opacity: .5;
+      background: repeating-linear-gradient(to bottom, var(--sw-ink) 0 2px, transparent 2px 7px);
+    }
+    .paper-swatch[data-tone='paper'] { --sw-bg: var(--paper-light, #FCF9F3); --sw-ink: var(--ink-light, #241F18); }
+    .paper-swatch[data-tone='sepia'] { --sw-bg: var(--paper-sepia, #F2E7D1); --sw-ink: var(--ink-sepia, #3A2D1F); }
+    .paper-swatch[data-tone='night'] { --sw-bg: var(--paper-night, #171410); --sw-ink: var(--ink-night, #DED5C6); }
+    .direction.dimmed { opacity: .62; }
     .direction button:disabled { cursor: default; }
     .spacing { width: 100%; accent-color: var(--accent); }
+
+    /* Unified Advanced Settings container div (grouped cleanly as one cohesive card). */
+    .adv-card {
+      margin: 4px 0; border: 1px solid var(--line); border-radius: var(--radius-card);
+      background: var(--surface-elev, var(--surface)); overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    .adv-toggle {
+      display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 14px;
+      border: 0; border-radius: 0; background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer;
+      transition: background-color 150ms var(--ease-out);
+    }
+    .adv-toggle:hover { background: var(--surface-2); }
+    .adv-chev { display: grid; place-items: center; color: var(--muted); transition: transform 180ms var(--ease-out); }
+    .adv-chev.open { transform: rotate(180deg); }
+    .adv-body {
+      padding: 14px; border-top: 1px solid var(--line);
+      background: color-mix(in srgb, var(--surface) 65%, var(--surface-2));
+    }
+    .adv-body .group:last-child { margin-bottom: 0; }
+
+    /* Live Mini-Page Margin Crop Preview (v1 design) */
+    .mini-crop-stage {
+      margin-top: 10px; padding: 12px; border-radius: var(--radius-control);
+      background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center;
+    }
+    .mini-page {
+      position: relative; width: 84px; height: 112px; padding: 14px 10px; border-radius: 5px;
+      background: var(--surface-elev, var(--surface)); border: 1px solid var(--line-strong);
+      display: flex; flex-direction: column; gap: 5px; box-shadow: var(--shadow-sm);
+    }
+    .mini-line { display: block; height: 3.5px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
+    .mini-line.w72 { width: 72%; } .mini-line.w94 { width: 94%; } .mini-line.w86 { width: 86%; }
+    .mini-line.w96 { width: 96%; } .mini-line.w64 { width: 64%; } .mini-line.w90 { width: 90%; }
+    .mini-crop-frame {
+      position: absolute; border: 1.5px dashed var(--accent); background: var(--accent-soft);
+      border-radius: 3px; pointer-events: none; transition: inset 160ms var(--ease-out);
+    }
+
     .crop-odd-even { margin-top: 8px; }
     .crop-parity { margin: 6px 0 8px; }
     .crop-sliders { display: grid; gap: 8px; margin-top: 8px; }
@@ -182,13 +269,6 @@ interface Choice<T> {
     .crop-slider input[type='range'] { width: 100%; accent-color: var(--accent); }
     .crop-reset { margin-top: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 13px var(--ui); cursor: pointer; }
     .crop-reset:hover { background: var(--surface-2); }
-    .advanced { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 4px; }
-    .adv-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: var(--surface-2); color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
-    .adv-toggle:hover { background: color-mix(in srgb, var(--fg) 7%, var(--surface-2)); }
-    .adv-chev { display: grid; place-items: center; color: var(--muted); transition: transform 150ms ease; }
-    .adv-chev.open { transform: rotate(180deg); }
-    .adv-body { margin-top: 14px; }
-    .adv-body .group:last-child { margin-bottom: 0; }
     .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
     .toggle-text { display: flex; flex-direction: column; min-width: 0; }
     .toggle-label { font-size: 14px; font-weight: 600; color: var(--fg); }
@@ -261,6 +341,16 @@ export class ReadingSettingsSheetComponent {
   private readonly cropDraft = signal<MarginCrop | null>(null);
   protected readonly activeCrop = computed<MarginCrop>(() => this.cropDraft() ?? this.book().marginCrop ?? { mode: 'off' });
   protected readonly cropMode = computed<MarginCrop['mode']>(() => this.activeCrop().mode);
+  protected readonly previewBox = computed(() => {
+    const mode = this.cropMode();
+    if (mode === 'auto') {
+      const auto = this.autoCrop();
+      const c = auto ? auto.odd : { top: 0.1, right: 0.08, bottom: 0.1, left: 0.08 };
+      return { top: c.top * 100, right: c.right * 100, bottom: c.bottom * 100, left: c.left * 100 };
+    }
+    const c = this.currentCropTarget();
+    return { top: c.top * 100, right: c.right * 100, bottom: c.bottom * 100, left: c.left * 100 };
+  });
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;
   protected readonly progressModes: Choice<Book['progressMode']>[] = [
