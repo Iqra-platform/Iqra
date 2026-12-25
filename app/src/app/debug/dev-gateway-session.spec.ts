@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
-import { DevGatewaySession } from './dev-gateway-session';
+import { DevGatewayAccessError, DevGatewaySession } from './dev-gateway-session';
 import { matchingDevIdentity } from './dev-reader-session';
 
 const version = '2.0.0-dev';
@@ -101,4 +101,14 @@ it('caches effective plan and limits, keeps the revocation notice until sign-in 
   await session.signIn('code');
   expect(session.revokedSession()).toBeNull();
   expect(session.verified()?.capabilities).toMatchObject({ plan: 'free', maxDevices: 5, maxSocketsPerReader: 0 });
+});
+
+it('throws DevGatewayAccessError on Cloudflare Access Managed OAuth 401 challenges', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(
+    { error: 'invalid_token', error_description: 'Missing or invalid access token' },
+    { status: 401, headers: { 'WWW-Authenticate': 'Bearer realm="OAuth", error="invalid_token"' } },
+  ));
+  const session = new DevGatewaySession(settings, fetcher);
+  await expect(session.refresh()).rejects.toBeInstanceOf(DevGatewayAccessError);
+  await expect(session.refresh()).rejects.toThrow('Cloudflare Access');
 });
