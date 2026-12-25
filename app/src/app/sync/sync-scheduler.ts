@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, effect, inject, untracked } from '@angular/core'
 import { NavigationEnd, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { CLOCK } from '../core/clock';
 import { NUMBER_SPECS, RemoteConfig } from '../core/remote-config';
 import { Repo } from '../core/repo';
@@ -25,6 +26,7 @@ export const SLOW_POLL_MS = NUMBER_SPECS['sync.poll.idleSec'].def * 1000;
 export class SyncScheduler implements OnDestroy {
   private readonly engine = inject(SyncEngine);
   private readonly auth = inject(AuthApi);
+  private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly clock = inject(CLOCK);
   private readonly router = inject(Router);
   private readonly repo = inject(Repo);
@@ -110,12 +112,14 @@ export class SyncScheduler implements OnDestroy {
 
   /** Online and signed in with a live session: a pass would be useful and allowed. */
   private canSync(): boolean {
-    return navigator.onLine && this.auth.state() === 'signed-in';
+    if (!navigator.onLine) return false;
+    return this.gatewaySession ? this.gatewaySession.accountId() !== null : this.auth.state() === 'signed-in';
   }
 
   /** Online and linked to an account (possibly lapsed): a pass may renew the token silently first. */
   private canTry(): boolean {
-    return navigator.onLine && this.auth.state() !== 'signed-out';
+    if (!navigator.onLine) return false;
+    return this.gatewaySession ? this.gatewaySession.accountId() !== null : this.auth.state() !== 'signed-out';
   }
 
   private syncIfStale(): void {

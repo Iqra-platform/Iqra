@@ -68,9 +68,11 @@ export class SyncStatusComponent {
     this.busy.set(true);
     try {
       if (this.sync.status() === 'paused') {
-        if (this.auth.state() !== 'signed-in') await this.auth.reconnect();
-        if (this.gatewaySession && !this.gatewaySession.accountId()) {
-          await this.gatewaySession.connect?.();
+        if (this.gatewaySession) {
+          if (this.auth.state() === 'signed-out') await this.auth.reconnect();
+          if (!this.gatewaySession.accountId()) await this.gatewaySession.connect?.();
+        } else if (this.auth.state() !== 'signed-in') {
+          await this.auth.reconnect();
         }
       }
       await this.sync.syncNow();

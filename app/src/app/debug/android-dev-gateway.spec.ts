@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthApi, type AuthState, type Profile } from '../auth/auth.service';
 import { DEVICE_ID } from '../core/ids';
-import { ANDROID_GATEWAY_TRANSPORT, AndroidDevGateway } from './android-dev-gateway';
+import { ANDROID_GATEWAY_TRANSPORT, AndroidDevGateway, toNativeResponse } from './android-dev-gateway';
 import { androidAccessCallback } from './android-access-oauth';
 
 const bridge = { read: vi.fn(), write: vi.fn(), cancel: vi.fn(), authorize: vi.fn() };
@@ -130,4 +130,30 @@ it('pauses a revoked native session and reconnects explicitly without signing ou
   await gateway.connect();
   expect(gateway.accountId()).toBe('account-fixture');
   expect(gateway.revokedSession()).toBeNull();
+});
+
+it('returns 304 Not Modified and 204 No Content with null body while rejecting 302 redirects', () => {
+  const notModified = toNativeResponse({
+    data: '',
+    status: 304,
+    headers: { ETag: '"7"', 'Iqra-Config-Version': 'v3' },
+  });
+  expect(notModified.status).toBe(304);
+  expect(notModified.body).toBeNull();
+  expect(notModified.headers.get('ETag')).toBe('"7"');
+  expect(notModified.headers.get('Iqra-Config-Version')).toBe('v3');
+
+  const noContent = toNativeResponse({
+    data: '',
+    status: 204,
+    headers: { 'Iqra-Request-Id': 'req-1' },
+  });
+  expect(noContent.status).toBe(204);
+  expect(noContent.body).toBeNull();
+
+  expect(() => toNativeResponse({
+    data: '',
+    status: 302,
+    headers: { Location: 'https://example.test/login' },
+  })).toThrow('Gateway redirected the native request.');
 });
