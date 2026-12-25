@@ -6,7 +6,17 @@ import { AuthApi } from '../auth/auth.service';
 import { languagePreference, saveLanguage, translate, type LanguagePreference } from '../core/app-language';
 import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
-import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from '../settings/appearance-options';
+import {
+  LANGUAGES,
+  PALETTES,
+  THEMES,
+  effectivePalette,
+  effectiveThemeMode,
+  palettePatch,
+  themePatch,
+  type PaletteChoice,
+  type ThemeChoice,
+} from '../settings/appearance-options';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { IconComponent } from '../ui/icon.component';
@@ -61,6 +71,14 @@ export const ACCOUNT_MENU_COPY = {
         </button>
         <hr role="separator" />
         @if (section === 'theme') {
+          @for (option of palettes; track option.value) {
+            <button type="button" role="menuitemradio" class="item" tabindex="-1" [attr.aria-checked]="palette() === option.value"
+              (click)="setPalette(option.value)">
+              <span>{{ option.label }}</span>
+              @if (palette() === option.value) { <f-icon name="check" [size]="18" /> }
+            </button>
+          }
+          <hr role="separator" />
           @for (option of themes; track option.value) {
             <button type="button" role="menuitemradio" class="item" tabindex="-1" [attr.aria-checked]="theme() === option.value"
               (click)="setTheme(option.value)">
@@ -140,11 +158,17 @@ export class AccountMenuComponent {
 
   protected readonly open = signal(false);
   protected readonly choice = signal<'theme' | 'language' | null>(null);
+  protected readonly palettes = PALETTES;
   protected readonly themes = THEMES;
   protected readonly languages = LANGUAGES;
-  protected readonly theme = computed(() => this.settings.settings().appTheme ?? 'system');
+  protected readonly palette = computed(() => effectivePalette(this.settings.settings().appPalette));
+  protected readonly theme = computed(() => effectiveThemeMode(this.settings.settings().appTheme));
   protected readonly language = signal(languagePreference());
-  protected readonly themeName = computed(() => this.themes.find(option => option.value === this.theme())?.label);
+  protected readonly themeName = computed(() => {
+    const p = this.palettes.find(option => option.value === this.palette())?.label;
+    const m = this.themes.find(option => option.value === this.theme())?.label;
+    return p && m ? `${p} · ${m}` : m ?? p;
+  });
   protected readonly languageName = computed(() => this.languages.find(option => option.value === this.language())?.label);
   protected readonly signOut: MenuItem = { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' } };
   protected readonly items: readonly MenuItem[] = [
@@ -208,6 +232,11 @@ export class AccountMenuComponent {
     const previous = this.choice();
     this.choice.set(null);
     this.focusMenu(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="account-${previous}"]`));
+  }
+
+  protected setPalette(value: PaletteChoice): void {
+    void this.settings.update(palettePatch(value));
+    this.returnToMain();
   }
 
   protected setTheme(value: ThemeChoice): void {

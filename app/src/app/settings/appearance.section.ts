@@ -3,7 +3,17 @@ import { appLanguage, languagePreference, saveLanguage, translate, type Language
 import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
 import { IconComponent } from '../ui/icon.component';
-import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from './appearance-options';
+import {
+  LANGUAGES,
+  PALETTES,
+  THEMES,
+  effectivePalette,
+  effectiveThemeMode,
+  palettePatch,
+  themePatch,
+  type PaletteChoice,
+  type ThemeChoice,
+} from './appearance-options';
 
 @Component({
   selector: 'iqra-appearance-section',
@@ -11,13 +21,32 @@ import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from './appearance-op
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset>
-      <legend class="set-group">{{ themeLabel }}</legend>
-      <div class="options theme-options">
+      <legend class="set-group">{{ paletteLabel }}</legend>
+      <div class="palette-options">
+        @for (option of palettes; track option.value) {
+          <label class="option palette-card" [class.selected]="palette() === option.value">
+            <input type="radio" name="iqra-palette" [value]="option.value" [checked]="palette() === option.value"
+              (change)="setPalette(option.value)" />
+            <span class="palette-preview" [attr.data-palette-sample]="option.value" aria-hidden="true">
+              <i class="p-spine"></i>
+              <i class="p-lines"></i>
+              <i class="p-dot"></i>
+            </span>
+            <span class="palette-meta">
+              <span class="palette-name">{{ option.label }}</span>
+              <span class="palette-desc">{{ option.description }}</span>
+            </span>
+          </label>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend class="set-group">{{ modeLabel }}</legend>
+      <div class="options mode-options">
         @for (option of themes; track option.value) {
           <label class="option" [class.selected]="theme() === option.value">
             <input type="radio" name="iqra-theme" [value]="option.value" [checked]="theme() === option.value"
               (change)="setTheme(option.value)" />
-            <span class="theme-preview" [attr.data-sample]="option.value" aria-hidden="true"><i></i></span>
             <span>{{ option.label }}</span>
           </label>
         }
@@ -40,28 +69,46 @@ import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from './appearance-op
   `,
   styles: `
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-    legend { padding: 0; margin: 0 4px 6px; }
+    legend { padding: 0; margin: 0 4px 8px; }
     fieldset + fieldset { margin-top: 22px; }
     .lang.selected { font-weight: 600; }
     .lang:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
     .tick { display: flex; color: var(--accent); }
-    .options { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px;
-      background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control); }
-    .option { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px;
-      border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: 14px; cursor: pointer; }
+    .options {
+      display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px;
+      background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control);
+    }
+    .option {
+      position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px 8px;
+      border: 1px solid transparent; border-radius: 9px; color: var(--muted); font-size: 14px; cursor: pointer;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
+    }
     .option:hover { color: var(--fg); }
-    .option.selected { color: var(--accent); border-color: var(--accent); background: var(--surface); font-weight: 600; }
-    .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 8px; padding: 0; border: 0; background: none; }
-    .theme-options .option { display: grid; justify-items: stretch; gap: 7px; padding: 8px; border-color: var(--line); background: var(--surface); }
-    .theme-options .option.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-    .theme-preview { display: grid; grid-template-columns: 20% 1fr; gap: 7px; height: 52px; padding: 6px; border-radius: 6px; background: var(--sample-bg); color: var(--sample-ink); }
-    .theme-preview::before { content: ''; border-radius: 2px; background: currentColor; opacity: .25; }
-    .theme-preview i { width: 80%; height: 28px; margin-top: 4px; opacity: .55; background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 9px); }
-    .theme-preview[data-sample='light'] { --sample-bg: #dce7e3; --sample-ink: #245950; }
-    .theme-preview[data-sample='calm'] { --sample-bg: #eee8d8; --sample-ink: #546544; }
-    .theme-preview[data-sample='dark'] { --sample-bg: #2d3931; --sample-ink: #c0d5b6; }
-    .theme-preview[data-sample='system'] { --sample-bg: linear-gradient(90deg, #eee8d8 50%, #354638 50%); --sample-ink: #829479; }
-    :host-context([data-wide-web]) .theme-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .option.selected { color: var(--accent); border-color: var(--accent); background: var(--surface-elev); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+    .palette-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .palette-card {
+      display: grid; justify-items: stretch; align-content: start; gap: 9px; padding: 10px;
+      border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface);
+      box-shadow: var(--shadow-sm); text-align: start;
+    }
+    .palette-card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+    .palette-card.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-sm); }
+    .palette-preview {
+      position: relative; display: grid; grid-template-columns: 22% 1fr; gap: 8px; height: 58px; padding: 8px;
+      border-radius: 11px; border: 1px solid rgba(0, 0, 0, .08); background: var(--p-bg); color: var(--p-accent);
+    }
+    .p-spine { border-radius: 4px; background: var(--p-accent); opacity: .88; }
+    .p-lines { width: 84%; height: 28px; align-self: center; opacity: .45; background: repeating-linear-gradient(to bottom, var(--p-ink) 0 2.5px, transparent 2.5px 9px); }
+    .p-dot { position: absolute; bottom: 8px; inset-inline-end: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--p-accent-2); }
+    .palette-preview[data-palette-sample='linen'] { --p-bg: #F4EFE6; --p-ink: #26211A; --p-accent: #2F5D46; --p-accent-2: #C27B34; }
+    .palette-preview[data-palette-sample='emerald'] { --p-bg: #F6F3EC; --p-ink: #142421; --p-accent: #13594F; --p-accent-2: #B8883B; }
+    .palette-preview[data-palette-sample='atelier'] { --p-bg: #F5F1EC; --p-ink: #211B17; --p-accent: #B85B2D; --p-accent-2: #3A5E8C; }
+    .palette-meta { display: grid; gap: 2px; padding-inline: 2px; }
+    .palette-name { font-size: 14px; font-weight: 600; color: var(--fg); }
+    .palette-card.selected .palette-name { color: var(--accent); }
+    .palette-desc { font-size: 12px; color: var(--muted); line-height: 1.35; font-weight: 400; }
+
     .option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   `,
@@ -69,14 +116,19 @@ import { LANGUAGES, THEMES, themePatch, type ThemeChoice } from './appearance-op
 export class AppearanceSection {
   private readonly settings = inject(SettingsService);
   private readonly reload = inject(PAGE_RELOAD);
-  protected readonly theme = computed(() => this.settings.settings().appTheme ?? 'system');
+  protected readonly palette = computed(() => effectivePalette(this.settings.settings().appPalette));
+  protected readonly theme = computed(() => effectiveThemeMode(this.settings.settings().appTheme));
   protected readonly language = signal(languagePreference());
   protected readonly currentLanguage = appLanguage;
-  protected readonly themeLabel = translate('Theme', 'المظهر');
+  protected readonly paletteLabel = translate('Theme palette', 'الثيم اللوني');
+  protected readonly modeLabel = translate('Appearance mode', 'وضع الإضاءة');
   protected readonly languageLabel = translate('App language', 'لغة التطبيق');
 
+  protected readonly palettes = PALETTES;
   protected readonly themes = THEMES;
   protected readonly languages = LANGUAGES;
+
+  protected setPalette(appPalette: PaletteChoice): void { void this.settings.update(palettePatch(appPalette)); }
 
   protected setTheme(appTheme: ThemeChoice): void { void this.settings.update(themePatch(appTheme)); }
 

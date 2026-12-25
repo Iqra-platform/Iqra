@@ -235,10 +235,12 @@ export interface Settings extends SyncMeta {
   /** Missing retains the default (true), which soft-deletes linked Review cards when a highlight or note is deleted. */
   deleteReviewWithNote?: boolean;
   readerTheme: 'paper' | 'sepia' | 'night';
-  /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
+  /** App appearance mode. 'calm' is retained alongside 'light' so older synced records and backups stay valid. */
   appTheme?: 'light' | 'calm' | 'dark' | 'system';
-  /** The light theme System uses by day: the last of Modern ('light') or Calm the reader picked. Missing means Modern. */
+  /** Legacy light-theme choice retained for older records and backups. */
   appLightTheme?: 'light' | 'calm';
+  /** Literary color palette applied across Light and Dark modes. Missing defaults to 'linen' (Warm Linen). */
+  appPalette?: 'linen' | 'emerald' | 'atelier';
   weekStartsOn: 0 | 1 | 6; // Sun / Mon / Sat; default 6 = Saturday [decided]
   reminders: ReminderSettings;
   cardDirection: 'en-ar' | 'ar-en' | 'mixed'; // phase 2
