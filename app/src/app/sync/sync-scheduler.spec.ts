@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
+import { COMMUNICATION_SESSION } from '../communication/communication';
 import { CLOCK } from '../core/clock';
 import { Repo } from '../core/repo';
 import { POLL_MS, SLOW_POLL_MS, STALE_MS, SyncScheduler } from './sync-scheduler';
@@ -356,5 +357,79 @@ describe('SyncScheduler', () => {
     expect(engine.syncNow).not.toHaveBeenCalled();
     expect(engine.resume).not.toHaveBeenCalled();
     expect(engine.flushPending).not.toHaveBeenCalled();
+  });
+});
+
+describe('SyncScheduler with Gateway session', () => {
+  it('continues syncing when legacy AuthApi is expired while Gateway is connected, and skips when disconnected', async () => {
+    vi.useFakeTimers();
+    const setVisible = (visible: boolean) => {
+      Object.defineProperty(document, 'visibilityState', { value: visible ? 'visible' : 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    setVisible(true);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+
+    const engine = fakeEngine();
+    const auth = new FakeAuthService();
+    await auth.signIn();
+    auth.markExpired();
+    const accountId = signal<string | null>('acc-1');
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', component: Blank }]),
+        { provide: CLOCK, useValue: { now: () => 10_000_000 } },
+        { provide: AuthApi, useValue: auth },
+        { provide: SyncEngine, useValue: engine },
+        { provide: Repo, useValue: { changes$: new Subject().asObservable() } },
+        { provide: COMMUNICATION_SESSION, useValue: { accountId, request: vi.fn() } },
+      ],
+    });
+    const scheduler = TestBed.inject(SyncScheduler);
+    scheduler.start();
+    engine.resume.mockClear();
+    engine.syncNow.mockClear();
+    engine.flushPending.mockClear();
+
+    // afterReader runs even though auth.state() === 'expired'
+    scheduler.afterReader(Promise.resolve());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(engine.syncNow).toHaveBeenCalledTimes(1);
+
+    // poll runs while visible and Gateway is connected
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+
+    // hiding tab flushes pending writes
+    setVisible(false);
+    expect(engine.flushPending).toHaveBeenCalledTimes(1);
+
+    // pagehide flushes pending writes
+    window.dispatchEvent(new Event('pagehide'));
+    expect(engine.flushPending).toHaveBeenCalledTimes(2);
+
+    // Once Gateway disconnects, all automatic triggers skip
+    setVisible(true);
+    engine.resume.mockClear();
+    engine.syncNow.mockClear();
+    engine.flushPending.mockClear();
+    accountId.set(null);
+
+    scheduler.afterReader(Promise.resolve());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(engine.syncNow).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(engine.resume).not.toHaveBeenCalled();
+
+    setVisible(false);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(engine.flushPending).not.toHaveBeenCalled();
+
+    scheduler.ngOnDestroy();
+    setVisible(true);
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 });

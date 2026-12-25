@@ -24,17 +24,14 @@ const google = registerPlugin<{
 type Saved = { email: string; access: AccessGrant; refreshToken: string };
 type Active = { accountId: string; email: string; accessToken: string; until: number; capabilities: GatewayCapabilities };
 
-const request: typeof fetch = async (input, init) => {
-  const url = String(input);
-  const method = (init?.method ?? 'GET').toUpperCase();
-  const binary = method === 'GET' && new URL(url).pathname.startsWith('/v1/books/files/');
-  const response = await CapacitorHttp.request({
-    url, method, headers: Object.fromEntries(new Headers(init?.headers)),
-    data: init?.body, disableRedirects: true, connectTimeout: 12000, readTimeout: 45000,
-    ...(binary ? { responseType: 'blob' as const } : {}),
-  });
+export function toNativeResponse(
+  response: { status: number; headers: Record<string, string>; data: unknown },
+  binary = false,
+): Response {
+  if (response.status === 204 || response.status === 304) {
+    return new Response(null, { status: response.status, headers: response.headers });
+  }
   if (response.status >= 300 && response.status < 400) throw new Error('Gateway redirected the native request.');
-  if (response.status === 204) return new Response(null, { status: 204, headers: response.headers });
   if (binary && response.status >= 200 && response.status < 300 && typeof response.data === 'string') {
     const raw = atob(response.data.replace(/\s+/g, ''));
     const bytes = new Uint8Array(raw.length);
@@ -43,11 +40,23 @@ const request: typeof fetch = async (input, init) => {
   }
   const body = typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
   return new Response(body, { status: response.status, headers: response.headers });
+}
+
+export const nativeGatewayRequest: typeof fetch = async (input, init) => {
+  const url = String(input);
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const binary = method === 'GET' && new URL(url).pathname.startsWith('/v1/books/files/');
+  const response = await CapacitorHttp.request({
+    url, method, headers: Object.fromEntries(new Headers(init?.headers)),
+    data: init?.body, disableRedirects: true, connectTimeout: 12000, readTimeout: 45000,
+    ...(binary ? { responseType: 'blob' as const } : {}),
+  });
+  return toNativeResponse(response, binary);
 };
 
 export function sendAndroidGateway(
   access: AccessGrant, install: string, appVersion: string, path: string,
-  init?: RequestInit, iqraToken?: string, fetcher: typeof fetch = request,
+  init?: RequestInit, iqraToken?: string, fetcher: typeof fetch = nativeGatewayRequest,
 ): Promise<Response> {
   const headers = new Headers(init?.headers);
   headers.set('Iqra-Native-Client', 'android');
@@ -63,7 +72,7 @@ export const ANDROID_GATEWAY_TRANSPORT = new InjectionToken('Android Dev Gateway
   providedIn: 'root',
   factory: () => ({
     available: DEBUG_TOOLS && Capacitor.getPlatform() === 'android' && !!DEV_GATEWAY_CHECK.clientId,
-    bridge, google, request,
+    bridge, google, request: nativeGatewayRequest,
   }),
 });
 

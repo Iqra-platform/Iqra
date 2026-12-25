@@ -1,5 +1,11 @@
 import { gatewayCapabilities, isRevokedSession, type GatewayCapabilities } from '../communication/gateway-capabilities';
 import { computed, signal } from '@angular/core';
+import { diag } from './diag-log';
+
+const KNOWN_ERRORS = new Set([
+  'bad_request', 'csrf_failed', 'session_revoked', 'reauth_required', 'token_expired',
+  'consent_required', 'account_suspended', 'feature_disabled', 'google_error', 'busy',
+]);
 
 type Settings = {
   apiOrigin: string;
@@ -109,6 +115,14 @@ export class DevGatewaySession {
       throw new Error('Open the protected Gateway and sign in to Cloudflare Access, then retry.');
     }
     if (!response.ok) {
+      const payload = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+      const code = typeof payload?.error === 'string' && KNOWN_ERRORS.has(payload.error) ? payload.error : null;
+      diag('gateway', 'Web gateway request failed', {
+        path,
+        status: response.status,
+        code,
+        gateway: response.headers.has('Iqra-Request-Id'),
+      });
       if (path === '/v1/auth/refresh' && response.status === 401) {
         if (this.verified() && await isRevokedSession(response) && generation === this.generation) this.revoke();
         throw new Error('No Iqra session to refresh. Continue with Google.');

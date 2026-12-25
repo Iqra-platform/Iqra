@@ -35,7 +35,7 @@ export class ManualSync {
     if (!allowance.allowed) return allowance;
     this.window.record(this.clock.now());
     this.pressed.update((n) => n + 1);
-    if (this.gatewaySession && !this.gatewaySession.accountId() && this.auth.state() === 'signed-in') {
+    if (this.gatewaySession && !this.gatewaySession.accountId() && this.auth.state() !== 'signed-out') {
       await this.gatewaySession.connect?.().catch(() => undefined);
     }
     await this.engine.syncNow({ flush: true });

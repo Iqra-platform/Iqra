@@ -70,4 +70,37 @@ describe('SyncStatusComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button.status[data-status="paused"]')).toBeTruthy();
   });
+
+  it('connects the gateway session directly without legacy reconnect when AuthApi is expired', async () => {
+    const authState = signal<AuthState>('expired');
+    const syncStatus = signal<SyncStatus>('paused');
+    const gatewayAccount = signal<string | null>(null);
+    const authReconnect = vi.fn().mockResolvedValue(undefined);
+    const gatewayConnect = vi.fn().mockImplementation(async () => {
+      gatewayAccount.set('acc-1');
+    });
+    const syncNow = vi.fn().mockResolvedValue(undefined);
+
+    TestBed.configureTestingModule({
+      imports: [SyncStatusComponent],
+      providers: [
+        { provide: AuthApi, useValue: { state: authState, reconnect: authReconnect } },
+        { provide: SyncEngine, useValue: { status: syncStatus, syncNow } },
+        {
+          provide: COMMUNICATION_SESSION,
+          useValue: { accountId: gatewayAccount, connect: gatewayConnect, request: vi.fn() },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(SyncStatusComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button.status') as HTMLButtonElement;
+    button.click();
+    await fixture.whenStable();
+
+    expect(authReconnect).not.toHaveBeenCalled();
+    expect(gatewayConnect).toHaveBeenCalledOnce();
+    expect(syncNow).toHaveBeenCalledOnce();
+  });
 });
