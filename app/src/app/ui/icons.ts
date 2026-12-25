@@ -74,6 +74,8 @@ const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>',
   viewStream: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>',
   viewBooks: '<rect x="4" y="4" width="5" height="7" rx="1"/><path d="M12 6h8M12 9h6"/><rect x="4" y="13" width="5" height="7" rx="1"/><path d="M12 15h8M12 18h6"/>',
+  share: '<path d="M12 3.5v11.5M7.5 8 12 3.5 16.5 8"/><path d="M5 13.5v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  snooze: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5v3.8l2.6 1.5M5.2 4.5 3 6.7M18.8 4.5 21 6.7"/>',
 } as const;
 
 export type IconName = keyof typeof ICON;

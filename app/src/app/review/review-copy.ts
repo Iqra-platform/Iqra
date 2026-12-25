@@ -43,6 +43,8 @@ export const REVIEW_COPY = {
     },
     kindsLabel: translate('Show', 'عرض'),
     edit: translate('Edit', 'تعديل'),
+    snooze: translate('Snooze 2 days', 'تأجيل يومين'),
+    snoozed: translate('Snoozed for 2 days', 'أُجِّلت المراجعة يومين'),
     delete: translate('Delete', 'حذف'),
     deleted: translate('Deleted', 'تم الحذف'),
     openInBook: translate('Open in book', 'فتح في الكتاب'),
@@ -71,6 +73,8 @@ export const REVIEW_COPY = {
     },
     helpSwipe: (side: 'left' | 'right') =>
       translate(`Swipe a card ${side} to delete it. You can undo.`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'} لحذفها، ويمكنك التراجع.`),
+    helpSwipeSnooze: (side: 'left' | 'right') =>
+      translate(`Swipe a card ${side} to snooze it for 2 days.`, `اسحب البطاقة ${side === 'left' ? 'لليسار' : 'لليمين'} لتأجيلها يومين.`),
     more: translate('More actions', 'إجراءات أخرى'),
     openNote: translate('Show in Notes', 'عرض في الملاحظات'),
     editWithQuestion: translate('Edit question, note and tags', 'تعديل السؤال والملاحظة والوسوم'),

@@ -6,7 +6,11 @@
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Today panel: the due count, overdue / due now / time, a 7-day forecast and Practice. */
-.today { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; align-items: center; margin-bottom: 18px; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.today {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; align-items: center;
+  margin-bottom: 18px; padding: 22px 26px; border: 1px solid var(--line);
+  border-radius: var(--radius-card); background: var(--surface-elev, var(--surface)); box-shadow: var(--shadow-sm);
+}
 .due-big { display: grid; margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
 .due-n { color: var(--fg); font: 600 48px/1 var(--book); font-variant-numeric: tabular-nums; }
 .today-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; font-size: 14px; }
@@ -32,14 +36,14 @@
 :host-context([data-wide-web]) .review-tools .tool-row { flex: 1 1 auto; }
 
 /* Compact rows: one line a card, grouped Overdue / Due now / Later. */
-.rows { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; font-size: 14px; }
+.rows { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; font-size: 14px; }
 .rows th, .rows td { padding: 0 10px; text-align: start; }
 .rows thead th { height: 38px; color: var(--muted); font-size: 12.5px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .c-ico { width: 34px; padding-inline-end: 0 !important; color: var(--muted); }
-.c-act { width: 92px; text-align: end !important; white-space: nowrap; }
-.rows thead th:nth-child(2) { width: 34%; }
-.rows thead th:nth-child(3) { width: 26%; }
-.rows thead th:nth-child(5) { width: 110px; }
+.c-act { width: 178px; text-align: end !important; white-space: nowrap; }
+.rows thead th:nth-child(2) { width: 32%; }
+.rows thead th:nth-child(3) { width: 24%; }
+.rows thead th:nth-child(5) { width: 106px; }
 /* Each group is its own section: a band of page colour above it, then a heading with a coloured mark. */
 .group-row th { height: 46px; padding-block: 10px 8px; background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--fg); font: 700 15px var(--ui); }
 tbody + tbody .group-row th { border-top: 14px solid var(--bg); box-shadow: inset 0 1px 0 var(--line); }
@@ -59,8 +63,10 @@ tbody:last-of-type .row:last-child td { border-bottom: 0; }
 .c-due { font-weight: 600; font-size: 13px; white-space: nowrap; }
 .c-due.overdue { color: var(--danger); }
 .ico { display: inline-grid; place-items: center; }
-.c-act .icon-btn { width: 34px; height: 34px; opacity: .35; }
+.c-act .icon-btn { width: 32px; height: 32px; opacity: 0; }
+.c-act .icon-btn:last-child { opacity: .45; margin-inline-end: 0; }
 .row:hover .icon-btn, .row:focus-within .icon-btn { opacity: 1; }
+@media (hover: none) { .c-act .icon-btn { opacity: 1; } }
 .more-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .show-more { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 13.5px var(--ui); cursor: pointer; }
 .page-note { color: var(--muted); font-size: 13px; }

@@ -58,6 +58,15 @@ describe('ReviewService', () => {
     await vi.waitFor(() => expect(service.items()()).toHaveLength(1));
   });
 
+  it('snoozes a card forward by 2 days and restores its previous due timestamp on undo', async () => {
+    const { item } = await service.add(input);
+    const out = await service.snooze(item.id, 2);
+    expect(out?.previousDue).toBe(now);
+    expect(out?.item.srs.due).toBe(now + 2 * 86_400_000);
+    await service.restoreDue(item.id, out!.previousDue);
+    expect((await db.review.get(item.id))!.srs.due).toBe(now);
+  });
+
   it('edits text and translation and re-derives the kind', async () => {
     const { item } = await service.add(input);
     const next = await service.update(item.id, { text: 'a happy accident', translation: 'x' });
