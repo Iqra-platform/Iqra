@@ -18,6 +18,7 @@ class FakeRenderer implements PageRenderer {
   numPages = 10;
   calls: Call[] = [];
   size: PageSize = { widthPt: 500, heightPt: 700 };
+  orderChoice?: () => 'rtl' | 'ltr' | undefined;
   async pageSize(): Promise<PageSize> {
     return this.size;
   }
@@ -290,6 +291,40 @@ describe('PageViewComponent', () => {
       await settle();
       expect(layer.signal.aborted).toBe(true);
       expect(layer.container.children).toHaveLength(0);
+    });
+
+    it('zoom-only changes rescale --total-scale-factor without rebuilding or clearing text-layer spans', async () => {
+      await paint();
+      expect(host.renderer.textLayers).toHaveLength(1);
+      const layer = el.querySelector('.text-layer') as HTMLElement;
+      const span = document.createElement('span');
+      span.dataset['item'] = '0';
+      span.textContent = 'hello';
+      layer.append(span);
+
+      host.zoom.set(2);
+      await settle();
+      expect(parseFloat(layer.style.getPropertyValue('--total-scale-factor'))).toBeCloseTo(800 / 500, 3);
+      expect(layer.querySelector('span[data-item="0"]')).toBe(span);
+
+      await vi.waitFor(() => expect(host.renderer.calls).toHaveLength(2));
+      await paint();
+      expect(host.renderer.textLayers).toHaveLength(1);
+      expect(layer.querySelector('span[data-item="0"]')).toBe(span);
+    });
+
+    it('rebuilds the text layer when orderChoice changes', async () => {
+      const choice = signal<'rtl' | 'ltr' | undefined>(undefined);
+      host.renderer.orderChoice = choice.asReadonly();
+      host.page.set(2);
+      await settle();
+      await paint();
+      const before = host.renderer.textLayers.length;
+
+      choice.set('rtl');
+      await settle();
+      await paint();
+      expect(host.renderer.textLayers.length).toBeGreaterThan(before);
     });
   });
   describe('copy', () => {

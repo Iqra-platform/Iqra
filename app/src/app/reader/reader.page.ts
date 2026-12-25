@@ -61,7 +61,7 @@ import { ReflowViewComponent } from './reflow-view.component';
 import { ScrollerComponent } from './scroller.component';
 import { SelectionService } from './selection.service';
 import { SelectionToolbarComponent } from './selection-toolbar.component';
-import { ZoomGesturesDirective } from './zoom-gestures.directive';
+import { ZoomGesturesDirective, type ZoomCommit, type ZoomPreview } from './zoom-gestures.directive';
 import { zoomIn, zoomOut } from './zoom';
 
 export type ReaderSession = PageRenderer & { destroy(): void };
@@ -167,13 +167,15 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                 [zoom]="s.zoom()"
                 [lastCustomZoom]="s.lastCustomZoom()"
                 [suspended]="s.tool() !== 'none'"
-                (zoomChange)="s.setZoom($event)"
+                (zoomPreview)="zoomPreview.set($event)"
+                (zoomCommit)="onPagerZoomCommit($event)"
               >
                 <iqra-pager
                   [renderer]="r"
                   [page]="s.page()"
                   [placeOffset]="s.offset()"
                   [zoom]="s.zoom()"
+                  [liveZoom]="zoomPreview()"
                   [rtl]="rtl()"
                   [curl]="!!b.pageCurl"
                   [theme]="theme()"
@@ -360,6 +362,7 @@ export class ReaderPage implements OnDestroy {
   protected readonly gotoOpen = signal(false);
   protected readonly helpOpen = signal(false);
   protected readonly fullscreen = signal(false);
+  protected readonly zoomPreview = signal<ZoomPreview | null>(null);
   /** Where the page-actions menu is open, in viewport coordinates. */
   protected readonly menuAt = signal<{ x: number; y: number; keyboard?: boolean } | null>(null);
   protected readonly menuModel = computed(() =>
@@ -576,6 +579,12 @@ export class ReaderPage implements OnDestroy {
     this.pager()?.alignNextRender();
   }
 
+  protected onPagerZoomCommit(commit: ZoomCommit): void {
+    this.zoomPreview.set(null);
+    this.pager()?.prepareZoomCommit(commit);
+    this.state()?.setZoom(commit.zoom);
+  }
+
   protected showPage(): void {
     const s = this.state();
     s?.setView('page');
@@ -636,6 +645,7 @@ export class ReaderPage implements OnDestroy {
   }
 
   private toggleView(): void {
+    this.zoomPreview.set(null);
     const s = this.state();
     s?.setView(s.view() === 'page' ? 'reflow' : 'page');
   }

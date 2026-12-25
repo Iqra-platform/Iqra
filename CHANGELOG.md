@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pinch, trackpad, and `Ctrl+wheel` zooming in PDFs now preview smoothly around your fingers or cursor and commit a crisp redraw after the gesture settles, without clearing or rebuilding the text layer mid-zoom. New PDFs without a saved position also strictly default to Page view unless Reading mode is explicitly selected in Reading preferences.
+
 - Dev Gateway reading positions and annotations now use the same shard sync path for every book after the single-PDF pilot migration.
 
 - Reading positions sync in lightweight PDF and EPUB files; older position records and backups are migrated safely.

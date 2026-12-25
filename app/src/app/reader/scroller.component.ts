@@ -20,7 +20,7 @@ import { PageViewComponent, type PageTheme } from './page-view.component';
 import type { PageRenderer } from './pdf-session';
 import { annotationsByPage } from './annotations-by-page';
 import { placeAtTop, visibleRange } from './virtualize';
-import { ZoomGesturesDirective } from './zoom-gestures.directive';
+import { ZoomGesturesDirective, type ZoomCommit, type ZoomPreview } from './zoom-gestures.directive';
 
 const GAP_PX = 12;
 const TAP_MAX_MOVE_PX = 6;
@@ -41,13 +41,14 @@ const DEFAULT_RATIO = 1.414;
       view="page"
       [lastCustomZoom]="lastCustomZoom()"
       [suspended]="tool() !== 'none'"
-      (zoomChange)="zoomChange.emit($event)"
+      (zoomPreview)="onZoomPreview($event)"
+      (zoomCommit)="onZoomCommit($event)"
       (scroll)="onScroll()"
       (pointerdown)="down($event)"
       (pointerup)="up($event)"
       (pointercancel)="press = undefined"
     >
-      <div class="column" [style.width.px]="columnWidth()" [style.height.px]="totalHeight()">
+      <div class="column" [class.zoom-preview]="previewing()" [style.transform]="previewTransform()" [style.width.px]="columnWidth()" [style.height.px]="totalHeight()">
         @for (box of boxes(); track box.index) {
           <div
             class="page"
@@ -83,6 +84,7 @@ const DEFAULT_RATIO = 1.414;
     :host { display: block; width: 100%; height: 100%; }
     .viewport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: pan-x pan-y; }
     .column { position: relative; margin: 0 auto; }
+    .column.zoom-preview { transform-origin: 0 0; will-change: transform; }
     .page { position: absolute; }
   `,
 })
@@ -117,6 +119,8 @@ export class ScrollerComponent implements OnDestroy {
   private readonly ratios = signal<(number | undefined)[]>([]);
   private readonly defaultRatio = signal<number | undefined>(undefined);
   protected readonly lastCustomZoom = signal(1);
+  protected readonly previewTransform = signal<string | null>(null);
+  protected readonly previewing = computed(() => this.previewTransform() !== null);
 
   protected readonly pageWidth = computed(() => this.fitWidth() * this.zoom());
   protected readonly columnWidth = computed(() => Math.max(this.pageWidth(), this.fitWidth()));
@@ -186,6 +190,8 @@ export class ScrollerComponent implements OnDestroy {
   private destroyed = false;
   /** The page under the viewport centre and the fraction down it; survives zoom and height changes. */
   private anchor: { index: number; frac: number } = { index: 0, frac: 0 };
+  private gestureOrigin: { ox: number; oy: number; startX: number; startY: number } | undefined;
+  private pendingFocal: { index: number; frac: number; fx: number; screenX: number; screenY: number } | undefined;
   private lastZoom: number | undefined;
   /**
    * While the viewport width changes (resize, full screen, rotation) the pages are re-laid out; the place at the top
@@ -325,12 +331,71 @@ export class ScrollerComponent implements OnDestroy {
     }
   }
 
-  private restoreAnchor(): void {
-    const { index, frac } = this.anchor;
+  protected onZoomPreview(preview: ZoomPreview | null): void {
+    if (!preview) {
+      this.previewTransform.set(null);
+      this.gestureOrigin = undefined;
+      return;
+    }
+    const col = this.viewport().nativeElement.querySelector<HTMLElement>('.column');
+    if (!col) return;
+    if (!this.gestureOrigin || this.gestureOrigin.startX !== preview.startX || this.gestureOrigin.startY !== preview.startY) {
+      const rect = col.getBoundingClientRect();
+      this.gestureOrigin = {
+        ox: preview.startX - rect.left,
+        oy: preview.startY - rect.top,
+        startX: preview.startX,
+        startY: preview.startY,
+      };
+    }
+    const { ox, oy } = this.gestureOrigin;
+    const tx = (preview.clientX - preview.startX) + ox * (1 - preview.scale);
+    const ty = (preview.clientY - preview.startY) + oy * (1 - preview.scale);
+    this.previewTransform.set(`translate3d(${tx}px,${ty}px,0) scale(${preview.scale})`);
+  }
+
+  protected onZoomCommit(commit: ZoomCommit): void {
+    this.previewTransform.set(null);
+    this.gestureOrigin = undefined;
     const tops = this.tops();
     const heights = this.heights();
-    if (index >= tops.length) return;
+    if (commit.clientX !== undefined && commit.clientY !== undefined && tops.length > 0) {
+      const el = this.viewport().nativeElement;
+      const vpRect = el.getBoundingClientRect();
+      const startX = commit.startX ?? commit.clientX;
+      const startY = commit.startY ?? commit.clientY;
+      const topPad = this.topPad();
+      const at = placeAtTop({
+        scrollTop: el.scrollTop + (startY - vpRect.top) - topPad,
+        tops,
+        heights,
+      });
+      const fx = Math.min(1, Math.max(0, (el.scrollLeft + (startX - vpRect.left) - this.pageLeft()) / Math.max(1, this.pageWidth())));
+      this.pendingFocal = {
+        index: at.index,
+        frac: at.offset,
+        fx,
+        screenX: commit.clientX - vpRect.left,
+        screenY: commit.clientY - vpRect.top,
+      };
+    }
+    this.zoomChange.emit(commit.zoom);
+  }
+
+  private restoreAnchor(): void {
+    const tops = this.tops();
+    const heights = this.heights();
     const el = this.viewport().nativeElement;
+    const focal = this.pendingFocal;
+    this.pendingFocal = undefined;
+    if (focal && focal.index < tops.length) {
+      el.scrollTop = Math.max(0, tops[focal.index] + focal.frac * heights[focal.index] + this.topPad() - focal.screenY);
+      el.scrollLeft = Math.max(0, this.pageLeft() + focal.fx * this.pageWidth() - focal.screenX);
+      this.sync();
+      return;
+    }
+    const { index, frac } = this.anchor;
+    if (index >= tops.length) return;
     el.scrollTop = Math.max(0, tops[index] + frac * heights[index] - el.clientHeight / 2 + this.topPad());
     this.sync();
   }

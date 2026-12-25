@@ -1,4 +1,4 @@
-import { canvasScale, clampZoom, fitScale, pinchZoom, toggleFit, zoomIn, zoomOut } from './zoom';
+import { canvasScale, clampZoom, fitScale, pinchZoom, toggleFit, wheelZoom, zoomIn, zoomOut } from './zoom';
 
 describe('zoom', () => {
   it('zoomIn steps through page zoom levels', () => {
@@ -43,6 +43,22 @@ describe('zoom', () => {
     expect(pinchZoom(1, 100, 200)).toBe(2);
     expect(pinchZoom(1, 100, 1000)).toBe(4);
     expect(pinchZoom(1, 100, 10)).toBe(0.35);
+  });
+
+  it('wheelZoom scales smoothly for trackpad and mouse wheel deltas and clamps to bounds', () => {
+    const tiny = wheelZoom(1, -4, 0, 'page');
+    expect(tiny).toBeGreaterThan(1);
+    expect(tiny).toBeLessThan(1.05);
+
+    const notch = wheelZoom(1, -100, 0, 'page');
+    expect(notch).toBeCloseTo(Math.exp(0.25), 2);
+
+    const lineMode = wheelZoom(1, -3, 1, 'page');
+    expect(lineMode).toBeCloseTo(Math.exp(96 * 0.0025), 2);
+
+    expect(wheelZoom(3.8, -1000, 0, 'page')).toBe(4);
+    expect(wheelZoom(0.4, 1000, 0, 'page')).toBe(0.35);
+    expect(wheelZoom(1.5, 0, 0, 'page')).toBe(1.5);
   });
 
   it('fitScale is container width over page width', () => {

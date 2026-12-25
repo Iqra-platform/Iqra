@@ -40,6 +40,18 @@ export function pinchZoom(startZoom: number, startDist: number, curDist: number)
   return clampZoom((startZoom * curDist) / startDist, 'page');
 }
 
+/** Smooth multiplicative zoom for Ctrl+wheel and trackpad pinch events. */
+export function wheelZoom(current: number, deltaY: number, deltaMode: number, view: View): number {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return clampZoom(current, view);
+  const unit = deltaMode === 1 ? 32 : deltaMode === 2 ? 240 : 1;
+  const dy = Math.max(-120, Math.min(120, deltaY * unit));
+  const factor = Math.exp(-dy * 0.0025);
+  const next = current * factor;
+  return view === 'reflow'
+    ? clampZoom(round1(next), 'reflow')
+    : clampZoom(Math.round(next * 1000) / 1000, 'page');
+}
+
 /** Scale that makes a page of `pageWidthPt` points exactly `containerWidthPx` wide. */
 export function fitScale(pageWidthPt: number, containerWidthPx: number): number {
   return containerWidthPx / pageWidthPt;

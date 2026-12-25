@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ZoomGesturesDirective } from './zoom-gestures.directive';
+import { ZoomGesturesDirective, type ZoomCommit, type ZoomPreview } from './zoom-gestures.directive';
 
 @Component({
   imports: [ZoomGesturesDirective],
@@ -10,6 +10,8 @@ import { ZoomGesturesDirective } from './zoom-gestures.directive';
     [view]="view()"
     [lastCustomZoom]="last()"
     [suspended]="suspended()"
+    (zoomPreview)="previews.push($event)"
+    (zoomCommit)="commits.push($event)"
     (zoomChange)="zooms.push($event)"
   ><input /></div>`,
 })
@@ -18,6 +20,8 @@ class HostComponent {
   view = signal<'page' | 'reflow'>('page');
   last = signal(1);
   suspended = signal(false);
+  previews: (ZoomPreview | null)[] = [];
+  commits: ZoomCommit[] = [];
   zooms: number[] = [];
 }
 
@@ -47,12 +51,19 @@ describe('ZoomGesturesDirective', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('two-finger pinch from 100 px to 200 px at zoom 1 emits 2', async () => {
-    box.dispatchEvent(ptr('pointerdown', 1, 100));
-    box.dispatchEvent(ptr('pointerdown', 2, 200));
-    box.dispatchEvent(ptr('pointermove', 2, 300));
+  it('two-finger pinch previews mid-gesture without committing zoomChange until pointerup', async () => {
+    box.dispatchEvent(ptr('pointerdown', 1, 100, 50));
+    box.dispatchEvent(ptr('pointerdown', 2, 200, 50));
+    box.dispatchEvent(ptr('pointermove', 2, 300, 50));
     await frame();
-    expect(host.zooms[host.zooms.length - 1]).toBe(2);
+    expect(host.zooms).toEqual([]);
+    const lastPreview = host.previews.at(-1);
+    expect(lastPreview).toMatchObject({ zoom: 2, scale: 2, startX: 150, startY: 50, clientX: 200, clientY: 50 });
+
+    box.dispatchEvent(ptr('pointerup', 2, 300, 50));
+    expect(host.previews.at(-1)).toBeNull();
+    expect(host.commits).toEqual([{ zoom: 2, startX: 150, startY: 50, clientX: 200, clientY: 50 }]);
+    expect(host.zooms).toEqual([2]);
   });
 
   it('a pinch does nothing while a drawing tool is active', async () => {
@@ -62,14 +73,23 @@ describe('ZoomGesturesDirective', () => {
     box.dispatchEvent(ptr('pointerdown', 2, 200));
     box.dispatchEvent(ptr('pointermove', 2, 300));
     await frame();
+    expect(host.previews).toEqual([]);
     expect(host.zooms).toEqual([]);
   });
 
-  it('ctrl+wheel up zooms in and prevents the browser zoom', () => {
-    const e = new WheelEvent('wheel', { deltaY: -10, ctrlKey: true, bubbles: true, cancelable: true });
+  it('ctrl+wheel previews immediately, prevents default, and commits after settling', async () => {
+    const e = new WheelEvent('wheel', { deltaY: -100, clientX: 120, clientY: 200, ctrlKey: true, bubbles: true, cancelable: true });
     box.dispatchEvent(e);
-    expect(host.zooms).toEqual([1.25]);
     expect(e.defaultPrevented).toBe(true);
+    await frame();
+    expect(host.previews.at(-1)?.zoom).toBeCloseTo(Math.exp(0.25), 2);
+    expect(host.zooms).toEqual([]);
+
+    await new Promise((r) => setTimeout(r, 170));
+    expect(host.previews.at(-1)).toBeNull();
+    expect(host.zooms).toHaveLength(1);
+    expect(host.zooms[0]).toBeCloseTo(Math.exp(0.25), 2);
+    expect(host.commits[0]).toMatchObject({ startX: 120, startY: 200, clientX: 120, clientY: 200 });
   });
 
   it('plain wheel is left alone', () => {
@@ -94,12 +114,13 @@ describe('ZoomGesturesDirective', () => {
     expect(host.zooms).toEqual([1]);
   });
 
-  it('double tap at zoom 1 zooms to 1.5 (last custom)', () => {
+  it('double tap at zoom 1 zooms to 1.5 (last custom) with focal point', () => {
     host.last.set(1.5);
     fixture.detectChanges();
     tap(100, 1000);
     tap(105, 1200);
     expect(host.zooms).toEqual([1.5]);
+    expect(host.commits).toEqual([{ zoom: 1.5, startX: 105, startY: 50, clientX: 105, clientY: 50 }]);
   });
 
   it('two slow taps are not a double tap', () => {

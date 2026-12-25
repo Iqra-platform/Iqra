@@ -68,7 +68,7 @@ export class PositionService {
       return {
         place: { page: clampPage(imported?.resumePage ?? Math.max(1, book.lastPageReached), book), offset: 0 },
         zoom: 1,
-        view: settings?.defaultView ?? 'page',
+        view: settings?.defaultView === 'reflow' ? 'reflow' : 'page',
         fromOtherDevice: false,
       };
     }
