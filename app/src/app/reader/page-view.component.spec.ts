@@ -377,26 +377,65 @@ describe('PageViewComponent', () => {
 
   it('paints the cached bitmap on mount so .box does not shimmer while renderPage is pending', async () => {
     const fx = TestBed.createComponent(HostComponent);
-    fx.componentInstance.renderer.paintCached = vi.fn(() => true);
+    fx.componentInstance.renderer.paintCached = vi.fn((_page: number, c: HTMLCanvasElement) => {
+      c.width = 400;
+      c.height = 600;
+      return true;
+    });
     fx.detectChanges();
     const box = fx.nativeElement.querySelector('.box') as HTMLElement;
     expect(fx.componentInstance.renderer.paintCached).toHaveBeenCalledWith(1, expect.anything());
     expect(box.classList.contains('shimmer')).toBe(false);
+    expect(parseFloat(box.style.height)).toBeCloseTo(600, 0);
     expect(fx.componentInstance.renderer.calls).toHaveLength(1);
     fx.destroy();
   });
 
-  it('renders .para-btn only when paragraphSelect is true and selects the paragraph spans on click', async () => {
+  it('renders smooth .sel-group overlay for active selections and clears it on collapse', async () => {
+    document.body.appendChild(el);
+    const origGetClientRects = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () => [new DOMRect(40, 50, 120, 14)] as unknown as DOMRectList;
+    try {
+      const layer = el.querySelector('.text-layer') as HTMLElement;
+      const span = document.createElement('span');
+      span.dataset['item'] = '0';
+      span.textContent = 'Selected words';
+      layer.append(span);
+      vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
+
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.setBaseAndExtent(span.firstChild!, 0, span.firstChild!, 8);
+      document.dispatchEvent(new Event('selectionchange'));
+      fixture.detectChanges();
+      expect(layer.classList.contains('custom-sel')).toBe(true);
+      expect(el.querySelectorAll('.sel-group .sel-fill')).toHaveLength(1);
+
+      sel.removeAllRanges();
+      document.dispatchEvent(new Event('selectionchange'));
+      fixture.detectChanges();
+      expect(layer.classList.contains('custom-sel')).toBe(false);
+      expect(el.querySelector('.sel-group')).toBeNull();
+    } finally {
+      Range.prototype.getClientRects = origGetClientRects;
+      window.getSelection()?.removeAllRanges();
+      el.remove();
+    }
+  });
+
+  it('renders highlighter .para-btn hidden by default, shows on hover, and persists after touch', async () => {
     document.body.appendChild(el);
     try {
       host.renderer.textItems = async () => [
         { str: 'First paragraph text here.', transform: [10, 0, 0, 10, 10, 700], width: 200, height: 12 },
       ];
+      const box = el.querySelector('.box') as HTMLElement;
       const layer = el.querySelector('.text-layer') as HTMLElement;
       const span = document.createElement('span');
       span.dataset['item'] = '0';
       span.textContent = 'First paragraph text here.';
       layer.append(span);
+      vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
       vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
       vi.spyOn(span, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 40, 200, 14));
 
@@ -414,6 +453,29 @@ describe('PageViewComponent', () => {
         expect(el.querySelector('.para-btn')).not.toBeNull();
       });
       const btn = el.querySelector<HTMLButtonElement>('.para-btn')!;
+      expect(btn.querySelector('svg')).not.toBeNull();
+      expect(btn.classList.contains('visible')).toBe(false);
+
+      // Desktop hover shows then hides.
+      const move = new MouseEvent('pointermove', { bubbles: true, clientX: 60, clientY: 46 });
+      Object.defineProperty(move, 'pointerType', { value: 'mouse' });
+      box.dispatchEvent(move);
+      fixture.detectChanges();
+      expect(btn.classList.contains('visible')).toBe(true);
+
+      const leave = new MouseEvent('pointerleave', { bubbles: false });
+      Object.defineProperty(leave, 'pointerType', { value: 'mouse' });
+      box.dispatchEvent(leave);
+      fixture.detectChanges();
+      expect(btn.classList.contains('visible')).toBe(false);
+
+      // Touch persists until another paragraph is touched.
+      const touch = new MouseEvent('pointerdown', { bubbles: true, clientX: 60, clientY: 46 });
+      Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+      box.dispatchEvent(touch);
+      fixture.detectChanges();
+      expect(btn.classList.contains('visible')).toBe(true);
+
       btn.click();
       expect(window.getSelection()?.toString()).toBe('First paragraph text here.');
       window.getSelection()?.removeAllRanges();

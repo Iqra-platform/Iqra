@@ -21,4 +21,4 @@ Marking up books and finding those marks again: highlights, notes, area highligh
 
 - Annotations sync on the annotations class: 2-minute debounce, 10-minute max wait, and at once when the reader closes.
 - Imported PDF markup is marked `embeddedPdf` so it is not painted twice.
-- PDF highlight fills of each annotation are grouped inside an isolated `.hl-group` with group opacity (`--hl-*-alpha`) and opaque `--hl-*-fill` rects, merging adjacent/overlapping same-line spans (`mergeLineRects`) so overlapping words, lines, and bidi runs render in one uniform tone. Note markers remain outside `.hl-group` at full opacity.
+- PDF highlight fills of each annotation are grouped inside an isolated `.hl-group` with group opacity (`--hl-*-alpha`) and opaque `--hl-*-fill` rects, merging adjacent/overlapping same-line spans (`mergeLineRects`) so overlapping words, lines, and bidi runs render in one uniform tone. Active PDF selections use the same isolated single-tone approach (`.sel-group`) before a color is chosen. Note markers remain outside `.hl-group` at full opacity.

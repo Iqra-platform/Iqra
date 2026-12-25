@@ -14,15 +14,17 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { hasDetail, hitTest, quoteOf } from '../annotations/anchor';
 import type { Annotation, Rect } from '../core/models';
 import { COPY } from '../ui/copy';
+import { icon } from '../ui/icons';
 import { AreaToolDirective } from './area-tool.directive';
 import { HighlightLayerComponent } from './highlight-layer.component';
 import { MouseSelectionDirective } from './mouse-selection.directive';
 import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
-import { measureTextLayer, selectedLayerText } from './text-layer';
+import { measureSelectionRange, measureTextLayer, selectedLayerText } from './text-layer';
 import { groupParagraphs, type TextItem } from './text';
 import { noteMarkerPosition, type NoteMarkerPosition } from './note-marker-position';
 import type { PdfLink, PageRenderer } from './pdf-session';
@@ -50,6 +52,9 @@ const FILTERS: Record<PageTheme, string> = {
       [enabled]="areaTool()"
       [page]="page()"
       (areaDrawn)="areaDrawn.emit($event)"
+      (pointermove)="onBoxPointerMove($event)"
+      (pointerleave)="onBoxPointerLeave($event)"
+      (pointerdown)="onBoxPointerDown($event)"
       [class.shimmer]="!painted()"
       [style.clip-path]="fold()?.front ?? null"
       [style.width.px]="cssWidth()"
@@ -59,11 +64,20 @@ const FILTERS: Record<PageTheme, string> = {
       <iqra-highlight-layer [annotations]="drawnAnnotations()" [flashId]="flashId()"
         [markerPositions]="markerPositions()"
         [interactive]="interactive() && withText() && !areaTool()" (noteTap)="openAnnotation($event)" />
+      @if (selectionRects().length > 0) {
+        <div class="sel-group" aria-hidden="true" [style.opacity]="'var(--sel-alpha, 0.24)'">
+          @for (r of selectionRects(); track $index) {
+            <div class="sel-fill" [style.left.%]="r.x * 100" [style.top.%]="r.y * 100"
+              [style.width.%]="r.w * 100" [style.height.%]="r.h * 100"></div>
+          }
+        </div>
+      }
       <div
         #textLayer
         iqraMouseSelection
         class="text-layer"
         [class.inert]="!interactive() || areaTool()"
+        [class.custom-sel]="selectionRects().length > 0"
         [attr.data-page]="page()"
         (click)="onClick($event)"
         (copy)="onCopy($event)"
@@ -73,7 +87,9 @@ const FILTERS: Record<PageTheme, string> = {
           <button
             type="button"
             class="para-btn"
+            [class.visible]="activeParagraphKey() === m.key"
             [attr.aria-label]="translate('Select paragraph', 'تحديد الفقرة')"
+            [innerHTML]="highlighterIcon"
             [style.left]="'clamp(14px, ' + (m.x * 100) + '%, 100% - 14px)'"
             [style.top.%]="m.y * 100"
             (pointerdown)="$event.stopPropagation()"
@@ -133,16 +149,22 @@ const FILTERS: Record<PageTheme, string> = {
     .text-layer ::ng-deep span[data-item] { user-select: text; -webkit-user-select: text; }
     .text-layer ::ng-deep .markedContent { display: contents; }
     .text-layer ::ng-deep ::selection { background: var(--sel); color: transparent; }
+    .text-layer.custom-sel ::ng-deep ::selection { background: transparent; color: transparent; }
+    .sel-group { position: absolute; inset: 0; pointer-events: none; overflow: hidden; mix-blend-mode: multiply; }
+    :host-context([data-rt='night']) .sel-group { mix-blend-mode: normal; }
+    .sel-fill { position: absolute; background: var(--sel-fill, var(--sel)); }
     .pdf-link { position: absolute; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
     .pdf-link:is(:hover, :focus-visible) { background: var(--sel); }
     .para-btn {
-      position: absolute; z-index: 2; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
-      display: grid; place-items: center; background: transparent; cursor: pointer;
-      transform: translate(-50%, -50%); opacity: .45; user-select: none; -webkit-user-select: none;
-      transition: opacity 150ms;
+      position: absolute; z-index: 2; width: 28px; height: 28px; padding: 0;
+      border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center;
+      background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent);
+      box-shadow: 0 1px 4px rgb(0 0 0 / .1); cursor: pointer;
+      transform: translate(-50%, -50%); opacity: 0; pointer-events: none; user-select: none; -webkit-user-select: none;
+      transition: opacity 150ms, background-color 150ms;
     }
-    .para-btn::before { content: ''; width: 5px; height: 14px; border-radius: 999px; background: var(--accent); }
-    .para-btn:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    .para-btn.visible, .para-btn:focus-visible { opacity: .9; pointer-events: auto; }
+    .para-btn:hover { opacity: 1; background: var(--accent-soft); }
     .para-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .shimmer::after {
       content: '';
@@ -215,10 +237,13 @@ export class PageViewComponent implements OnDestroy {
   private readonly textLayer = viewChild.required<ElementRef<HTMLElement>>('textLayer');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly selection = inject(SelectionService, { optional: true });
+  protected readonly highlighterIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('highlighter', 14));
 
   protected readonly painted = signal(false);
   protected readonly failed = signal(false);
   protected readonly links = signal<PdfLink[]>([]);
+  protected readonly selectionRects = signal<Rect[]>([]);
+  protected readonly activeParagraphKey = signal<string | null>(null);
   private readonly ratio = signal(DEFAULT_RATIO);
   private readonly laidOut = signal<{ page: number; items: TextItem[] } | null>(null);
   private readonly zoomTick = signal(0);
@@ -260,7 +285,7 @@ export class PageViewComponent implements OnDestroy {
   protected readonly paragraphMarkers = computed(() => {
     this.zoomTick();
     if (!this.paragraphSelect() || !this.interactive() || !this.withText() || this.areaTool() || !this.painted() || this.failed()) {
-      return [] as { key: string; x: number; y: number; startItem: number; endItem: number }[];
+      return [] as { key: string; x: number; y: number; startItem: number; endItem: number; bounds: { left: number; top: number; right: number; bottom: number } }[];
     }
     const layout = this.laidOut();
     if (layout?.page !== this.page()) return [];
@@ -273,7 +298,7 @@ export class PageViewComponent implements OnDestroy {
     }
     if (!spans.size) return [];
     const blocks = groupParagraphs(layout.items, { rtl: this.rtl(), forced: this.forced() });
-    const out: { key: string; x: number; y: number; startItem: number; endItem: number }[] = [];
+    const out: { key: string; x: number; y: number; startItem: number; endItem: number; bounds: { left: number; top: number; right: number; bottom: number } }[] = [];
     blocks.forEach((block, bi) => {
       if (block.text.trim().length < 12) return;
       const connected: { item: number; rect: DOMRect }[] = [];
@@ -293,11 +318,61 @@ export class PageViewComponent implements OnDestroy {
         ? Math.min(0.97, (lineRight - pageBox.left) / pageBox.width + 0.018)
         : Math.max(0.03, (lineLeft - pageBox.left) / pageBox.width - 0.018);
       const y = Math.min(0.98, Math.max(0.02, (lineMidY - pageBox.top) / pageBox.height));
+      const bLeft = (Math.min(...connected.map((c) => c.rect.left)) - pageBox.left) / pageBox.width;
+      const bRight = (Math.max(...connected.map((c) => c.rect.right)) - pageBox.left) / pageBox.width;
+      const bTop = (Math.min(...connected.map((c) => c.rect.top)) - pageBox.top) / pageBox.height;
+      const bBottom = (Math.max(...connected.map((c) => c.rect.bottom)) - pageBox.top) / pageBox.height;
+      const bounds = {
+        left: Math.min(bLeft, x - 0.06),
+        right: Math.max(bRight, x + 0.06),
+        top: bTop,
+        bottom: bBottom,
+      };
       const sortedItems = connected.map((c) => c.item).sort((a, b) => a - b);
-      out.push({ key: `${bi}:${sortedItems[0]}`, x, y, startItem: sortedItems[0], endItem: sortedItems[sortedItems.length - 1] });
+      out.push({ key: `${bi}:${sortedItems[0]}`, x, y, startItem: sortedItems[0], endItem: sortedItems[sortedItems.length - 1], bounds });
     });
     return out;
   });
+
+  private findParagraphAt(clientX: number, clientY: number, nearestFallback: boolean) {
+    const markers = this.paragraphMarkers();
+    if (!markers.length) return undefined;
+    const box = this.host.nativeElement.querySelector('.box')?.getBoundingClientRect();
+    if (!box || box.width <= 0 || box.height <= 0) return undefined;
+    const nx = (clientX - box.left) / box.width;
+    const ny = (clientY - box.top) / box.height;
+    const hit = markers.find((m) =>
+      nx >= m.bounds.left && nx <= m.bounds.right && ny >= m.bounds.top - 0.008 && ny <= m.bounds.bottom + 0.008,
+    );
+    if (hit || !nearestFallback) return hit;
+    let best: (typeof markers)[number] | undefined;
+    let bestDist = 0.12;
+    for (const m of markers) {
+      const d = ny < m.bounds.top ? m.bounds.top - ny : ny > m.bounds.bottom ? ny - m.bounds.bottom : 0;
+      if (d < bestDist) {
+        bestDist = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  protected onBoxPointerMove(e: PointerEvent): void {
+    if (!this.paragraphSelect() || e.pointerType === 'touch') return;
+    const next = this.findParagraphAt(e.clientX, e.clientY, false)?.key ?? null;
+    if (this.activeParagraphKey() !== next) this.activeParagraphKey.set(next);
+  }
+
+  protected onBoxPointerLeave(e: PointerEvent): void {
+    if (e.pointerType !== 'touch' && this.activeParagraphKey() !== null) this.activeParagraphKey.set(null);
+  }
+
+  protected onBoxPointerDown(e: PointerEvent): void {
+    if (!this.paragraphSelect() || e.pointerType !== 'touch') return;
+    if ((e.target as Element | null)?.closest?.('.para-btn')) return;
+    const hit = this.findParagraphAt(e.clientX, e.clientY, true);
+    if (hit && this.activeParagraphKey() !== hit.key) this.activeParagraphKey.set(hit.key);
+  }
 
   protected selectParagraph(e: MouseEvent, m: { startItem: number; endItem: number }): void {
     e.stopPropagation();
@@ -349,9 +424,18 @@ export class PageViewComponent implements OnDestroy {
   private pageWidthPt = 0;
   private generation = 0;
   private started = false;
+  private readonly selectionListener = () => this.syncSelectionOverlay();
 
   constructor() {
+    document.addEventListener('selectionchange', this.selectionListener);
     this.watchText();
+    effect(() => {
+      this.zoomTick();
+      untracked(() => this.syncSelectionOverlay());
+    });
+    effect(() => {
+      if (!this.paragraphSelect()) this.activeParagraphKey.set(null);
+    });
     effect((onCleanup) => {
       const page = this.page();
       const renderer = this.renderer();
@@ -385,9 +469,13 @@ export class PageViewComponent implements OnDestroy {
           this.textController?.abort();
           this.textController = undefined;
           this.laidOut.set(null);
+          if (this.selectionRects().length) this.selectionRects.set([]);
           this.textLayer().nativeElement.replaceChildren();
           this.hasText = false;
-          if (pageChanged) this.pageWidthPt = 0;
+          if (pageChanged) {
+            this.pageWidthPt = 0;
+            this.activeParagraphKey.set(null);
+          }
           void renderer.pageSize(page).then((s) => {
             if (this.page() === page) {
               this.pageWidthPt = s.widthPt;
@@ -434,10 +522,30 @@ export class PageViewComponent implements OnDestroy {
       }, () => undefined);
   }
 
+  private syncSelectionOverlay(): void {
+    if (!this.withText() || !this.interactive() || this.areaTool()) {
+      if (this.selectionRects().length) this.selectionRects.set([]);
+      return;
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      if (this.selectionRects().length) this.selectionRects.set([]);
+      return;
+    }
+    const layer = this.textLayer().nativeElement;
+    const range = sel.getRangeAt(0);
+    if (!layer.contains(range.startContainer) || !layer.contains(range.endContainer)) {
+      if (this.selectionRects().length) this.selectionRects.set([]);
+      return;
+    }
+    this.selectionRects.set(measureSelectionRange(layer, range));
+  }
+
   private dropText(): void {
     this.textController?.abort();
     this.textController = undefined;
     this.laidOut.set(null);
+    if (this.selectionRects().length) this.selectionRects.set([]);
     if (this.hasText) this.textLayer().nativeElement.replaceChildren();
     this.hasText = false;
     // The words are still read ahead (cheap, cached), so the page that becomes current gets its layer quickly.
@@ -456,10 +564,12 @@ export class PageViewComponent implements OnDestroy {
     const controller = new AbortController();
     this.controller = controller;
     const generation = ++this.generation;
-    if (!this.painted() && renderer.paintCached?.(page, this.canvas().nativeElement)) {
+    const canvas = this.canvas().nativeElement;
+    if (!this.painted() && renderer.paintCached?.(page, canvas)) {
+      if (canvas.width > 0 && canvas.height > 0) this.ratio.set(canvas.height / canvas.width);
       this.painted.set(true);
     }
-    renderer.renderPage(page, this.canvas().nativeElement, width, controller.signal).then(
+    renderer.renderPage(page, canvas, width, controller.signal).then(
       () => {
         if (generation !== this.generation || controller.signal.aborted) return;
         this.painted.set(true);
@@ -532,6 +642,7 @@ export class PageViewComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('selectionchange', this.selectionListener);
     clearTimeout(this.timer);
     this.controller?.abort();
     this.textController?.abort();

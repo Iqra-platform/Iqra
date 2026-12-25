@@ -74,6 +74,38 @@ export function calibrateTextLayerSpans(
   }
 }
 
+/** Measures the active DOM selection range inside a text layer and merges adjacent/overlapping spans into smooth line ribbons. */
+export function measureSelectionRange(layer: HTMLElement, range: Range): Rect[] {
+  if (range.collapsed || !layer.contains(range.startContainer) || !layer.contains(range.endContainer)) return [];
+  const box = layer.getBoundingClientRect();
+  if (!box.width || !box.height) return [];
+  const sub = document.createRange();
+  if (typeof sub.getClientRects !== 'function') return [];
+  const rects: Rect[] = [];
+  for (const span of layer.querySelectorAll<HTMLElement>('span[data-item]')) {
+    if (!range.intersectsNode(span)) continue;
+    if (range.endContainer === span && range.endOffset === 0) continue;
+    if (range.startContainer === span && range.startOffset >= span.childNodes.length) continue;
+    const node = span.firstChild;
+    if (!(node instanceof Text) || node.length === 0) continue;
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.length;
+    if (to <= from) continue;
+    sub.setStart(node, from);
+    sub.setEnd(node, to);
+    for (const rect of sub.getClientRects()) {
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      rects.push({
+        x: (rect.left - box.left) / box.width,
+        y: (rect.top - box.top) / box.height,
+        w: rect.width / box.width,
+        h: rect.height / box.height,
+      });
+    }
+  }
+  return rects.length ? mergeLineRects(rects) : [];
+}
+
 /** Measures the same glyph ranges as the browser selection, in page-relative coordinates. */
 export function measureTextLayer(layer: HTMLElement): MeasureText | undefined {
   const box = layer.getBoundingClientRect();

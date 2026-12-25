@@ -470,6 +470,24 @@ describe('PagerComponent', () => {
     expect(Number(m?.[1])).toBeLessThanOrEqual(0);
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(-400);
   });
+
+  it('prepareZoomCommit uses untransformed previewOrigin even when pageEl rect is still scaled', () => {
+    const pager = fixture.debugElement.children[0].componentInstance as PagerComponent;
+    const vp = viewport();
+    const pageEl = el.querySelector('.slot[data-slot="cur"] iqra-page-view') as HTMLElement;
+    vi.spyOn(vp, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 600));
+    const rectSpy = vi.spyOn(pageEl, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
+
+    host.liveZoom.set({ zoom: 2, scale: 2, startX: 100, startY: 140, clientX: 100, clientY: 140 });
+    fixture.detectChanges();
+    // Simulate a transformed bounding rect still in DOM at commit time.
+    rectSpy.mockReturnValue(new DOMRect(-100, -140, 800, 1120));
+
+    pager.prepareZoomCommit({ zoom: 2, startX: 100, startY: 140, clientX: 100, clientY: 140 });
+    const pending = (pager as unknown as { pendingZoomScroll?: { fx: number; fy: number } }).pendingZoomScroll;
+    expect(pending?.fx).toBeCloseTo(0.25, 3);
+    expect(pending?.fy).toBeCloseTo(0.25, 3);
+  });
 });
 
 describe('PagerComponent with a selection', () => {

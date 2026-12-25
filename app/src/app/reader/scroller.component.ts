@@ -87,7 +87,7 @@ const DEFAULT_RATIO = 1.414;
   `,
   styles: `
     :host { display: block; width: 100%; height: 100%; }
-    .viewport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+    .viewport { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-gutter: stable; touch-action: pan-x pan-y; }
     .stage { position: relative; margin: 0 auto; overflow: hidden; }
     .column { position: relative; width: 100%; height: 100%; }
     .column.zoom-preview { transform-origin: 0 0; will-change: transform; }
@@ -382,8 +382,8 @@ export class ScrollerComponent implements OnDestroy {
         startY: preview.startY,
         stageLeftInVp: rect.left - vpRect.left,
         stageTopInVp: rect.top - vpRect.top,
-        vpW: vpRect.width,
-        vpH: vpRect.height,
+        vpW: vp.clientWidth || vpRect.width,
+        vpH: vp.clientHeight || vpRect.height,
         topPad: this.topPad(),
         basePageLeft: this.pageLeft(),
         basePageW: this.pageWidth(),

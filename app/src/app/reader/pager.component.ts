@@ -164,13 +164,13 @@ interface Slot {
     /* A page taller than the viewport scrolls inside its slot. */
     .slot {
       flex: none; box-sizing: border-box; height: 100%; display: flex; align-items: flex-start; justify-content: center;
-      overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; outline: none;
+      overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none;
     }
     .slot-clip {
       position: relative; display: flex; align-items: flex-start; justify-content: center;
       min-width: 100%; min-height: 100%; overflow: hidden;
     }
-    .pan { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; }
+    .pan { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; scrollbar-gutter: stable; }
     .pan-clip { position: relative; min-width: 100%; min-height: 100%; width: max-content; overflow: hidden; }
   `,
 })
@@ -242,7 +242,8 @@ export class PagerComponent implements OnDestroy {
     if (!this.previewOrigin || this.previewOrigin.startX !== p.startX || this.previewOrigin.startY !== p.startY) {
       const pageEl = this.currentPageEl();
       const rect = pageEl?.getBoundingClientRect();
-      const vpRect = this.viewport().nativeElement.getBoundingClientRect();
+      const scrollEl = this.pan()?.nativeElement ?? this.host.nativeElement.querySelector<HTMLElement>('.slot[data-slot="cur"]');
+      const vpRect = (scrollEl ?? this.viewport().nativeElement).getBoundingClientRect();
       this.previewOrigin = {
         ox: rect ? p.startX - rect.left : 0,
         oy: rect ? p.startY - rect.top : 0,
@@ -252,8 +253,8 @@ export class PagerComponent implements OnDestroy {
         pageTopInVp: rect ? rect.top - vpRect.top : 0,
         baseW: rect?.width ?? 0,
         baseH: rect?.height ?? 0,
-        vpW: vpRect.width,
-        vpH: vpRect.height,
+        vpW: scrollEl?.clientWidth || vpRect.width,
+        vpH: scrollEl?.clientHeight || vpRect.height,
       };
     }
     const o = this.previewOrigin;
@@ -458,9 +459,19 @@ export class PagerComponent implements OnDestroy {
       this.pendingZoomScroll = undefined;
       return;
     }
+    const vpRect = this.viewport().nativeElement.getBoundingClientRect();
+    const o = this.previewOrigin;
+    if (o && o.baseW > 0 && o.baseH > 0) {
+      this.pendingZoomScroll = {
+        fx: Math.min(1, Math.max(0, o.ox / o.baseW)),
+        fy: Math.min(1, Math.max(0, o.oy / o.baseH)),
+        screenX: commit.clientX - vpRect.left,
+        screenY: commit.clientY - vpRect.top,
+      };
+      return;
+    }
     const pageEl = this.currentPageEl();
     if (!pageEl) return;
-    const vpRect = this.viewport().nativeElement.getBoundingClientRect();
     const pageRect = pageEl.getBoundingClientRect();
     if (pageRect.width <= 0 || pageRect.height <= 0) return;
     const startX = commit.startX ?? commit.clientX;

@@ -43,6 +43,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     <div
       #scroll
       class="scroll"
+      [class.para-select-on]="paragraphSelect()"
       [style.background]="colors().paper"
       [style.color]="colors().ink"
       (click)="clicked($event)"
@@ -56,12 +57,14 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
         @case ('text') {
           <article class="reflow-article" [attr.data-page]="page()" [style.font-size.px]="fontPx()">
             @for (p of rendered(); track $index; let pi = $index) {
-              <div class="para-row" [attr.dir]="p.rtl ? 'rtl' : 'ltr'">
+              <div class="para-row" [class.active]="activeParaIndex() === pi" [attr.dir]="p.rtl ? 'rtl' : 'ltr'"
+                (pointerdown)="onRowPointerDown($event, pi)">
                 @if (paragraphSelect() && p.selectable) {
                   <button
                     type="button"
                     class="para-btn"
                     [attr.aria-label]="selectParaLabel"
+                    [innerHTML]="highlighterIcon"
                     (pointerdown)="$event.stopPropagation()"
                     (click)="selectParagraph($event, pi)"
                   ></button>
@@ -106,17 +109,21 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
   styles: `
     :host { display: block; width: 100%; height: 100%; }
     .scroll { width: 100%; height: 100%; overflow-y: auto; padding: 24px 16px 32px; box-sizing: border-box; }
+    .scroll.para-select-on { padding-inline: 34px 16px; }
     article { max-width: 560px; margin: 0 auto; font-family: var(--book); line-height: 1.7; }
     .para-row { position: relative; }
     article p { margin: 0 0 1em; }
     .para-btn {
-      position: absolute; top: 0.15em; inset-inline-start: -24px; width: 22px; height: 26px; padding: 0; border: 0; border-radius: 999px;
-      display: grid; place-items: center; background: transparent; cursor: pointer; opacity: .45; user-select: none; -webkit-user-select: none;
-      transition: opacity 150ms;
+      position: absolute; top: 0.1em; inset-inline-start: -30px; width: 26px; height: 26px; padding: 0;
+      border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center;
+      background: color-mix(in srgb, var(--paper) 92%, var(--surface)); color: var(--accent);
+      box-shadow: 0 1px 4px rgb(0 0 0 / .1); cursor: pointer;
+      opacity: 0; pointer-events: none; user-select: none; -webkit-user-select: none;
+      transition: opacity 150ms, background-color 150ms;
     }
-    .para-btn::before { content: ''; width: 4px; height: 14px; border-radius: 999px; background: var(--accent); }
-    .para-btn:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
-    .para-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .para-row:hover .para-btn, .para-row:focus-within .para-btn, .para-row.active .para-btn { opacity: .88; pointer-events: auto; }
+    .para-btn:hover { opacity: 1; background: var(--accent-soft); }
+    .para-btn:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid var(--accent); outline-offset: -2px; }
     mark { background: transparent; color: inherit; border-radius: 2px; cursor: pointer; }
     mark.hl-yellow { background: var(--hl-yellow); }
     mark.hl-green { background: var(--hl-green); }
@@ -155,7 +162,10 @@ export class ReflowViewComponent {
   readonly annotationTap = output<Annotation>();
 
   protected readonly copy = COPY.reader;
-  protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 12));
+  private readonly sanitizer = inject(DomSanitizer);
+  protected readonly noteIcon = this.sanitizer.bypassSecurityTrustHtml(icon('note', 12));
+  protected readonly highlighterIcon = this.sanitizer.bypassSecurityTrustHtml(icon('highlighter', 14));
+  protected readonly activeParaIndex = signal<number | null>(null);
   private readonly scroll = viewChild.required<ElementRef<HTMLElement>>('scroll');
   private readonly selection = inject(SelectionService, { optional: true });
 
@@ -206,6 +216,7 @@ export class ReflowViewComponent {
       const forced = this.forced();
       const generation = ++this.generation;
       untracked(() => {
+        this.activeParaIndex.set(null);
         this.state.set({ kind: 'loading' });
         const el = this.scroll().nativeElement;
         el.scrollTop = 0;
@@ -223,6 +234,10 @@ export class ReflowViewComponent {
         );
       });
     });
+  }
+
+  protected onRowPointerDown(e: PointerEvent, index: number): void {
+    if (this.paragraphSelect() && e.pointerType === 'touch') this.activeParaIndex.set(index);
   }
 
   protected selectParagraph(e: MouseEvent, index: number): void {
