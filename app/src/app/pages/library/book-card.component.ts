@@ -127,9 +127,15 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     :host-context([data-wide-web]) .bt { margin-top: 8px; font-size: 13px; }
     :host-context([data-wide-web]) .cat, :host-context([data-wide-web]) .bs { font-size: 11.5px; }
     @media (hover: hover) {
-      :host-context([data-wide-web]) .details { opacity: 0; transition: opacity 120ms ease; }
+      :host-context([data-wide-web]) .details { opacity: 0; transition: opacity 140ms var(--ease-out); }
       :host-context([data-wide-web]) .tile:hover .details,
       :host-context([data-wide-web]) .tile:focus-within .details { opacity: 1; }
+      .tile:hover .cover ::ng-deep .book-frame {
+        transform: perspective(680px) rotateY(4deg) translateY(-3px);
+      }
+      :host-context([dir='rtl']) .tile:hover .cover ::ng-deep .book-frame {
+        transform: perspective(680px) rotateY(-4deg) translateY(-3px);
+      }
     }
     .cover { position: relative; display: block; }
     .cloud, .ring {

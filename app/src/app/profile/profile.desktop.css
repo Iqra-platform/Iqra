@@ -8,8 +8,10 @@
 .all:hover { background: var(--surface-2); }
 .all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.tile { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 14px 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); text-align: center; }
-.tile.latest { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.tile { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 14px 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-elev, var(--surface)); text-align: center; }
+.tile.latest { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface-elev, var(--surface))); }
+.tile.upcoming { border-style: dashed; opacity: .82; }
 .tile-name { display: -webkit-box; overflow: hidden; min-height: 2.5em; font-size: 13.5px; font-weight: 600; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tile-when { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; min-height: 1.4em; color: var(--muted); font-size: 12px; }
 .tag { padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 600; }
+.next-tag { background: var(--surface-2); color: var(--muted); }

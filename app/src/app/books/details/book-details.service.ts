@@ -8,7 +8,7 @@ import { PositionService } from '../../reader/position.service';
 export type BookDetailsView = 'menu' | 'details' | 'review' | 'stats';
 
 type BookDetailsEdits = Pick<Book, 'title' | 'author' | 'status' | 'categoryIds' | 'subject'>
-  & Partial<Pick<Book, 'progressMode' | 'pageMode' | 'pageCurl'>>;
+  & Partial<Pick<Book, 'progressMode' | 'pageMode' | 'pageCurl' | 'useDefaultCover'>>;
 
 /** Opens and closes the book details sheet. The sheet is mounted once in AppComponent. */
 @Injectable({ providedIn: 'root' })

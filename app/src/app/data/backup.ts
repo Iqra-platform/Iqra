@@ -84,7 +84,7 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
     language: oneOf('en', 'ar', 'other'), direction: oneOf('ltr', 'rtl'), textDirection: opt(oneOf('auto', 'rtl', 'ltr')), status: oneOf('to-read', 'reading', 'paused', 'finished'),
     progressMode: oneOf('last-page', 'marked'), pageMode: oneOf('swipe', 'scroll'), pageCurl: opt(bool),
     marginCrop: opt(marginCrop),
-    coverFileId: opt(str), lastOpenedAt: opt(num), startedAt: opt(num), finishedAt: opt(num), rating: opt(num), review: opt(str), subject: opt(str), favorite: opt(bool),
+    coverFileId: opt(str), useDefaultCover: opt(bool), lastOpenedAt: opt(num), startedAt: opt(num), finishedAt: opt(num), rating: opt(num), review: opt(str), subject: opt(str), favorite: opt(bool),
   },
   categories: { name: str, order: num },
   upNext: { bookIds: list(str) },

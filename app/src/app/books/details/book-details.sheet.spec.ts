@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthApi } from '../../auth/auth.service';
+import { FakeAuthService } from '../../auth/fake-auth.service';
 import { CLOCK } from '../../core/clock';
 import { DB, IqraDb } from '../../core/db';
 import { newId } from '../../core/ids';
@@ -51,6 +53,7 @@ describe('BookDetailsSheetComponent', () => {
       providers: [
         provideRouter([]),
         { provide: DB, useValue: db },
+        { provide: AuthApi, useClass: FakeAuthService },
         { provide: CLOCK, useValue: { now: () => 5000 } },
         { provide: DRIVE_ADAPTER, useValue: new FakeDrive() },
       ],
