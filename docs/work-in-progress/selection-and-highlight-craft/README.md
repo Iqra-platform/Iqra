@@ -1,8 +1,8 @@
 # Off-center zoom clamping, highlight uniformity, touch selection & one-tap paragraph select (Track 1B)
 
-- Branch: `feat/selection-and-highlight-craft` (merged in PR #222, `f2dadcf`), follow-up `fix/selection-and-zoom-polish` (from `origin/develop`)
+- Branch: `feat/selection-and-highlight-craft` (PR #222, `f2dadcf`), `fix/selection-and-zoom-polish` (PR #223, `08ad105`), `fix/text-layer-selection-jump` (PR #225, `a8a8095`), `fix/paragraph-marker-spacing-and-hide` (from `origin/develop`)
 - Assignee: Antigravity
-- Status: In review (follow-up PR to `develop` pending CI)
+- Status: In review (paragraph marker spacing & hide-during-drag PR to `develop` pending CI)
 - Related: [Product strategy and roadmap](../../system/product-strategy.md#track-1--core-reader-craft-pre-design-refresh)
 
 ## Root causes
@@ -23,11 +23,11 @@
 - `measureTextLayer` merges overlapping/adjacent same-line rects (`mergeLineRects`) without bridging column gutters.
 - `calibrateTextLayerSpans` corrects upright text-layer spans whose rendered width differs from `item.width` by more than 4% (single read-then-write pass, clamped ratio `[0.5, 2]`).
 - `.text-layer` stays `user-select: none` while `span[data-item]` stays `user-select: text` (preventing empty-gap Chromium drags from selecting to the bottom of the page), `MouseSelectionDirective` snaps mouse/pen gap drags within `16×14` px to the nearest span, `caretOf` walks past `<br>`/non-span nodes, and `dismissSelectionOnTap` ignores clicks preceded by a `selectionchange`.
-- Optional setting `Settings.oneTapParagraphSelect` (default `false`, available in Reading settings sheet and Settings -> Reading preferences) shows a highlighter pen icon beside paragraphs (`>= 12` trimmed chars) on hover (desktop) or for the last-touched paragraph (mobile) in PDF Page Mode, PDF Reading Mode, and EPUB without mutating `<p>` or EPUB `main` text offsets.
+- Optional setting `Settings.oneTapParagraphSelect` (default `false`, available in Reading settings sheet and Settings -> Reading preferences) shows a highlighter pen icon beside paragraphs (`>= 12` trimmed chars) with clear breathing room from the first character (`24–34px` center offset in PDF Page Mode, `12px` gap via `-42px`/`42px` gutter bridge in PDF Reading Mode, `24px` center offset in EPUB) on hover (desktop) or for the last-touched paragraph (mobile), hides immediately while dragging with the mouse or holding an active selection, and leaves `<p>` / EPUB `main` text offsets unchanged.
 
 ## Verification checklist
 
 - [x] PR #222 unit tests (**316 / 316**) & production build passed; merged to `develop` (`f2dadcf`)
-- [x] Follow-up unit tests (**320 / 320** passed locally across 14 files) & production build passed
-- [ ] Follow-up PR CI: `verify`, `admin`, Playwright browser shards, Cloudflare Workers Builds
-- [ ] Owner Dev verification: highlighter pen hover/touch behavior, live selection single-tone smoothness before choosing a color, and zero post-zoom micro-shake in Scroll & Swipe modes
+- [x] PR #223 unit tests (**320 / 320**) & production build passed; merged to `develop` (`08ad105`)
+- [x] PR #225 gap-drag selection jump fix (**160 / 160**) & production build passed; merged to `develop` (`a8a8095`)
+- [ ] Paragraph marker spacing & hide-during-drag PR: focused unit tests, production build, CI, and owner Dev verification

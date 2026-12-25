@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  OnDestroy,
   computed,
   effect,
   inject,
@@ -44,8 +45,10 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
       #scroll
       class="scroll"
       [class.para-select-on]="paragraphSelect()"
+      [class.selecting]="selecting() || mouseDragging()"
       [style.background]="colors().paper"
       [style.color]="colors().ink"
+      (pointerdown)="onScrollPointerDown($event)"
       (click)="clicked($event)"
     >
       @let kind = state().kind;
@@ -109,12 +112,13 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
   styles: `
     :host { display: block; width: 100%; height: 100%; }
     .scroll { width: 100%; height: 100%; overflow-y: auto; padding: 24px 16px 32px; box-sizing: border-box; }
-    .scroll.para-select-on { padding-inline: 34px 16px; }
+    .scroll.para-select-on { padding-inline: 44px 16px; }
     article { max-width: 560px; margin: 0 auto; font-family: var(--book); line-height: 1.7; }
     .para-row { position: relative; }
+    .scroll.para-select-on .para-row { margin-inline-start: -42px; padding-inline-start: 42px; }
     article p { margin: 0 0 1em; }
     .para-btn {
-      position: absolute; top: 0.1em; inset-inline-start: -30px; width: 26px; height: 26px; padding: 0;
+      position: absolute; top: 0.1em; inset-inline-start: 4px; width: 26px; height: 26px; padding: 0;
       border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center;
       background: color-mix(in srgb, var(--paper) 92%, var(--surface)); color: var(--accent);
       box-shadow: 0 1px 4px rgb(0 0 0 / .1); cursor: pointer;
@@ -124,6 +128,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     .para-row:hover .para-btn, .para-row:focus-within .para-btn, .para-row.active .para-btn { opacity: .88; pointer-events: auto; }
     .para-btn:hover { opacity: 1; background: var(--accent-soft); }
     .para-btn:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid var(--accent); outline-offset: -2px; }
+    .scroll.selecting .para-btn { opacity: 0 !important; pointer-events: none !important; }
     mark { background: transparent; color: inherit; border-radius: 2px; cursor: pointer; }
     mark.hl-yellow { background: var(--hl-yellow); }
     mark.hl-green { background: var(--hl-green); }
@@ -142,7 +147,7 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     .nav.prev, .nav.next { width: min(12rem, 100%); }
   `,
 })
-export class ReflowViewComponent {
+export class ReflowViewComponent implements OnDestroy {
   protected readonly openNoteLabel = translate('Open note', 'فتح الملاحظة');
   protected readonly selectParaLabel = translate('Select paragraph', 'تحديد الفقرة');
   readonly renderer = input.required<PageRenderer>();
@@ -166,8 +171,13 @@ export class ReflowViewComponent {
   protected readonly noteIcon = this.sanitizer.bypassSecurityTrustHtml(icon('note', 12));
   protected readonly highlighterIcon = this.sanitizer.bypassSecurityTrustHtml(icon('highlighter', 14));
   protected readonly activeParaIndex = signal<number | null>(null);
+  protected readonly mouseDragging = signal(false);
   private readonly scroll = viewChild.required<ElementRef<HTMLElement>>('scroll');
   private readonly selection = inject(SelectionService, { optional: true });
+  protected readonly selecting = computed(() => !!this.selection?.active());
+  private readonly endMouseDrag = () => {
+    if (this.mouseDragging()) this.mouseDragging.set(false);
+  };
 
   protected readonly state = signal<State>({ kind: 'loading' });
   protected readonly paragraphs = computed(() => {
@@ -209,6 +219,9 @@ export class ReflowViewComponent {
   private generation = 0;
 
   constructor() {
+    document.addEventListener('pointerup', this.endMouseDrag);
+    document.addEventListener('pointercancel', this.endMouseDrag);
+    window.addEventListener('blur', this.endMouseDrag);
     effect(() => {
       const renderer = this.renderer();
       const page = this.page();
@@ -236,8 +249,20 @@ export class ReflowViewComponent {
     });
   }
 
+  protected onScrollPointerDown(e: PointerEvent): void {
+    if (e.pointerType !== 'touch' && e.button === 0 && !(e.target as Element | null)?.closest?.('.para-btn')) {
+      this.mouseDragging.set(true);
+    }
+  }
+
   protected onRowPointerDown(e: PointerEvent, index: number): void {
     if (this.paragraphSelect() && e.pointerType === 'touch') this.activeParaIndex.set(index);
+  }
+
+  ngOnDestroy(): void {
+    document.removeEventListener('pointerup', this.endMouseDrag);
+    document.removeEventListener('pointercancel', this.endMouseDrag);
+    window.removeEventListener('blur', this.endMouseDrag);
   }
 
   protected selectParagraph(e: MouseEvent, index: number): void {
