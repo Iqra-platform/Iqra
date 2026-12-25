@@ -42,7 +42,7 @@ interface Item {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="tools"
+      class="tools masked-rail"
       role="toolbar"
       aria-orientation="horizontal"
       [class.away]="!shown()"
@@ -83,11 +83,14 @@ interface Item {
     /* A docked drawer (wide screens, no scrim) must not hide buttons; the modal drawer on narrow screens stays above. */
     @media (min-width: 900px) { :host { z-index: 22; } }
     .tools {
-      display: flex; align-items: center; justify-content: safe center; gap: 2px; max-width: 100%; padding: 4px 6px; box-sizing: border-box;
+      display: flex; align-items: center; justify-content: safe center; gap: 2px; max-width: 100%; padding: 5px 8px; box-sizing: border-box;
       overflow-x: auto; scrollbar-width: none; pointer-events: auto;
-      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 999px;
-      background: color-mix(in srgb, var(--paper) 96%, transparent); color: var(--ink); box-shadow: var(--shadow);
-      transition: transform 200ms cubic-bezier(.2, .8, .2, 1), opacity 200ms;
+      border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); border-radius: 999px;
+      background: color-mix(in srgb, var(--paper) 88%, transparent);
+      backdrop-filter: blur(16px) saturate(1.25);
+      color: var(--ink);
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 8%, transparent);
+      transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 200ms;
     }
     .tools::-webkit-scrollbar { display: none; }
     :host(.native-app) .tb[data-tool="fullscreen"] { display: none; }
@@ -96,14 +99,20 @@ interface Item {
     }
     /* Hidden, it slides off the bottom edge but stays in the tab order: focusing a button shows it again. */
     .tools.away { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
-    @media (prefers-reduced-motion: reduce) { .tools { transition: none; } }
-    hr { flex: none; width: 0; height: 24px; margin: 0 4px; border: 0; border-inline-start: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
-    .tb { position: relative; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) { .tools, .tb, .glyph { transition: none; } }
+    hr { flex: none; width: 0; height: 22px; margin: 0 4px; border: 0; border-inline-start: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+    .tb {
+      position: relative; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+      background: none; color: inherit; cursor: pointer;
+      transition: background-color 150ms cubic-bezier(.22, 1, .36, 1), color 150ms, transform 140ms cubic-bezier(.22, 1, .36, 1);
+    }
     .tb:hover:not(:disabled):not(.soft) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-    .tb:disabled, .tb.soft { opacity: 0.38; cursor: default; }
+    .tb:active:not(:disabled):not(.soft) { transform: scale(.92); }
+    .tb:disabled, .tb.soft { opacity: 0.36; cursor: default; }
     .tb.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
     .tb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .glyph { display: grid; place-items: center; pointer-events: none; }
+    .glyph { display: grid; place-items: center; pointer-events: none; transition: transform 170ms cubic-bezier(.22, 1, .36, 1), opacity 170ms; }
+    .tb.on .glyph { transform: scale(1.06); }
     /* The gear reads heavier than the other glyphs, so it is drawn a little smaller. */
     .tb[data-tool="settings"] .glyph { scale: 0.85; }
   `,
