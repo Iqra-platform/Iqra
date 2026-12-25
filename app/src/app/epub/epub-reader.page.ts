@@ -99,6 +99,8 @@ export class EpubReaderPage {
   private chapterRequest?: AbortController;
   private releaseChapter?: () => void;
   private markerLayer?: HTMLElement;
+  private paraItems: { el: HTMLElement; btn: HTMLButtonElement }[] = [];
+  private activeParaBtn: HTMLButtonElement | null = null;
   private lastPointerType = 'mouse';
   private readonly tocTargets = new Map<string, EpubTarget>();
   private render?: Render;
@@ -503,6 +505,8 @@ export class EpubReaderPage {
     if (!publication) return;
     this.chapterRequest?.abort();
     this.markerLayer = undefined;
+    this.paraItems = [];
+    this.activeParaBtn = null;
     const abort = new AbortController();
     this.chapterRequest = abort;
     this.selection.set(null);
@@ -591,10 +595,44 @@ export class EpubReaderPage {
       this.menuAt.set({ x: frame.left + event.clientX, y: frame.top + event.clientY });
     });
     doc.addEventListener('keydown', (event) => this.onReadingKey(event));
+    doc.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch' || !this.paraItems.length) return;
+      const target = event.target as Element | null;
+      const hitBtn = target?.closest?.('.para-marker');
+      const hit = hitBtn
+        ? this.paraItems.find((item) => item.btn === hitBtn)
+        : this.paraItems.find((item) => {
+            if (target && item.el.contains(target)) return true;
+            const r = item.el.getBoundingClientRect();
+            return event.clientY >= r.top - 4 && event.clientY <= r.bottom + 4;
+          });
+      this.setActivePara(hit?.btn ?? null);
+    }, { passive: true });
+    doc.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'touch') this.setActivePara(null);
+    }, { passive: true });
     viewport.addEventListener('touchstart', () => { this.lastPointerType = 'touch'; }, { passive: true });
     viewport.addEventListener('pointerup', (event) => this.releaseTurn(event));
     viewport.addEventListener('pointercancel', () => this.resetTurn());
     viewport.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch' && this.paraItems.length) {
+        const target = event.target as Element | null;
+        if (!target?.closest?.('.para-marker')) {
+          let hit = this.paraItems.find((item) => target && item.el.contains(target));
+          if (!hit) {
+            let bestDist = Infinity;
+            for (const item of this.paraItems) {
+              const r = item.el.getBoundingClientRect();
+              const d = event.clientY < r.top ? r.top - event.clientY : event.clientY > r.bottom ? event.clientY - r.bottom : 0;
+              if (d < bestDist) {
+                bestDist = d;
+                hit = item;
+              }
+            }
+          }
+          if (hit) this.setActivePara(hit.btn);
+        }
+      }
       this.startTurn(event);
       this.lastPointerType = event.pointerType || 'mouse';
       this.menuAt.set(null);
@@ -1036,6 +1074,8 @@ export class EpubReaderPage {
     }
     for (const color of HIGHLIGHT_COLORS) this.paint(color === 'yellow' ? 'epub-highlight' : `epub-${color}`, ranges[color]);
     this.paint('epub-note', ranges.note);
+    this.paraItems = [];
+    this.activeParaBtn = null;
     if (this.oneTapParagraphSelect()) {
       const doc = layer.ownerDocument;
       for (const el of text.root.querySelectorAll<HTMLElement>('p, blockquote')) {
@@ -1065,6 +1105,7 @@ export class EpubReaderPage {
         btn.type = 'button';
         btn.className = 'para-marker';
         btn.setAttribute('aria-label', translate('Select paragraph', 'تحديد الفقرة'));
+        btn.innerHTML = icon('highlighter', 14);
         btn.style.setProperty('--para-x', `${x}px`);
         btn.style.setProperty('--para-y', `${y}px`);
         btn.addEventListener('pointerdown', (event) => event.stopPropagation());
@@ -1078,10 +1119,18 @@ export class EpubReaderPage {
           sel.addRange(r);
           this.updateSelection();
         });
+        this.paraItems.push({ el, btn });
         markers.append(btn);
       }
     }
     layer.replaceChildren(markers);
+  }
+
+  private setActivePara(btn: HTMLButtonElement | null): void {
+    if (this.activeParaBtn === btn) return;
+    this.activeParaBtn?.classList.remove('active');
+    this.activeParaBtn = btn;
+    btn?.classList.add('active');
   }
 
   private annotationAt(x: number, y: number): Annotation | undefined {
@@ -1107,6 +1156,8 @@ export class EpubReaderPage {
     this.openRequest?.abort();
     this.chapterRequest?.abort();
     this.markerLayer = undefined;
+    this.paraItems = [];
+    this.activeParaBtn = null;
     this.lastPointerType = 'mouse';
     this.releaseChapter?.();
     this.releaseChapter = undefined;

@@ -1,4 +1,4 @@
-import { applyReadingOrder, calibrateTextLayerSpans, mergeLineRects, selectedLayerText, tagSpans, textLayerSource } from './text-layer';
+import { applyReadingOrder, calibrateTextLayerSpans, measureSelectionRange, mergeLineRects, selectedLayerText, tagSpans, textLayerSource } from './text-layer';
 
 function span(text: string): HTMLElement {
   const s = document.createElement('span');
@@ -182,5 +182,37 @@ describe('calibrateTextLayerSpans', () => {
     expect(parseFloat(over.style.getPropertyValue('--scale-x'))).toBeCloseTo(100 / 120, 3);
     expect(parseFloat(good.style.getPropertyValue('--scale-x'))).toBe(1);
     expect(parseFloat(rotated.style.getPropertyValue('--scale-x'))).toBe(1);
+  });
+});
+
+describe('measureSelectionRange', () => {
+  it('merges adjacent Arabic word spans into a single smooth ribbon and respects partial offsets', () => {
+    const layer = document.createElement('div');
+    vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 600));
+    const s1 = span('القراءة');
+    s1.dataset['item'] = '0';
+    const s2 = span('غذاء');
+    s2.dataset['item'] = '1';
+    layer.append(s1, s2);
+    document.body.append(layer);
+    const range = document.createRange();
+    range.setStart(s1.firstChild!, 2);
+    range.setEnd(s2.firstChild!, 3);
+    const origGetClientRects = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = function () {
+      const text = this.toString();
+      if (text === 'قراءة') return [new DOMRect(200, 60, 80, 14)] as unknown as DOMRectList;
+      if (text === 'غذا') return [new DOMRect(120, 61, 78, 14)] as unknown as DOMRectList;
+      return [] as unknown as DOMRectList;
+    };
+    try {
+      const rects = measureSelectionRange(layer, range);
+      expect(rects).toHaveLength(1);
+      expect(rects[0].x).toBeCloseTo(120 / 400, 3);
+      expect(rects[0].w).toBeCloseTo(160 / 400, 3);
+    } finally {
+      Range.prototype.getClientRects = origGetClientRects;
+      layer.remove();
+    }
   });
 });

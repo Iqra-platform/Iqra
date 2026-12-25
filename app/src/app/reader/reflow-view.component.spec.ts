@@ -239,15 +239,31 @@ describe('ReflowViewComponent', () => {
       expect(el.querySelector<HTMLElement>('article.reflow-article')!.dataset['page']).toBe('3');
     });
 
-    it('renders .para-btn as a sibling outside <p> only when paragraphSelect is true and selects the paragraph without toggling bars', async () => {
+    it('renders .para-btn with highlighter icon as a sibling outside <p>, reveals last-touched row, and selects without toggling bars', async () => {
       await settle();
       expect(el.querySelector('.para-btn')).toBeNull();
       host.paragraphSelect.set(true);
       await settle();
+      const rows = el.querySelectorAll<HTMLElement>('.para-row');
       const btns = el.querySelectorAll<HTMLButtonElement>('.para-btn');
       expect(btns).toHaveLength(2);
+      expect(btns[0].querySelector('svg')).not.toBeNull();
       const firstPara = el.querySelectorAll('article p')[0];
       expect(firstPara.contains(btns[0])).toBe(false);
+
+      const touch = (idx: number) => {
+        const e = new MouseEvent('pointerdown', { bubbles: true });
+        Object.defineProperty(e, 'pointerType', { value: 'touch' });
+        rows[idx].dispatchEvent(e);
+        fixture.detectChanges();
+      };
+      touch(0);
+      expect(rows[0].classList.contains('active')).toBe(true);
+      expect(rows[1].classList.contains('active')).toBe(false);
+      touch(1);
+      expect(rows[0].classList.contains('active')).toBe(false);
+      expect(rows[1].classList.contains('active')).toBe(true);
+
       btns[0].click();
       expect(window.getSelection()?.toString()).toContain('This is the first paragraph');
       expect(host.taps).toBe(0);
