@@ -53,7 +53,7 @@ const ADD_KEY = '+';
   selector: 'iqra-category-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div #row class="strip" role="toolbar" aria-orientation="horizontal" [attr.aria-label]="c.label" (focusin)="onFocusIn($event)" (scroll)="reportHidden()" (keydown)="onRowKey($event)">
+    <div #row class="strip masked-rail" role="toolbar" aria-orientation="horizontal" [attr.aria-label]="c.label" (focusin)="onFocusIn($event)" (scroll)="reportHidden()" (keydown)="onRowKey($event)">
       <button
         type="button"
         class="chip"

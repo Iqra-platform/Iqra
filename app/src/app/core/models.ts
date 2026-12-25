@@ -59,6 +59,8 @@ export interface Book extends SyncMeta {
   pageCount: number;
   outline: OutlineNode[]; // captured once at upload; [] if the PDF has none
   coverFileId?: string;
+  /** Optional reader override to render Iqra's editorial default cover instead of the extracted cover image. */
+  useDefaultCover?: boolean;
   language: 'en' | 'ar' | 'other'; // detected at upload from page text; editable
   direction: 'ltr' | 'rtl'; // detected from the language at upload
   /** The reader's own choice; absent or 'auto' follows `direction`. Use effectiveDirection(). */

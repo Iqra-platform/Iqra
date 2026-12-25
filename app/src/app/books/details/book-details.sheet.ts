@@ -22,6 +22,7 @@ import { ToastService } from '../../ui/toast.service';
 import { CatalogService } from '../catalog.service';
 import { FilesService } from '../files.service';
 import { SUBJECTS, isSubject } from '../subject/subjects';
+import { BookCoverComponent } from '../../pages/library/book-cover.component';
 import { BookDetailsService, type BookDetailsView } from './book-details.service';
 
 function hasReview(book: Book): boolean {
@@ -37,6 +38,7 @@ interface Draft {
   status: Book['status'];
   categoryIds: ID[];
   subject: BookSubject | undefined;
+  useDefaultCover: boolean;
   rating: number | undefined;
   review: string;
 }
@@ -48,6 +50,7 @@ function draftOf(b: Book): Draft {
     status: b.status,
     categoryIds: [...b.categoryIds],
     subject: isSubject(b.subject) ? b.subject : undefined,
+    useDefaultCover: !!b.useDefaultCover,
     rating: b.rating,
     review: b.review ?? '',
   };
@@ -55,7 +58,7 @@ function draftOf(b: Book): Draft {
 
 /** Book actions and their focused views. Editors keep their changes in a draft until Save. */
 @Component({
-  imports: [SheetComponent],
+  imports: [SheetComponent, BookCoverComponent],
   selector: 'iqra-book-details-sheet',
   template: `
     @let b = book();
@@ -66,22 +69,36 @@ function draftOf(b: Book): Draft {
         <p>{{ reread.body }}</p>
       } @else if (b && d) {
         @if (view() === 'menu') {
-          <p class="book-name" dir="auto">{{ b.title }}</p>
+          <div class="book-hero">
+            <span class="mini-cover"><iqra-book-cover [book]="b" [compact]="true" /></span>
+            <div class="book-hero-meta">
+              <p class="book-name" dir="auto">{{ b.title }}</p>
+              @if (b.author) { <p class="book-author" dir="auto">{{ b.author }}</p> }
+              <span class="book-status">{{ copyStatus[b.status] }}</span>
+            </div>
+          </div>
           <div class="actions">
             <button type="button" (click)="show(b.id, 'details')">
-              <span [innerHTML]="actionIcons.edit"></span>{{ copy.editInfo }}
+              <span class="act-ico" [innerHTML]="actionIcons.edit"></span>
+              <span class="act-txt">{{ copy.editInfo }}</span>
             </button>
             <button type="button" (click)="show(b.id, 'review')">
-              <span [innerHTML]="actionIcons.note"></span>{{ hasReview(b) ? copy.editReview : copy.addReview }}
+              <span class="act-ico" [innerHTML]="actionIcons.note"></span>
+              <span class="act-txt">{{ hasReview(b) ? copy.editReview : copy.addReview }}</span>
             </button>
             <button type="button" (click)="show(b.id, 'stats')">
-              <span [innerHTML]="actionIcons.stats"></span>{{ copy.viewStats }}
+              <span class="act-ico" [innerHTML]="actionIcons.stats"></span>
+              <span class="act-txt">{{ copy.viewStats }}</span>
             </button>
-            <button type="button" [disabled]="saving()" (click)="setFavorite(b)">
-              <span [innerHTML]="actionIcons.heart"></span>{{ b.favorite ? copy.removeFavorite : copy.addFavorite }}
+            <button type="button" [class.fav]="b.favorite" [disabled]="saving()" (click)="setFavorite(b)">
+              <span class="act-ico" [innerHTML]="actionIcons.heart"></span>
+              <span class="act-txt">{{ b.favorite ? copy.removeFavorite : copy.addFavorite }}</span>
             </button>
+          </div>
+          <div class="actions danger-group">
             <button type="button" class="danger" [disabled]="saving()" (click)="removeBook()">
-              <span [innerHTML]="actionIcons.trash"></span>{{ copy.remove }}
+              <span class="act-ico" [innerHTML]="actionIcons.trash"></span>
+              <span class="act-txt">{{ copy.remove }}</span>
             </button>
           </div>
         } @else if (view() === 'details') {
@@ -124,13 +141,24 @@ function draftOf(b: Book): Draft {
             }
 
             <span class="lbl" id="bd-subject-lbl">{{ translate('Genre', 'النوع الأدبي') }}</span>
-            <div class="genre-rail scroll-rail" role="group" aria-labelledby="bd-subject-lbl">
+            <div class="genre-rail masked-rail" role="group" aria-labelledby="bd-subject-lbl">
               @for (s of subjects; track s.id) {
                 <button type="button" class="chip" [attr.aria-pressed]="d.subject === s.id" (click)="toggleSubject(s.id)">
                   {{ translate(s.en, s.ar) }}
                 </button>
               }
             </div>
+
+            @if (b.coverFileId) {
+              <label class="cover-toggle">
+                <span class="cover-toggle-txt">
+                  <span>{{ translate('Use Iqra default cover', 'استخدام غلاف اقرأ الافتراضي') }}</span>
+                  <small>{{ translate('Replaces an unclear or blank first-page cover.', 'مفيد إذا كان غلاف الملف الأصلي غير واضح.') }}</small>
+                </span>
+                <input type="checkbox" role="switch" [checked]="d.useDefaultCover"
+                  (change)="set('useDefaultCover', $any($event.target).checked)" />
+              </label>
+            }
 
           </section>
         } @else if (view() === 'review') {
@@ -183,26 +211,46 @@ function draftOf(b: Book): Draft {
     </f-sheet>
   `,
   styles: `
-    .detail-card { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-    .book-name { color: var(--muted); font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
-    .actions { display: grid; }
-    .actions button {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-height: 46px;
-      padding: 8px 6px;
-      border: 0;
-      border-radius: var(--radius-control);
-      background: none;
-      color: var(--fg);
-      font: inherit;
-      text-align: start;
+    .detail-card { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .book-hero {
+      display: flex; align-items: center; gap: 14px; padding: 12px; margin-bottom: 12px;
+      border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-2);
     }
+    .mini-cover { flex: none; width: 42px; }
+    .book-hero-meta { min-width: 0; display: grid; gap: 3px; }
+    .book-name { color: var(--fg); font-family: var(--book); font-size: 16px; font-weight: 700; margin: 0; overflow-wrap: anywhere; line-height: 1.25; }
+    .book-author { margin: 0; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .book-status {
+      justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600;
+    }
+    .actions {
+      display: grid; border: 1px solid var(--line); border-radius: var(--radius-card);
+      background: var(--surface); overflow: hidden;
+    }
+    .actions.danger-group { margin-top: 10px; }
+    .actions button {
+      display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 14px;
+      border: 0; border-radius: 0; background: none; color: var(--fg); font: 500 14.5px var(--ui); text-align: start;
+      transition: background-color 140ms var(--ease-out);
+    }
+    .actions button + button { border-block-start: 1px solid var(--line); }
     .actions button:hover, .actions button:focus-visible { background: var(--surface-2); }
-    .actions button span { display: grid; place-items: center; flex: none; }
-    .actions .danger { color: var(--danger); border-block-start: 1px solid var(--line); }
+    .act-ico {
+      display: grid; place-items: center; flex: none; width: 30px; height: 30px;
+      border-radius: 9px; background: var(--accent-soft); color: var(--accent);
+    }
+    .act-txt { flex: 1; min-width: 0; }
+    .actions button.fav .act-ico { background: var(--accent-2-soft, var(--accent-soft)); color: var(--accent-2, var(--accent)); }
+    .actions .danger { color: var(--danger); }
+    .actions .danger .act-ico { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
     .actions button:disabled { opacity: .55; cursor: default; }
+    .cover-toggle {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); cursor: pointer;
+    }
+    .cover-toggle-txt { display: grid; gap: 2px; font-size: 14px; font-weight: 500; }
+    .cover-toggle-txt small { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
     .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
     .seg button {
       flex: 1;
@@ -526,6 +574,7 @@ export class BookDetailsSheetComponent {
         status: d.status,
         categoryIds: d.categoryIds,
         subject: d.subject,
+        useDefaultCover: d.useDefaultCover || undefined,
       }, resetConfirmed);
       if (saved === 'confirm') {
         this.confirmReset.set(true);
