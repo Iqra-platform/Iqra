@@ -23,6 +23,9 @@
       <div class="topbar-context">
         <strong>{{ t(pageInfo().en, pageInfo().ar) }}</strong>
         <span class="badge badge-dev">{{ t('Dev environment', 'بيئة الاختبار') }}</span>
+        @if (caller(); as me) {
+          <span class="source-chip actual">{{ roleLabel(me.role) }}</span>
+        }
       </div>
       <button type="button" class="language secondary" [attr.lang]="language() === 'ar' ? 'en' : 'ar'" (click)="toggleLanguage()">
         {{ t('العربية', 'English') }}
@@ -118,11 +121,74 @@
           <section class="report-card" aria-labelledby="team-roles-heading">
             <div class="between compact-heading">
               <div>
-                <h2 id="team-roles-heading">{{ t('Team & roles (capability matrix)', 'الفريق والصلاحيات (مصفوفة القدرات)') }}</h2>
-                <small>{{ t('Server-side enforcement and team invitations are pending the Control Plane migration in iqra-backend. Hiding UI controls is never used as a security boundary.', 'تفعيل التحقق على الخادم ودعوات أعضاء الفريق قيد الإعداد ضمن هجرة قاعدة البيانات في iqra-backend. لا يُعتمد على إخفاء عناصر الواجهة بوصفه وسيلة حماية.') }}</small>
+                <h2 id="team-roles-heading">{{ t('Team & roles', 'الفريق والصلاحيات') }}</h2>
+                <small>{{ teamState() === 'live'
+                  ? t('Access passes through Cloudflare Access and is verified against admin_users on every request.', 'يمر الدخول عبر Cloudflare Access ثم يتحقق الخادم من admin_users مع كل طلب.')
+                  : t('Server-side enforcement and team invitations are pending the Control Plane migration in iqra-backend. Hiding UI controls is never used as a security boundary.', 'تفعيل التحقق على الخادم ودعوات أعضاء الفريق قيد الإعداد ضمن هجرة قاعدة البيانات في iqra-backend. لا يُعتمد على إخفاء عناصر الواجهة بوصفه وسيلة حماية.') }}</small>
               </div>
-              <span class="source-chip none">{{ t('Backend pending', 'بانتظار الخادم') }}</span>
+              @if (teamState() === 'live') {
+                <span class="source-chip actual">{{ t('Connected', 'مرتبط') }}</span>
+              } @else {
+                <span class="source-chip none">{{ t('Backend pending', 'بانتظار الخادم') }}</span>
+              }
             </div>
+
+            @if (teamState() === 'live') {
+              <form class="filter-grid" (submit)="$event.preventDefault(); inviteMember()">
+                <label class="filter-field search-field">{{ t('Invite by email', 'دعوة عبر البريد') }}
+                  <input type="email" required dir="ltr" [value]="inviteEmail()" (input)="inviteEmail.set($any($event.target).value)" placeholder="staff@example.com">
+                </label>
+                <label class="filter-field">{{ t('Role', 'الدور') }}
+                  <select [value]="inviteRole()" (change)="inviteRole.set($any($event.target).value)">
+                    <option value="support">{{ t('Support', 'الدعم') }}</option>
+                    <option value="viewer">{{ t('Viewer', 'مُطّلع') }}</option>
+                  </select>
+                </label>
+                <div class="filter-actions">
+                  <button type="submit" [disabled]="teamBusy() || !inviteEmail().trim()">{{ t('Invite member', 'دعوة عضو') }}</button>
+                </div>
+              </form>
+              @if (teamMessage()) { <p role="status">{{ teamMessage() }}</p> }
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>{{ t('Email', 'البريد') }}</th>
+                      <th>{{ t('Role', 'الدور') }}</th>
+                      <th>{{ t('Last active', 'آخر نشاط') }}</th>
+                      <th>{{ t('Actions', 'إجراءات') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (member of teamMembers(); track member.email) {
+                      <tr>
+                        <td><bdi>{{ member.email }}</bdi></td>
+                        <td>
+                          @if (member.role === 'owner') {
+                            <span class="source-chip actual">{{ roleLabel('owner') }}</span>
+                          } @else {
+                            <select [value]="member.role" [disabled]="teamBusy()" (change)="changeMemberRole(member, $any($event.target).value)">
+                              <option value="support">{{ t('Support', 'الدعم') }}</option>
+                              <option value="viewer">{{ t('Viewer', 'مُطّلع') }}</option>
+                            </select>
+                          }
+                        </td>
+                        <td><small>{{ member.lastActiveAt ? member.lastActiveAt.slice(0, 16).replace('T', ' ') : '—' }}</small></td>
+                        <td>
+                          @if (member.role !== 'owner') {
+                            <button type="button" class="secondary archive" [disabled]="teamBusy()" (click)="removeMember(member)">{{ t('Remove', 'إزالة') }}</button>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4" class="empty-cell">{{ t('No team members returned.', 'لا يوجد أعضاء فريق.') }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <h3>{{ t('Capability matrix', 'مصفوفة الصلاحيات') }}</h3>
             <div class="data-table-wrap">
               <table class="data-table role-matrix">
                 <thead>
@@ -165,7 +231,14 @@
                 </button>
               </div>
             </div>
-            <p class="report-note">{{ t('Custom profiles are stored locally in this browser until Control Plane profile storage is enabled. Applying a profile always writes audited changes through the Control Plane.', 'تُحفظ الملفات المخصّصة محليًا في هذا المتصفح إلى حين تفعيل تخزين الملفات على الخادم. تطبيق أي ملف يُسجَّل مباشرة في سجل التغييرات بالخادم.') }}</p>
+            <p class="report-note">
+              <span class="source-chip" [class.actual]="profilesSource() === 'server'" [class.none]="profilesSource() === 'local'">
+                {{ profilesSource() === 'server' ? t('Server storage', 'حفظ على الخادم') : t('Local browser storage', 'حفظ محلي في المتصفح') }}
+              </span>
+              {{ profilesSource() === 'server'
+                ? t('Profiles are stored in the Control Plane database and shared across admins.', 'تُحفظ الملفات في قاعدة بيانات لوحة التحكم وتُشارَك بين المشرفين.')
+                : t('Custom profiles are stored locally in this browser until Control Plane profile storage is enabled. Applying a profile always writes audited changes through the Control Plane.', 'تُحفظ الملفات المخصّصة محليًا في هذا المتصفح إلى حين تفعيل تخزين الملفات على الخادم. تطبيق أي ملف يُسجَّل مباشرة في سجل التغييرات بالخادم.') }}
+            </p>
             @if (profileStatus()) { <p role="status">{{ profileStatus() }}</p> }
 
             @if (newProfileOpen()) {

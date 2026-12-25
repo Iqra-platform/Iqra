@@ -81,12 +81,23 @@
 
 @if (mode() === 'countries') {
   <section class="report-card">
-    <h2>{{t('Countries','الدول')}}</h2><small>{{t('Latest observed country per consenting foreground account in the selected period.','آخر دولة مرصودة لكل حساب نشط موافق خلال الفترة المحددة.') }}</small>
+    <div class="between compact-heading">
+      <div>
+        <h2>{{t('Countries','الدول')}}</h2>
+        <small>{{t('Latest observed country per consenting foreground account in the selected period.','آخر دولة مرصودة لكل حساب نشط موافق خلال الفترة المحددة.') }}</small>
+      </div>
+    </div>
     <div class="data-table-wrap"><table class="data-table">
-      <thead><tr><th>{{t('Country','الدولة')}}</th><th class="numeric">{{t('Accounts','الحسابات')}}</th><th class="numeric">{{t('Share','نسبة المستخدمين')}}</th><th class="numeric">{{t('Subscriber accounts','المشتركون')}}</th><th class="numeric">{{t('Of subscribers','من المشتركين')}}</th><th class="numeric">{{t('Local subscriber rate','نسبة المشتركين داخل الدولة')}}</th></tr></thead>
+      <thead><tr><th>{{t('Country','الدولة')}}</th><th class="numeric">{{t('Accounts','الحسابات')}}</th><th style="width:22%">{{t('Share','نسبة المستخدمين')}}</th><th class="numeric">{{t('Subscriber accounts','المشتركون')}}</th><th class="numeric">{{t('Of subscribers','من المشتركين')}}</th><th class="numeric">{{t('Local subscriber rate','نسبة المشتركين داخل الدولة')}}</th></tr></thead>
       <tbody>@if(report?.metrics?.activity;as active){@for(row of active.countries.slice((countryPage()-1)*countryPageSize(),countryPage()*countryPageSize());track row.country){<tr>
         <td [attr.data-label]="t('Country','الدولة')"><strong>{{countryLabel(row.country)}}</strong></td><td class="numeric" [attr.data-label]="t('Accounts','الحسابات')">{{num(row.accounts)}}</td>
-        <td class="numeric" [attr.data-label]="t('Share','النسبة')">{{percentage(row.accounts,countryTotal(report!))}}</td><td class="numeric" [attr.data-label]="t('Subscriber accounts','المشتركون')">{{num(row.subscribers)}}</td>
+        <td [attr.data-label]="t('Share','النسبة')">
+          <div class="inline-meter">
+            <div class="cap-bar"><span [style.width.%]="bar(row.accounts, countryTotal(report!))"></span></div>
+            <small>{{percentage(row.accounts,countryTotal(report!))}}</small>
+          </div>
+        </td>
+        <td class="numeric" [attr.data-label]="t('Subscriber accounts','المشتركون')">{{num(row.subscribers)}}</td>
         <td class="numeric" [attr.data-label]="t('Of subscribers','من المشتركين')">{{percentage(row.subscribers,countryTotal(report!,true))}}</td><td class="numeric" [attr.data-label]="t('Local subscriber rate','نسبة المشتركين داخل الدولة')">{{percentage(row.subscribers,row.accounts)}}</td>
       </tr>}@empty{<tr><td colspan="6" class="empty-cell">{{t('No country samples for this period','لا توجد عينات دول لهذه الفترة')}}</td></tr>}}@else{<tr><td colspan="6" class="empty-cell">{{t('Run a report to retrieve available country samples','شغّل التقرير لعرض عينات الدول المتاحة')}}</td></tr>}</tbody>
     </table></div>
@@ -104,7 +115,14 @@
         @let row=sample(key);
         <tr><td [attr.data-label]="t('Limit / window','الحد / النافذة')"><button class="table-link" type="button" [attr.aria-pressed]="selectedLimit()===key" (click)="selectLimit(key)">{{ label(key) }}</button><small><bdi>{{key}}</bdi></small></td>
         <td class="numeric" [attr.data-label]="t('Measured accounts','حسابات مقاسة')">{{num(row?.observedAccounts)}}</td><td class="numeric" [attr.data-label]="t('Reached','بلغوا')">{{num(row?.reachedAccounts)}}</td>
-        <td class="numeric" [attr.data-label]="t('Of measured','من المقاسين')">@if(row){<span class="badge" [class.badge-alert]="row.reachedAccounts>0 && activeThreshold()===100">{{percentage(row.reachedAccounts,row.observedAccounts)}}</span>}@else{—}</td>
+        <td [attr.data-label]="t('Of measured','من المقاسين')">@if(row){
+          <div class="inline-meter">
+            <div class="cap-bar" [class.warn]="row.observedAccounts > 0 && row.reachedAccounts / row.observedAccounts >= 0.05" [class.bad]="row.reachedAccounts > 0 && activeThreshold() === 100">
+              <span [style.width.%]="bar(row.reachedAccounts, row.observedAccounts)"></span>
+            </div>
+            <span class="badge" [class.badge-alert]="row.reachedAccounts>0 && activeThreshold()===100">{{percentage(row.reachedAccounts,row.observedAccounts)}}</span>
+          </div>
+        }@else{—}</td>
         <td class="numeric" [attr.data-label]="t('Subscribers among them','المشتركون منهم')">{{row ? num(row.subscriberReached)+' · '+percentage(row.subscriberReached,row.reachedAccounts):'—'}}</td>
         <td class="numeric" [attr.data-label]="t('Denied','مُنعوا')">{{num(denies(key)?.deniedAccounts ?? (report ? 0 : undefined))}}</td></tr>
       }
@@ -113,7 +131,13 @@
   </section>
   <section class="report-card">
     @let selected=sample(selectedLimit());
-    <div class="between compact-heading"><div><h2>{{label(selectedLimit())}}</h2><small><bdi>{{selectedLimit()}}</bdi></small></div><select [attr.aria-label]="t('Limit','الحد')" [value]="selectedLimit()" (change)="selectLimit($any($event.target).value)">@for(key of limitKeys();track key){<option [value]="key">{{label(key)}}</option>}</select></div>
+    <div class="between compact-heading">
+      <div><h2>{{label(selectedLimit())}}</h2><small><bdi>{{selectedLimit()}}</bdi></small></div>
+      <div class="actions">
+        <select [attr.aria-label]="t('Limit','الحد')" [value]="selectedLimit()" (change)="selectLimit($any($event.target).value)">@for(key of limitKeys();track key){<option [value]="key">{{label(key)}}</option>}</select>
+        <button type="button" class="secondary" (click)="navigate.emit('limit:' + selectedLimit())">{{ t('View affected accounts', 'عرض الحسابات المتأثرة') }}</button>
+      </div>
+    </div>
     <div class="metric-strip compact">
       <div><small>{{t('Reached','بلغوا')}} {{activeThreshold()}}%</small><strong>{{num(selected?.reachedAccounts)}}</strong><small>{{selected?percentage(selected.reachedAccounts,selected.observedAccounts):'—'}}</small></div>
       <div><small>{{t('Subscribers among affected','المشتركون من المتأثرين')}}</small><strong>{{selected?percentage(selected.subscriberReached,selected.reachedAccounts):'—'}}</strong></div>

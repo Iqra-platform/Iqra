@@ -133,6 +133,14 @@ export class AdminProtection {
     this.activeTab.set('accounts');
   }
 
+  onReachNavigate(dest: string) {
+    if (dest.startsWith('limit:')) {
+      this.drillDown({ limitKey: dest.slice(6), threshold: 90 });
+    } else {
+      this.navigate.emit(dest);
+    }
+  }
+
   async loadSnapshot() {
     this.controller?.abort();
     const request = new AbortController();
