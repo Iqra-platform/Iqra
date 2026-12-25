@@ -164,13 +164,13 @@ interface Slot {
     /* A page taller than the viewport scrolls inside its slot. */
     .slot {
       flex: none; box-sizing: border-box; height: 100%; display: flex; align-items: flex-start; justify-content: center;
-      overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none;
+      overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; outline: none;
     }
     .slot-clip {
       position: relative; display: flex; align-items: flex-start; justify-content: center;
       min-width: 100%; min-height: 100%; overflow: hidden;
     }
-    .pan { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; scrollbar-gutter: stable; }
+    .pan { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; }
     .pan-clip { position: relative; min-width: 100%; min-height: 100%; width: max-content; overflow: hidden; }
   `,
 })

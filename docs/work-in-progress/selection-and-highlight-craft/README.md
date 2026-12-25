@@ -16,7 +16,7 @@
 
 ## Requirements and acceptance criteria
 
-- Off-center `Ctrl+wheel`/pinch zoom keeps initial `startX`/`startY` for the gesture and clamps preview translation to the exact post-commit bounds (horizontally centered when scaled page width `<=` viewport width, measured via `clientWidth`/`clientHeight` with `scrollbar-gutter: stable`).
+- Off-center `Ctrl+wheel`/pinch zoom keeps initial `startX`/`startY` for the gesture and clamps preview translation to the exact post-commit bounds (horizontally centered when scaled page width `<=` viewport width, measured via `clientWidth`/`clientHeight`; `scrollbar-gutter: stable` is applied on `ScrollerComponent`'s `.viewport` only, avoiding a Chromium right-edge quirk on `PagerComponent`'s `.pan`).
 - `PagerComponent.prepareZoomCommit` reads untransformed `previewOrigin` when present, and `PageViewComponent` applies cached bitmap aspect ratio immediately on remount.
 - PDF `HighlightLayerComponent` renders each highlight/area annotation inside one isolated `.hl-group` container with group opacity and solid opaque `.fill` rects, eliminating double-shading; note markers stay outside `.hl-group` at full opacity.
 - Live PDF Page Mode text selection renders inside one isolated `.sel-group` overlay using `measureSelectionRange` + `mergeLineRects` with solid `--sel-fill` and `--sel-alpha`, hiding native `::selection` only while `.sel-group` is active.
