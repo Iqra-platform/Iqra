@@ -1,8 +1,9 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfjs, pdfjsAssetOptions, resolveDest } from '../books/import/pdf-meta';
-import type { Rect } from '../core/models';
+import type { PageCrop, Rect } from '../core/models';
 import type { Place } from './jump-history';
 import { repairArabicPdfRuns, toReadingOrder, type DirectionChoice } from './arabic-text';
+import { detectMarginsFromPixels } from './margin-crop';
 import { signal } from '@angular/core';
 import { applyReadingOrder, calibrateTextLayerSpans, tagSpans, textLayerSource, type PdfTextContent } from './text-layer';
 import { pageTextOf, type TextItem } from './text';
@@ -35,6 +36,8 @@ export interface PageRenderer {
   pageText(page: number): Promise<string>;
   pageLinks?(page: number): Promise<PdfLink[]>;
   linkPlace?(destination: PdfLink['destination']): Promise<Place | null>;
+  /** Detects blank margins on `page` locally from a low-res offscreen render. Null when blank, dark, or full-bleed. */
+  detectPageCrop?(page: number): Promise<PageCrop | null>;
   /**
    * The reader's own text direction for the book ('rtl' or 'ltr'; undefined is Auto). Reading with it overrides what is detected;
    * a page view reads it, so a change redraws the text layer in the new order.
@@ -98,6 +101,7 @@ function abortError(): Error {
 
 export class PdfSession implements PageRenderer {
   private readonly sizes = new Map<number, Promise<PageSize>>();
+  private readonly crops = new Map<number, Promise<PageCrop | null>>();
   private readonly texts = new Map<number, string>();
   /** Per page: items in pdf.js order and in reading order, computed once (selection and highlights ask on every change). */
   private readonly raws = new Map<number, Promise<PdfTextContent>>();
@@ -160,6 +164,49 @@ export class PdfSession implements PageRenderer {
       this.sizes.set(page, size);
     }
     return size;
+  }
+
+  detectPageCrop(page: number): Promise<PageCrop | null> {
+    let cached = this.crops.get(page);
+    if (!cached) {
+      cached = this.measurePageCrop(page);
+      cached.catch(() => this.crops.delete(page));
+      this.crops.set(page, cached);
+    }
+    return cached;
+  }
+
+  private async measurePageCrop(page: number): Promise<PageCrop | null> {
+    if (this.destroyed) return null;
+    this.active++;
+    const work = makeCanvas();
+    try {
+      await this.cleaning;
+      if (this.destroyed) return null;
+      const p = await this.doc.getPage(page);
+      try {
+        const base = p.getViewport({ scale: 1 });
+        if (base.width <= 0 || base.height <= 0) return null;
+        const viewport = p.getViewport({ scale: 200 / base.width });
+        work.width = Math.max(16, Math.round(viewport.width));
+        work.height = Math.max(16, Math.round(viewport.height));
+        const ctx = work.getContext('2d');
+        if (!ctx) return null;
+        await p.render({ canvasContext: ctx, viewport } as unknown as Parameters<typeof p.render>[0]).promise;
+        if (this.destroyed) return null;
+        const img = ctx.getImageData(0, 0, work.width, work.height);
+        return detectMarginsFromPixels(img.data, work.width, work.height);
+      } finally {
+        p.cleanup();
+      }
+    } catch {
+      return null;
+    } finally {
+      work.width = 0;
+      work.height = 0;
+      this.active--;
+      this.noteIdle();
+    }
   }
 
   async pageLinks(page: number): Promise<PdfLink[]> {
@@ -438,6 +485,7 @@ export class PdfSession implements PageRenderer {
     this.raws.clear();
     this.ordered.clear();
     this.texts.clear();
+    this.crops.clear();
     if (this.cachedBitmap) {
       this.cachedBitmap.canvas.width = 0;
       this.cachedBitmap.canvas.height = 0;

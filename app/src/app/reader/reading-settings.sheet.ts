@@ -1,17 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { DB } from '../core/db';
 import { translate } from '../core/app-language';
-import type { Book } from '../core/models';
+import type { Book, MarginCrop, PageCrop } from '../core/models';
 import { pageTurnFields, pageTurnForBook, type PageTurnPreference } from '../core/reading-preferences';
 import { Repo } from '../core/repo';
 import { SettingsService } from '../core/settings.service';
 import { COPY } from '../ui/copy';
 import { CHROME_COPY } from './chrome-copy';
+import { cropsEqual, MANUAL_MAX_PCT, sanitizeCrop, ZERO_CROP, type ResolvedCrop } from './margin-crop';
 import { SheetComponent } from '../ui/sheet.component';
 import type { ReaderState } from './reader.state';
 import { ReaderGuideComponent } from './reader-guide.component';
 
 type Theme = 'paper' | 'sepia' | 'night';
+type CropEdge = keyof PageCrop;
 interface Choice<T> {
   value: T;
   label: string;
@@ -27,7 +29,7 @@ interface Choice<T> {
         [settingsOpen]="open()" [contentsOpen]="contentsOpen()"
         (settingsChange)="guideSettingsChange.emit($event)" (closeContents)="guideCloseContents.emit()" />
     }
-    <f-sheet [open]="open()" [title]="copy.settings" (closed)="closed.emit()">
+    <f-sheet [open]="open()" [title]="copy.settings" (closed)="onSheetClosed()">
       <ng-container sheet-title-action>
         @if (guideReady()) {
           <button class="guide" type="button" [attr.aria-label]="guideLabel" (click)="guide()?.open()">
@@ -95,6 +97,54 @@ interface Choice<T> {
             (change)="setOneTapParagraphSelect($any($event.target).checked)" />
         </label>
       </section>
+
+      @if (state()) {
+        <section class="group" data-testid="margin-crop-section">
+          <h4 id="rs-crop">{{ cropTitle }}</h4>
+          <div class="seg" role="radiogroup" aria-labelledby="rs-crop" data-testid="margin-crop-mode">
+            @for (c of cropModes; track c.value) {
+              <button type="button" role="radio"
+                [attr.aria-checked]="cropMode() === c.value"
+                [class.on]="cropMode() === c.value"
+                (click)="setCropMode(c.value)">{{ c.label }}</button>
+            }
+          </div>
+          @if (cropMode() === 'auto') {
+            <p class="hint" data-testid="margin-crop-status">{{ detectingCrop() ? cropDetectingHint : cropAutoHint }}</p>
+          } @else if (cropMode() === 'manual') {
+            <label class="toggle-row crop-odd-even">
+              <span class="toggle-text">
+                <span class="toggle-label">{{ oddEvenLabel }}</span>
+              </span>
+              <input type="checkbox" role="switch" data-testid="margin-crop-odd-even"
+                [checked]="!!activeCrop().oddEven"
+                (change)="setCropOddEven($any($event.target).checked)" />
+            </label>
+            @if (activeCrop().oddEven) {
+              <div class="seg crop-parity" role="radiogroup" [attr.aria-label]="oddEvenLabel" data-testid="margin-crop-parity">
+                <button type="button" role="radio" [attr.aria-checked]="cropParity() === 'odd'" [class.on]="cropParity() === 'odd'" (click)="cropParity.set('odd')">{{ oddLabel }}</button>
+                <button type="button" role="radio" [attr.aria-checked]="cropParity() === 'even'" [class.on]="cropParity() === 'even'" (click)="cropParity.set('even')">{{ evenLabel }}</button>
+              </div>
+            }
+            <div class="crop-sliders">
+              @for (edge of cropEdges; track edge.key) {
+                <label class="crop-slider">
+                  <span class="crop-slider-head">
+                    <span>{{ edge.label }}</span>
+                    <span>{{ edgePct(edge.key) }}%</span>
+                  </span>
+                  <input type="range" min="0" [max]="maxCropPct" step="1"
+                    [attr.data-testid]="'margin-crop-' + edge.key"
+                    [value]="edgePct(edge.key)"
+                    (input)="previewEdge(edge.key, $any($event.target).valueAsNumber)"
+                    (change)="commitEdge(edge.key, $any($event.target).valueAsNumber)" />
+                </label>
+              }
+            </div>
+            <button type="button" class="crop-reset" data-testid="margin-crop-reset" (click)="resetCrop()">{{ resetCropLabel }}</button>
+          }
+        </section>
+      }
     </f-sheet>
   `,
   styles: `
@@ -107,6 +157,14 @@ interface Choice<T> {
     .direction.dimmed { opacity: .65; }
     .direction button:disabled { cursor: default; }
     .spacing { width: 100%; accent-color: var(--accent); }
+    .crop-odd-even { margin-top: 8px; }
+    .crop-parity { margin: 6px 0 8px; }
+    .crop-sliders { display: grid; gap: 8px; margin-top: 8px; }
+    .crop-slider { display: grid; gap: 4px; font-size: 13px; color: var(--fg); }
+    .crop-slider-head { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+    .crop-slider input[type='range'] { width: 100%; accent-color: var(--accent); }
+    .crop-reset { margin-top: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 13px var(--ui); cursor: pointer; }
+    .crop-reset:hover { background: var(--surface-2); }
     .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
     .toggle-text { display: flex; flex-direction: column; min-width: 0; }
     .toggle-label { font-size: 14px; font-weight: 600; color: var(--fg); }
@@ -127,6 +185,9 @@ export class ReadingSettingsSheetComponent {
   readonly book = input.required<Book>();
   readonly state = input<ReaderState>();
   readonly epub = input<{ lineSpacing: number }>();
+  readonly autoCrop = input<ResolvedCrop | null>(null);
+  readonly detectingCrop = input(false);
+  readonly marginCropPreview = output<MarginCrop | null>();
   readonly spacingChange = output<string>();
   readonly closed = output<void>();
   /** Emits the saved book after the page mode changes. */
@@ -149,6 +210,29 @@ export class ReadingSettingsSheetComponent {
     'Show a subtle marker beside each paragraph to select it in one tap.',
     'إظهار علامة هادئة بجانب كل فقرة لتحديدها بضغطة واحدة.',
   );
+  protected readonly maxCropPct = MANUAL_MAX_PCT;
+  protected readonly cropTitle = translate('Margin crop', 'قص الهوامش');
+  protected readonly cropDetectingHint = translate('Detecting page margins…', 'جارٍ اكتشاف هوامش الصفحات…');
+  protected readonly cropAutoHint = translate('Trims blank margins locally on this device.', 'يقصّ الهوامش الفارغة تلقائيًا على هذا الجهاز.');
+  protected readonly oddEvenLabel = translate('Separate odd & even pages', 'فصل الصفحات الفردية والزوجية');
+  protected readonly oddLabel = translate('Odd (1, 3…)', 'فردي (١، ٣…)');
+  protected readonly evenLabel = translate('Even (2, 4…)', 'زوجي (٢، ٤…)');
+  protected readonly resetCropLabel = translate('Reset margins', 'إعادة ضبط الهوامش');
+  protected readonly cropModes: Choice<MarginCrop['mode']>[] = [
+    { value: 'off', label: translate('Off', 'إيقاف') },
+    { value: 'auto', label: translate('Auto', 'تلقائي') },
+    { value: 'manual', label: translate('Manual', 'يدوي') },
+  ];
+  protected readonly cropEdges: { key: CropEdge; label: string }[] = [
+    { key: 'top', label: translate('Top', 'أعلى') },
+    { key: 'bottom', label: translate('Bottom', 'أسفل') },
+    { key: 'left', label: translate('Left', 'يسار') },
+    { key: 'right', label: translate('Right', 'يمين') },
+  ];
+  protected readonly cropParity = signal<'odd' | 'even'>('odd');
+  private readonly cropDraft = signal<MarginCrop | null>(null);
+  protected readonly activeCrop = computed<MarginCrop>(() => this.cropDraft() ?? this.book().marginCrop ?? { mode: 'off' });
+  protected readonly cropMode = computed<MarginCrop['mode']>(() => this.activeCrop().mode);
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;
   protected readonly progressModes: Choice<Book['progressMode']>[] = [
@@ -185,6 +269,89 @@ export class ReadingSettingsSheetComponent {
 
   protected setOneTapParagraphSelect(oneTapParagraphSelect: boolean): void {
     this.settings.update({ oneTapParagraphSelect }).catch((err) => console.warn('Could not save paragraph selection setting', err));
+  }
+
+  protected onSheetClosed(): void {
+    this.cropDraft.set(null);
+    this.marginCropPreview.emit(null);
+    this.closed.emit();
+  }
+
+  protected edgePct(edge: CropEdge): number {
+    return Math.round(this.currentCropTarget()[edge] * 100);
+  }
+
+  private currentCropTarget(): PageCrop {
+    const cur = this.activeCrop();
+    if (cur.oddEven && this.cropParity() === 'even') return sanitizeCrop(cur.even ?? cur.all);
+    return sanitizeCrop(cur.all);
+  }
+
+  private withUpdatedEdge(edge: CropEdge, pct: number): MarginCrop {
+    const cur = this.activeCrop();
+    const target = this.currentCropTarget();
+    const clampedPct = Number.isFinite(pct) ? Math.min(MANUAL_MAX_PCT, Math.max(0, pct)) : 0;
+    const nextTarget = sanitizeCrop({ ...target, [edge]: clampedPct / 100 });
+    if (cur.oddEven && this.cropParity() === 'even') {
+      return { ...cur, mode: 'manual', even: nextTarget };
+    }
+    return { ...cur, mode: 'manual', all: nextTarget };
+  }
+
+  protected previewEdge(edge: CropEdge, pct: number): void {
+    const next = this.withUpdatedEdge(edge, pct);
+    this.cropDraft.set(next);
+    this.marginCropPreview.emit(next);
+  }
+
+  protected async commitEdge(edge: CropEdge, pct: number): Promise<void> {
+    const next = this.withUpdatedEdge(edge, pct);
+    this.cropDraft.set(null);
+    this.marginCropPreview.emit(null);
+    await this.saveBook({ marginCrop: next }, 'margin crop');
+  }
+
+  protected async setCropMode(mode: MarginCrop['mode']): Promise<void> {
+    const existing = this.book().marginCrop;
+    this.cropDraft.set(null);
+    this.marginCropPreview.emit(null);
+    let next: MarginCrop;
+    if (mode === 'manual' && !existing?.all) {
+      const auto = this.autoCrop();
+      if (auto) {
+        next = {
+          mode: 'manual',
+          all: sanitizeCrop(auto.odd),
+          even: sanitizeCrop(auto.even),
+          oddEven: !cropsEqual(auto.odd, auto.even, 0.02),
+        };
+      } else {
+        next = { mode: 'manual', all: { ...ZERO_CROP } };
+      }
+    } else {
+      next = { ...(existing ?? {}), mode };
+    }
+    await this.saveBook({ marginCrop: next }, 'margin crop');
+  }
+
+  protected async setCropOddEven(oddEven: boolean): Promise<void> {
+    const cur = this.activeCrop();
+    const next: MarginCrop = oddEven
+      ? { ...cur, mode: 'manual', oddEven: true, all: sanitizeCrop(cur.all), even: sanitizeCrop(cur.even ?? cur.all) }
+      : { ...cur, mode: 'manual', oddEven: false };
+    this.cropDraft.set(null);
+    this.marginCropPreview.emit(null);
+    await this.saveBook({ marginCrop: next }, 'margin crop');
+  }
+
+  protected async resetCrop(): Promise<void> {
+    const cur = this.activeCrop();
+    const next: MarginCrop = cur.oddEven && this.cropParity() === 'even'
+      ? { ...cur, mode: 'manual', even: { ...ZERO_CROP } }
+      : { ...cur, mode: 'manual', all: { ...ZERO_CROP } };
+    this.cropDraft.set(null);
+    this.marginCropPreview.emit(null);
+    await this.saveBook({ marginCrop: next }, 'margin crop');
   }
 
   protected setTheme(readerTheme: Theme): void {

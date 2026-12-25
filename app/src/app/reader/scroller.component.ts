@@ -17,6 +17,7 @@ import {
 import type { Annotation, Rect } from '../core/models';
 import type { Place } from './jump-history';
 import { PageViewComponent, type PageTheme } from './page-view.component';
+import { cropForPage, NO_CROP, type ResolvedCrop } from './margin-crop';
 import type { PageRenderer } from './pdf-session';
 import { annotationsByPage } from './annotations-by-page';
 import { placeAtTop, visibleRange } from './virtualize';
@@ -66,6 +67,7 @@ const DEFAULT_RATIO = 1.414;
                   [withText]="box.textual"
                   [fitWidthPx]="fitWidth()"
                   [zoom]="zoom()"
+                  [crop]="cropForPage(crop(), box.index + 1)"
                   [theme]="theme()"
                   [annotations]="onPage(box.index + 1)"
                   [flashId]="flashId()"
@@ -98,6 +100,7 @@ export class ScrollerComponent implements OnDestroy {
   readonly renderer = input.required<PageRenderer>();
   readonly startPlace = input<Place>({ page: 1, offset: 0 });
   readonly zoom = input<number>(1);
+  readonly crop = input<ResolvedCrop>(NO_CROP);
   readonly theme = input<PageTheme>('paper');
   readonly placeChange = output<Place>();
   readonly zoomChange = output<number>();
@@ -112,6 +115,8 @@ export class ScrollerComponent implements OnDestroy {
   readonly forced = input(false);
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
   readonly tap = output<void>();
+
+  protected readonly cropForPage = cropForPage;
 
   private readonly byPage = computed(() => annotationsByPage(this.annotations()));
   protected onPage(page: number): Annotation[] {
@@ -141,9 +146,14 @@ export class ScrollerComponent implements OnDestroy {
     const def = this.defaultRatio();
     const w = this.pageWidth();
     const ratios = this.ratios();
+    const resolved = this.crop();
     const n = this.renderer().numPages;
     if (def === undefined) return [] as number[];
-    return Array.from({ length: n }, (_, i) => w * (ratios[i] ?? def));
+    return Array.from({ length: n }, (_, i) => {
+      const c = cropForPage(resolved, i + 1);
+      const cropScale = Math.max(0.4, 1 - c.top - c.bottom) / Math.max(0.4, 1 - c.left - c.right);
+      return w * (ratios[i] ?? def) * cropScale;
+    });
   });
   private readonly tops = computed(() => {
     const out: number[] = [];
@@ -224,6 +234,7 @@ export class ScrollerComponent implements OnDestroy {
   private pendingFocal: { index: number; frac: number; fx: number; screenX: number; screenY: number } | undefined;
   private pendingZoomRestore = false;
   private lastZoom: number | undefined;
+  private lastCrop: ResolvedCrop | undefined;
   /**
    * While the viewport width changes (resize, full screen, rotation) the pages are re-laid out; the place at the top
    * of the content is held here, so it is put back afterwards instead of whatever the new layout happens to show.
@@ -296,6 +307,15 @@ export class ScrollerComponent implements OnDestroy {
         afterNextRender(() => this.restoreAnchor(), { injector: this.injector });
       }
       this.lastZoom = z;
+    });
+
+    // Margin crop changes keep the reader on the same page and offset.
+    effect(() => {
+      const c = this.crop();
+      if (this.lastCrop !== undefined && this.lastCrop !== c && untracked(() => this.heights().length) > 0) {
+        afterNextRender(() => this.restoreAnchor(), { injector: this.injector });
+      }
+      this.lastCrop = c;
     });
   }
 

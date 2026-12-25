@@ -16,11 +16,12 @@ import {
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { hasDetail, hitTest, quoteOf } from '../annotations/anchor';
-import type { Annotation, Rect } from '../core/models';
+import type { Annotation, PageCrop, Rect } from '../core/models';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
 import { AreaToolDirective } from './area-tool.directive';
 import { HighlightLayerComponent } from './highlight-layer.component';
+import { sanitizeCrop, ZERO_CROP } from './margin-crop';
 import { MouseSelectionDirective } from './mouse-selection.directive';
 import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
@@ -47,65 +48,73 @@ const FILTERS: Record<PageTheme, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="box"
-      iqraAreaTool
-      [enabled]="areaTool()"
-      [page]="page()"
-      (areaDrawn)="areaDrawn.emit($event)"
-      (pointermove)="onBoxPointerMove($event)"
-      (pointerleave)="onBoxPointerLeave($event)"
-      (pointerdown)="onBoxPointerDown($event)"
-      [class.shimmer]="!painted()"
-      [class.selecting]="selecting()"
+      class="crop-frame"
+      [style.width.px]="viewWidth()"
+      [style.height.px]="viewHeight()"
       [style.clip-path]="fold()?.front ?? null"
-      [style.width.px]="cssWidth()"
-      [style.height.px]="cssHeight()"
     >
-      <canvas #canvas [style.filter]="filter()"></canvas>
-      <iqra-highlight-layer [annotations]="drawnAnnotations()" [flashId]="flashId()"
-        [markerPositions]="markerPositions()"
-        [interactive]="interactive() && withText() && !areaTool()" (noteTap)="openAnnotation($event)" />
-      @if (selectionRects().length > 0) {
-        <div class="sel-group" aria-hidden="true" [style.opacity]="'var(--sel-alpha, 0.24)'">
-          @for (r of selectionRects(); track $index) {
-            <div class="sel-fill" [style.left.%]="r.x * 100" [style.top.%]="r.y * 100"
-              [style.width.%]="r.w * 100" [style.height.%]="r.h * 100"></div>
-          }
-        </div>
-      }
       <div
-        #textLayer
-        iqraMouseSelection
-        class="text-layer"
-        [class.inert]="!interactive() || areaTool()"
-        [class.custom-sel]="selectionRects().length > 0"
-        [attr.data-page]="page()"
-        (click)="onClick($event)"
-        (copy)="onCopy($event)"
-      ></div>
-      @if (paragraphMarkers().length > 0) {
-        @for (m of paragraphMarkers(); track m.key) {
-          <button
-            type="button"
-            class="para-btn"
-            [class.visible]="activeParagraphKey() === m.key && !selecting()"
-            [attr.aria-label]="translate('Select paragraph', 'تحديد الفقرة')"
-            [innerHTML]="highlighterIcon"
-            [style.left]="'clamp(16px, ' + (m.x * 100) + '%, 100% - 16px)'"
-            [style.top.%]="m.y * 100"
-            (pointerdown)="$event.stopPropagation()"
-            (click)="selectParagraph($event, m)"
-          ></button>
+        class="box"
+        iqraAreaTool
+        [enabled]="areaTool()"
+        [page]="page()"
+        (areaDrawn)="areaDrawn.emit($event)"
+        (pointermove)="onBoxPointerMove($event)"
+        (pointerleave)="onBoxPointerLeave($event)"
+        (pointerdown)="onBoxPointerDown($event)"
+        [class.shimmer]="!painted()"
+        [class.selecting]="selecting()"
+        [style.width.px]="fullWidth()"
+        [style.height.px]="fullHeight()"
+        [style.left.px]="-cropLeftPx()"
+        [style.top.px]="-cropTopPx()"
+      >
+        <canvas #canvas [style.filter]="filter()"></canvas>
+        <iqra-highlight-layer [annotations]="drawnAnnotations()" [flashId]="flashId()"
+          [markerPositions]="markerPositions()"
+          [interactive]="interactive() && withText() && !areaTool()" (noteTap)="openAnnotation($event)" />
+        @if (selectionRects().length > 0) {
+          <div class="sel-group" aria-hidden="true" [style.opacity]="'var(--sel-alpha, 0.24)'">
+            @for (r of selectionRects(); track $index) {
+              <div class="sel-fill" [style.left.%]="r.x * 100" [style.top.%]="r.y * 100"
+                [style.width.%]="r.w * 100" [style.height.%]="r.h * 100"></div>
+            }
+          </div>
         }
-      }
-      @if (interactive() && withText() && !areaTool() && painted() && !failed()) {
-        @for (link of links(); track $index) {
-          <button type="button" class="pdf-link" [attr.aria-label]="translate('Go to linked page', 'الانتقال إلى الصفحة المرتبطة')"
-            [style.left.%]="link.rect.x * 100" [style.top.%]="link.rect.y * 100"
-            [style.width.%]="link.rect.w * 100" [style.height.%]="link.rect.h * 100"
-            (pointerdown)="$event.stopPropagation()" (click)="followLink(link)"></button>
+        <div
+          #textLayer
+          iqraMouseSelection
+          class="text-layer"
+          [class.inert]="!interactive() || areaTool()"
+          [class.custom-sel]="selectionRects().length > 0"
+          [attr.data-page]="page()"
+          (click)="onClick($event)"
+          (copy)="onCopy($event)"
+        ></div>
+        @if (paragraphMarkers().length > 0) {
+          @for (m of paragraphMarkers(); track m.key) {
+            <button
+              type="button"
+              class="para-btn"
+              [class.visible]="activeParagraphKey() === m.key && !selecting()"
+              [attr.aria-label]="translate('Select paragraph', 'تحديد الفقرة')"
+              [innerHTML]="highlighterIcon"
+              [style.left]="paraBtnLeft(m.x)"
+              [style.top.%]="m.y * 100"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="selectParagraph($event, m)"
+            ></button>
+          }
         }
-      }
+        @if (interactive() && withText() && !areaTool() && painted() && !failed()) {
+          @for (link of links(); track $index) {
+            <button type="button" class="pdf-link" [attr.aria-label]="translate('Go to linked page', 'الانتقال إلى الصفحة المرتبطة')"
+              [style.left.%]="link.rect.x * 100" [style.top.%]="link.rect.y * 100"
+              [style.width.%]="link.rect.w * 100" [style.height.%]="link.rect.h * 100"
+              (pointerdown)="$event.stopPropagation()" (click)="followLink(link)"></button>
+          }
+        }
+      </div>
       @if (failed()) {
         <div class="failed" role="alert">
           <p>{{ copy.pageFailed }}</p>
@@ -124,6 +133,7 @@ const FILTERS: Record<PageTheme, string> = {
     .fold-shadow, .fold-back { position: absolute; inset: 0; pointer-events: none; }
     .fold-shadow { filter: drop-shadow(2px 4px 6px #0005); clip-path: inset(0); }
     .fold-back { background-color: var(--paper); }
+    .crop-frame { position: relative; overflow: hidden; background: var(--surface-2); }
     .box { position: relative; background: var(--surface-2); overflow: hidden; }
     canvas { display: block; width: 100%; height: 100%; }
     /* pdf.js fills this with absolutely positioned, transparent spans; the browser's own selection works on them. */
@@ -214,6 +224,7 @@ export class PageViewComponent implements OnDestroy {
   readonly page = input.required<number>();
   readonly fitWidthPx = input.required<number>();
   readonly zoom = input<number>(1);
+  readonly crop = input<PageCrop>(ZERO_CROP);
   readonly theme = input<PageTheme>('paper');
   readonly annotations = input<Annotation[]>([]);
   readonly flashId = input<string | null>(null);
@@ -423,8 +434,26 @@ export class PageViewComponent implements OnDestroy {
     return { width: page.width, height: page.height, text };
   });
 
-  protected readonly cssWidth = computed(() => this.fitWidthPx() * this.zoom());
-  protected readonly cssHeight = computed(() => this.cssWidth() * this.ratio());
+  private readonly safeCrop = computed(() => sanitizeCrop(this.crop()));
+  protected readonly viewWidth = computed(() => this.fitWidthPx() * this.zoom());
+  protected readonly fullWidth = computed(() => {
+    const c = this.safeCrop();
+    return this.viewWidth() / Math.max(0.4, 1 - c.left - c.right);
+  });
+  protected readonly fullHeight = computed(() => this.fullWidth() * this.ratio());
+  protected readonly viewHeight = computed(() => {
+    const c = this.safeCrop();
+    return this.fullHeight() * Math.max(0.4, 1 - c.top - c.bottom);
+  });
+  protected readonly cropLeftPx = computed(() => this.fullWidth() * this.safeCrop().left);
+  protected readonly cropTopPx = computed(() => this.fullHeight() * this.safeCrop().top);
+  protected paraBtnLeft(xFrac: number): string {
+    const c = this.safeCrop();
+    if (c.left === 0 && c.right === 0) return `clamp(16px, ${xFrac * 100}%, 100% - 16px)`;
+    const lo = Math.round(this.cropLeftPx() + 16);
+    const hi = Math.max(lo, Math.round(this.cropLeftPx() + this.viewWidth() - 16));
+    return `clamp(${lo}px, ${xFrac * 100}%, ${hi}px)`;
+  }
   protected readonly filter = computed(() => FILTERS[this.theme()]);
 
   private controller: AbortController | undefined;
@@ -462,7 +491,7 @@ export class PageViewComponent implements OnDestroy {
     // Re-render on every change of page, width or zoom. Page/direction changes rebuild the text layer; zoom-only changes rescale it in place.
     effect(() => {
       const page = this.page();
-      const width = this.cssWidth();
+      const width = this.fullWidth();
       const renderer = this.renderer();
       // A new text direction choice changes the order of the text layer: draw it again.
       const orderChoice = renderer.orderChoice?.();
@@ -513,7 +542,7 @@ export class PageViewComponent implements OnDestroy {
       untracked(() => {
         if (!this.painted()) return;
         if (want) {
-          if (!this.hasText) this.layText(this.renderer(), this.page(), this.cssWidth());
+          if (!this.hasText) this.layText(this.renderer(), this.page(), this.fullWidth());
         } else {
           this.dropText();
         }
@@ -565,7 +594,7 @@ export class PageViewComponent implements OnDestroy {
   }
 
   protected retry(): void {
-    this.start(this.renderer(), this.page(), this.cssWidth(), !this.hasText);
+    this.start(this.renderer(), this.page(), this.fullWidth(), !this.hasText);
   }
 
   private start(renderer: PageRenderer, page: number, width: number, rebuildText = true): void {

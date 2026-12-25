@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added per-book **Margin crop** for PDFs in Reading Settings (**Off**, **Auto**, or **Manual** with separate odd/even page sliders and Reset). Auto mode detects blank margins locally on the device (handling yellowed scans and ignoring thin scanner borders), and cropping preserves exact highlight, note, link, and selection coordinates.
+
 - Added **Delete linked review card** under **Settings → Review preferences** (on by default): deleting a highlight, note, or area highlight now atomically soft-deletes its linked Review card(s), and Undo/Redo restores or removes both together without affecting standalone vocabulary cards or highlight merges.
 
 - Fixed an issue where starting a mouse drag between words or lines on a dense PDF page could suddenly select text all the way to the bottom of the page.

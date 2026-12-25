@@ -45,6 +45,18 @@ describe('favorites in a backup', () => {
     const backup = buildBackup({ books }, 1234);
     expect(parseBackup(JSON.stringify(backup))).toMatchObject({ ok: true, tables: { books } });
   });
+  it('round-trips valid book marginCrop values and rejects out-of-range crops', () => {
+    const parse = (marginCrop: unknown) =>
+      parseBackup(JSON.stringify({ schemaVersion: 1, tables: { books: [{ ...valid('books'), marginCrop }] } })).ok;
+    const odd = { top: 0.1, right: 0.05, bottom: 0.1, left: 0.15 };
+    const even = { top: 0.1, right: 0.15, bottom: 0.1, left: 0.05 };
+    expect(parse({ mode: 'off' })).toBe(true);
+    expect(parse({ mode: 'auto' })).toBe(true);
+    expect(parse({ mode: 'manual', all: odd, even, oddEven: true })).toBe(true);
+    expect(parse({ mode: 'invalid' })).toBe(false);
+    expect(parse({ mode: 'manual', all: { top: 0.4, right: 0, bottom: 0, left: 0 } })).toBe(false);
+    expect(parse({ mode: 'manual', all: { top: 0.35, right: 0, bottom: 0.35, left: 0 } })).toBe(false);
+  });
 });
 
 describe('goal periods in a backup', () => {
