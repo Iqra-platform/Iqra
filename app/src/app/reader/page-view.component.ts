@@ -56,6 +56,7 @@ const FILTERS: Record<PageTheme, string> = {
       (pointerleave)="onBoxPointerLeave($event)"
       (pointerdown)="onBoxPointerDown($event)"
       [class.shimmer]="!painted()"
+      [class.selecting]="selecting()"
       [style.clip-path]="fold()?.front ?? null"
       [style.width.px]="cssWidth()"
       [style.height.px]="cssHeight()"
@@ -87,10 +88,10 @@ const FILTERS: Record<PageTheme, string> = {
           <button
             type="button"
             class="para-btn"
-            [class.visible]="activeParagraphKey() === m.key"
+            [class.visible]="activeParagraphKey() === m.key && !selecting()"
             [attr.aria-label]="translate('Select paragraph', 'تحديد الفقرة')"
             [innerHTML]="highlighterIcon"
-            [style.left]="'clamp(14px, ' + (m.x * 100) + '%, 100% - 14px)'"
+            [style.left]="'clamp(16px, ' + (m.x * 100) + '%, 100% - 16px)'"
             [style.top.%]="m.y * 100"
             (pointerdown)="$event.stopPropagation()"
             (click)="selectParagraph($event, m)"
@@ -166,6 +167,7 @@ const FILTERS: Record<PageTheme, string> = {
     .para-btn.visible, .para-btn:focus-visible { opacity: .9; pointer-events: auto; }
     .para-btn:hover { opacity: 1; background: var(--accent-soft); }
     .para-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .box.selecting .para-btn { opacity: 0 !important; pointer-events: none !important; }
     .shimmer::after {
       content: '';
       position: absolute;
@@ -243,6 +245,7 @@ export class PageViewComponent implements OnDestroy {
   protected readonly failed = signal(false);
   protected readonly links = signal<PdfLink[]>([]);
   protected readonly selectionRects = signal<Rect[]>([]);
+  protected readonly selecting = computed(() => !!this.selection?.active() || this.selectionRects().length > 0);
   protected readonly activeParagraphKey = signal<string | null>(null);
   private readonly ratio = signal(DEFAULT_RATIO);
   private readonly laidOut = signal<{ page: number; items: TextItem[] } | null>(null);
@@ -314,17 +317,18 @@ export class PageViewComponent implements OnDestroy {
       const lineLeft = Math.min(...lineSpans.map((c) => c.rect.left));
       const lineRight = Math.max(...lineSpans.map((c) => c.rect.right));
       const lineMidY = (Math.min(...lineSpans.map((c) => c.rect.top)) + Math.max(...lineSpans.map((c) => c.rect.bottom))) / 2;
+      const offset = Math.max(24, Math.min(34, pageBox.width * 0.04)) / pageBox.width;
       const x = block.rtl
-        ? Math.min(0.97, (lineRight - pageBox.left) / pageBox.width + 0.018)
-        : Math.max(0.03, (lineLeft - pageBox.left) / pageBox.width - 0.018);
+        ? Math.min(0.97, (lineRight - pageBox.left) / pageBox.width + offset)
+        : Math.max(0.03, (lineLeft - pageBox.left) / pageBox.width - offset);
       const y = Math.min(0.98, Math.max(0.02, (lineMidY - pageBox.top) / pageBox.height));
       const bLeft = (Math.min(...connected.map((c) => c.rect.left)) - pageBox.left) / pageBox.width;
       const bRight = (Math.max(...connected.map((c) => c.rect.right)) - pageBox.left) / pageBox.width;
       const bTop = (Math.min(...connected.map((c) => c.rect.top)) - pageBox.top) / pageBox.height;
       const bBottom = (Math.max(...connected.map((c) => c.rect.bottom)) - pageBox.top) / pageBox.height;
       const bounds = {
-        left: Math.min(bLeft, x - 0.06),
-        right: Math.max(bRight, x + 0.06),
+        left: Math.min(bLeft, x - 0.07),
+        right: Math.max(bRight, x + 0.07),
         top: bTop,
         bottom: bBottom,
       };
@@ -359,6 +363,10 @@ export class PageViewComponent implements OnDestroy {
 
   protected onBoxPointerMove(e: PointerEvent): void {
     if (!this.paragraphSelect() || e.pointerType === 'touch') return;
+    if ((e.buttons & 1) || this.selecting()) {
+      if (this.activeParagraphKey() !== null) this.activeParagraphKey.set(null);
+      return;
+    }
     const next = this.findParagraphAt(e.clientX, e.clientY, false)?.key ?? null;
     if (this.activeParagraphKey() !== next) this.activeParagraphKey.set(next);
   }
@@ -368,8 +376,12 @@ export class PageViewComponent implements OnDestroy {
   }
 
   protected onBoxPointerDown(e: PointerEvent): void {
-    if (!this.paragraphSelect() || e.pointerType !== 'touch') return;
+    if (!this.paragraphSelect()) return;
     if ((e.target as Element | null)?.closest?.('.para-btn')) return;
+    if (e.pointerType !== 'touch') {
+      if (e.button === 0 && this.activeParagraphKey() !== null) this.activeParagraphKey.set(null);
+      return;
+    }
     const hit = this.findParagraphAt(e.clientX, e.clientY, true);
     if (hit && this.activeParagraphKey() !== hit.key) this.activeParagraphKey.set(hit.key);
   }

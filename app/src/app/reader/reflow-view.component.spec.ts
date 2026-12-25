@@ -269,5 +269,22 @@ describe('ReflowViewComponent', () => {
       expect(host.taps).toBe(0);
       window.getSelection()?.removeAllRanges();
     });
+
+    it('adds .selecting on .scroll while dragging with mouse and clears on pointerup', async () => {
+      host.paragraphSelect.set(true);
+      await settle();
+      const scroller = el.querySelector<HTMLElement>('.scroll')!;
+      expect(scroller.classList.contains('selecting')).toBe(false);
+
+      const down = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+      Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+      scroller.dispatchEvent(down);
+      fixture.detectChanges();
+      expect(scroller.classList.contains('selecting')).toBe(true);
+
+      document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+      fixture.detectChanges();
+      expect(scroller.classList.contains('selecting')).toBe(false);
+    });
   });
 });

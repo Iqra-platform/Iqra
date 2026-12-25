@@ -595,8 +595,13 @@ export class EpubReaderPage {
       this.menuAt.set({ x: frame.left + event.clientX, y: frame.top + event.clientY });
     });
     doc.addEventListener('keydown', (event) => this.onReadingKey(event));
+    let epubMouseDown = false;
     doc.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'touch' || !this.paraItems.length) return;
+      if (epubMouseDown || (event.buttons & 1) || this.selection() || !(doc.getSelection()?.isCollapsed ?? true)) {
+        this.setActivePara(null);
+        return;
+      }
       const target = event.target as Element | null;
       const hitBtn = target?.closest?.('.para-marker');
       const hit = hitBtn
@@ -612,11 +617,16 @@ export class EpubReaderPage {
       if (event.pointerType !== 'touch') this.setActivePara(null);
     }, { passive: true });
     viewport.addEventListener('touchstart', () => { this.lastPointerType = 'touch'; }, { passive: true });
-    viewport.addEventListener('pointerup', (event) => this.releaseTurn(event));
-    viewport.addEventListener('pointercancel', () => this.resetTurn());
+    viewport.addEventListener('pointerup', (event) => { epubMouseDown = false; this.releaseTurn(event); });
+    viewport.addEventListener('pointercancel', () => { epubMouseDown = false; this.resetTurn(); });
+    viewport.addEventListener('blur', () => { epubMouseDown = false; });
     viewport.addEventListener('pointerdown', (event) => {
+      const target = event.target as Element | null;
+      if (event.pointerType !== 'touch' && event.button === 0 && !target?.closest?.('.para-marker')) {
+        epubMouseDown = true;
+        this.setActivePara(null);
+      }
       if (event.pointerType === 'touch' && this.paraItems.length) {
-        const target = event.target as Element | null;
         if (!target?.closest?.('.para-marker')) {
           let hit = this.paraItems.find((item) => target && item.el.contains(target));
           if (!hit) {
@@ -709,6 +719,7 @@ export class EpubReaderPage {
       bottom = Math.max(bottom, Math.min(frame.height, box.bottom));
     }
     if (right <= left || bottom <= top) { this.selection.set(null); return; }
+    this.setActivePara(null);
     this.selection.set({ anchor, rect: new DOMRect(frame.left + left, frame.top + top, right - left, bottom - top) });
   }
 
@@ -1098,8 +1109,8 @@ export class EpubReaderPage {
         const isRtl = view.getComputedStyle(el).direction === 'rtl';
         const paraRect = el.getBoundingClientRect();
         const x = isRtl
-          ? paraRect.right + view.scrollX + 14
-          : Math.max(14, paraRect.left + view.scrollX - 14);
+          ? paraRect.right + view.scrollX + 24
+          : Math.max(16, paraRect.left + view.scrollX - 24);
         const y = rect.top + view.scrollY + rect.height / 2;
         const btn = doc.createElement('button');
         btn.type = 'button';

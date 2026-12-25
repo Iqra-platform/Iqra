@@ -423,11 +423,13 @@ describe('PageViewComponent', () => {
     }
   });
 
-  it('renders highlighter .para-btn hidden by default, shows on hover, and persists after touch', async () => {
+  it('renders highlighter .para-btn hidden by default with >= 24px offset, hides during mouse drag/selection, and persists after touch', async () => {
     document.body.appendChild(el);
+    const origGetClientRects = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () => [new DOMRect(60, 40, 120, 14)] as unknown as DOMRectList;
     try {
       host.renderer.textItems = async () => [
-        { str: 'First paragraph text here.', transform: [10, 0, 0, 10, 10, 700], width: 200, height: 12 },
+        { str: 'First paragraph text here.', transform: [10, 0, 0, 10, 60, 700], width: 200, height: 12 },
       ];
       const box = el.querySelector('.box') as HTMLElement;
       const layer = el.querySelector('.text-layer') as HTMLElement;
@@ -437,7 +439,7 @@ describe('PageViewComponent', () => {
       layer.append(span);
       vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
       vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
-      vi.spyOn(span, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 40, 200, 14));
+      vi.spyOn(span, 'getBoundingClientRect').mockReturnValue(new DOMRect(60, 40, 200, 14));
 
       host.renderer.calls.at(-1)!.resolve();
       await vi.waitFor(() => {
@@ -455,13 +457,51 @@ describe('PageViewComponent', () => {
       const btn = el.querySelector<HTMLButtonElement>('.para-btn')!;
       expect(btn.querySelector('svg')).not.toBeNull();
       expect(btn.classList.contains('visible')).toBe(false);
+      // Button center leaves >= 24px from paragraph start edge (60px -> 36px = 9% on 400px page).
+      const pctMatch = btn.style.left.match(/([\d.]+)%/);
+      expect(pctMatch).not.toBeNull();
+      const centerX = (parseFloat(pctMatch![1]) / 100) * 400;
+      expect(60 - centerX).toBeGreaterThanOrEqual(23.5);
 
       // Desktop hover shows then hides.
-      const move = new MouseEvent('pointermove', { bubbles: true, clientX: 60, clientY: 46 });
+      const move = new MouseEvent('pointermove', { bubbles: true, clientX: 80, clientY: 46 });
       Object.defineProperty(move, 'pointerType', { value: 'mouse' });
       box.dispatchEvent(move);
       fixture.detectChanges();
       expect(btn.classList.contains('visible')).toBe(true);
+
+      // Mouse pointerdown hides immediately.
+      const down = new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 80, clientY: 46 });
+      Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+      box.dispatchEvent(down);
+      fixture.detectChanges();
+      expect(btn.classList.contains('visible')).toBe(false);
+
+      // Mouse pointermove while primary button is held stays hidden.
+      const dragMove = new MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 100, clientY: 46 });
+      Object.defineProperty(dragMove, 'pointerType', { value: 'mouse' });
+      box.dispatchEvent(dragMove);
+      fixture.detectChanges();
+      expect(btn.classList.contains('visible')).toBe(false);
+
+      // Re-show on plain hover, then ensure active selection hides it via .selecting.
+      const hoverAgain = new MouseEvent('pointermove', { bubbles: true, clientX: 80, clientY: 46 });
+      Object.defineProperty(hoverAgain, 'pointerType', { value: 'mouse' });
+      box.dispatchEvent(hoverAgain);
+      fixture.detectChanges();
+      expect(btn.classList.contains('visible')).toBe(true);
+
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.setBaseAndExtent(span.firstChild!, 0, span.firstChild!, 5);
+      document.dispatchEvent(new Event('selectionchange'));
+      fixture.detectChanges();
+      expect(box.classList.contains('selecting')).toBe(true);
+      expect(btn.classList.contains('visible')).toBe(false);
+      sel.removeAllRanges();
+      document.dispatchEvent(new Event('selectionchange'));
+      fixture.detectChanges();
+      expect(box.classList.contains('selecting')).toBe(false);
 
       const leave = new MouseEvent('pointerleave', { bubbles: false });
       Object.defineProperty(leave, 'pointerType', { value: 'mouse' });
@@ -470,7 +510,7 @@ describe('PageViewComponent', () => {
       expect(btn.classList.contains('visible')).toBe(false);
 
       // Touch persists until another paragraph is touched.
-      const touch = new MouseEvent('pointerdown', { bubbles: true, clientX: 60, clientY: 46 });
+      const touch = new MouseEvent('pointerdown', { bubbles: true, clientX: 80, clientY: 46 });
       Object.defineProperty(touch, 'pointerType', { value: 'touch' });
       box.dispatchEvent(touch);
       fixture.detectChanges();
@@ -480,6 +520,8 @@ describe('PageViewComponent', () => {
       expect(window.getSelection()?.toString()).toBe('First paragraph text here.');
       window.getSelection()?.removeAllRanges();
     } finally {
+      Range.prototype.getClientRects = origGetClientRects;
+      window.getSelection()?.removeAllRanges();
       el.remove();
     }
   });
