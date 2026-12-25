@@ -12,7 +12,7 @@ import { AdminSupport } from './support';
 import { AdminSupportPolicy } from './support-policy';
 import { AdminToday, type TodayCounts, type TodayDestination } from './today';
 import {
-  deleteCustomProfile, diffProfile, exportProfileJson, importProfileJson, loadProfiles, matchesProfile, profileKeyCount,
+  builtInProfiles, deleteCustomProfile, diffProfile, exportProfileJson, importProfileJson, loadProfiles, matchesProfile, profileKeyCount,
   saveCustomProfile, snapshotFromSettings, type SettingsProfile,
 } from './profiles';
 import {
@@ -35,6 +35,7 @@ type PlanEdit = {
   confirmed: boolean;
 };
 
+type TeamMember = { email: string; role: 'owner' | 'support' | 'viewer'; lastActiveAt?: string | null };
 type ScopedChange = Change & { scope: string };
 type NavPanel = 'today' | 'support' | 'customers' | 'protection' | 'growth' | 'capacity' | 'devLab' | 'settings';
 type SettingsTab = 'profiles' | 'plans' | 'switches' | 'advanced' | 'team' | 'audit';
@@ -79,6 +80,14 @@ class AdminSettings {
   readonly protectionInitialState = signal('');
   readonly protectionInitialLimitKey = signal('');
   readonly badges = signal<TodayCounts>({ attention: 0, openMessages: 0, protection: 0 });
+  readonly caller = signal<{ email: string; role: 'owner' | 'support' | 'viewer' } | null>(null);
+  readonly profilesSource = signal<'local' | 'server'>('local');
+  readonly teamMembers = signal<TeamMember[]>([]);
+  readonly teamState = signal<'idle' | 'loading' | 'live' | 'pending' | 'failed'>('idle');
+  readonly inviteEmail = signal('');
+  readonly inviteRole = signal<'support' | 'viewer'>('support');
+  readonly teamMessage = signal('');
+  readonly teamBusy = signal(false);
 
   readonly navigation = [
     { panel: 'today' as const, groupLabel: ['Daily work', 'العمل اليومي'], en: 'Today', ar: 'اليوم', path: 'M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z' },
@@ -235,6 +244,121 @@ class AdminSettings {
 
   constructor() {
     applyDocumentLanguage(this.language());
+    void this.loadCaller();
+  }
+
+  async loadCaller() {
+    try {
+      const res = await fetch('/admin/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json() as { email: string; role: 'owner' | 'support' | 'viewer' };
+      if (data?.role) this.caller.set(data);
+    } catch { /* fallback silently when endpoint is not deployed */ }
+  }
+
+  roleLabel(role: 'owner' | 'support' | 'viewer') {
+    if (role === 'owner') return this.t('Owner', 'المالك');
+    if (role === 'support') return this.t('Support', 'الدعم');
+    return this.t('Viewer', 'مُطّلع');
+  }
+
+  async loadTeam() {
+    this.teamState.set('loading');
+    this.teamMessage.set('');
+    try {
+      const res = await fetch('/admin/team', { credentials: 'same-origin', cache: 'no-store' });
+      if (res.status === 404 || res.status === 204) {
+        this.teamState.set('pending');
+        return;
+      }
+      if (!res.ok) {
+        this.teamState.set('failed');
+        return;
+      }
+      const data = await res.json() as { items?: TeamMember[] } | TeamMember[];
+      this.teamMembers.set(Array.isArray(data) ? data : (data.items ?? []));
+      this.teamState.set('live');
+    } catch {
+      this.teamState.set('pending');
+    }
+  }
+
+  async inviteMember() {
+    const email = this.inviteEmail().trim().toLowerCase();
+    if (!email || this.teamBusy()) return;
+    this.teamBusy.set(true);
+    this.teamMessage.set('');
+    try {
+      const res = await fetch('/admin/team', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, role: this.inviteRole() }),
+      });
+      if (!res.ok) {
+        this.teamMessage.set(this.t('Could not invite team member.', 'تعذّرت دعوة العضو.'));
+        return;
+      }
+      this.inviteEmail.set('');
+      this.teamMessage.set(this.t('Team member invited.', 'تمت دعوة العضو.'));
+      await this.loadTeam();
+    } catch {
+      this.teamMessage.set(this.t('Could not invite team member.', 'تعذّرت دعوة العضو.'));
+    } finally {
+      this.teamBusy.set(false);
+    }
+  }
+
+  async changeMemberRole(member: TeamMember, role: 'support' | 'viewer') {
+    if (this.teamBusy() || member.role === 'owner') return;
+    this.teamBusy.set(true);
+    this.teamMessage.set('');
+    try {
+      const res = await fetch('/admin/team/' + encodeURIComponent(member.email), {
+        method: 'PATCH', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      if (!res.ok) {
+        this.teamMessage.set(this.t('Could not update role.', 'تعذّر تحديث الدور.'));
+        return;
+      }
+      this.teamMessage.set(this.t('Role updated.', 'تم تحديث الدور.'));
+      await this.loadTeam();
+    } finally {
+      this.teamBusy.set(false);
+    }
+  }
+
+  async removeMember(member: TeamMember) {
+    if (this.teamBusy() || member.role === 'owner') return;
+    this.teamBusy.set(true);
+    this.teamMessage.set('');
+    try {
+      const res = await fetch('/admin/team/' + encodeURIComponent(member.email), {
+        method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
+      });
+      if (!res.ok) {
+        this.teamMessage.set(this.t('Could not remove member.', 'تعذّرت إزالة العضو.'));
+        return;
+      }
+      this.teamMessage.set(this.t('Member removed.', 'تمت إزالة العضو.'));
+      await this.loadTeam();
+    } finally {
+      this.teamBusy.set(false);
+    }
+  }
+
+  async loadServerProfiles() {
+    try {
+      const res = await fetch('/admin/profiles', { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json() as { items?: SettingsProfile[] } | SettingsProfile[];
+      const custom = (Array.isArray(data) ? data : (data.items ?? [])).map(p => ({ ...p, builtIn: false }));
+      this.profiles.set([...builtInProfiles(), ...custom]);
+      this.profilesSource.set('server');
+    } catch {
+      this.profilesSource.set('local');
+    }
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
@@ -338,6 +462,7 @@ class AdminSettings {
   openSettingsTab(tab: SettingsTab) {
     this.settingsTab.set(tab);
     this.panel.set('settings');
+    if (tab === 'team' && this.teamState() === 'idle') void this.loadTeam();
     if (!this.loaded && tab !== 'audit' && tab !== 'team') void this.load();
   }
 
@@ -381,6 +506,7 @@ class AdminSettings {
     this.catalog.set(catalog);
     if (!this.plans().some(entry => entry.code === this.plan())) this.plan.set('free');
     if (this.extraPlan() && !this.plans().some(entry => entry.code === this.extraPlan())) this.extraPlan.set('');
+    void this.loadServerProfiles();
   }
 
   async load() {
@@ -481,7 +607,7 @@ class AdminSettings {
     this.profileStatus.set('');
   }
 
-  createProfileFromCurrent() {
+  async createProfileFromCurrent() {
     const settings = this.settings();
     const nameEn = this.newProfileNameEn().trim();
     const nameAr = this.newProfileNameAr().trim();
@@ -492,14 +618,34 @@ class AdminSettings {
       descriptionEn: this.newProfileDescEn() || 'Saved from current live settings.',
       descriptionAr: this.newProfileDescAr() || 'محفوظ من الإعدادات الحالية.',
     });
-    this.profiles.set(saveCustomProfile(profile));
+    if (this.profilesSource() === 'server') {
+      try {
+        const res = await fetch('/admin/profiles', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(profile),
+        });
+        if (res.ok) {
+          await this.loadServerProfiles();
+          this.profileStatus.set(this.t('Profile saved on server.', 'تم حفظ ملف الإعدادات على الخادم.'));
+        } else {
+          this.profileStatus.set(this.t('Could not save profile on server.', 'تعذّر حفظ الملف على الخادم.'));
+          return;
+        }
+      } catch {
+        this.profileStatus.set(this.t('Could not save profile on server.', 'تعذّر حفظ الملف على الخادم.'));
+        return;
+      }
+    } else {
+      this.profiles.set(saveCustomProfile(profile));
+      this.profileStatus.set(this.t('Profile saved locally in this browser.', 'تم حفظ ملف الإعدادات محليًا في هذا المتصفح.'));
+    }
     this.selectedProfileId.set(profile.id);
     this.newProfileNameEn.set('');
     this.newProfileNameAr.set('');
     this.newProfileDescEn.set('');
     this.newProfileDescAr.set('');
     this.newProfileOpen.set(false);
-    this.profileStatus.set(this.t('Profile saved locally in this browser.', 'تم حفظ ملف الإعدادات محليًا في هذا المتصفح.'));
   }
 
   duplicateProfile(profile: SettingsProfile) {
@@ -516,7 +662,7 @@ class AdminSettings {
     this.profileStatus.set(this.t('Profile duplicated locally.', 'تم نسخ ملف الإعدادات محليًا.'));
   }
 
-  updateProfileFromCurrent(profile: SettingsProfile) {
+  async updateProfileFromCurrent(profile: SettingsProfile) {
     const settings = this.settings();
     if (profile.builtIn || !settings) return;
     const refreshed = snapshotFromSettings(settings, this.plans(), {
@@ -525,13 +671,36 @@ class AdminSettings {
       descriptionEn: profile.descriptionEn,
       descriptionAr: profile.descriptionAr,
     });
-    this.profiles.set(saveCustomProfile({ ...refreshed, id: profile.id }));
+    const updated = { ...refreshed, id: profile.id };
+    if (this.profilesSource() === 'server') {
+      try {
+        const res = await fetch('/admin/profiles/' + encodeURIComponent(profile.id), {
+          method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updated),
+        });
+        if (!res.ok) { this.profileStatus.set(this.t('Could not update profile on server.', 'تعذّر تحديث الملف على الخادم.')); return; }
+        await this.loadServerProfiles();
+      } catch { this.profileStatus.set(this.t('Could not update profile on server.', 'تعذّر تحديث الملف على الخادم.')); return; }
+    } else {
+      this.profiles.set(saveCustomProfile(updated));
+    }
     this.profileStatus.set(this.t('Profile updated from current live settings.', 'تم تحديث ملف الإعدادات من القيم الحالية.'));
   }
 
-  removeProfile(profile: SettingsProfile) {
+  async removeProfile(profile: SettingsProfile) {
     if (profile.builtIn) return;
-    this.profiles.set(deleteCustomProfile(profile.id));
+    if (this.profilesSource() === 'server') {
+      try {
+        const res = await fetch('/admin/profiles/' + encodeURIComponent(profile.id), {
+          method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
+        });
+        if (!res.ok) { this.profileStatus.set(this.t('Could not delete profile on server.', 'تعذّر حذف الملف على الخادم.')); return; }
+        await this.loadServerProfiles();
+      } catch { this.profileStatus.set(this.t('Could not delete profile on server.', 'تعذّر حذف الملف على الخادم.')); return; }
+    } else {
+      this.profiles.set(deleteCustomProfile(profile.id));
+    }
     if (this.selectedProfileId() === profile.id) this.selectedProfileId.set(null);
     this.profileStatus.set(this.t('Profile deleted.', 'تم حذف ملف الإعدادات.'));
   }

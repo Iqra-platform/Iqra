@@ -1,6 +1,9 @@
-<section aria-labelledby="campaigns-heading">
-  <div class="between">
-    <h2 id="campaigns-heading">{{ t('Notification campaigns', 'حملات الإشعارات') }}</h2>
+<section class="report-card" aria-labelledby="campaigns-heading">
+  <div class="between compact-heading">
+    <div>
+      <h2 id="campaigns-heading">{{ t('Notification campaigns', 'حملات الإشعارات') }}</h2>
+      <small>{{ t('Draft, preview audience, and send in-app messages to eligible readers.', 'أنشئ مسودة وعاين الجمهور وأرسل رسائل داخل التطبيق للقرّاء المؤهلين.') }}</small>
+    </div>
     <div class="actions">
       <button type="button" class="secondary" [disabled]="busy()" (click)="load()">{{ t('Refresh campaigns', 'تحديث الحملات') }}</button>
       @if (available()) {
@@ -99,8 +102,7 @@
       </fieldset>
     </form>
   </section>
-  <section class="summary-card" aria-labelledby="message-preview">
-    <span class="bookmark" aria-hidden="true"></span>
+  <section class="report-card preview-card" aria-labelledby="message-preview">
     <h2 id="message-preview">{{ t('Message preview', 'معاينة الرسالة') }}</h2>
     <div class="actions" [attr.aria-label]="t('Preview language', 'لغة المعاينة')">
       <button type="button" [class.secondary]="previewLanguage() !== 'ar'" [attr.aria-pressed]="previewLanguage() === 'ar'"

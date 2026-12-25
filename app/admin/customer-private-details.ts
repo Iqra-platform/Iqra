@@ -4,7 +4,9 @@ import { defaultValueFor, type Language } from './settings';
 
 type Access = { revision: number; operationId: string | null; blocked: boolean; confirmed: boolean };
 type Usage = { accountId: string; asOf: number; today: Record<string, number>; week: Record<string, number>; month: Record<string, number> };
-type ReaderTab = 'controls' | 'usage' | 'billing' | 'errors';
+type ReaderError = { at: string; route: string; code: string; status: number; meaningEn?: string; meaningAr?: string };
+type ReaderTab = 'timeline' | 'usage' | 'errors' | 'billing' | 'controls';
+type TimelineEvent = { at: string; kind: 'error' | 'action' | 'account'; text: string };
 
 type MetricSpec = {
   key: string;
@@ -27,7 +29,8 @@ export class CustomerPrivateDetails {
   readonly stateChanged = output<string>();
   readonly language = input.required<Language>();
 
-  readonly activeTab = signal<ReaderTab>('controls');
+  readonly activeTab = signal<ReaderTab>('timeline');
+  readonly timelineFilter = signal<'all' | 'error' | 'action' | 'account'>('all');
   readonly stateReason = signal('');
   readonly suspendDuration = signal(3);
   readonly suspendUnit = signal<'days' | 'hours'>('days');
@@ -38,8 +41,13 @@ export class CustomerPrivateDetails {
   readonly accessMessage = signal('');
   readonly accessBusy = signal(false);
   readonly showOrders = signal(false);
+  readonly showEmailReveal = signal(false);
   readonly email = signal<string | null>(null);
   readonly usage = signal<Usage | null>(null);
+  readonly errors = signal<ReaderError[]>([]);
+  readonly errorsState = signal<'idle' | 'loading' | 'ready' | 'unconnected' | 'failed'>('idle');
+  readonly errorRouteFilter = signal('');
+  readonly errorCodeFilter = signal('');
   readonly reason = signal('identity-review');
   readonly message = signal('');
   readonly busy = signal(false);
@@ -56,6 +64,43 @@ export class CustomerPrivateDetails {
     { key: 'calendarCalls', en: 'Calendar requests', ar: 'طلبات التقويم', todayLimitKey: 'calendar.callsPerDay' },
   ];
 
+  readonly errorRoutes = computed(() => [...new Set(this.errors().map(e => e.route))]);
+  readonly errorCodes = computed(() => [...new Set(this.errors().map(e => String(e.status)))]);
+
+  readonly filteredErrors = computed(() => {
+    const route = this.errorRouteFilter();
+    const code = this.errorCodeFilter();
+    return this.errors().filter(e => (!route || e.route === route) && (!code || String(e.status) === code));
+  });
+
+  readonly timelineEvents = computed<TimelineEvent[]>(() => {
+    const items: TimelineEvent[] = [];
+    const state = this.accountState();
+    for (const err of this.errors().slice(0, 10)) {
+      items.push({
+        at: err.at.slice(0, 16).replace('T', ' '),
+        kind: 'error',
+        text: `${err.route} · ${err.status} ${err.code}` + (this.errorMeaning(err) ? ` — ${this.errorMeaning(err)}` : ''),
+      });
+    }
+    if (state === 'suspended') {
+      items.push({ at: this.t('Current', 'حاليًا'), kind: 'action', text: this.t('Account is temporarily suspended.', 'الحساب موقوف مؤقتًا.') });
+    } else if (state === 'throttled') {
+      items.push({ at: this.t('Current', 'حاليًا'), kind: 'action', text: this.t('Account is throttled by protection limits.', 'الحساب مقيّد بواسطة حدود الحماية.') });
+    } else if (state === 'blocked') {
+      items.push({ at: this.t('Current', 'حاليًا'), kind: 'action', text: this.t('Account is blocked by admin.', 'الحساب محظور من الإدارة.') });
+    }
+    if (this.accountJoined()) {
+      items.push({
+        at: this.accountJoined().slice(0, 10),
+        kind: 'account',
+        text: this.t(`Account created on ${this.accountPlan()} plan.`, `إنشاء الحساب على باقة ${this.accountPlan()}.`),
+      });
+    }
+    const filter = this.timelineFilter();
+    return filter === 'all' ? items : items.filter(item => item.kind === filter);
+  });
+
   readonly diagnosis = computed(() => {
     const state = this.accountState();
     if (state === 'blocked') {
@@ -67,7 +112,7 @@ export class CustomerPrivateDetails {
     if (state === 'suspended') {
       return {
         severity: 'high' as const,
-        text: this.t('Account is temporarily suspended. Review recent usage before lifting the suspension.', 'الحساب موقوف مؤقتًا. راجع الاستخدام الأخير قبل رفع الإيقاف.'),
+        text: this.t('Account is temporarily suspended. Review recent usage and errors before lifting the suspension.', 'الحساب موقوف مؤقتًا. راجع الاستخدام الأخير والأخطاء قبل رفع الإيقاف.'),
       };
     }
     if (state === 'throttled') {
@@ -90,13 +135,21 @@ export class CustomerPrivateDetails {
         };
       }
     }
+    if (this.errorsState() === 'ready' && this.errors().length > 0) {
+      const latest = this.errors()[0];
+      return {
+        severity: 'mid' as const,
+        text: this.t(`Latest recorded error: ${latest.status} ${latest.code} on ${latest.route}.`, `أحدث خطأ مسجّل: ${latest.status} ${latest.code} على مسار ${latest.route}.`),
+      };
+    }
     return null;
   });
 
   constructor() {
     effect(() => {
       this.accountId();
-      this.activeTab.set('controls');
+      this.activeTab.set('timeline');
+      this.timelineFilter.set('all');
       this.access.set(null);
       this.accessReason.set('');
       this.accessMessage.set('');
@@ -105,14 +158,27 @@ export class CustomerPrivateDetails {
       this.suspendDuration.set(3);
       this.suspendUnit.set('days');
       this.showOrders.set(false);
+      this.showEmailReveal.set(false);
       this.email.set(null);
       this.usage.set(null);
+      this.errors.set([]);
+      this.errorsState.set('idle');
+      this.errorRouteFilter.set('');
+      this.errorCodeFilter.set('');
       this.message.set('');
     });
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   num(value: number | null | undefined) { return value == null ? '—' : new Intl.NumberFormat(this.language()).format(value); }
+  errorMeaning(err: ReaderError) { return this.language() === 'ar' ? (err.meaningAr ?? err.meaningEn ?? '') : (err.meaningEn ?? err.meaningAr ?? ''); }
+
+  selectTab(tab: ReaderTab) {
+    this.activeTab.set(tab);
+    if (tab === 'errors' && this.errorsState() === 'idle') {
+      void this.loadErrors();
+    }
+  }
 
   limitFor(metric: MetricSpec, window: 'today' | 'week' | 'month'): number | null {
     const key = window === 'today' ? metric.todayLimitKey : window === 'week' ? metric.weekLimitKey : undefined;
@@ -127,6 +193,33 @@ export class CustomerPrivateDetails {
     const value = report[this.window()][metric.key];
     if (!limit || value == null) return null;
     return Math.min(100, Math.round((value / limit) * 100));
+  }
+
+  async loadErrors() {
+    if (this.errorsState() === 'loading') return;
+    const id = this.accountId();
+    this.errorsState.set('loading');
+    try {
+      const response = await fetch('/admin/customers/' + encodeURIComponent(id) + '/errors', {
+        credentials: 'same-origin', cache: 'no-store',
+      });
+      if (id !== this.accountId()) return;
+      if (response.status === 404 || response.status === 204) {
+        this.errors.set([]);
+        this.errorsState.set('unconnected');
+        return;
+      }
+      if (!response.ok) {
+        this.errorsState.set('failed');
+        return;
+      }
+      const data = await response.json() as { items?: ReaderError[] } | ReaderError[];
+      if (id !== this.accountId()) return;
+      this.errors.set(Array.isArray(data) ? data : (data.items ?? []));
+      this.errorsState.set('ready');
+    } catch {
+      if (id === this.accountId()) this.errorsState.set('failed');
+    }
   }
 
   async load(kind: 'email' | 'usage') {
@@ -146,7 +239,10 @@ export class CustomerPrivateDetails {
       }
       if (kind === 'email') {
         const data = await response.json() as { email: string | null };
-        if (id === this.accountId()) this.email.set(data.email ?? this.t('No recorded email', 'لا يوجد بريد مسجّل'));
+        if (id === this.accountId()) {
+          this.email.set(data.email ?? this.t('No recorded email', 'لا يوجد بريد مسجّل'));
+          this.showEmailReveal.set(false);
+        }
       } else {
         const data = await response.json() as Usage;
         if (id === this.accountId() && data.accountId === id) this.usage.set(data);

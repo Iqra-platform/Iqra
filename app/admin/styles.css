@@ -481,3 +481,26 @@ tr.selected-row > td { background: #f1f8f5; }
   .matrix-input-cell input { width: 100%; }
   .pending-bar { inset-block-end: 0; border-radius: 10px 10px 0 0; }
 }
+
+/* Phase 2 UI: Live Capacity meters, Reader 360 timeline & errors, inline progress meters, modern forms */
+.cap-meters { display: flex; flex-direction: column; gap: 12px; }
+.cap-meter { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.cap-bar { height: 8px; background: #e8eeec; border-radius: 6px; overflow: hidden; }
+.cap-bar > span { display: block; height: 100%; background: var(--sea); border-radius: 6px; }
+.cap-bar.warn > span { background: #d49400; }
+.cap-bar.bad > span { background: #b42318; }
+.inline-meter { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+.inline-meter .cap-bar { flex: 1; min-width: 56px; }
+
+.inline-reveal-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; background: #f4f7f6; border: 1px solid var(--line-admin); }
+.reader-timeline { list-style: none; margin: 10px 0; padding: 0; }
+.reader-timeline li { display: grid; grid-template-columns: 120px 16px minmax(0, 1fr); gap: 8px; padding: 6px 0; align-items: start; font-size: 14px; }
+.reader-timeline li.tl-empty { display: block; color: var(--muted-admin); }
+.tl-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sea); margin-top: 7px; }
+.tl-dot.r { background: #b42318; }
+.tl-dot.a { background: #d49400; }
+.tl-dot.g { background: #8fa39d; }
+.locked-inline { border: 2px dashed var(--line-admin); border-radius: 10px; padding: 16px; text-align: center; background: #fafcfb; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.locked-inline p { margin: 0; font-size: 13px; color: var(--muted-admin); max-width: 560px; }
+.preview-card { margin-block-start: 0; }
+.modern-form { max-width: 680px; }

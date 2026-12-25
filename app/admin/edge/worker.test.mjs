@@ -96,3 +96,27 @@ test('forwards GET dev-usage and POST dev-usage/reset to the control plane', asy
     { href: backend + base + '/reset', method: 'POST' },
   ]);
 });
+
+test('forwards Phase 2 routes for me, team, profiles, capacity, and customer errors', async () => {
+  const seen = [];
+  const worker = createAdminWorker(async (url, init) => {
+    seen.push({ href: String(url), method: init.method });
+    return Response.json({ ok: true });
+  }, async () => 'google-fixture');
+  const id = 'c2e4d04c-714d-4984-907c-9ad8f75fd225';
+  assert.equal((await worker.fetch(new Request(origin + '/admin/me', { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/me', { method: 'POST', headers }), env)).status, 405);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/team', { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/team', { method: 'POST', headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/team/support%40example.test', { method: 'PATCH', headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/team/support%40example.test', { method: 'DELETE', headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/profiles', { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/profiles/balanced_v1', { method: 'PUT', headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/capacity/latest', { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/capacity/latest', { method: 'DELETE', headers }), env)).status, 405);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/capacity/refresh', { method: 'POST', headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/capacity/refresh', { method: 'GET', headers }), env)).status, 405);
+  assert.equal((await worker.fetch(new Request(origin + `/admin/customers/${id}/errors`, { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + `/admin/customers/${id}/errors`, { method: 'POST', headers }), env)).status, 405);
+  assert.equal(seen.length, 10);
+});

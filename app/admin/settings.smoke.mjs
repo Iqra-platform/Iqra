@@ -149,6 +149,57 @@ const server = createServer(async (request, response) => {
       items: subscriptions ? [subscription] : accounts.slice((Number(url.searchParams.get('page')||1)-1)*10,Number(url.searchParams.get('page')||1)*10), nextCursor:null, total:subscriptions?1:accounts.length,
     }));
   }
+  if (url.pathname === '/admin/me') {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ email: 'owner@example.com', role: 'owner' }));
+  }
+  if (url.pathname === '/admin/team') {
+    if (request.method === 'GET') {
+      return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        items: [
+          { email: 'owner@example.com', role: 'owner', lastActiveAt: '2026-12-24T22:00:00Z' },
+          { email: 'support@example.com', role: 'support', lastActiveAt: '2026-12-23T15:00:00Z' },
+        ],
+      }));
+    }
+    return response.writeHead(201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true }));
+  }
+  if (url.pathname === '/admin/capacity/latest' || url.pathname === '/admin/capacity/refresh') {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      generatedAt: '2026-12-24T08:00:00Z',
+      nearestLimit: { labelEn: 'Durable Objects requests', labelAr: 'طلبات Durable Objects', pct: 74, daysToLimit: 9 },
+      providers: [
+        {
+          id: 'drive', vendor: 'google', name: 'Google Drive API', planEn: 'Standard · Free', planAr: 'قياسية · مجانية',
+          consoleUrl: 'https://console.cloud.google.com/',
+          meters: [{ labelEn: 'Units / min (peak)', labelAr: 'وحدات / دقيقة', limitKind: 'rate', pct: 3.1, usedText: '31,000', limitText: '1,000,000', source: 'measured', sourceLabelEn: 'Gateway governor', sourceLabelAr: 'منظّم البوابة' }],
+        },
+        {
+          id: 'do', vendor: 'cloudflare', name: 'Durable Objects', planEn: 'Workers Paid', planAr: 'Workers المدفوعة',
+          consoleUrl: 'https://dash.cloudflare.com/',
+          meters: [{ labelEn: 'Monthly requests', labelAr: 'الطلبات الشهرية', limitKind: 'bill', pct: 74, usedText: '740K', limitText: '1M', daysToLimit: 9, source: 'actual', sourceLabelEn: 'Cloudflare', sourceLabelAr: 'Cloudflare' }],
+        },
+        {
+          id: 'neon', vendor: 'neon', name: 'Neon PostgreSQL', planEn: 'Free', planAr: 'مجانية',
+          consoleUrl: 'https://console.neon.tech/',
+          meters: [{ labelEn: 'Compute hours', labelAr: 'ساعات الحوسبة', limitKind: 'hard', pct: 38, usedText: '38 CU-h', limitText: '100 CU-h', source: 'actual', sourceLabelEn: 'Neon API', sourceLabelAr: 'Neon API' }],
+        },
+      ],
+      costs: [
+        { serviceEn: 'Cloudflare (Workers + DO)', serviceAr: 'Cloudflare', monthToDate: '$5.00', projected: '$5.30', sourceKind: 'estimated', sourceEn: 'Estimated', sourceAr: 'تقديري' },
+        { serviceEn: 'Google Drive API', serviceAr: 'Google Drive API', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free tier', sourceAr: 'مجانية' },
+        { serviceEn: 'Neon PostgreSQL', serviceAr: 'Neon PostgreSQL', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free plan', sourceAr: 'مجانية' },
+      ],
+      totalMonthToDate: '$5.00', totalProjected: '$5.30',
+    }));
+  }
+  if (/^\/admin\/customers\/[^/]+\/errors$/.test(url.pathname)) {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      items: [
+        { at: '2026-12-24T09:14:00Z', route: 'books.download', status: 429, code: 'limit_exceeded', meaningEn: 'Daily download limit reached', meaningAr: 'تم بلوغ الحد اليومي للتنزيل' },
+        { at: '2026-12-23T22:03:00Z', route: 'sync.write', status: 503, code: 'busy', meaningEn: 'Gateway temporarily deferred', meaningAr: 'تأجيل مؤقت في البوابة' },
+      ],
+    }));
+  }
   if (url.pathname === '/admin/audit') {
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       items: [
@@ -329,12 +380,12 @@ try {
   await coupons.getByText('Flexible duration', { exact: true }).waitFor();
   assert.equal(couponInput.durationMonths,18);
 
-  // Capacity & cost with vendor filter and monthly cost table.
+  // Capacity & cost with live Phase 2 fixture, vendor filter, and monthly cost table.
   await sidebar.getByRole('button', { name: 'Capacity & cost', exact: true }).click();
-  await page.getByRole('heading', { name: /Waiting for Phase 2 provider snapshots/ }).waitFor();
+  await page.getByRole('heading', { name: /Durable Objects requests · 74%/ }).waitFor();
   await page.getByRole('heading', { name: 'Monthly cost', exact: true }).waitFor();
   await expect(page.getByText('Google Drive API', { exact: true }).first()).toBeVisible();
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '06-capacity.png'), fullPage: true });
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '06-capacity-live.png'), fullPage: true });
   await page.locator('iqra-admin-capacity select').selectOption('neon');
   await expect(page.locator('.provider-card')).toHaveCount(1);
   await page.locator('iqra-admin-capacity select').selectOption('all');
@@ -352,6 +403,7 @@ try {
   await page.getByRole('button', { name: 'Run report', exact: true }).click();
   await page.getByRole('button', { name: 'Book uploads to Drive / day', exact: true }).waitFor();
   assert.equal(usageReportWrites, 1);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04b-where-limits.png'), fullPage: true });
 
   // Readers list (clean heading, no Reporting period) and Reader 360 card below table.
   await sidebar.getByRole('button', { name: 'Readers', exact: true }).click();
@@ -368,14 +420,16 @@ try {
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View account' }).click();
   const r360 = customers.locator('iqra-customer-private-details');
+  await r360.getByRole('button', { name: 'Timeline', exact: true }).waitFor();
   await r360.getByRole('button', { name: 'Usage vs limits', exact: true }).click();
   await r360.getByRole('button', { name: 'Load account usage', exact: true }).waitFor();
+  await r360.getByRole('button', { name: 'Recent errors', exact: true }).click();
+  await r360.getByText('429 limit_exceeded', { exact: true }).waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '03-readers-r360-errors.png'), fullPage: true });
   await r360.getByRole('button', { name: 'Billing', exact: true }).click();
   await r360.getByText('Live billing not connected', { exact: true }).waitFor();
-  await r360.getByRole('button', { name: 'Recent errors', exact: true }).click();
-  await r360.getByText('Phase 2 · Not connected', { exact: true }).waitFor();
-  await r360.getByRole('button', { name: 'Controls & identity', exact: true }).click();
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '03-readers-r360.png'), fullPage: true });
+  await r360.getByRole('button', { name: 'Actions & access', exact: true }).click();
+  await r360.getByRole('button', { name: 'Account access controls', exact: true }).waitFor();
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
   const subCustomers = page.locator('iqra-admin-reports iqra-admin-customers');
   await subCustomers.getByRole('table').getByText('manual', { exact: true }).waitFor();
@@ -393,8 +447,9 @@ try {
   await expect(smokeCard.getByRole('button', { name: 'Update from current', exact: true })).toBeVisible();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07a-settings-profiles.png'), fullPage: true });
   await page.getByRole('button', { name: 'Team & roles', exact: true }).click();
-  await page.getByRole('heading', { name: /Team & roles/ }).waitFor();
-  await expect(page.getByText('Backend pending', { exact: true })).toBeVisible();
+  await page.getByRole('heading', { name: 'Team & roles', exact: true }).waitFor();
+  await expect(page.getByText('support@example.com', { exact: true })).toBeVisible();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07d-team-live.png'), fullPage: true });
   await page.getByRole('button', { name: 'Profiles', exact: true }).click();
   const balancedCard = page.locator('.profile-card').filter({ hasText: 'Balanced' });
   await balancedCard.getByRole('button', { name: 'Preview & apply', exact: true }).click();
@@ -614,6 +669,7 @@ try {
   await page.getByLabel('I confirm sending to all eligible readers.').check();
   await send.click();
   await page.getByText('Added to 23 reader inboxes.').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '02b-campaigns.png'), fullPage: true });
   assert.equal(campaignRequests.filter(item => item.path.endsWith('/send')).length, 1);
   catalog.plans.push(...Array.from({ length: 14 }, (_, index) => ({
     code: 'fixture_' + (index + 1), nameEn: 'Fixture ' + (index + 1), nameAr: 'اختبار ' + (index + 1),
