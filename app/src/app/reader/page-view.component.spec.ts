@@ -483,4 +483,9 @@ describe('PageViewComponent', () => {
       el.remove();
     }
   });
+
+  it('keeps .text-layer user-select: none so empty gaps cannot anchor selection to the bottom of the page', () => {
+    const layer = el.querySelector('.text-layer') as HTMLElement;
+    expect(getComputedStyle(layer).userSelect).toBe('none');
+  });
 });

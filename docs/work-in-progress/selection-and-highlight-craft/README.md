@@ -22,7 +22,7 @@
 - Live PDF Page Mode text selection renders inside one isolated `.sel-group` overlay using `measureSelectionRange` + `mergeLineRects` with solid `--sel-fill` and `--sel-alpha`, hiding native `::selection` only while `.sel-group` is active.
 - `measureTextLayer` merges overlapping/adjacent same-line rects (`mergeLineRects`) without bridging column gutters.
 - `calibrateTextLayerSpans` corrects upright text-layer spans whose rendered width differs from `item.width` by more than 4% (single read-then-write pass, clamped ratio `[0.5, 2]`).
-- `.text-layer` allows `user-select: text` (with UI buttons explicitly `user-select: none`), `caretOf` walks past `<br>`/non-span nodes, and `dismissSelectionOnTap` ignores clicks preceded by a `selectionchange`.
+- `.text-layer` stays `user-select: none` while `span[data-item]` stays `user-select: text` (preventing empty-gap Chromium drags from selecting to the bottom of the page), `MouseSelectionDirective` snaps mouse/pen gap drags within `16×14` px to the nearest span, `caretOf` walks past `<br>`/non-span nodes, and `dismissSelectionOnTap` ignores clicks preceded by a `selectionchange`.
 - Optional setting `Settings.oneTapParagraphSelect` (default `false`, available in Reading settings sheet and Settings -> Reading preferences) shows a highlighter pen icon beside paragraphs (`>= 12` trimmed chars) on hover (desktop) or for the last-touched paragraph (mobile) in PDF Page Mode, PDF Reading Mode, and EPUB without mutating `<p>` or EPUB `main` text offsets.
 
 ## Verification checklist
