@@ -49,6 +49,7 @@ import type { Book, ID } from '../../core/models';
 import { Repo } from '../../core/repo';
 import { BookCompletionService } from '../../progress/book-completion.service';
 import { COPY } from '../../ui/copy';
+import { EditorialArtComponent } from '../../ui/editorial-art.component';
 import { icon, type IconName } from '../../ui/icons';
 import { SUBJECTS } from '../../books/subject/subjects';
 import { BookCardComponent, type BookView } from './book-card.component';
@@ -80,6 +81,7 @@ function hasFiles(e: DragEvent): boolean {
     FilterSheetComponent,
     SortMenuComponent,
     SheetComponent,
+    EditorialArtComponent,
   ],
   template: `
     <section class="page">
@@ -187,14 +189,7 @@ function hasFiles(e: DragEvent): boolean {
 
       @if (noBooks()) {
         <div class="empty first">
-          <svg class="art" style="margin-bottom:20px" width="120" height="96" viewBox="0 0 120 96" aria-hidden="true">
-            <rect x="14" y="26" width="18" height="64" rx="3" fill="var(--accent)" opacity=".55"/>
-            <rect x="36" y="14" width="20" height="76" rx="3" fill="var(--accent)"/>
-            <rect x="60" y="30" width="18" height="60" rx="3" fill="var(--accent)" opacity=".35" transform="rotate(-6 69 90)"/>
-            <rect x="84" y="34" width="26" height="40" rx="3" fill="var(--surface)" stroke="var(--line)" stroke-width="2" transform="rotate(8 97 54)"/>
-            <rect x="89" y="46" width="16" height="7" rx="2" fill="var(--hl-yellow)" transform="rotate(8 97 54)"/>
-            <path d="M4 91h112" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>
-          </svg>
+          <iqra-art name="library" style="margin-bottom:18px" />
           <h2>{{ copy.emptyTitle }}</h2>
           <p>{{ copy.emptyBody }}</p>
           <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">

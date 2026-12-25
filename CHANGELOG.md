@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Introduced Iqra's **Visual Soul** literary design system: three selectable OKLCH palettes (**Warm Linen** default, **Andalusian Emerald**, and **Reading Lamp**) across Light, Dark, and System modes; tactile spine-creased book covers with automatic editorial fallback covers; cleaner Continue Reading and Book Details actions; translucent glass Reader Toolbar and visual paper swatches with grouped Advanced Reading Settings and live Margin Crop preview; upgraded Notes cards (without Bookmarks in filter chips, with mobile quick actions, desktop hover actions, and a unified **Share** sheet for copying text or exporting offline branded Quote Card PNGs); Review 2-day **Snooze** swipe and hover actions with Undo; calm Reading Circles coming-soon preview; Profile unified header with earned + upcoming badges; and bespoke Iqra vector icons and editorial empty-state illustrations.
+
 - Added per-book **Margin crop** for PDFs in Reading Settings (**Off**, **Auto**, or **Manual** with separate odd/even page sliders and Reset). Auto mode detects blank margins locally on the device (handling yellowed scans and ignoring thin scanner borders), and cropping preserves exact highlight, note, link, and selection coordinates.
 
 - Added **Delete linked review card** under **Settings → Review preferences** (on by default): deleting a highlight, note, or area highlight now atomically soft-deletes its linked Review card(s), and Undo/Redo restores or removes both together without affecting standalone vocabulary cards or highlight merges.
