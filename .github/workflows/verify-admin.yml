@@ -1,0 +1,38 @@
+name: Verify admin
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'app/admin/**'
+      - 'app/angular.json'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - '.github/workflows/verify-admin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-admin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/.node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx --no-install ng build admin
+      - run: node --test admin/edge/*.test.mjs
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node admin/settings.smoke.mjs
