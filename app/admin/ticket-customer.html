@@ -1,46 +1,25 @@
-<div class="ticket-customer">
-  <h3>{{ t('Customer and subscriptions', 'العميل والاشتراكات') }}</h3>
-  @if (state().kind === 'idle' || state().kind === 'failed') {
-    <button type="button" class="secondary" (click)="load()">
-      {{ state().kind === 'idle' ? t('View linked customer', 'عرض العميل المرتبط') : t('Retry customer lookup', 'إعادة محاولة عرض العميل') }}
-    </button>
-  }
+<div class="ticket-customer-body">
   @if (state().kind === 'loading') {
-    <p role="status">{{ t('Loading customer…', 'جارٍ تحميل بيانات العميل…') }}</p>
+    <p class="empty-calm" role="status">{{ t('Loading linked reader details…', 'جارٍ تحميل بيانات القارئ المرتبط…') }}</p>
   } @else if (state().kind === 'unavailable') {
-    <p role="status">{{ t('The linked customer is unavailable.', 'بيانات العميل المرتبط غير متاحة.') }}</p>
+    <p class="empty-calm" role="status">{{ t('The linked reader is unavailable.', 'بيانات القارئ المرتبط غير متاحة.') }}</p>
   } @else if (state().kind === 'denied') {
-    <p role="status">{{ t('You do not have access to this customer.', 'ليست لديك صلاحية الوصول إلى هذا العميل.') }}</p>
+    <p class="empty-calm" role="status">{{ t('You do not have access to this reader.', 'ليست لديك صلاحية الوصول إلى هذا القارئ.') }}</p>
   } @else if (state().kind === 'failed') {
-    <p role="alert">{{ t('Customer lookup failed. Try again.', 'تعذّر عرض العميل. حاول مرة أخرى.') }}</p>
+    <div class="empty-calm">
+      <p role="alert">{{ t('Could not load linked reader details.', 'تعذّر تحميل بيانات القارئ المرتبط.') }}</p>
+      <button type="button" class="secondary" (click)="load()">{{ t('Retry', 'إعادة المحاولة') }}</button>
+    </div>
   }
   @if (customer(); as result) {
-    <dl>
-      <dt>{{ t('Account ID', 'معرّف الحساب') }}</dt><dd><bdi>{{ result.accountId }}</bdi></dd>
-      <dt>{{ t('Country', 'الدولة') }}</dt><dd>{{ country(result.country) }} @if (result.countryObservedOn) { · <bdi>{{ result.countryObservedOn }}</bdi> }</dd>
-      <dt>{{ t('Joined', 'تاريخ الانضمام') }}</dt><dd><bdi>{{ result.joinedAt.slice(0, 10) }}</bdi></dd>
-      <dt>{{ t('Current plan', 'الباقة الحالية') }}</dt><dd><bdi>{{ result.planCode }}</bdi></dd>
-      @if (result.accessSource === 'coupon') { <dt>{{ t('Coupon access', 'صلاحية قسيمة') }}</dt><dd><bdi>{{ result.accessExpiresAt?.slice(0, 10) ?? '—' }}</bdi></dd> }
-    </dl>
-    <iqra-customer-private-details [accountId]="result.accountId" [language]="language()" />
-    @if (result.subscriptions.length === 0) {
-      <p>{{ t('No subscriptions are recorded for this account.', 'لا توجد اشتراكات مسجّلة لهذا الحساب.') }}</p>
-    } @else {
-      <ul class="ticket-subscriptions">
-        @for (subscription of result.subscriptions; track $index) {
-          <li>
-            <bdi>{{ subscription.planCode }}</bdi>
-            <span>{{ t('Status', 'الحالة') }} <bdi>{{ subscription.status }}</bdi></span>
-            <span>{{ t('Source', 'المصدر') }} <bdi>{{ subscription.source }}</bdi></span>
-            @if (subscription.periodEnd) {
-              <span>{{ t('Period ends', 'نهاية الفترة') }} <bdi>{{ subscription.periodEnd.slice(0, 10) }}</bdi></span>
-            }
-          </li>
-        }
-      </ul>
-      @if (result.hasMoreSubscriptions) {
-        <small>{{ t('Showing the 20 most recent subscriptions.', 'يُعرض أحدث ٢٠ اشتراكًا.') }}</small>
-      }
-    }
+    <iqra-customer-private-details
+      [accountId]="result.accountId"
+      [accountState]="result.state"
+      [accountPlan]="result.planCode"
+      [accountJoined]="result.joinedAt"
+      [accountCountry]="country(result.country)"
+      [subscriptions]="result.subscriptions"
+      [language]="language()"
+    />
   }
 </div>

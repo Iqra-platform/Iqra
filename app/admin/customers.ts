@@ -25,11 +25,13 @@ export class AdminCustomers {
   readonly filterVersion = input(0);
   readonly openSubscriptions = output<string>();
   readonly emailQuery = signal('');
+  readonly showMoreFilters = signal(false);
   readonly emailMatches = signal<{id: string; maskedEmail: string | null}[]>([]);
   readonly emailMessage = signal('');
   readonly emailBusy = signal(false);
   readonly selectedAccount = signal<string | null>(null);
   readonly id = signal('');
+  readonly searchText = signal('');
   readonly plan = signal('');
   readonly accountState = signal('');
   readonly source = signal('');
@@ -57,6 +59,7 @@ export class AdminCustomers {
       untracked(() => {
         this.accountState.set(state);
         this.limitFilter.set(this.subscriptions() ? '' : limitKey);
+        if (limitKey) this.showMoreFilters.set(true);
         this.threshold.set(threshold);
         this.filters.set({
           id: this.id().trim(),
@@ -137,8 +140,27 @@ export class AdminCustomers {
     URL.revokeObjectURL(url);
   }
 
+  hasActiveFilters(): boolean {
+    const f = this.filters();
+    return !!(f.id || f.plan || f.state || f.source || f.limitKey || this.searchText().trim());
+  }
+
+  submitSmartSearch() {
+    const raw = this.searchText().trim();
+    if (raw.includes('@')) {
+      this.emailQuery.set(raw);
+      void this.findEmail();
+      return;
+    }
+    this.id.set(raw);
+    this.apply();
+  }
+
   selectMatch(id: string) {
-    this.emailMatches.set([]); this.id.set(id); this.apply();
+    this.emailMatches.set([]);
+    this.id.set(id);
+    this.searchText.set(id);
+    this.apply();
   }
 
   updateAccountState(accountId: string, nextState: string) {
@@ -168,7 +190,7 @@ export class AdminCustomers {
     if (!invalid) this.filters.set({ id, plan, state: this.accountState(), source: this.source(), limitKey:this.subscriptions()?'':this.limitFilter(), threshold:this.threshold() });
   }
 
-  reset() { this.id.set(""); this.plan.set(""); this.accountState.set(""); this.source.set(""); this.limitFilter.set(""); this.threshold.set(90); this.emailQuery.set(""); this.emailMatches.set([]); this.apply(); }
+  reset() { this.searchText.set(""); this.id.set(""); this.plan.set(""); this.accountState.set(""); this.source.set(""); this.limitFilter.set(""); this.threshold.set(90); this.emailQuery.set(""); this.emailMatches.set([]); this.emailMessage.set(""); this.apply(); }
   resize(size:number) { this.pageSize.set(size); this.total.set(null); this.cursors.set([null]); void this.open(0); }
   async open(index: number) {
     const cursors = this.cursors();

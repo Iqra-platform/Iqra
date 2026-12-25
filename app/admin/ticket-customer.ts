@@ -1,9 +1,8 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { AdminRequestError } from './plans';
-import { CustomerPrivateDetails } from './customer-private-details';
+import { CustomerPrivateDetails, type LinkedSubscription } from './customer-private-details';
 import type { Language } from './settings';
 
-type Subscription = { planCode: string; source: string; status: string; periodEnd: string | null };
 type Customer = {
   accountId: string;
   joinedAt: string;
@@ -13,7 +12,7 @@ type Customer = {
   accessExpiresAt?: string | null;
   country?: string | null;
   countryObservedOn?: string | null;
-  subscriptions: Subscription[];
+  subscriptions: LinkedSubscription[];
   hasMoreSubscriptions: boolean;
 };
 type State =
@@ -38,15 +37,17 @@ export class TicketCustomer {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.abort());
     effect(() => {
-      this.ticketId();
+      const id = this.ticketId();
       this.request?.abort();
-      this.state.set({ kind: 'idle' });
+      if (id) void this.load();
     });
   }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
 
-  country(code: string | null | undefined) { return code ? new Intl.DisplayNames([this.language()], {type: 'region'}).of(code) ?? code : this.t('Country unknown', 'الدولة غير معروفة'); }
+  country(code: string | null | undefined) {
+    return code ? new Intl.DisplayNames([this.language()], { type: 'region' }).of(code) ?? code : this.t('Unknown', 'غير معروفة');
+  }
 
   async load() {
     this.request?.abort();

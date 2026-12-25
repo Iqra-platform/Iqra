@@ -72,7 +72,7 @@
                     <span [style.width.%]="meter.pct > 100 ? 100 : meter.pct"></span>
                   </div>
                   <small>
-                    <bdi>{{ meter.usedText }}</bdi> / <bdi>{{ meter.limitText }}</bdi>
+                    <bdi class="ratio-ltr">{{ meter.usedText }} / {{ meter.limitText }}</bdi>
                     @if (meter.daysToLimit != null) { · {{ t(`${meter.daysToLimit}d to limit`, `${meter.daysToLimit} يومًا للحد`) }} }
                     · <span class="source-chip" [class.actual]="meter.source === 'actual'" [class.measured]="meter.source === 'measured'" [class.estimated]="meter.source === 'estimated'">{{ t(meter.sourceLabelEn, meter.sourceLabelAr) }}</span>
                   </small>

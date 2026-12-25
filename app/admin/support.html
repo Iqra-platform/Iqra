@@ -136,16 +136,16 @@
 </div>
 
 @if (showReaderDrawer() && detail(); as ticket) {
-  <div class="drawer-backdrop" (click)="showReaderDrawer.set(false)" role="presentation">
-    <div class="drawer-panel drawer-compact" role="dialog" aria-modal="true" aria-labelledby="ticket-reader-heading" (click)="$event.stopPropagation()">
-      <header class="drawer-header between">
+  <div class="modal-backdrop" (click)="showReaderDrawer.set(false)" role="presentation">
+    <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="ticket-reader-heading" (click)="$event.stopPropagation()">
+      <header class="modal-header between">
         <div>
           <h2 id="ticket-reader-heading">{{ t('Reader summary', 'ملخص القارئ') }}</h2>
-          <small><bdi>#{{ ticket.reference }}</bdi></small>
+          <small>{{ t('Ticket', 'الطلب') }} <bdi>#{{ ticket.reference }}</bdi></small>
         </div>
         <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="showReaderDrawer.set(false)">×</button>
       </header>
-      <div class="drawer-body">
+      <div class="modal-body">
         <iqra-ticket-customer [ticketId]="ticket.id" [language]="language()"></iqra-ticket-customer>
       </div>
     </div>

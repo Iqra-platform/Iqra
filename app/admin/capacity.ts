@@ -76,6 +76,7 @@ export class AdminCapacity {
   readonly state = signal<'loading' | 'live' | 'empty' | 'unconnected' | 'error'>('loading');
   readonly refreshing = signal(false);
   readonly statusMessage = signal('');
+  private autoRefreshed = false;
 
   readonly placeholderProviders: readonly PlaceholderCard[] = [
     {
@@ -176,6 +177,10 @@ export class AdminCapacity {
       if (res.status === 204) {
         this.snapshot.set(null);
         this.state.set('empty');
+        if (!this.autoRefreshed) {
+          this.autoRefreshed = true;
+          void this.refresh();
+        }
         return;
       }
       if (res.status === 404) {
