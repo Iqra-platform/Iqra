@@ -12,6 +12,9 @@
             }
             {{ t('Snapshot:', 'اللقطة:') }} <bdi>{{ snap!.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC
           </small>
+        } @else if (state() === 'empty') {
+          <h2 id="capacity-heading">{{ t('No provider snapshot captured yet', 'لم تُلتقط أي لقطة للمزوّدين بعد') }}</h2>
+          <small>{{ t('Click Fetch first snapshot to pull current metrics from connected providers.', 'اضغط «جلب أول لقطة» لسحب القراءات الحالية من المزوّدين المرتبطين.') }}</small>
         } @else {
           <h2 id="capacity-heading">{{ t('Waiting for Phase 2 provider snapshots', 'بانتظار لقطات المزوّدين في المرحلة الثانية') }}</h2>
           <small>{{ t('No estimated values are displayed as actual provider data. Use Usage lab on Dev for per-reader cost projections.', 'لا تُعرض أي قيم تقديرية بوصفها بيانات فعلية من المزوّد. استخدم معمل القياس على بيئة الاختبار لتقدير استهلاك القارئ.') }}</small>
@@ -22,9 +25,9 @@
         <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
         <span class="source-chip estimated">{{ t('Estimated', 'تقديري') }}</span>
         <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
-        @if (state() === 'live') {
+        @if (state() !== 'loading') {
           <button type="button" class="secondary" [disabled]="refreshing()" (click)="refresh()">
-            {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh snapshot', 'تحديث اللقطة') }}
+            {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : (state() === 'empty' ? t('Fetch first snapshot', 'جلب أول لقطة') : t('Refresh snapshot', 'تحديث اللقطة')) }}
           </button>
         }
       </div>
