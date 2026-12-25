@@ -243,6 +243,28 @@ export class ReviewService {
     await this.repo.put<ReviewItem>('review', live);
   }
 
+  /** Pushes a due or soon-due card forward by `days` days (default 2) so it returns later. */
+  async snooze(id: ID, days = 2): Promise<{ item: ReviewItem; previousDue: number } | undefined> {
+    const existing = await this.db.review.get(id);
+    if (!existing || existing.deleted) return undefined;
+    const now = this.clock.now();
+    const previousDue = existing.srs.due;
+    const nextDue = Math.max(now, previousDue) + days * 86_400_000;
+    const item = await this.repo.update<ReviewItem>('review', id, (cur) => ({
+      srs: { ...cur.srs, due: nextDue },
+    }));
+    if (!item) return undefined;
+    this.now.set(now);
+    return { item, previousDue };
+  }
+
+  /** Restores a card's previous due timestamp after undoing a snooze. */
+  restoreDue(id: ID, due: number): Promise<ReviewItem | undefined> {
+    return this.repo.update<ReviewItem>('review', id, (cur) => ({
+      srs: { ...cur.srs, due },
+    }));
+  }
+
   /** Records a practice grade and reschedules the item. */
   gradeItem(id: ID, g: Grade): Promise<ReviewItem | undefined> {
     return this.repo.update<ReviewItem>('review', id, async (cur) => {

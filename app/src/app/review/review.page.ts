@@ -24,7 +24,7 @@ import { REVIEW_COPY } from './review-copy';
 import { REVIEW_CHIPS, chipOf, daysUntilDue, filterItems, isWholeCard, normalizeSelection, type ReviewChip } from './review-logic';
 import { ReviewService } from './review.service';
 import { IconComponent } from '../ui/icon.component';
-import { SwipeActionsDirective } from '../ui/swipe-actions.directive';
+import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
 import { dueDayOffset, dueForecast, groupByDue, markReviewTipSeen, minutesFor, pageGroups, questionOf, reviewTipSeen, type DueBucket } from './review-view';
 import { canSpeak, speak } from './translation';
 
@@ -101,7 +101,7 @@ import { canSpeak, speak } from './translation';
             <iqra-book-picker [books]="books()" [categories]="categories()" [multiple]="true"
               [tags]="filterTags()" [(bookIds)]="bookIds" [(tagIds)]="tags" />
           </div>
-          <div class="chips scroll-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
+          <div class="chips scroll-rail masked-rail" role="group" [attr.aria-label]="l.kindsLabel" data-testid="kind-chips">
             <button type="button" class="chip" data-chip="all" [class.on]="chips().length === 0" [attr.aria-pressed]="chips().length === 0" (click)="chips.set([])">{{ l.kinds.all }} <span class="count">{{ counts().all }}</span></button>
             @for (k of kinds; track k) {
               <button type="button" class="chip" [attr.data-chip]="k" [class.on]="chips().includes(k)" [attr.aria-pressed]="chips().includes(k)" (click)="toggleChip(k)">{{ l.kinds[k] }} <span class="count">{{ counts()[k] }}</span></button>
@@ -136,8 +136,15 @@ import { canSpeak, speak } from './translation';
                     <td class="c-src"><span class="clip">{{ titleOf(r.bookId) }} Â· {{ l.page(r.page) }}</span></td>
                     <td class="c-due" [class.overdue]="g.bucket === 'overdue'">{{ dueText(r) }}</td>
                     <td class="c-act">
-                      <button type="button" class="icon-btn" [attr.aria-label]="l.edit" (click)="edit(r)"><f-icon name="edit" [size]="18" /></button>
-                      <button type="button" class="icon-btn" data-testid="review-more" [attr.aria-label]="v.more" (click)="menuItem.set(r)"><f-icon name="more" [size]="20" /></button>
+                      @if (bookOf(r.bookId); as b) {
+                        <button type="button" class="icon-btn" data-testid="review-open" [attr.aria-label]="l.openInBook" [title]="l.openInBook" (click)="open(b, r)"><f-icon name="external" [size]="17" /></button>
+                      }
+                      <button type="button" class="icon-btn" data-testid="review-edit" [attr.aria-label]="l.edit" [title]="l.edit" (click)="edit(r)"><f-icon name="edit" [size]="17" /></button>
+                      @if (canSnooze(r)) {
+                        <button type="button" class="icon-btn" data-testid="review-snooze" [attr.aria-label]="l.snooze" [title]="l.snooze" (click)="snooze(r)"><f-icon name="snooze" [size]="17" /></button>
+                      }
+                      <button type="button" class="icon-btn del" data-testid="review-delete" [attr.aria-label]="l.delete" [title]="l.delete" (click)="remove(r)"><f-icon name="trash" [size]="17" /></button>
+                      <button type="button" class="icon-btn" data-testid="review-more" [attr.aria-label]="v.more" (click)="menuItem.set(r)"><f-icon name="more" [size]="19" /></button>
                     </td>
                   </tr>
                 }
@@ -163,7 +170,8 @@ import { canSpeak, speak } from './translation';
         }
       }
       <ng-template #cardTpl let-r>
-        <li class="swipe" data-testid="review-item" [iqraSwipeActions]="!wide()" (swiped)="$event === 'start' && remove(r)">
+        <li class="swipe" [class.snoozeable]="canSnooze(r)" data-testid="review-item" [iqraSwipeActions]="!wide()" (swiped)="onSwipe(r, $event)">
+          <span class="under to-snooze" aria-hidden="true"><f-icon name="snooze" [size]="20" />{{ l.snooze }}</span>
           <span class="under to-delete" aria-hidden="true"><f-icon name="trash" [size]="20" />{{ l.delete }}</span>
           <div class="card" [class.annotation]="whole(r)" iqraExpandableCard>
           @if (whole(r)) {
@@ -220,6 +228,9 @@ import { canSpeak, speak } from './translation';
             @if (r.annotationId) {
               <button type="button" class="set-row" (click)="menuItem.set(null); openNote(r)"><f-icon class="set-icon" name="note" /><span class="set-text"><span class="set-title">{{ v.openNote }}</span></span></button>
             }
+            @if (canSnooze(r)) {
+              <button type="button" class="set-row" (click)="menuItem.set(null); snooze(r)"><f-icon class="set-icon" name="snooze" /><span class="set-text"><span class="set-title">{{ l.snooze }}</span></span></button>
+            }
           </div>
           <div class="set-list menu-danger">
             <button type="button" class="set-row danger" (click)="menuItem.set(null); remove(r)"><f-icon class="set-icon" name="trash" /><span class="set-text"><span class="set-title">{{ l.delete }}</span></span></button>
@@ -229,6 +240,7 @@ import { canSpeak, speak } from './translation';
       <f-sheet [open]="helpOpen()" [title]="v.helpTitle" (closed)="closeHelp()">
         <ul class="help-list" data-testid="review-help-sheet">
           <li><f-icon name="history" [size]="20" />{{ v.helpGrades }}</li>
+          <li><f-icon name="snooze" [size]="20" />{{ v.helpSwipeSnooze(snoozeSide()) }}</li>
           <li><f-icon name="trash" [size]="20" />{{ v.helpSwipe(deleteSide()) }}</li>
           <li><f-icon name="translate" [size]="20" />{{ v.helpBothWays }}</li>
           <li><f-icon name="edit" [size]="20" />{{ v.helpQuestion }}</li>
@@ -273,78 +285,7 @@ import { canSpeak, speak } from './translation';
       </ng-template>
     </section>
   `,
-  styleUrl: './review.desktop.css',
-  styles: `
-    .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    .title-row { display: flex; align-items: center; gap: 2px; margin: 0 0 12px; }
-    h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
-    .icon-btn { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-    .help { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; margin-top: 4px; }
-    .icon-btn:last-child { margin-inline-end: -8px; }
-    .empty { margin: 32px 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
-    .empty h2 { margin: 0 0 6px; color: var(--fg); font: 600 20px var(--book); }
-    .empty p { margin: 0; }
-    .empty.small { margin: 16px 0; }
-    .practice-row { display: grid; gap: 8px; margin-bottom: 12px; }
-    .none { margin: 0; color: var(--muted); font-size: 13px; }
-    .go { min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font: 600 15px var(--ui); cursor: pointer; padding: 0 16px; }
-    .go:disabled { opacity: .55; cursor: default; }
-    .review-tools { display: flex; flex-direction: column; }
-    .tool-row { order: 2; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .tool-row iqra-book-picker { margin: 0; min-width: 0; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    @media (max-width: 600px), (pointer: coarse) {
-      .chips { flex-wrap: nowrap; overflow-x: auto; padding: 3px; }
-      .chip { flex: none; white-space: nowrap; }
-    }
-    .chip { min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; }
-    .count { opacity: .78; font-variant-numeric: tabular-nums; margin-inline-start: 3px; }
-    .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); resize: vertical; }
-    .field { display: grid; gap: 4px; margin-bottom: 10px; color: var(--muted); font: 13px var(--ui); }
-    .field-hint { margin: -6px 2px 12px; color: var(--muted); font-size: 12px; }
-    .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-    .review-group { margin-top: 6px; padding: 0 4px; color: var(--muted); font: 600 13px var(--ui); }
-    .card { display: grid; gap: 6px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-    .swipe { position: relative; border-radius: 16px; overflow: hidden; }
-    .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }
-    .swipe:not([data-swipe]) > .card { transition: transform var(--motion-fast, .18s) ease-out; }
-    .under { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-end; gap: 8px; padding-inline: 20px; background: var(--danger, #a8483a); color: #fff; font: 600 14px var(--ui); }
-    .swipe[data-swipe='start'] > .to-delete { display: flex; }
-    .swipe[data-swipe-armed='false'] > .under { opacity: .72; }
-    @media (prefers-reduced-motion: reduce) { .swipe > .card { transition: none !important; } }
-    .main { display: grid; gap: 2px; }
-    .text { margin: 0; overflow-wrap: anywhere; }
-    .text.word { font: 600 19px/1.45 var(--book); }
-    .text.quote { font: 16px/1.55 var(--book); border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
-    .text.ar, .tr.ar { font-family: var(--ar); }
-    .tr { margin: 0; font: 16px/1.5 var(--book); color: var(--accent); overflow-wrap: anywhere; }
-    .question { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font: 600 15px/1.5 var(--ui); }
-    .q-label { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--ui); }
-    .context summary { width: fit-content; padding: 6px 4px; color: var(--accent); font: 600 13px/1.4 var(--ui); cursor: pointer; }
-    .context .ctx { padding: 0 4px 4px; }
-    .ctx { margin: 0; color: var(--muted); font: 13px/1.5 var(--ui); overflow-wrap: anywhere; }
-    .note-box { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font: 14px/1.5 var(--ui); }
-    .foot { display: flex; align-items: center; gap: 4px; min-height: 40px; }
-    .meta { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
-    .ico { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; }
-    .ico ::ng-deep svg { width: 16px; height: 16px; }
-    .book { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sep { opacity: .5; }
-    .num { font-variant-numeric: tabular-nums; }
-    .due.now { color: var(--accent); font-weight: 600; }
-    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; }
-    .menu-preview { margin: 0 4px 12px; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .menu-danger { margin-top: 10px; }
-    .help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
-    .help-list li { display: flex; gap: 12px; align-items: flex-start; }
-    .help-list f-icon { color: var(--accent); margin-top: 2px; }
-    .got-it { width: 100%; min-height: 44px; }
-    .act { min-height: 40px; min-width: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
-    .sheet-actions { margin-top: 14px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-    .sheet-actions .go { min-height: 44px; }
-    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  `,
+  styleUrls: ['./review.page.css', './review.desktop.css'],
 })
 export class ReviewPage {
   protected readonly translate = translate;
@@ -413,6 +354,8 @@ export class ReviewPage {
   protected readonly dueGroups = computed(() => groupByDue(this.rows(), this.reviews.currentTime()));
   /** Deleting moves the card toward the start of the line: right in Arabic, left in English. */
   protected readonly deleteSide = (): 'left' | 'right' => (getComputedStyle(document.documentElement).direction === 'rtl' ? 'right' : 'left');
+  /** Snoozing moves the card toward the end of the line: left in Arabic, right in English. */
+  protected readonly snoozeSide = (): 'left' | 'right' => (getComputedStyle(document.documentElement).direction === 'rtl' ? 'left' : 'right');
   protected readonly due = computed(() => this.rows().filter((r) => r.srs.due <= this.reviews.currentTime()));
   /** Wide Today panel: overdue cards, the 7-day forecast and an estimate of the time they take. */
   protected readonly overdueCount = computed(() => {
@@ -597,6 +540,21 @@ export class ReviewPage {
     } finally {
       this.savingEdit.set(false);
     }
+  }
+
+  protected canSnooze(r: ReviewItem): boolean {
+    return dueDayOffset(r.srs.due, this.reviews.currentTime()) <= 3;
+  }
+
+  protected onSwipe(r: ReviewItem, side: SwipeSide): void {
+    if (side === 'start') void this.remove(r);
+    else if (side === 'end' && this.canSnooze(r)) void this.snooze(r);
+  }
+
+  protected async snooze(r: ReviewItem): Promise<void> {
+    const out = await this.reviews.snooze(r.id, 2);
+    if (!out) return;
+    this.toast.show(this.l.snoozed, { undo: () => void this.reviews.restoreDue(r.id, out.previousDue) });
   }
 
   protected async remove(r: ReviewItem): Promise<void> {

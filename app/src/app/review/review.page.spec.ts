@@ -294,6 +294,35 @@ describe('ReviewPage', () => {
     expect(el().querySelector('iqra-practice [data-testid="whole-text"]')?.textContent).toContain('Fear is the mind-killer.');
   });
 
+  it('swiping a due card toward the end snoozes it for 2 days with Undo', async () => {
+    await db.books.put(book('b1', 'Dune'));
+    await reviews.add({ text: 'serendipity', translation: 'صدفة', sourceLang: 'en', bookId: 'b1', page: 3, context: '' });
+    await create();
+    const headers = () => [...el().querySelectorAll('[data-testid="review-group"]')].map((h) => h.textContent!.trim());
+    await vi.waitFor(async () => {
+      await settle();
+      expect(headers()).toEqual(['Due now · 1']);
+    });
+    const li = el().querySelector<HTMLElement>('li.swipe')!;
+    Object.defineProperty(li, 'clientWidth', { configurable: true, value: 300 });
+    const ev = (type: string, x: number) => new PointerEvent(type, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x, clientY: 100, bubbles: true });
+    li.dispatchEvent(ev('pointerdown', 100));
+    li.dispatchEvent(ev('pointermove', 170));
+    li.dispatchEvent(ev('pointermove', 240));
+    li.dispatchEvent(ev('pointerup', 240));
+    await vi.waitFor(async () => {
+      await settle();
+      expect(headers()).toEqual(['Later · 1']);
+    });
+    const toast = TestBed.inject(ToastService);
+    expect(toast.current()?.message).toBe('Snoozed for 2 days');
+    toast.undo();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(headers()).toEqual(['Due now · 1']);
+    });
+  });
+
   it('Show in Notes opens Notes at the card\'s source note', async () => {
     await db.books.put(book('b1', 'Dune'));
     await db.annotations.put({ id: 'h1', bookId: 'b1', type: 'highlight', page: 2, tags: [], deviceId: 'd', updatedAt: 1, createdAt: 1,

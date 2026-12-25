@@ -167,7 +167,7 @@ describe('NotesPage', () => {
     await waitFor(() => rows().length === 2);
   });
 
-  it('types: All by default, areas count as highlights (keeping the area icon), bookmarks are listed', async () => {
+  it('types: All by default, areas count as highlights, and bookmarks are omitted from filter chips', async () => {
     await db.annotations.bulkPut([
       makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('natural selection') }),
       makeAnn({ id: 'a1', bookId: 'b1', type: 'area', page: 4, rect: { x: 0, y: 0, w: 0.5, h: 0.5 } }),
@@ -177,19 +177,30 @@ describe('NotesPage', () => {
     await create();
     await waitFor(() => rows().length === 4);
     const labels = () => [...el.querySelectorAll('[data-testid="type-chips"] .chip')].map((c) => c.textContent!.trim());
-    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0', 'Bookmarks 1']); // every type shows, even at 0
+    expect(labels()).toEqual(['All 4', 'Highlights 2', 'Notes 1', 'Summaries 0']);
     expect(labels()).not.toContain('Areas');
+    expect(labels().some((l) => l.startsWith('Bookmarks'))).toBe(false);
     expect(el.querySelector('[data-testid="type-chips"]')!.classList.contains('one-line')).toBe(true);
     expect(el.querySelector('[data-testid="type-chips"] .chip')!.getAttribute('aria-pressed')).toBe('true');
     const type = (l: string) => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="type-chips"] .chip')].find((c) => c.firstChild?.textContent?.trim() === l)!;
     type('Highlights').click();
     await waitFor(() => rows().length === 2);
     expect(cards().map((c) => c.dataset['type']).sort()).toEqual(['area', 'highlight']);
-    type('Bookmarks').click();
-    type('Highlights').click();
-    await waitFor(() => rows().length === 1 && cards()[0].dataset['type'] === 'bookmark');
     type('All').click();
     await waitFor(() => rows().length === 4);
+  });
+
+  it('opens the unified Share sheet with Copy text inside and hides standalone Copy', async () => {
+    await db.annotations.put(makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('natural selection') }));
+    await create();
+    await waitFor(() => cards().length === 1);
+    expect(await menuItem(cards()[0], 'Copy text')).toBeUndefined();
+    el.querySelector<HTMLButtonElement>('.close')?.click();
+    cards()[0].querySelector<HTMLButtonElement>('[data-testid="note-share-quick"]')!.click();
+    await waitFor(() => !!el.querySelector('[data-testid="quote-share-sheet"]'));
+    expect(el.querySelector('[data-testid="quote-card-preview"]')?.textContent).toContain('natural selection');
+    expect(el.querySelector('[data-testid="share-copy-text"]')?.textContent).toContain('Copy text');
+    expect(el.querySelector('[data-testid="share-export-image"]')).not.toBeNull();
   });
 
   it('filters picker books by multiple categories and applies the selected books to Notes', async () => {

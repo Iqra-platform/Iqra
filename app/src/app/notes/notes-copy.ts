@@ -22,6 +22,8 @@ export const NOTES_COPY = {
     translate(`Remove filter: ${title}`, `إزالة عامل التصفية: ${title}`),
   openInBook: translate('Open in book', 'فتح في الكتاب'),
   edit: translate('Edit', 'تعديل'),
+  share: translate('Share', 'مشاركة'),
+  clearSearch: translate('Clear search', 'مسح البحث'),
   showMore: translate('Show more', 'عرض المزيد'),
   showLess: translate('Show less', 'عرض أقل'),
   justNow: translate('Just now', 'الآن'),

@@ -32,10 +32,11 @@ import { SheetComponent } from '../ui/sheet.component';
 import { SwipeActionsDirective, type SwipeSide } from '../ui/swipe-actions.directive';
 import { ReviewService } from '../review/review.service';
 import { groupNotesByBook, markNotesTipSeen, notesTipSeen, sortNotes, type NotesSort } from './notes-view';
+import { QuoteShareSheet, type ShareableQuote } from './quote-share.sheet';
 import { relativeTime } from './relative-time';
 
 type Filter = Exclude<keyof typeof NOTES_COPY.filters, 'all'>;
-const FILTERS: Filter[] = ['highlights', 'notes', 'summaries', 'bookmarks'];
+const FILTERS: Filter[] = ['highlights', 'notes', 'summaries'];
 /** Areas count as highlights, and side notes count as notes. */
 const TYPE_PRESETS: Record<Annotation['type'], Filter> = {
   highlight: 'highlights', area: 'highlights', note: 'notes', 'side-note': 'notes', summary: 'summaries', bookmark: 'bookmarks',
@@ -76,7 +77,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
 @Component({
   selector: 'iqra-notes-page',
   imports: [ReviewAreaComponent, TextEditorSheet, BookPickerComponent, ExpandableTextComponent, ExpandableCardDirective, RouterLink, NgTemplateOutlet,
-    IconComponent, SheetComponent, SwipeActionsDirective, BookCoverComponent],
+    IconComponent, SheetComponent, SwipeActionsDirective, BookCoverComponent, QuoteShareSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page">
@@ -100,11 +101,16 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         <div class="workbar">
         <div class="search-row">
           <label class="search">
-            @if (wide()) { <f-icon class="search-ico" name="search" [size]="18" /> }
+            <f-icon class="search-ico" name="search" [size]="18" />
             <input type="search" [attr.dir]="query() ? 'auto' : null" autocomplete="off" [placeholder]="copy.hubSearch" [attr.aria-label]="copy.hubSearch" [value]="query()" (input)="onInput($event)" />
+            @if (query()) {
+              <button type="button" class="search-clear" data-testid="search-clear" [attr.aria-label]="nc.clearSearch" (click)="query.set('')">
+                <f-icon name="x" [size]="15" />
+              </button>
+            }
           </label>
         </div>
-        <div class="chips one-line" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">
+        <div class="chips one-line masked-rail" role="group" [attr.aria-label]="nc.typeGroup" data-testid="type-chips">
           <button type="button" class="chip" [class.on]="types().length === 0" [attr.aria-pressed]="types().length === 0" (click)="types.set([])">{{ nc.filters.all }} <span class="count">{{ counts().all }}</span></button>
           @for (f of filters; track f) {
             <button type="button" class="chip" [class.on]="types().includes(f)" [attr.aria-pressed]="types().includes(f)" (click)="toggleType(f)">{{ nc.filters[f] }} <span class="count">{{ counts()[f] }}</span></button>
@@ -149,22 +155,37 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
                 </span>
                 @if (wide()) {
                   <span class="hover-actions" data-testid="note-actions">
-                    @if (canReview(r)) {
-                      <button type="button" class="hact" [disabled]="inReview().has(r.a.id)" (click)="addToReview(r)"><f-icon name="cards" [size]="16" />{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</button>
-                    }
                     @if (r.a.type !== 'summary') {
                       <button type="button" class="hact" (click)="open(r.book, r.a)"><f-icon name="external" [size]="16" />{{ nc.openInBook }}</button>
                     }
                     <button type="button" class="hact" (click)="textTarget.set(r.a)"><f-icon name="edit" [size]="16" />{{ nc.edit }}</button>
                     @if (r.quote || r.text) {
-                      <button type="button" class="hact icon" [attr.aria-label]="nc.copyText" [title]="nc.copyText" (click)="copyText(r)"><f-icon name="copy" [size]="16" /></button>
+                      <button type="button" class="hact" data-testid="note-share" (click)="openShare(r)"><f-icon name="share" [size]="16" />{{ nc.share }}</button>
+                    }
+                    @if (canReview(r)) {
+                      <button type="button" class="hact" [disabled]="inReview().has(r.a.id)" (click)="addToReview(r)"><f-icon name="cards" [size]="16" />{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</button>
                     }
                     <button type="button" class="hact icon del" data-testid="note-delete" [attr.aria-label]="copy.delete" [title]="copy.delete" (click)="remove(r.a)"><f-icon name="trash" [size]="16" /></button>
                   </span>
                 } @else {
-                  <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
-                    <f-icon name="more" [size]="22" />
-                  </button>
+                  <span class="mobile-actions" data-testid="note-mobile-actions">
+                    @if (r.a.type !== 'summary') {
+                      <button type="button" class="mact" data-testid="note-open-quick" [attr.aria-label]="nc.openInBook" [title]="nc.openInBook" (click)="open(r.book, r.a)">
+                        <f-icon name="external" [size]="17" />
+                      </button>
+                    }
+                    <button type="button" class="mact" data-testid="note-edit-quick" [attr.aria-label]="nc.edit" [title]="nc.edit" (click)="textTarget.set(r.a)">
+                      <f-icon name="edit" [size]="17" />
+                    </button>
+                    @if (r.quote || r.text) {
+                      <button type="button" class="mact" data-testid="note-share-quick" [attr.aria-label]="nc.share" [title]="nc.share" (click)="openShare(r)">
+                        <f-icon name="share" [size]="17" />
+                      </button>
+                    }
+                    <button type="button" class="note-more" data-testid="note-more" [attr.aria-label]="nc.more" (click)="menuRow.set(r)">
+                      <f-icon name="more" [size]="20" />
+                    </button>
+                  </span>
                 }
               </div>
         </ng-template>
@@ -193,7 +214,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               </button></li>
               @for (f of bookFacets(); track f.book.id) {
                 <li><button type="button" class="facet-book" [attr.aria-pressed]="bookIds().includes(f.book.id)" (click)="pickBook(f.book.id)">
-                  <iqra-book-cover class="facet-cover" [book]="f.book" /><bdi class="facet-name">{{ f.book.title }}</bdi><span class="facet-n">{{ f.count }}</span>
+                  <iqra-book-cover class="facet-cover" [book]="f.book" [compact]="true" /><bdi class="facet-name">{{ f.book.title }}</bdi><span class="facet-n">{{ f.count }}</span>
                 </button></li>
               }
             </ul>
@@ -211,7 +232,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
           @for (g of groups(); track g.book.id) {
             <section class="group" [attr.data-book]="g.book.id">
               <button type="button" class="group-head" [attr.aria-expanded]="!collapsed().has(g.book.id)" (click)="toggleGroup(g.book.id)">
-                <iqra-book-cover class="gcover" [book]="g.book" />
+                <iqra-book-cover class="gcover" [book]="g.book" [compact]="true" />
                 <span class="group-text">
                   <strong><bdi>{{ g.book.title }}</bdi></strong>
                   <small>{{ nc.count(g.items.length) }}</small>
@@ -272,7 +293,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
               <button type="button" class="set-row" [disabled]="inReview().has(r.a.id)" (click)="menuRow.set(null); addToReview(r)"><f-icon class="set-icon" name="cards" /><span class="set-text"><span class="set-title">{{ inReview().has(r.a.id) ? copy.inReview : copy.addToReview }}</span></span></button>
             }
             @if (r.quote || r.text) {
-              <button type="button" class="set-row" (click)="menuRow.set(null); copyText(r)"><f-icon class="set-icon" name="copy" /><span class="set-text"><span class="set-title">{{ nc.copyText }}</span></span></button>
+              <button type="button" class="set-row" (click)="menuRow.set(null); openShare(r)"><f-icon class="set-icon" name="share" /><span class="set-text"><span class="set-title">{{ nc.share }}</span></span></button>
             }
           </div>
           <div class="set-list menu-danger">
@@ -294,90 +315,10 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
         [tagSuggestions]="allTags()"
         (closed)="textTarget.set(null)"
       />
+      <iqra-quote-share-sheet [item]="shareTarget()" (closed)="shareTarget.set(null)" />
     </section>
   `,
-  styleUrl: './notes.desktop.css',
-  styles: `
-    .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
-    .title-row { display: flex; align-items: center; gap: 2px; margin: 0 0 12px; }
-    h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
-    .help { display: inline-grid; place-items: center; flex: none; margin-top: 4px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-    .empty.notes-empty { max-width: 34ch; margin-inline: auto; }
-    .notes-empty-icon { display: inline-block; margin-block-end: 8px; }
-    .notes-empty h2 { margin-block: 0 12px; color: var(--fg); font: 600 23px var(--book); }
-    .notes-empty p { margin-block: 0 10px; }
-    .empty { margin: 32px 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
-    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
-    .search { display: block; flex: 1; min-width: 0; }
-    .search input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 16px var(--ui); }
-    .search input:focus-visible, .chip:focus-visible, .act:focus-visible, .help:focus-visible, .note-more:focus-visible, .group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    .chips.one-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-    .chips.one-line::-webkit-scrollbar { display: none; }
-    .chips.one-line .chip { flex: none; white-space: nowrap; }
-    .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 13px var(--ui); cursor: pointer; overflow-wrap: anywhere; }
-    .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-    .card { display: grid; gap: 8px; padding: 12px 14px 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-    .swipe { position: relative; border-radius: 16px; overflow: hidden; }
-    .swipe.focused > .card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-    .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }
-    .swipe:not([data-swipe]) > .card { transition: transform var(--motion-fast, .18s) ease-out; }
-    .under { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding-inline: 20px; color: #fff; font: 600 14px var(--ui); }
-    .under.to-review { background: var(--accent); justify-content: flex-start; }
-    .under.to-delete { background: var(--danger, #a8483a); justify-content: flex-end; }
-    .swipe.reviewable[data-swipe='end'] > .to-review, .swipe[data-swipe='start'] > .to-delete { display: flex; }
-    .swipe[data-swipe-armed='false'] > .under { opacity: .72; }
-    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
-    .ico { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; }
-    .ico ::ng-deep svg { width: 16px; height: 16px; }
-    .book { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sep { opacity: .5; }
-    .when, .num { flex: none; font-variant-numeric: tabular-nums; }
-    .text { margin: 0; font: 15px/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
-    .quote { border-inline-start: 3px solid var(--line); padding-inline-start: 10px; font: 16px/1.55 var(--book); }
-    .quote[data-color='yellow'] { border-color: var(--sw-yellow); }
-    .quote[data-color='green'] { border-color: var(--sw-green); }
-    .quote[data-color='blue'] { border-color: var(--sw-blue); }
-    .quote[data-color='pink'] { border-color: var(--sw-pink); }
-    .note-box { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
-    .text.plain { font: 600 15px/1.45 var(--book); }
-    .area { margin-block: 2px; }
-    .foot { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-    .foot .meta { flex: 1; }
-    .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; }
-    .in-review { display: inline-flex; color: var(--accent); }
-    .note-more { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; margin-inline-end: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-    .count { opacity: .78; font-variant-numeric: tabular-nums; }
-    .act.del { color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-    .act { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 13px var(--ui); cursor: pointer; }
-    .act:disabled { color: var(--muted); cursor: default; }
-    .group { margin-top: 14px; }
-    .group-head .gcover { width: 30px; flex: none; --book-cover-ratio: 5 / 7; }
-    .list.joined { gap: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
-    .list.joined > li + li { border-top: 1px solid var(--line); }
-    .list.joined .card { border: 0; border-radius: 0; }
-    .list.joined .swipe { border-radius: 0; }
-    .group-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 2px; border: 0; background: none; color: var(--fg); text-align: start; font: inherit; cursor: pointer; }
-    .group-text { flex: 1; min-width: 0; display: grid; }
-    .group-text strong { font: 600 15px var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .group-text small { color: var(--muted); font-size: 12px; }
-    .group-head .chev { color: var(--muted); transition: transform .15s; }
-    .group-head[aria-expanded='false'] .chev { transform: rotate(90deg); }
-    :host-context([dir='rtl']) .group-head[aria-expanded='false'] .chev { transform: rotate(-90deg); }
-    .group .list { margin-top: 4px; }
-    .menu-preview { margin: 0 4px 12px; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .menu-danger { margin-top: 10px; }
-    .help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
-    .help-list li { display: flex; gap: 12px; align-items: flex-start; }
-    .help-list f-icon { color: var(--accent); margin-top: 2px; }
-    .got-it { width: 100%; min-height: 44px; }
-    .imports-title { margin: 18px 0 0; font: 600 20px var(--book); }
-    .imported-link { display: inline-flex; align-items: center; }
-    @media (prefers-reduced-motion: no-preference) { .chip { transition: background-color 0.12s; } }
-    @media (prefers-reduced-motion: reduce) { .swipe > .card, .group-head .chev { transition: none !important; } }
-  `,
+  styleUrls: ['./notes.page.css', './notes.desktop.css'],
 })
 export class NotesPage {
   protected readonly translate = translate;
@@ -495,6 +436,7 @@ export class NotesPage {
 
   protected readonly helpOpen = signal(false);
   protected readonly menuRow = signal<Row | null>(null);
+  protected readonly shareTarget = signal<ShareableQuote | null>(null);
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
   private readonly reviews = inject(ReviewService);
   protected readonly inReview = this.reviews.annotationIds();
@@ -570,13 +512,15 @@ export class NotesPage {
     }
   }
 
-  protected async copyText(r: Row): Promise<void> {
-    try {
-      await navigator.clipboard.writeText([r.quote, r.text].filter(Boolean).join('\n\n'));
-      this.toast.show(this.copy.copied);
-    } catch {
-      this.toast.show(this.copy.saveFailed);
-    }
+  protected openShare(r: Row): void {
+    this.shareTarget.set({
+      quote: r.quote,
+      note: r.text,
+      bookTitle: r.book.title,
+      author: r.book.author ?? '',
+      where: r.where,
+      accent: r.a.color,
+    });
   }
 
   /** The direction of a passage's first strong letter, so its colour bar sits where the text starts. */

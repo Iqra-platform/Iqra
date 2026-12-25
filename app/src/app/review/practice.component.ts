@@ -107,12 +107,22 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
     .top { display: flex; align-items: center; justify-content: space-between; }
     .link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 600 14px var(--ui); cursor: pointer; }
     .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-    .bar { height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-    .bar span { display: block; height: 100%; background: var(--accent); }
-    .card { display: grid; gap: 10px; min-height: 200px; align-content: center; padding: 20px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .bar { height: 5px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar span { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 260ms var(--ease-out); }
+    .card {
+      position: relative; display: grid; gap: 12px; min-height: 224px; align-content: center;
+      padding: 24px 20px; border: 1px solid var(--line); border-radius: var(--radius-card);
+      background: var(--surface-elev, var(--surface)); box-shadow: var(--shadow-sm);
+      transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+    }
+    .card::after {
+      content: ''; position: absolute; inset: 6px 10px -7px; z-index: -1;
+      border: 1px solid var(--line); border-radius: calc(var(--radius-card) - 2px);
+      background: var(--surface); opacity: .72; pointer-events: none;
+    }
     .card.whole { gap: 12px; justify-items: stretch; }
-    .quote { margin: 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); font: 22px/1.55 var(--book); overflow-wrap: anywhere; }
-    .wnote { margin: 0; font: 16px/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .quote { margin: 0; padding-inline-start: 14px; border-inline-start: 3.5px solid var(--accent); font: 22px/1.6 var(--book); overflow-wrap: anywhere; }
+    .wnote { margin: 0; font: 16px/1.55 var(--ui); overflow-wrap: anywhere; white-space: pre-wrap; }
     .card.ask { justify-items: center; text-align: center; }
     .q-label { justify-self: center; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--ui); }
     .question { margin: 0; font: 600 22px/1.55 var(--ui); overflow-wrap: anywhere; }
@@ -125,12 +135,27 @@ const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
     .ctx { margin: 0; color: var(--muted); font: 14px/1.5 var(--ui); text-align: center; overflow-wrap: anywhere; }
     .ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: var(--radius-control); background: none; color: var(--accent); cursor: pointer; }
     .ico:hover { background: var(--accent-soft); }
-    .flip { min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-fg); font: 600 15px var(--ui); cursor: pointer; padding: 0 16px; }
+    .flip {
+      min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--accent);
+      color: var(--accent-fg); font: 600 15px var(--ui); cursor: pointer; padding: 0 18px;
+      box-shadow: var(--shadow-sm); transition: transform 140ms var(--ease-out), filter 140ms;
+    }
+    .flip:hover { filter: brightness(1.06); }
+    .flip:active { transform: scale(.985); }
     .hint { margin: -4px 0 0; text-align: center; color: var(--muted); font-size: 12px; }
-    .grades { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    .grade { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--fg); font: 600 13px var(--ui); cursor: pointer; }
+    .grades { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .grade {
+      display: grid; justify-items: center; gap: 2px; min-height: 54px; padding: 6px 4px;
+      border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface);
+      color: var(--fg); font: 600 13px var(--ui); cursor: pointer;
+      transition: transform 140ms var(--ease-out), background-color 140ms, border-color 140ms;
+    }
     .grade kbd { color: var(--muted); font: 11px var(--ui); }
-    .grade:hover { background: var(--surface-2); }
+    .grade:hover { background: var(--surface-2); transform: translateY(-1px); }
+    .grade[data-grade='again']:hover { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); color: var(--danger); }
+    .grade[data-grade='hard']:hover { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+    .grade[data-grade='good']:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .grade[data-grade='easy']:hover { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); color: var(--ok); }
     .finish { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 24px 0; }
     .finish h2 { margin: 0; font: 600 22px var(--book); }
     .finish p { margin: 0; color: var(--muted); }
