@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, HostListener, effect, inject, input, output, signal, untracked } from '@angular/core';
 import type { DateRange } from './report-dates';
 import { CustomerPrivateDetails } from './customer-private-details';
 import { AdminPagination } from './pagination';
@@ -111,6 +111,10 @@ export class AdminCustomers {
   closeDetails() {
     this.selectedAccount.set(null);
     this.selectedRow.set(null);
+  }
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.selectedRow()) this.closeDetails();
   }
   exportCsv() {
     const items = this.data()?.items ?? [];

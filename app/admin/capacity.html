@@ -16,143 +16,143 @@
           <h2 id="capacity-heading">{{ t('No provider snapshot captured yet', 'لم تُلتقط أي لقطة للمزوّدين بعد') }}</h2>
           <small>{{ t('Click Fetch first snapshot to pull current metrics from connected providers.', 'اضغط «جلب أول لقطة» لسحب القراءات الحالية من المزوّدين المرتبطين.') }}</small>
         } @else {
-          <h2 id="capacity-heading">{{ t('Waiting for Phase 2 provider snapshots', 'بانتظار لقطات المزوّدين في المرحلة الثانية') }}</h2>
-          <small>{{ t('No estimated values are displayed as actual provider data. Use Usage lab on Dev for per-reader cost projections.', 'لا تُعرض أي قيم تقديرية بوصفها بيانات فعلية من المزوّد. استخدم معمل القياس على بيئة الاختبار لتقدير استهلاك القارئ.') }}</small>
+          <h2 id="capacity-heading">{{ t('Waiting for provider snapshots', 'بانتظار لقطات المزوّدين') }}</h2>
+          <small>{{ t('No estimated values are displayed as actual provider data.', 'لا تُعرض أي قيم تقديرية بوصفها بيانات فعلية من المزوّد.') }}</small>
         }
       </div>
       <div class="actions">
-        <span class="source-chip actual">{{ t('Provider', 'من المزوّد') }}</span>
-        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
-        <span class="source-chip estimated">{{ t('Estimated', 'تقديري') }}</span>
-        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
         @if (state() !== 'loading') {
-          <button type="button" class="secondary" [disabled]="refreshing()" (click)="refresh()">
+          <button type="button" [disabled]="refreshing()" (click)="refresh()">
             {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : (state() === 'empty' ? t('Fetch first snapshot', 'جلب أول لقطة') : t('Refresh snapshot', 'تحديث اللقطة')) }}
           </button>
         }
-      </div>
-    </div>
-
-    @if (statusMessage()) { <p role="status">{{ statusMessage() }}</p> }
-
-    <div class="between legend-toolbar">
-      <div class="legend-row">
-        <small>{{ t('Limit types:', 'أنواع الحدود:') }}</small>
-        <span class="kind-chip hard">{{ t('Hard limit', 'حد صارم') }}</span>
-        <span class="kind-chip free">{{ t('Free allowance', 'حصة مجانية') }}</span>
-        <span class="kind-chip bill">{{ t('Billable overage', 'مدفوع بعد الحصة') }}</span>
-        <span class="kind-chip rate">{{ t('Rate limit', 'حد معدل') }}</span>
-      </div>
-      <div class="actions">
-        <label class="filter-inline">
-          <small>{{ t('Provider', 'المزوّد') }}</small>
-          <select [value]="vendorFilter()" (change)="vendorFilter.set($any($event.target).value)">
-            <option value="all">{{ t('All providers', 'كل المزوّدين') }}</option>
-            <option value="cloudflare">Cloudflare</option>
-            <option value="google">Google</option>
-            <option value="neon">Neon</option>
-          </select>
-        </label>
         <button type="button" class="secondary" (click)="openLab.emit()">{{ t('Open Usage lab (Dev)', 'فتح معمل القياس (Dev)') }}</button>
       </div>
     </div>
+    @if (statusMessage()) { <p role="status">{{ statusMessage() }}</p> }
   </section>
 
-  @if (state() === 'live' && snap) {
-    <div class="provider-grid">
-      @for (provider of liveProviders(); track provider.id) {
-        <article class="report-card provider-card">
-          <div class="between compact-heading">
-            <h3>{{ provider.name }}</h3>
-            <span class="badge">{{ t(provider.planEn, provider.planAr) }}</span>
-          </div>
-          <div class="cap-meters">
-            @for (meter of provider.meters; track meter.labelEn) {
-              @let lvl = barLevel(meter.pct);
-              <div class="cap-meter">
-                <div class="between">
-                  <span>{{ t(meter.labelEn, meter.labelAr) }} <span class="kind-chip" [class.hard]="meter.limitKind === 'hard'" [class.free]="meter.limitKind === 'free'" [class.bill]="meter.limitKind === 'bill'" [class.rate]="meter.limitKind === 'rate'">{{ kindLabel(meter.limitKind) }}</span></span>
-                  <strong><bdi>{{ meter.pct }}%</bdi></strong>
+  <nav class="report-tabs" [attr.aria-label]="t('Capacity views', 'تبويبات السعة والتكلفة')">
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'quotas' ? 'true' : null" (click)="activeTab.set('quotas')">{{ t('Provider quotas', 'حصص المزوّدين') }}</button>
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'costs' ? 'true' : null" (click)="activeTab.set('costs')">{{ t('Monthly cost', 'التكلفة الشهرية') }}</button>
+  </nav>
+
+  @if (activeTab() === 'quotas') {
+    <div class="between sub-toolbar">
+      <div class="sub-pills" role="group" [attr.aria-label]="t('Filter by provider', 'تصفية حسب المزوّد')">
+        <button type="button" class="pill-btn" [attr.aria-pressed]="vendorFilter() === 'all'" (click)="vendorFilter.set('all')">{{ t('All', 'الكل') }}</button>
+        <button type="button" class="pill-btn" [attr.aria-pressed]="vendorFilter() === 'cloudflare'" (click)="vendorFilter.set('cloudflare')">Cloudflare</button>
+        <button type="button" class="pill-btn" [attr.aria-pressed]="vendorFilter() === 'google'" (click)="vendorFilter.set('google')">Google</button>
+        <button type="button" class="pill-btn" [attr.aria-pressed]="vendorFilter() === 'neon'" (click)="vendorFilter.set('neon')">Neon</button>
+      </div>
+      <div class="legend-row compact">
+        <span class="kind-chip hard">{{ t('Hard limit', 'حد صارم') }}</span>
+        <span class="kind-chip free">{{ t('Free allowance', 'حصة مجانية') }}</span>
+        <span class="kind-chip rate">{{ t('Rate limit', 'حد معدل') }}</span>
+      </div>
+    </div>
+
+    @if (state() === 'live' && snap) {
+      <div class="provider-grid">
+        @for (provider of liveProviders(); track provider.id) {
+          <article class="report-card provider-card">
+            <div class="between compact-heading">
+              <h3>{{ provider.name }}</h3>
+              <span class="badge">{{ t(provider.planEn, provider.planAr) }}</span>
+            </div>
+            <div class="cap-meters">
+              @for (meter of provider.meters; track meter.labelEn) {
+                @let lvl = barLevel(meter.pct);
+                <div class="cap-meter">
+                  <div class="between">
+                    <span>{{ t(meter.labelEn, meter.labelAr) }} <span class="kind-chip" [class.hard]="meter.limitKind === 'hard'" [class.free]="meter.limitKind === 'free'" [class.bill]="meter.limitKind === 'bill'" [class.rate]="meter.limitKind === 'rate'">{{ kindLabel(meter.limitKind) }}</span></span>
+                    <strong><bdi>{{ meter.pct }}%</bdi></strong>
+                  </div>
+                  <div class="cap-bar" [class.warn]="lvl === 'warn'" [class.bad]="lvl === 'bad'">
+                    <span [style.width.%]="meter.pct > 100 ? 100 : meter.pct"></span>
+                  </div>
+                  <small>
+                    <bdi>{{ meter.usedText }}</bdi> / <bdi>{{ meter.limitText }}</bdi>
+                    @if (meter.daysToLimit != null) { · {{ t(`${meter.daysToLimit}d to limit`, `${meter.daysToLimit} يومًا للحد`) }} }
+                    · <span class="source-chip" [class.actual]="meter.source === 'actual'" [class.measured]="meter.source === 'measured'" [class.estimated]="meter.source === 'estimated'">{{ t(meter.sourceLabelEn, meter.sourceLabelAr) }}</span>
+                  </small>
                 </div>
-                <div class="cap-bar" [class.warn]="lvl === 'warn'" [class.bad]="lvl === 'bad'">
-                  <span [style.width.%]="meter.pct > 100 ? 100 : meter.pct"></span>
-                </div>
-                <small>
-                  <bdi>{{ meter.usedText }}</bdi> / <bdi>{{ meter.limitText }}</bdi>
-                  @if (meter.daysToLimit != null) { · {{ t(`${meter.daysToLimit}d to limit`, `${meter.daysToLimit} يومًا للحد`) }} }
-                  · <span class="source-chip" [class.actual]="meter.source === 'actual'" [class.measured]="meter.source === 'measured'" [class.estimated]="meter.source === 'estimated'">{{ t(meter.sourceLabelEn, meter.sourceLabelAr) }}</span>
-                </small>
-              </div>
+              }
+            </div>
+            @if (provider.noteEn) {
+              <p class="report-note">{{ t(provider.noteEn, provider.noteAr ?? provider.noteEn) }}</p>
             }
-          </div>
-          @if (provider.noteEn) {
-            <p class="report-note">{{ t(provider.noteEn, provider.noteAr ?? provider.noteEn) }}</p>
-          }
-          <div class="provider-actions">
-            <a class="secondary-link" [href]="provider.consoleUrl" target="_blank" rel="noopener noreferrer">{{ t('Open provider console', 'فتح لوحة المزوّد') }}</a>
-          </div>
-        </article>
-      }
-    </div>
+            <div class="provider-actions">
+              <a class="secondary-link" [href]="provider.consoleUrl" target="_blank" rel="noopener noreferrer">{{ t('Open provider console', 'فتح لوحة المزوّد') }} ↗</a>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="provider-grid">
+        @for (provider of filteredPlaceholders(); track provider.id) {
+          <article class="report-card provider-card">
+            <div class="between compact-heading">
+              <h3>{{ provider.name }}</h3>
+              <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
+            </div>
+            <div class="provider-meta">
+              <span class="badge">{{ t(provider.planEn, provider.planAr) }}</span>
+              <span class="kind-chip" [class.hard]="provider.limitKind === 'hard'" [class.free]="provider.limitKind === 'free'"
+                [class.bill]="provider.limitKind === 'bill'" [class.rate]="provider.limitKind === 'rate'">{{ kindLabel(provider.limitKind) }}</span>
+            </div>
+            <p class="provider-summary">{{ t(provider.quotaSummaryEn, provider.quotaSummaryAr) }}</p>
+            <div class="provider-source">
+              <small>{{ t('Source:', 'المصدر:') }} <bdi>{{ t(provider.plannedSourceEn, provider.plannedSourceAr) }}</bdi></small>
+            </div>
+            <div class="provider-actions">
+              <a class="secondary-link" [href]="provider.consoleUrl" target="_blank" rel="noopener noreferrer">{{ t('Open provider console', 'فتح لوحة المزوّد') }} ↗</a>
+            </div>
+          </article>
+        }
+      </div>
+    }
   } @else {
-    <div class="provider-grid">
-      @for (provider of filteredPlaceholders(); track provider.id) {
-        <article class="report-card provider-card">
-          <div class="between compact-heading">
-            <h3>{{ provider.name }}</h3>
-            <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
-          </div>
-          <div class="provider-meta">
-            <span class="badge">{{ t(provider.planEn, provider.planAr) }}</span>
-            <span class="kind-chip" [class.hard]="provider.limitKind === 'hard'" [class.free]="provider.limitKind === 'free'"
-              [class.bill]="provider.limitKind === 'bill'" [class.rate]="provider.limitKind === 'rate'">{{ kindLabel(provider.limitKind) }}</span>
-          </div>
-          <p class="provider-summary">{{ t(provider.quotaSummaryEn, provider.quotaSummaryAr) }}</p>
-          <div class="provider-source">
-            <small>{{ t('Planned data source:', 'مصدر البيانات المخطط:') }} <bdi>{{ t(provider.plannedSourceEn, provider.plannedSourceAr) }}</bdi></small>
-          </div>
-          <div class="provider-actions">
-            <a class="secondary-link" [href]="provider.consoleUrl" target="_blank" rel="noopener noreferrer">{{ t('Open provider console', 'فتح لوحة المزوّد') }}</a>
-          </div>
-        </article>
-      }
-    </div>
-  }
-
-  <section class="report-card" aria-labelledby="monthly-cost-heading">
-    <h2 id="monthly-cost-heading">{{ t('Monthly cost', 'التكلفة الشهرية') }}</h2>
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ t('Service', 'الخدمة') }}</th>
-            <th class="numeric">{{ t('Month to date', 'حتى اليوم') }}</th>
-            <th class="numeric">{{ t('Projected month', 'المتوقع للشهر') }}</th>
-            <th>{{ t('Source', 'المصدر') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of displayCosts(); track row.serviceEn) {
+    <section class="report-card" aria-labelledby="monthly-cost-heading">
+      <div class="between compact-heading">
+        <div>
+          <h2 id="monthly-cost-heading">{{ t('Monthly infrastructure cost', 'التكلفة الشهرية للبنية التحتية') }}</h2>
+          <small>{{ t('Measured and plan-based costs only. Non-infrastructure items (such as domains) are intentionally excluded.', 'تقتصر على تكاليف خدمات البنية التحتية الفعلية فقط، دون أرقام ثابتة تقديرية.') }}</small>
+        </div>
+      </div>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td [attr.data-label]="t('Service', 'الخدمة')">{{ t(row.serviceEn, row.serviceAr) }}</td>
-              <td class="numeric" [attr.data-label]="t('Month to date', 'حتى اليوم')"><bdi>{{ row.monthToDate }}</bdi></td>
-              <td class="numeric" [attr.data-label]="t('Projected month', 'المتوقع للشهر')"><bdi>{{ row.projected }}</bdi></td>
-              <td [attr.data-label]="t('Source', 'المصدر')">
-                <span class="source-chip" [class.actual]="row.sourceKind === 'actual'" [class.estimated]="row.sourceKind === 'estimated'" [class.none]="row.sourceKind === 'none'">
-                  {{ t(row.sourceEn, row.sourceAr) }}
-                </span>
-              </td>
+              <th>{{ t('Service', 'الخدمة') }}</th>
+              <th class="numeric">{{ t('Month to date', 'حتى اليوم') }}</th>
+              <th class="numeric">{{ t('Projected month', 'المتوقع للشهر') }}</th>
+              <th>{{ t('Source', 'المصدر') }}</th>
             </tr>
-          }
-          <tr class="cost-total-row">
-            <td><strong>{{ t(snap?.totalProjected ? 'Total' : 'Revenue comparison', snap?.totalProjected ? 'الإجمالي' : 'مقارنة الإيرادات') }}</strong></td>
-            <td class="numeric"><strong><bdi>{{ snap?.totalMonthToDate ?? '—' }}</bdi></strong></td>
-            <td class="numeric"><strong><bdi>{{ snap?.totalProjected ?? '—' }}</bdi></strong></td>
-            <td><span class="source-chip none">{{ t('Revenue: Not connected', 'الإيرادات: غير مرتبطة') }}</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <small>{{ t('Pricing and limits follow the accepted cost model in docs/system/cost-model-and-billing-protection.md.', 'تستند الحدود والأسعار إلى نموذج التكلفة المعتمد في docs/system/cost-model-and-billing-protection.md.') }}</small>
-  </section>
+          </thead>
+          <tbody>
+            @for (row of displayCosts(); track row.serviceEn) {
+              <tr>
+                <td [attr.data-label]="t('Service', 'الخدمة')">{{ t(row.serviceEn, row.serviceAr) }}</td>
+                <td class="numeric" [attr.data-label]="t('Month to date', 'حتى اليوم')"><bdi>{{ row.monthToDate }}</bdi></td>
+                <td class="numeric" [attr.data-label]="t('Projected month', 'المتوقع للشهر')"><bdi>{{ row.projected }}</bdi></td>
+                <td [attr.data-label]="t('Source', 'المصدر')">
+                  <span class="source-chip" [class.actual]="row.sourceKind === 'actual'" [class.estimated]="row.sourceKind === 'estimated'" [class.none]="row.sourceKind === 'none'">
+                    {{ t(row.sourceEn, row.sourceAr) }}
+                  </span>
+                </td>
+              </tr>
+            }
+            <tr class="cost-total-row">
+              <td><strong>{{ t(snap?.totalProjected ? 'Total' : 'Revenue comparison', snap?.totalProjected ? 'الإجمالي' : 'مقارنة الإيرادات') }}</strong></td>
+              <td class="numeric"><strong><bdi>{{ snap?.totalMonthToDate ?? '—' }}</bdi></strong></td>
+              <td class="numeric"><strong><bdi>{{ snap?.totalProjected ?? '—' }}</bdi></strong></td>
+              <td><span class="source-chip none">{{ t('Revenue: Not connected', 'الإيرادات: غير مرتبطة') }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <small>{{ t('Pricing and limits follow the accepted cost model in docs/system/cost-model-and-billing-protection.md.', 'تستند الحدود والأسعار إلى نموذج التكلفة المعتمد في docs/system/cost-model-and-billing-protection.md.') }}</small>
+    </section>
+  }
 </section>

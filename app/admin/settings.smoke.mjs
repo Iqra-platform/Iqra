@@ -308,14 +308,16 @@ try {
   const sidebar = page.locator('.sidebar nav');
   await page.goto('http://127.0.0.1:' + server.address().port);
 
-  // Today page: saved snapshots only, zero POST refresh and zero settings reads on launch.
+  // Today page: saved snapshots + lightweight GETs only, zero POST refresh and zero settings reads on launch.
   await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Needs attention', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Recent changes', exact: true }).click();
   await page.getByRole('heading', { name: 'Recent setting & admin changes', exact: true }).waitFor();
   await page.getByText('Reduce Drive load', { exact: true }).waitFor();
-  await expect(sidebar.getByRole('button', { name: /Today/ }).locator('.nav-count')).toHaveText('3');
+  await page.getByRole('button', { name: /Needs attention/ }).click();
+  await expect(sidebar.getByRole('button', { name: /Today/ }).locator('.nav-count')).toHaveText('5');
   await expect(sidebar.getByRole('button', { name: /Messages/ }).locator('.nav-count')).toHaveText('3');
-  await expect(sidebar.getByRole('button', { name: /Protection/ }).locator('.nav-count')).toHaveText('2');
+  await expect(sidebar.getByRole('button', { name: /Protection/ }).locator('.nav-count')).toHaveText('33');
   assert.equal(settingsReads, 0);
   assert.equal(usageReportWrites, 0);
   await expect(sidebar.locator('p').filter({ hasText: 'Daily work' })).toBeVisible();
@@ -380,32 +382,41 @@ try {
   await coupons.getByText('Flexible duration', { exact: true }).waitFor();
   assert.equal(couponInput.durationMonths,18);
 
-  // Capacity & cost with live Phase 2 fixture, vendor filter, and monthly cost table.
+  // GA4 Analytics tab inside Growth & revenue (honest Not connected fallback when unconfigured).
+  await page.getByRole('button', { name: 'GA4 Analytics', exact: true }).click();
+  await page.getByRole('heading', { name: 'GA4 Data API is not connected yet', exact: true }).waitFor();
+
+  // Capacity & cost with live Phase 2 fixture, horizontal tabs, and vendor filter pills.
   await sidebar.getByRole('button', { name: 'Capacity & cost', exact: true }).click();
   await page.getByRole('heading', { name: /Durable Objects requests · 74%/ }).waitFor();
-  await page.getByRole('heading', { name: 'Monthly cost', exact: true }).waitFor();
   await expect(page.getByText('Google Drive API', { exact: true }).first()).toBeVisible();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '06-capacity-live.png'), fullPage: true });
-  await page.locator('iqra-admin-capacity select').selectOption('neon');
+  await page.locator('iqra-admin-capacity').getByRole('button', { name: 'Neon', exact: true }).click();
   await expect(page.locator('.provider-card')).toHaveCount(1);
-  await page.locator('iqra-admin-capacity select').selectOption('all');
+  await page.locator('iqra-admin-capacity').getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: 'Monthly cost', exact: true }).click();
+  await page.getByRole('heading', { name: 'Monthly infrastructure cost', exact: true }).waitFor();
+  assert.equal(await page.getByText('Domain', { exact: true }).count(), 0);
 
-  // Protection hub: KPI counts + drill-down into filtered accounts + existing Where readers hit limits report.
+  // Protection hub: compact flagged queue (no duplicate full Customers table) + drill-down into Readers.
   await sidebar.getByRole('button', { name: /Protection/ }).click();
   await page.getByRole('heading', { name: 'Protection', exact: true }).waitFor();
   await expect(page.getByRole('button', { name: /Suspended accounts/ }).locator('strong')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Restricted accounts queue', exact: true })).toBeVisible();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04-protection.png'), fullPage: true });
-  await page.getByRole('button', { name: /Suspended accounts/ }).click();
-  await expect(page.locator('iqra-admin-protection').getByLabel('Account state')).toHaveValue('suspended');
-  await page.getByRole('button', { name: 'Clear quick filter', exact: true }).click();
   await page.getByRole('button', { name: 'Where readers hit limits', exact: true }).click();
   assert.equal(usageReportWrites, 0);
   await page.getByRole('button', { name: 'Run report', exact: true }).click();
   await page.getByRole('button', { name: 'Book uploads to Drive / day', exact: true }).waitFor();
   assert.equal(usageReportWrites, 1);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04b-where-limits.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Flagged queue', exact: true }).click();
+  await page.getByRole('button', { name: /Denied in snapshot/ }).click();
+  await expect(page.getByRole('heading', { name: 'Readers', exact: true })).toBeVisible();
+  await expect(page.locator('main > div > iqra-admin-customers').getByLabel('Usage limit reached')).toHaveValue('books.up.bytesPerDay');
+  await page.locator('main > div > iqra-admin-customers').getByRole('button', { name: 'Clear filter', exact: true }).click();
 
-  // Readers list (clean heading, no Reporting period) and Reader 360 card below table.
+  // Readers list (clean heading, no Reporting period) and Reader 360 Modal Drawer popup.
   await sidebar.getByRole('button', { name: 'Readers', exact: true }).click();
   await page.getByRole('heading', { name: 'Readers', exact: true }).waitFor();
   assert.equal(await page.getByLabel('Reporting period').isVisible(), false);
@@ -420,6 +431,7 @@ try {
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View account' }).click();
   const r360 = customers.locator('iqra-customer-private-details');
+  await expect(customers.getByRole('dialog')).toBeVisible();
   await r360.getByRole('button', { name: 'Timeline', exact: true }).waitFor();
   await r360.getByRole('button', { name: 'Usage vs limits', exact: true }).click();
   await r360.getByRole('button', { name: 'Load account usage', exact: true }).waitFor();
@@ -430,6 +442,8 @@ try {
   await r360.getByText('Live billing not connected', { exact: true }).waitFor();
   await r360.getByRole('button', { name: 'Actions & access', exact: true }).click();
   await r360.getByRole('button', { name: 'Account access controls', exact: true }).waitFor();
+  await customers.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(customers.getByRole('dialog')).toBeHidden();
   await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
   const subCustomers = page.locator('iqra-admin-reports iqra-admin-customers');
   await subCustomers.getByRole('table').getByText('manual', { exact: true }).waitFor();
@@ -599,14 +613,16 @@ try {
   await page.getByLabel('Reference', { exact: true }).fill('123');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.locator('.ticket-card').filter({ hasText: '#123' }).click();
-  await page.getByRole('heading', { name: 'Device details' }).waitFor();
+  await page.locator('.device-strip summary').click();
+  await page.getByText('2.0.0', { exact: true }).waitFor();
   assert.equal(customerReads, 0);
+  await page.getByRole('button', { name: 'Reader info', exact: true }).click();
   await page.getByRole('button', { name: 'View linked customer' }).click();
   await page.locator('iqra-ticket-customer').getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).first().waitFor();
   await page.locator('.ticket-subscriptions').getByText('manual', { exact: true }).waitFor();
   assert.equal(customerReads, 1);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '02-messages-3col.png'), fullPage: true });
-  await page.getByText('2.0.0', { exact: true }).waitFor();
+  await page.locator('iqra-admin-support').getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByLabel('Update status').selectOption('needs_details');
   assert.equal(await page.getByRole('button', { name: 'Save ticket update' }).isDisabled(), true);
   await page.getByLabel('Private reply').fill('Can you confirm this still happens?');

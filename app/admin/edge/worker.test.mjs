@@ -118,5 +118,7 @@ test('forwards Phase 2 routes for me, team, profiles, capacity, and customer err
   assert.equal((await worker.fetch(new Request(origin + '/admin/capacity/refresh', { method: 'GET', headers }), env)).status, 405);
   assert.equal((await worker.fetch(new Request(origin + `/admin/customers/${id}/errors`, { headers }), env)).status, 200);
   assert.equal((await worker.fetch(new Request(origin + `/admin/customers/${id}/errors`, { method: 'POST', headers }), env)).status, 405);
-  assert.equal(seen.length, 10);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/analytics/ga4', { headers }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request(origin + '/admin/analytics/ga4', { method: 'POST', headers }), env)).status, 405);
+  assert.equal(seen.length, 11);
 });

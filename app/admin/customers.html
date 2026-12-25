@@ -9,15 +9,17 @@
     }
   </div>
 
-  <div class="readers-toolbar">
-    <form class="email-search inline-search" (submit)="$event.preventDefault(); findEmail()">
-      <label class="filter-field" for="customer-email-search">{{ t('Exact email search', 'البحث بالبريد الكامل') }}
+  <div class="filter-bar">
+    <form class="filter-row" (submit)="$event.preventDefault(); findEmail()">
+      <label class="filter-field search-field" for="customer-email-search">{{ t('Exact email search', 'البحث بالبريد الكامل') }}
         <input id="customer-email-search" required type="email" maxlength="254" autocomplete="off" dir="ltr" [value]="emailQuery()" (input)="emailQuery.set($any($event.target).value)" placeholder="name@example.com">
       </label>
-      <button type="submit" class="secondary" [disabled]="emailBusy()">{{ t('Find account', 'البحث عن حساب') }}</button>
+      <div class="filter-actions">
+        <button type="submit" class="secondary" [disabled]="emailBusy()">{{ t('Find account', 'البحث عن حساب') }}</button>
+      </div>
     </form>
 
-    <form class="filter-grid" (submit)="$event.preventDefault(); apply()">
+    <form class="filter-row" (submit)="$event.preventDefault(); apply()">
       <label class="filter-field search-field" for="customer-account-id">{{ t('Account ID', 'معرّف الحساب') }}
         <input id="customer-account-id" type="search" maxlength="36" dir="ltr" [value]="id()" (input)="id.set($any($event.target).value)" [placeholder]="t('Search account ID', 'البحث بمعرف الحساب')">
       </label>
@@ -26,11 +28,11 @@
       </label>
       <label class="filter-field" for="customer-state">{{ t('Account state', 'حالة الحساب') }}
         <select id="customer-state" [value]="accountState()" (change)="accountState.set($any($event.target).value)">
-          <option value="">{{ t('All states', 'كل الحالات') }}</option>
-          <option value="active">{{ t('Active', 'نشط') }}</option>
-          <option value="throttled">{{ t('Throttled', 'مقيّد') }}</option>
-          <option value="suspended">{{ t('Suspended', 'موقوف') }}</option>
-          <option value="blocked">{{ t('Blocked', 'محظور') }}</option>
+          <option value="" [selected]="accountState() === ''">{{ t('All states', 'كل الحالات') }}</option>
+          <option value="active" [selected]="accountState() === 'active'">{{ t('Active', 'نشط') }}</option>
+          <option value="throttled" [selected]="accountState() === 'throttled'">{{ t('Throttled', 'مقيّد') }}</option>
+          <option value="suspended" [selected]="accountState() === 'suspended'">{{ t('Suspended', 'موقوف') }}</option>
+          <option value="blocked" [selected]="accountState() === 'blocked'">{{ t('Blocked', 'محظور') }}</option>
         </select>
       </label>
       @if (subscriptions()) {
@@ -43,19 +45,32 @@
       } @else {
         <label class="filter-field" for="customer-limit">{{ t('Usage limit reached', 'حد الاستخدام الذي تم بلوغه') }}
           <select id="customer-limit" [value]="limitFilter()" (change)="limitFilter.set($any($event.target).value)">
-            <option value="">{{ t('Any limit', 'أي حد') }}</option>
-            @for (key of usageLimits; track key) { <option [value]="key">{{ key }}</option> }
+            <option value="" [selected]="limitFilter() === ''">{{ t('Any limit', 'أي حد') }}</option>
+            @for (key of usageLimits; track key) { <option [value]="key" [selected]="limitFilter() === key">{{ key }}</option> }
           </select>
         </label>
         @if (limitFilter()) {
-          <label class="filter-field" for="customer-threshold">{{ t('Threshold (%)', 'العتبة (%)') }}
+          <label class="filter-field compact-num" for="customer-threshold">{{ t('Threshold (%)', 'العتبة (%)') }}
             <input id="customer-threshold" type="number" min="1" max="100" [value]="threshold()" (input)="threshold.set(+$any($event.target).value)">
           </label>
         }
       }
-      <div class="filter-actions"><button type="submit">{{ t('Filter', 'تصفية') }}</button><button type="button" class="secondary" (click)="reset()">{{ t('Reset', 'مسح') }}</button></div>
+      <div class="filter-actions">
+        <button type="submit">{{ t('Filter', 'تصفية') }}</button>
+        <button type="button" class="secondary" (click)="reset()">{{ t('Reset', 'مسح') }}</button>
+      </div>
     </form>
   </div>
+
+  @if (filters().state || filters().limitKey) {
+    <div class="active-filter-bar" role="status">
+      <span class="source-chip measured">
+        @if (filters().state) { {{ t('State:', 'الحالة:') }} {{ filters().state }} }
+        @if (filters().limitKey) { {{ t('Limit:', 'الحد:') }} {{ filters().limitKey }} ({{ filters().threshold }}%+) }
+      </span>
+      <button type="button" class="quiet" (click)="reset()">{{ t('Clear filter', 'إزالة التصفية') }}</button>
+    </div>
+  }
 
   @if (emailMessage()) { <small role="status">{{ emailMessage() }}</small> }
   @for (match of emailMatches(); track match.id) { <button class="secondary" type="button" (click)="selectMatch(match.id)"><bdi>{{ match.maskedEmail ?? match.id }}</bdi></button> }
@@ -79,7 +94,7 @@
               <td [attr.data-label]="t('Access / plan', 'الصلاحية / الباقة')"><strong><bdi>{{ item?.planCode ?? user.planCode }}</bdi></strong>@if (item) { <small><bdi>{{ item.source }}</bdi></small> } @else if (user.accessSource === 'coupon') { <small class="badge">{{ t('Coupon', 'قسيمة') }}</small> }</td>
               <td [attr.data-label]="t('Status', 'الحالة')"><span class="badge" [class.badge-alert]="user.state === 'blocked' || user.state === 'suspended' || item?.status === 'past_due'"><bdi>{{ item?.status ?? user.state }}</bdi></span></td>
               <td [attr.data-label]="subscriptions() ? t('Period', 'الفترة') : t('Usage', 'الاستهلاك')">@if (item) { <small>{{ t('Started', 'بدأ') }} <bdi>{{ item.startedAt.slice(0, 10) }}</bdi></small><small>{{ t('Ends', 'ينتهي') }} <bdi>{{ item.periodEnd?.slice(0, 10) ?? '—' }}</bdi></small> } @else if (filters().limitKey) { <span class="badge">{{ t('Reached', 'بلغ') }} {{ filters().threshold }}%</span> } @else { <small>{{ t('On demand', 'عند الطلب') }}</small> }</td>
-              <td [attr.data-label]="t('Actions', 'إجراءات')"><div class="table-actions"><button type="button" class="secondary" (click)="selectAccount(row)">{{ selectedAccount() === row.id ? t('Hide details', 'إخفاء التفاصيل') : t('View account', 'عرض الحساب') }}</button>@if (!subscriptions()) { <button type="button" class="table-link" (click)="id.set(user.id); apply(); openSubscriptions.emit(user.id)">{{ t('View subscriptions', 'عرض الاشتراكات') }}</button> }</div></td>
+              <td [attr.data-label]="t('Actions', 'إجراءات')"><div class="table-actions"><button type="button" class="secondary" (click)="selectAccount(row)">{{ t('View account', 'عرض الحساب') }}</button>@if (!subscriptions()) { <button type="button" class="table-link" (click)="id.set(user.id); apply(); openSubscriptions.emit(user.id)">{{ t('View subscriptions', 'عرض الاشتراكات') }}</button> }</div></td>
             </tr>
           } @empty {
             <tr><td colspan="5" class="empty-cell">{{ t('No records match these filters.', 'لا توجد سجلات تطابق التصفية.') }}</td></tr>
@@ -99,14 +114,18 @@
 </section>
 
 @if (selectedRow(); as selectedUser) {
-  <section class="report-card reader360-card" aria-labelledby="reader360-heading">
-    <div class="between compact-heading">
-      <div>
-        <h2 id="reader360-heading">{{ t('Reader 360', 'ملف القارئ') }} · <bdi>{{ selectedUser.maskedEmail ?? selectedUser.id }}</bdi></h2>
-        <small>{{ country(selectedUser.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ selectedUser.joinedAt.slice(0, 10) }}</bdi></small>
+  <div class="drawer-backdrop" (click)="closeDetails()" role="presentation">
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="reader360-heading" (click)="$event.stopPropagation()">
+      <header class="drawer-header between">
+        <div>
+          <h2 id="reader360-heading">{{ t('Reader 360', 'ملف القارئ') }} · <bdi>{{ selectedUser.maskedEmail ?? selectedUser.id }}</bdi></h2>
+          <small>{{ country(selectedUser.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ selectedUser.joinedAt.slice(0, 10) }}</bdi></small>
+        </div>
+        <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="closeDetails()">×</button>
+      </header>
+      <div class="drawer-body">
+        <iqra-customer-private-details [accountId]="selectedUser.id" [accountState]="selectedUser.state" [accountPlan]="selectedUser.planCode" [accountJoined]="selectedUser.joinedAt" [language]="language()" (stateChanged)="updateAccountState(selectedUser.id, $event)" />
       </div>
-      <button type="button" class="secondary" (click)="closeDetails()">{{ t('Close', 'إغلاق') }}</button>
     </div>
-    <iqra-customer-private-details [accountId]="selectedUser.id" [accountState]="selectedUser.state" [accountPlan]="selectedUser.planCode" [accountJoined]="selectedUser.joinedAt" [language]="language()" (stateChanged)="updateAccountState(selectedUser.id, $event)" />
-  </section>
+  </div>
 }

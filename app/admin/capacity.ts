@@ -70,6 +70,7 @@ export class AdminCapacity {
   readonly language = input.required<Language>();
   readonly openLab = output<void>();
 
+  readonly activeTab = signal<'quotas' | 'costs'>('quotas');
   readonly vendorFilter = signal<'all' | 'cloudflare' | 'google' | 'neon'>('all');
   readonly snapshot = signal<CapacitySnapshot | null>(null);
   readonly state = signal<'loading' | 'live' | 'empty' | 'unconnected' | 'error'>('loading');
@@ -82,33 +83,24 @@ export class AdminCapacity {
       planEn: 'Standard Tier · Free', planAr: 'الفئة القياسية · مجانية', limitKind: 'rate',
       quotaSummaryEn: '1,000,000 units/min per project · 10,000 units/min per user (configured) · 1 TiB/day egress.',
       quotaSummaryAr: '1,000,000 وحدة/دقيقة للمشروع · 10,000 وحدة/دقيقة لكل مستخدم (مضبوطة) · 1 TiB نقل بيانات يوميًا.',
-      plannedSourceEn: 'Cloud Monitoring (serviceruntime) + Gateway governor',
-      plannedSourceAr: 'Cloud Monitoring + منظّم البوابة',
+      plannedSourceEn: 'Gateway governor + Cloud Monitoring',
+      plannedSourceAr: 'منظّم البوابة + Cloud Monitoring',
       consoleUrl: 'https://console.cloud.google.com/apis/api/drive.googleapis.com/quotas',
     },
     {
       id: 'workers', vendor: 'cloudflare', name: 'Cloudflare Workers',
-      planEn: 'Free / Workers Paid', planAr: 'مجانية / مدفوعة ($5 شهريًا)', limitKind: 'free',
-      quotaSummaryEn: 'Requests, CPU time, and subrequests compared against monthly plan allowance.',
-      quotaSummaryAr: 'الطلبات وزمن المعالجة CPU والطلبات الفرعية مقارنة بالحصة الشهرية.',
+      planEn: 'Free · 100k/day (~3M/mo)', planAr: 'مجانية · 100 ألف/يوم (~3 مليون/شهر)', limitKind: 'hard',
+      quotaSummaryEn: '100,000 requests/day hard limit (error 1027, no charge) · 10 ms CPU/request on Free.',
+      quotaSummaryAr: 'حد صارم 100,000 طلب/يوم (خطأ 1027 دون تكلفة) · 10 مللي ثانية CPU للطلب في المجانية.',
       plannedSourceEn: 'Cloudflare GraphQL Analytics API',
       plannedSourceAr: 'Cloudflare GraphQL Analytics API',
       consoleUrl: 'https://dash.cloudflare.com/',
     },
     {
       id: 'do', vendor: 'cloudflare', name: 'Cloudflare Durable Objects',
-      planEn: 'Included in Workers Paid', planAr: 'ضمن باقة Workers المدفوعة', limitKind: 'bill',
-      quotaSummaryEn: 'Monthly requests, duration (GB-s), and SQLite storage rows/bytes.',
-      quotaSummaryAr: 'الطلبات الشهرية والمدة (GB-s) وتخزين SQLite.',
-      plannedSourceEn: 'Cloudflare GraphQL Analytics API',
-      plannedSourceAr: 'Cloudflare GraphQL Analytics API',
-      consoleUrl: 'https://dash.cloudflare.com/',
-    },
-    {
-      id: 'queues', vendor: 'cloudflare', name: 'Cloudflare Queues',
-      planEn: 'Included in Workers Paid', planAr: 'ضمن باقة Workers المدفوعة', limitKind: 'free',
-      quotaSummaryEn: 'Monthly operations and backlog message count.',
-      quotaSummaryAr: 'العمليات الشهرية وعدد الرسائل المتراكمة.',
+      planEn: 'Free · 100k/day (~3M/mo)', planAr: 'مجانية · 100 ألف/يوم (~3 مليون/شهر)', limitKind: 'hard',
+      quotaSummaryEn: '100,000 requests/day (~3M/mo) · 13,000 GB-s/day duration · 100k SQLite rows written/day.',
+      quotaSummaryAr: '100,000 طلب/يوم (~3 مليون/شهر) · 13,000 GB-s/يوم · 100 ألف صف SQLite مكتوب يوميًا.',
       plannedSourceEn: 'Cloudflare GraphQL Analytics API',
       plannedSourceAr: 'Cloudflare GraphQL Analytics API',
       consoleUrl: 'https://dash.cloudflare.com/',
@@ -116,17 +108,17 @@ export class AdminCapacity {
     {
       id: 'cloud-run', vendor: 'google', name: 'Google Cloud Run',
       planEn: 'Always Free allowance', planAr: 'الحصة المجانية الدائمة', limitKind: 'free',
-      quotaSummaryEn: 'Monthly requests, vCPU-seconds, and GiB-seconds for the Control Plane service.',
-      quotaSummaryAr: 'الطلبات الشهرية وزمن المعالجة vCPU-seconds والذاكرة لخدمة لوحة التحكم.',
+      quotaSummaryEn: '2M requests/mo · 180,000 vCPU-seconds/mo · 360,000 GiB-seconds/mo.',
+      quotaSummaryAr: '2 مليون طلب/شهر · 180,000 vCPU-s/شهر · 360,000 GiB-s/شهر.',
       plannedSourceEn: 'Cloud Monitoring',
       plannedSourceAr: 'Cloud Monitoring',
       consoleUrl: 'https://console.cloud.google.com/run',
     },
     {
       id: 'neon', vendor: 'neon', name: 'Neon PostgreSQL',
-      planEn: 'Free plan (scale-to-zero)', planAr: 'الخطة المجانية (إيقاف تلقائي عند الخمول)', limitKind: 'hard',
-      quotaSummaryEn: 'Compute hours (CU-hours) and storage limit per billing period.',
-      quotaSummaryAr: 'ساعات الحوسبة (CU-hours) وحد التخزين لكل دورة فوترة.',
+      planEn: 'Free plan (scale-to-zero)', planAr: 'الخطة المجانية (إيقاف تلقائي)', limitKind: 'hard',
+      quotaSummaryEn: '100 CU-hours/mo · 1 GB storage · 5 GB egress. Suspends compute without deleting data.',
+      quotaSummaryAr: '100 CU-h شهريًا · تخزين 1 GB · نقل 5 GB. يتوقف التشغيل مؤقتًا دون حذف البيانات.',
       plannedSourceEn: 'Neon API GET /projects/{id}',
       plannedSourceAr: 'Neon API GET /projects/{id}',
       consoleUrl: 'https://console.neon.tech/',
@@ -134,11 +126,10 @@ export class AdminCapacity {
   ];
 
   readonly fallbackCosts: readonly CostRow[] = [
-    { id: 'cf', serviceEn: 'Cloudflare (Workers + DO + Queues)', serviceAr: 'Cloudflare (Workers + DO + Queues)', monthToDate: '—', projected: '—', sourceKind: 'none', sourceEn: 'Phase 2 · Not connected', sourceAr: 'المرحلة الثانية · غير مرتبط' },
-    { id: 'drive', serviceEn: 'Google Drive API', serviceAr: 'Google Drive API', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Non-billable Standard Tier', sourceAr: 'فئة غير قابلة للمحاسبة' },
-    { id: 'run', serviceEn: 'Google Cloud Run', serviceAr: 'Google Cloud Run', monthToDate: '—', projected: '—', sourceKind: 'none', sourceEn: 'Phase 2 · Not connected', sourceAr: 'المرحلة الثانية · غير مرتبط' },
-    { id: 'neon', serviceEn: 'Neon PostgreSQL', serviceAr: 'Neon PostgreSQL', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free plan', sourceAr: 'مجانية' },
-    { id: 'domain', serviceEn: 'Domain', serviceAr: 'النطاق', monthToDate: '~$0.80', projected: '~$0.80', sourceKind: 'estimated', sourceEn: 'Fixed manual estimate', sourceAr: 'مبلغ ثابت تقديري' },
+    { id: 'cf', serviceEn: 'Cloudflare (Workers + DO)', serviceAr: 'Cloudflare (Workers + DO)', monthToDate: '—', projected: '—', sourceKind: 'none', sourceEn: 'Not connected', sourceAr: 'غير مرتبط' },
+    { id: 'drive', serviceEn: 'Google Drive API', serviceAr: 'Google Drive API', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Standard Tier (non-billable)', sourceAr: 'الفئة القياسية (غير قابلة للمحاسبة)' },
+    { id: 'run', serviceEn: 'Google Cloud Run', serviceAr: 'Google Cloud Run', monthToDate: '—', projected: '—', sourceKind: 'none', sourceEn: 'Not connected', sourceAr: 'غير مرتبط' },
+    { id: 'neon', serviceEn: 'Neon PostgreSQL', serviceAr: 'Neon PostgreSQL', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free plan (hard limits)', sourceAr: 'الخطة المجانية (حدود صارمة)' },
   ];
 
   readonly liveProviders = computed(() => {
@@ -153,7 +144,10 @@ export class AdminCapacity {
     return f === 'all' ? this.placeholderProviders : this.placeholderProviders.filter(p => p.vendor === f);
   });
 
-  readonly displayCosts = computed(() => this.snapshot()?.costs ?? this.fallbackCosts);
+  readonly displayCosts = computed(() => {
+    const rows = this.snapshot()?.costs ?? this.fallbackCosts;
+    return rows.filter(r => !/domain/i.test(r.serviceEn));
+  });
 
   constructor() { void this.load(); }
 

@@ -1,65 +1,85 @@
 <nav class="report-tabs" [attr.aria-label]="t('Protection views', 'تبويبات الحماية')">
-  <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'accounts' ? 'true' : null" (click)="activeTab.set('accounts')">{{ t('Accounts', 'الحسابات') }}</button>
+  <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'accounts' ? 'true' : null" (click)="activeTab.set('accounts')">{{ t('Flagged queue', 'قائمة المراجعة') }}</button>
   <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'fit' ? 'true' : null" (click)="activeTab.set('fit')">{{ t('Limit fit', 'ملاءمة الحدود') }}</button>
   <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'reach' ? 'true' : null" (click)="activeTab.set('reach')">{{ t('Where readers hit limits', 'بلوغ الحدود') }}</button>
 </nav>
 
 @if (activeTab() === 'accounts') {
-  <section class="protection-kpis" [attr.aria-label]="t('Filter accounts by protection state', 'تصفية الحسابات حسب حالة الحماية')">
-    <button type="button" class="kpi-drill" [attr.aria-pressed]="!filterState() && !filterLimitKey()" (click)="drillDown({})">
-      <small>{{ t('All affected or registered', 'كل الحسابات') }}</small>
-      <strong>{{ num(snapshot()?.metrics?.currentAccounts?.total) }}</strong>
-      <span class="kpi-go">{{ t('Show all accounts', 'عرض جميع الحسابات') }}</span>
-    </button>
-    <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'throttled'" (click)="drillDown({ state: 'throttled' })">
+  <section class="protection-kpis" [attr.aria-label]="t('Filter restricted accounts by state', 'تصفية الحسابات المقيّدة حسب الحالة')">
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="queueState() === 'throttled'" (click)="selectQueueState('throttled')">
       <small>{{ t('Throttled accounts', 'الحسابات المقيّدة') }}</small>
       <strong>{{ num(stateCounts().throttled) }}</strong>
-      <span class="kpi-go">{{ t('Filter throttled', 'عرض المقيّدين') }}</span>
+      <span class="kpi-go">{{ t('Show throttled', 'عرض المقيّدين') }}</span>
     </button>
-    <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'suspended'" (click)="drillDown({ state: 'suspended' })">
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="queueState() === 'suspended'" (click)="selectQueueState('suspended')">
       <small>{{ t('Suspended accounts', 'الحسابات الموقوفة') }}</small>
       <strong>{{ num(stateCounts().suspended) }}</strong>
-      <span class="kpi-go">{{ t('Filter suspended', 'عرض الموقوفين') }}</span>
+      <span class="kpi-go">{{ t('Show suspended', 'عرض الموقوفين') }}</span>
     </button>
-    <button type="button" class="kpi-drill" [attr.aria-pressed]="filterState() === 'blocked'" (click)="drillDown({ state: 'blocked' })">
+    <button type="button" class="kpi-drill" [attr.aria-pressed]="queueState() === 'blocked'" (click)="selectQueueState('blocked')">
       <small>{{ t('Blocked accounts', 'الحسابات المحظورة') }}</small>
       <strong>{{ num(stateCounts().blocked) }}</strong>
-      <span class="kpi-go">{{ t('Filter blocked', 'عرض المحظورين') }}</span>
+      <span class="kpi-go">{{ t('Show blocked', 'عرض المحظورين') }}</span>
     </button>
-    <button type="button" class="kpi-drill" [attr.aria-pressed]="!!filterLimitKey() && filterLimitKey() === (topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay')"
-      (click)="drillDown({ limitKey: topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay', threshold: 90 })">
+    <button type="button" class="kpi-drill" (click)="openInReaders({ limitKey: topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay', threshold: 90 })">
       <small>{{ t('Denied in snapshot', 'حالات رفض في اللقطة') }}</small>
       <strong>{{ snapshot() ? num(totalDenials()) : '—' }}</strong>
-      <span class="kpi-go">
-        @if (topDeniedLimit(); as top) {
-          {{ t('Filter: ', 'تصفية: ') }}{{ label(top.limitKey) }}
-        } @else {
-          {{ t('Filter upload limit (90%+)', 'تصفية حد الرفع (90%+)') }}
-        }
-      </span>
+      <span class="kpi-go">{{ t('Open in Readers →', 'فتح في القرّاء ←') }}</span>
     </button>
   </section>
 
-  @if (filterState() || filterLimitKey()) {
-    <div class="active-filter-bar" role="status">
-      <span class="source-chip measured">
-        @if (filterState()) { {{ t('State:', 'الحالة:') }} {{ filterState() }} }
-        @if (filterLimitKey()) { {{ t('Limit:', 'الحد:') }} {{ label(filterLimitKey()) }} ({{ filterThreshold() }}%+) }
-      </span>
-      <button type="button" class="secondary" (click)="drillDown({})">{{ t('Clear quick filter', 'إزالة التصفية السريعة') }}</button>
+  <section class="report-card" aria-labelledby="flagged-heading">
+    <div class="between compact-heading">
+      <div>
+        <h2 id="flagged-heading">{{ t('Restricted accounts queue', 'قائمة الحسابات المقيّدة والموقوفة') }}</h2>
+        <small>{{ t('Only throttled, suspended, and blocked accounts appear here. Use Readers for full account search.', 'تظهر هنا الحسابات المقيّدة والموقوفة والمحظورة فقط. استخدم شاشة القرّاء للبحث العام.') }}</small>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" (click)="openInReaders(queueState() === 'all' ? {} : { state: queueState() })">{{ t('Open in Readers', 'فتح في القرّاء') }}</button>
+      </div>
     </div>
-  }
 
-  <iqra-admin-customers
-    [language]="language()"
-    [subscriptions]="false"
-    [dates]="null"
-    [initialState]="filterState()"
-    [initialLimitKey]="filterLimitKey()"
-    [initialThreshold]="filterThreshold()"
-    [filterVersion]="filterVersion()"
-    (openSubscriptions)="navigate.emit('subscriptions')"
-  ></iqra-admin-customers>
+    <div class="sub-pills" role="group" [attr.aria-label]="t('Filter queue', 'تصفية القائمة')">
+      <button type="button" class="pill-btn" [attr.aria-pressed]="queueState() === 'all'" (click)="selectQueueState('all')">{{ t('All restricted', 'كل المقيّدين') }}</button>
+      <button type="button" class="pill-btn" [attr.aria-pressed]="queueState() === 'throttled'" (click)="selectQueueState('throttled')">{{ t('Throttled', 'مقيّد') }}</button>
+      <button type="button" class="pill-btn" [attr.aria-pressed]="queueState() === 'suspended'" (click)="selectQueueState('suspended')">{{ t('Suspended', 'موقوف') }}</button>
+      <button type="button" class="pill-btn" [attr.aria-pressed]="queueState() === 'blocked'" (click)="selectQueueState('blocked')">{{ t('Blocked', 'محظور') }}</button>
+    </div>
+
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t('User', 'المستخدم') }}</th>
+            <th>{{ t('Plan', 'الباقة') }}</th>
+            <th>{{ t('State', 'الحالة') }}</th>
+            <th>{{ t('Actions', 'إجراءات') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of flaggedRows(); track user.id) {
+            <tr>
+              <td [attr.data-label]="t('User', 'المستخدم')">
+                <button type="button" class="table-link identity" (click)="selectedRow.set(user)"><bdi>{{ user.maskedEmail ?? user.id }}</bdi></button>
+                <small>{{ country(user.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ user.joinedAt.slice(0, 10) }}</bdi></small>
+              </td>
+              <td [attr.data-label]="t('Plan', 'الباقة')"><strong><bdi>{{ user.planCode }}</bdi></strong></td>
+              <td [attr.data-label]="t('State', 'الحالة')"><span class="badge badge-alert"><bdi>{{ user.state }}</bdi></span></td>
+              <td [attr.data-label]="t('Actions', 'إجراءات')">
+                <button type="button" class="secondary" (click)="selectedRow.set(user)">{{ t('Review account', 'مراجعة الحساب') }}</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty-cell">
+                {{ flaggedLoading() ? t('Loading restricted accounts…', 'جارٍ تحميل الحسابات المقيّدة…') : t('No accounts are currently throttled, suspended, or blocked.', 'لا توجد حسابات مقيّدة أو موقوفة أو محظورة حاليًا.') }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
 }
 
 @if (activeTab() === 'fit') {
@@ -67,7 +87,7 @@
     <div class="between compact-heading">
       <div>
         <h2 id="limit-fit-heading">{{ t('Are configured limits suitable for real usage?', 'هل تلائم الحدود الاستخدام الفعلي؟') }}</h2>
-        <small>{{ t('Click View accounts on any row to inspect the accounts that reached or were denied that limit.', 'انقر «عرض الحسابات» في أي صف للاطلاع على الحسابات التي بلغت هذا الحد أو رُفض لها طلب.') }}</small>
+        <small>{{ t('Click View accounts to open the matching readers directly in the Readers workspace.', 'انقر «عرض الحسابات» لفتح الحسابات المطابقة مباشرةً في شاشة القرّاء.') }}</small>
       </div>
       <button type="button" class="secondary" (click)="activeTab.set('reach')">{{ t('Open detailed report', 'فتح التقرير التفصيلي') }}</button>
     </div>
@@ -101,7 +121,7 @@
                 <span class="badge" [class.badge-alert]="row.denied > 0">{{ num(row.denied) }}</span>
               </td>
               <td [attr.data-label]="t('Drill-down', 'الوصول للحسابات')">
-                <button type="button" class="secondary" (click)="drillDown({ limitKey: row.key, threshold: row.threshold })">
+                <button type="button" class="secondary" (click)="openInReaders({ limitKey: row.key, threshold: row.threshold })">
                   {{ t('View accounts', 'عرض الحسابات') }}
                 </button>
               </td>
@@ -131,4 +151,21 @@
     mode="usage"
     (navigate)="onReachNavigate($event)"
   ></iqra-usage-report>
+}
+
+@if (selectedRow(); as selectedUser) {
+  <div class="drawer-backdrop" (click)="selectedRow.set(null)" role="presentation">
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="prot-reader360-heading" (click)="$event.stopPropagation()">
+      <header class="drawer-header between">
+        <div>
+          <h2 id="prot-reader360-heading">{{ t('Reader 360', 'ملف القارئ') }} · <bdi>{{ selectedUser.maskedEmail ?? selectedUser.id }}</bdi></h2>
+          <small>{{ country(selectedUser.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ selectedUser.joinedAt.slice(0, 10) }}</bdi></small>
+        </div>
+        <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="selectedRow.set(null)">×</button>
+      </header>
+      <div class="drawer-body">
+        <iqra-customer-private-details [accountId]="selectedUser.id" [accountState]="selectedUser.state" [accountPlan]="selectedUser.planCode" [accountJoined]="selectedUser.joinedAt" [language]="language()" (stateChanged)="updateAccountState(selectedUser.id, $event)" />
+      </div>
+    </div>
+  </div>
 }
