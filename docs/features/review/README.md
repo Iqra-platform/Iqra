@@ -22,3 +22,4 @@ Remembering what was read: saving words, phrases and sentences with a translatio
 ## Cross-cutting rules
 
 - Grades sync on the review class (2-minute debounce, 10-minute max wait), and leaving Review flushes them.
+- By default (`Settings.deleteReviewWithNote`, default `true`), deleting a highlight, note, or area highlight atomically soft-deletes its linked Review card(s) via `Repo.transact`, with atomic Undo/Redo that preserves SRS state and never resurrects previously deleted cards. Users can disable this in **Settings → Review preferences**.

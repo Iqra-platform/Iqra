@@ -61,6 +61,44 @@ export class Repo {
   }
 
   /**
+   * Runs multi-table local writes inside one Dexie read-write transaction and emits
+   * `changes$` only after commit, so a thrown error rolls back every table with no sync events.
+   */
+  async transact<T>(
+    tables: TableName[],
+    fn: (tx: {
+      put: <R extends SyncMeta>(table: TableName, rec: Omit<R, 'updatedAt' | 'deviceId'> & Partial<SyncMeta>) => Promise<R>;
+      softDelete: (table: TableName, id: ID) => Promise<void>;
+    }) => Promise<T>,
+  ): Promise<T> {
+    const staged: RepoChange[] = [];
+    const stores = tables.map((name) => this.table(name));
+    const result = await this.db.transaction('rw', stores, async () => {
+      const put = async <R extends SyncMeta>(
+        table: TableName,
+        rec: Omit<R, 'updatedAt' | 'deviceId'> & Partial<SyncMeta>,
+      ): Promise<R> => {
+        const stamped = { ...rec, updatedAt: this.clock.now(), deviceId: this.deviceId } as unknown as R;
+        await this.table(table).put(stamped);
+        staged.push({ table, rec: stamped as SyncRecord });
+        return stamped;
+      };
+      const softDelete = async (table: TableName, id: ID): Promise<void> => {
+        diag('repo', `soft delete ${table}`, { id: id.slice(0, 8) });
+        const store = this.table(table);
+        const existing = await store.get(id);
+        if (!existing) return;
+        const stamped = { ...existing, deleted: true, updatedAt: this.clock.now(), deviceId: this.deviceId };
+        await store.put(stamped);
+        staged.push({ table, rec: stamped as SyncRecord });
+      };
+      return fn({ put, softDelete });
+    });
+    for (const change of staged) this.changes.next(change);
+    return result;
+  }
+
+  /**
    * Read-modify-write in one transaction, so concurrent updates cannot overwrite each other's fields.
    * The patcher returns the fields to change, or null for no change. Returns the stored record, or
    * undefined when the record is missing, deleted, or left unchanged. Async patchers may query the same

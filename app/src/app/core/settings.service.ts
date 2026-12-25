@@ -46,6 +46,10 @@ export class SettingsService {
     this.settings().showReadingSessionSummary ?? DEFAULT_SHOW_READING_SUMMARY
   );
 
+  readonly deleteReviewWithNote = computed(() =>
+    this.settings().deleteReviewWithNote ?? true
+  );
+
   /** Saves the given fields over the current settings. */
   async update(patch: Partial<Omit<Settings, keyof SyncMeta>>): Promise<void> {
     await this.repo.upsert<Settings>('settings', this.fallback, patch);

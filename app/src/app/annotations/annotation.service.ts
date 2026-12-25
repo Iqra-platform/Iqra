@@ -4,7 +4,7 @@ import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import { ChangedElsewhereError } from '../core/changed-elsewhere';
 import { DEVICE_ID, newId } from '../core/ids';
-import type { Annotation, ID, TextAnchor } from '../core/models';
+import type { Annotation, ID, ReviewItem, TextAnchor } from '../core/models';
 import { Repo } from '../core/repo';
 import type { PageSize } from '../reader/pdf-session';
 import type { TextItem } from '../reader/text';
@@ -52,6 +52,7 @@ export class AnnotationService {
   private readonly deviceId = inject(DEVICE_ID);
   private readonly injector = inject(Injector);
   private readonly byBook = new Map<ID, Signal<Annotation[] | undefined>>();
+  private readonly cascadeRemoved = new Map<ID, ReviewItem[]>();
   private everything?: Signal<Annotation[] | undefined>;
 
   /** Live, not deleted, one book, sorted by page then createdAt. */
@@ -100,18 +101,56 @@ export class AnnotationService {
     });
   }
 
-  /** Soft-deletes the record. Returns it as it was before the delete. */
-  async remove(id: ID): Promise<Annotation | undefined> {
+  private async shouldDeleteReview(): Promise<boolean> {
+    return (await this.db.settings.get('settings'))?.deleteReviewWithNote ?? true;
+  }
+
+  private async liveLinkedReviews(annotation: Annotation): Promise<ReviewItem[]> {
+    return (await this.db.review.where('bookId').equals(annotation.bookId).toArray()).filter(
+      (r) => !r.deleted && r.annotationId === annotation.id,
+    );
+  }
+
+  private async removeAnnotationOnly(id: ID): Promise<Annotation | undefined> {
     const existing = await this.db.annotations.get(id);
     if (!existing || existing.deleted) return undefined;
     await this.repo.softDelete('annotations', id);
     return existing;
   }
 
-  /** Puts a removed record back. It is re-stamped, so the restore syncs as the newest write. */
-  async restore(rec: Annotation): Promise<void> {
+  private async restoreAnnotationOnly(rec: Annotation): Promise<void> {
     const { deleted: _deleted, ...live } = rec;
     await this.repo.put<Annotation>('annotations', live);
+  }
+
+  /** Soft-deletes the record (and its linked Review cards when enabled). Returns it as it was before the delete. */
+  async remove(id: ID): Promise<Annotation | undefined> {
+    const outcome = await this.repo.transact(['annotations', 'review', 'settings'], async (tx) => {
+      const existing = await this.db.annotations.get(id);
+      if (!existing || existing.deleted) return undefined;
+      const linked = (await this.shouldDeleteReview()) ? await this.liveLinkedReviews(existing) : [];
+      await tx.softDelete('annotations', id);
+      for (const card of linked) await tx.softDelete('review', card.id);
+      return { existing, linked };
+    });
+    if (!outcome) return undefined;
+    if (outcome.linked.length) this.cascadeRemoved.set(id, outcome.linked);
+    else this.cascadeRemoved.delete(id);
+    return outcome.existing;
+  }
+
+  /** Puts a removed record (and any Review cards soft-deleted with it) back. Re-stamped so the restore syncs as newest. */
+  async restore(rec: Annotation): Promise<void> {
+    const linked = this.cascadeRemoved.get(rec.id) ?? [];
+    await this.repo.transact(['annotations', 'review'], async (tx) => {
+      const { deleted: _deleted, ...live } = rec;
+      await tx.put<Annotation>('annotations', live);
+      for (const card of linked) {
+        const { deleted: _cardDeleted, ...liveCard } = card;
+        await tx.put<ReviewItem>('review', liveCard);
+      }
+    });
+    this.cascadeRemoved.delete(rec.id);
   }
 
   /**
@@ -146,7 +185,7 @@ export class AnnotationService {
       const tags = [...new Set(touching.flatMap((a) => a.tags))];
       const createdAt = Math.min(...touching.map((a) => a.createdAt));
 
-      for (const a of touching) await this.remove(a.id);
+      for (const a of touching) await this.removeAnnotationOnly(a.id);
       const created = await this.insert({
         id: newId(),
         bookId,
@@ -177,14 +216,41 @@ export class AnnotationService {
     });
   }
 
-  /** Undo of a creation (or redo of a delete): removes a live record this device last wrote. */
+  /** Undo of a creation (or redo of a delete): removes a live record this device last wrote (and linked Review cards when enabled). */
   async removeIfOurs(id: ID): Promise<void> {
-    await this.guarded([{ id, deleted: false }], () => this.remove(id));
+    const linked = await this.repo.transact(['annotations', 'review', 'settings'], async (tx) => {
+      const row = await this.db.annotations.get(id);
+      if (!row || !!row.deleted || row.deviceId !== this.deviceId) throw new ChangedElsewhereError();
+      const cards = (await this.shouldDeleteReview()) ? await this.liveLinkedReviews(row) : [];
+      for (const card of cards) {
+        if (card.deviceId !== this.deviceId) throw new ChangedElsewhereError();
+      }
+      await tx.softDelete('annotations', id);
+      for (const card of cards) await tx.softDelete('review', card.id);
+      return cards;
+    });
+    if (linked.length) this.cascadeRemoved.set(id, linked);
+    else this.cascadeRemoved.delete(id);
   }
 
-  /** Undo of a delete (or redo of a creation): restores a record this device soft-deleted. */
-  restoreIfOurs(rec: Annotation): Promise<void> {
-    return this.guarded([{ id: rec.id, deleted: true }], () => this.restore(rec));
+  /** Undo of a delete (or redo of a creation): restores a record (and any Review cards removed with it) this device soft-deleted. */
+  async restoreIfOurs(rec: Annotation): Promise<void> {
+    const linked = this.cascadeRemoved.get(rec.id) ?? [];
+    await this.repo.transact(['annotations', 'review'], async (tx) => {
+      const row = await this.db.annotations.get(rec.id);
+      if (!row || !row.deleted || row.deviceId !== this.deviceId) throw new ChangedElsewhereError();
+      for (const card of linked) {
+        const cur = await this.db.review.get(card.id);
+        if (!cur || !cur.deleted || cur.deviceId !== this.deviceId) throw new ChangedElsewhereError();
+      }
+      const { deleted: _deleted, ...live } = rec;
+      await tx.put<Annotation>('annotations', live);
+      for (const card of linked) {
+        const { deleted: _cardDeleted, ...liveCard } = card;
+        await tx.put<ReviewItem>('review', liveCard);
+      }
+    });
+    this.cascadeRemoved.delete(rec.id);
   }
 
   /** Undo or redo of a field edit on a live record this device last wrote. */
@@ -196,8 +262,8 @@ export class AnnotationService {
   undoAddHighlight(result: HighlightResult): Promise<void> {
     const expect = [{ id: result.created.id, deleted: false }, ...result.mergedAway.map((r) => ({ id: r.id, deleted: true }))];
     return this.guarded(expect, async () => {
-      await this.remove(result.created.id);
-      for (const rec of result.mergedAway) await this.restore(rec);
+      await this.removeAnnotationOnly(result.created.id);
+      for (const rec of result.mergedAway) await this.restoreAnnotationOnly(rec);
     });
   }
 
@@ -205,8 +271,8 @@ export class AnnotationService {
   redoAddHighlight(result: HighlightResult): Promise<void> {
     const expect = [{ id: result.created.id, deleted: true }, ...result.mergedAway.map((r) => ({ id: r.id, deleted: false }))];
     return this.guarded(expect, async () => {
-      for (const rec of result.mergedAway) await this.remove(rec.id);
-      await this.restore(result.created);
+      for (const rec of result.mergedAway) await this.removeAnnotationOnly(rec.id);
+      await this.restoreAnnotationOnly(result.created);
     });
   }
 

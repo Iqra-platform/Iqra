@@ -3,7 +3,9 @@ import { vi } from 'vitest';
 import { CLOCK } from '../core/clock';
 import { DB, IqraDb } from '../core/db';
 import { newId } from '../core/ids';
-import type { Annotation, TextAnchor } from '../core/models';
+import type { Annotation, ReviewItem, TextAnchor } from '../core/models';
+import { Repo, type RepoChange } from '../core/repo';
+import { SettingsService } from '../core/settings.service';
 import type { TextItem } from '../reader/text';
 import { buildAnchor } from './anchor';
 import { AnnotationService } from './annotation.service';
@@ -278,6 +280,147 @@ describe('AnnotationService', () => {
       await service.undoAddHighlight(result);
       await foreign(result.created.id, { deleted: true, body: 'x' });
       await expect(service.redoAddHighlight(result)).rejects.toBeInstanceOf(ChangedElsewhereError);
+    });
+  });
+
+  describe('linked review deletion', () => {
+    const baseSrs = { due: 5000, intervalDays: 3, ease: 2.6, reps: 2, lapses: 1 };
+
+    async function seedReview(over: Partial<ReviewItem> & Pick<ReviewItem, 'id'>): Promise<ReviewItem> {
+      const repo = TestBed.inject(Repo);
+      return repo.put<ReviewItem>('review', {
+        text: 'Quoted line',
+        translation: '',
+        kind: 'highlight',
+        sourceLang: 'en',
+        bookId: 'b1',
+        page: 3,
+        context: '',
+        question: 'What was the main point?',
+        reviewDays: ['2026-12-20'],
+        srs: baseSrs,
+        createdAt: 100,
+        ...over,
+      });
+    }
+
+    it('by default soft-deletes linked review cards atomically across highlight, note, and area while sparing other cards', async () => {
+      const repo = TestBed.inject(Repo);
+      const emitted: RepoChange[] = [];
+      const sub = repo.changes$.subscribe((c) => emitted.push(c));
+      try {
+        const hl = await service.create({ bookId: 'b1', type: 'highlight', page: 3, color: 'yellow', text: anchor(3, [1, 0], [1, 5]) });
+        const note = await service.create({ bookId: 'b1', type: 'note', page: 3, text: anchor(3, [1, 5], [1, 10]), body: 'thought' });
+        const area = await service.create({ bookId: 'b1', type: 'area', page: 3, color: 'pink', rect: { x: 0, y: 0, w: 0.5, h: 0.5 } });
+        const other = await service.create({ bookId: 'b1', type: 'highlight', page: 4, color: 'green', text: anchor(4, [1, 0], [1, 5]) });
+
+        const hlCard = await seedReview({ id: 'r-hl', annotationId: hl.id });
+        const noteCard = await seedReview({ id: 'r-note', annotationId: note.id, kind: 'note' });
+        const areaCard = await seedReview({ id: 'r-area', annotationId: area.id, area: area.rect });
+        const otherCard = await seedReview({ id: 'r-other', annotationId: other.id });
+        const vocabCard = await seedReview({ id: 'r-vocab', text: 'Serendipity', kind: 'word', annotationId: undefined });
+
+        emitted.length = 0;
+        await service.remove(hl.id);
+        expect(emitted.map((c) => `${c.table}:${c.rec.id}:${c.rec.deleted}`)).toEqual([
+          `annotations:${hl.id}:true`,
+          `review:${hlCard.id}:true`,
+        ]);
+
+        await service.remove(note.id);
+        await service.remove(area.id);
+
+        expect((await db.annotations.get(hl.id))?.deleted).toBe(true);
+        expect((await db.annotations.get(note.id))?.deleted).toBe(true);
+        expect((await db.annotations.get(area.id))?.deleted).toBe(true);
+        expect((await db.review.get(hlCard.id))?.deleted).toBe(true);
+        expect((await db.review.get(noteCard.id))?.deleted).toBe(true);
+        expect((await db.review.get(areaCard.id))?.deleted).toBe(true);
+        expect((await db.review.get(otherCard.id))?.deleted).toBeUndefined();
+        expect((await db.review.get(vocabCard.id))?.deleted).toBeUndefined();
+      } finally {
+        sub.unsubscribe();
+      }
+    });
+
+    it('restores annotation and linked card with SRS intact on Undo, without resurrecting previously deleted cards', async () => {
+      const hl = await service.create({ bookId: 'b1', type: 'highlight', page: 3, color: 'yellow', text: anchor(3, [1, 0], [1, 5]) });
+      const liveCard = await seedReview({ id: 'r-live', annotationId: hl.id });
+      const oldCard = await seedReview({ id: 'r-old', annotationId: hl.id });
+      await TestBed.inject(Repo).softDelete('review', oldCard.id);
+
+      const removed = (await service.remove(hl.id))!;
+      expect((await db.review.get(liveCard.id))?.deleted).toBe(true);
+
+      await service.restore(removed);
+      const restoredCard = (await db.review.get(liveCard.id))!;
+      expect((await db.annotations.get(hl.id))?.deleted).toBeUndefined();
+      expect(restoredCard.deleted).toBeUndefined();
+      expect(restoredCard.srs).toEqual(baseSrs);
+      expect(restoredCard.question).toBe('What was the main point?');
+      expect(restoredCard.reviewDays).toEqual(['2026-12-20']);
+      expect((await db.review.get(oldCard.id))?.deleted).toBe(true);
+    });
+
+    it('supports redo (removeIfOurs) and second undo (restoreIfOurs) across both tables', async () => {
+      const hl = await service.create({ bookId: 'b1', type: 'highlight', page: 3, color: 'yellow', text: anchor(3, [1, 0], [1, 5]) });
+      const card = await seedReview({ id: 'r-redo', annotationId: hl.id });
+
+      const removed = (await service.remove(hl.id))!;
+      await service.restoreIfOurs(removed);
+      expect((await db.annotations.get(hl.id))?.deleted).toBeUndefined();
+      expect((await db.review.get(card.id))?.deleted).toBeUndefined();
+
+      await service.removeIfOurs(hl.id);
+      expect((await db.annotations.get(hl.id))?.deleted).toBe(true);
+      expect((await db.review.get(card.id))?.deleted).toBe(true);
+
+      await service.restoreIfOurs(removed);
+      expect((await db.annotations.get(hl.id))?.deleted).toBeUndefined();
+      expect((await db.review.get(card.id))?.deleted).toBeUndefined();
+    });
+
+    it('aborts the whole undo/redo atomically on a multi-device conflict in the linked review card', async () => {
+      const hl = await service.create({ bookId: 'b1', type: 'highlight', page: 3, color: 'yellow', text: anchor(3, [1, 0], [1, 5]) });
+      const card = await seedReview({ id: 'r-conflict', annotationId: hl.id });
+
+      const removed = (await service.remove(hl.id))!;
+      // Another device restored the review card.
+      const deletedRow = (await db.review.get(card.id))!;
+      await db.review.put({ ...deletedRow, deleted: undefined, updatedAt: deletedRow.updatedAt + 500, deviceId: 'other-device' });
+
+      await expect(service.restoreIfOurs(removed)).rejects.toBeInstanceOf(ChangedElsewhereError);
+      expect((await db.annotations.get(hl.id))?.deleted).toBe(true);
+
+      // Put annotation back and test removeIfOurs when the live review card belongs to another device.
+      await db.annotations.put({ ...(await db.annotations.get(hl.id))!, deleted: undefined });
+      await expect(service.removeIfOurs(hl.id)).rejects.toBeInstanceOf(ChangedElsewhereError);
+      expect((await db.annotations.get(hl.id))?.deleted).toBeUndefined();
+      expect((await db.review.get(card.id))?.deleted).toBeUndefined();
+    });
+
+    it('keeps the linked review card live when deleteReviewWithNote is disabled', async () => {
+      await TestBed.inject(SettingsService).update({ deleteReviewWithNote: false });
+      const hl = await service.create({ bookId: 'b1', type: 'highlight', page: 3, color: 'yellow', text: anchor(3, [1, 0], [1, 5]) });
+      const card = await seedReview({ id: 'r-keep', annotationId: hl.id });
+
+      await service.remove(hl.id);
+      expect((await db.annotations.get(hl.id))?.deleted).toBe(true);
+      expect((await db.review.get(card.id))?.deleted).toBeUndefined();
+
+      await db.annotations.put({ ...(await db.annotations.get(hl.id))!, deleted: undefined });
+      await service.removeIfOurs(hl.id);
+      expect((await db.annotations.get(hl.id))?.deleted).toBe(true);
+      expect((await db.review.get(card.id))?.deleted).toBeUndefined();
+    });
+
+    it('does not delete a linked review card when addHighlight merges overlapping highlights', async () => {
+      const a = await service.create({ bookId: 'b1', type: 'highlight', page: 3, color: 'green', text: anchor(3, [1, 0], [1, 5]) });
+      const card = await seedReview({ id: 'r-merged', annotationId: a.id });
+
+      await service.addHighlight('b1', anchor(3, [1, 3], [1, 8]), 'yellow', GEOMETRY);
+      expect((await db.annotations.get(a.id))?.deleted).toBe(true);
+      expect((await db.review.get(card.id))?.deleted).toBeUndefined();
     });
   });
 });

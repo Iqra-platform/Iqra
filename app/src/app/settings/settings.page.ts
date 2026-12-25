@@ -41,7 +41,7 @@ const GROUPS: readonly SectionGroup[] = [
         keywords: 'pdf epub realistic page turn scroll progress page color layout view reading session summary stats ملخص جلسة القراءة تقليب صفحات تمرير تقدم لون العرض',
         icon: 'bookOpen', load: () => import('./reading.section').then((m) => m.ReadingSection) },
       { id: 'review', title: translate('Review preferences', 'تفضيلات المراجعة'),
-        description: translate('Daily card limit', 'الحد اليومي للبطاقات'), keywords: 'practice cards daily مراجعة بطاقات حد يومي',
+        description: translate('Daily card limit and linked cards', 'الحد اليومي والبطاقات المرتبطة'), keywords: 'practice cards daily delete note highlight linked مراجعة بطاقات حد يومي حذف ملاحظة تظليل مرتبطة',
         icon: 'checkCircle', load: () => import('./review.section').then((m) => m.ReviewSection) },
       { id: 'reminders', title: SETTINGS_COPY.sections.reminders,
         description: translate('Reading schedule and calendar', 'جدول القراءة والتقويم'), keywords: 'notification time إشعارات وقت تنبيه',

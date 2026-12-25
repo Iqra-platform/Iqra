@@ -212,6 +212,8 @@ export interface Settings extends SyncMeta {
   showReadingSessionSummary?: boolean;
   /** Optional subtle marker beside paragraphs to select a paragraph in one tap (PDF & EPUB). */
   oneTapParagraphSelect?: boolean;
+  /** Missing retains the default (true), which soft-deletes linked Review cards when a highlight or note is deleted. */
+  deleteReviewWithNote?: boolean;
   readerTheme: 'paper' | 'sepia' | 'night';
   /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
   appTheme?: 'light' | 'calm' | 'dark' | 'system';
