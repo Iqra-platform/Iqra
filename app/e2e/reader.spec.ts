@@ -312,7 +312,7 @@ test.describe('reader', () => {
     await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toBeHidden();
     const track = page.locator('iqra-pager .track');
-    const paper = track.locator('.slot[data-slot="cur"] .box');
+    const paper = track.locator('.slot[data-slot="cur"] .crop-frame');
     await expect(paper.locator('canvas')).toBeVisible();
     const box = (await paper.boundingBox())!;
     const x = box.x + box.width - 8;
