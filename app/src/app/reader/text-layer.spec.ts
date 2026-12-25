@@ -1,4 +1,4 @@
-import { applyReadingOrder, selectedLayerText, tagSpans, textLayerSource } from './text-layer';
+import { applyReadingOrder, calibrateTextLayerSpans, mergeLineRects, selectedLayerText, tagSpans, textLayerSource } from './text-layer';
 
 function span(text: string): HTMLElement {
   const s = document.createElement('span');
@@ -130,5 +130,57 @@ describe('selectedLayerText', () => {
     range.collapse(true);
     expect(selectedLayerText(root, range)).toBe('');
     root.remove();
+  });
+});
+
+describe('mergeLineRects', () => {
+  it('merges overlapping words and small word gaps on the same line without merging separate lines or column gutters', () => {
+    const merged = mergeLineRects([
+      { x: 0.50, y: 0.10, w: 0.10, h: 0.02 },
+      { x: 0.59, y: 0.102, w: 0.10, h: 0.02 }, // overlapping Arabic run
+      { x: 0.70, y: 0.10, w: 0.08, h: 0.02 }, // small word space
+      { x: 0.10, y: 0.10, w: 0.15, h: 0.02 }, // separate left column across gutter
+      { x: 0.50, y: 0.14, w: 0.28, h: 0.02 }, // next line
+    ]);
+    expect(merged).toHaveLength(3);
+    expect(merged[0]).toEqual({ x: 0.10, y: 0.10, w: 0.15, h: 0.02 });
+    expect(merged[1].x).toBeCloseTo(0.50, 4);
+    expect(merged[1].w).toBeCloseTo(0.28, 4);
+    expect(merged[2]).toEqual({ x: 0.50, y: 0.14, w: 0.28, h: 0.02 });
+  });
+});
+
+describe('calibrateTextLayerSpans', () => {
+  it('corrects an overshooting upright span scale-x without touching accurate or rotated spans', () => {
+    const container = document.createElement('div');
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 700));
+    const over = span('عربي');
+    over.dataset['item'] = '0';
+    over.style.setProperty('--scale-x', '1');
+    vi.spyOn(over, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 14));
+    const good = span('ok');
+    good.dataset['item'] = '1';
+    good.style.setProperty('--scale-x', '1');
+    vi.spyOn(good, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 50, 14));
+    const rotated = span('rot');
+    rotated.dataset['item'] = '2';
+    rotated.style.setProperty('--scale-x', '1');
+    vi.spyOn(rotated, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 14));
+    container.append(over, good, rotated);
+
+    calibrateTextLayerSpans(
+      container,
+      [
+        { str: 'عربي', transform: [10, 0, 0, 10, 0, 0], width: 100, height: 10 },
+        { str: 'ok', transform: [10, 0, 0, 10, 0, 0], width: 50, height: 10 },
+        { str: 'rot', transform: [0, 10, -10, 0, 0, 0], width: 50, height: 10 },
+      ],
+      500,
+      500,
+      0,
+    );
+    expect(parseFloat(over.style.getPropertyValue('--scale-x'))).toBeCloseTo(100 / 120, 3);
+    expect(parseFloat(good.style.getPropertyValue('--scale-x'))).toBe(1);
+    expect(parseFloat(rotated.style.getPropertyValue('--scale-x'))).toBe(1);
   });
 });

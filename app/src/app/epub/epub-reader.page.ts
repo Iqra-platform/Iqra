@@ -147,6 +147,7 @@ export class EpubReaderPage {
   private readonly fontSize = signal(this.pref('epubFontSize', DEFAULT_TEXT_SIZE, MIN_TEXT_SIZE, MAX_TEXT_SIZE));
   protected readonly leading = signal(this.pref('epubLineSpacing', 1.65, 1.25, 2.25));
   protected readonly theme = computed(() => this.settings.settings().readerTheme);
+  private readonly oneTapParagraphSelect = computed(() => !!this.settings.settings().oneTapParagraphSelect);
   protected readonly appearance = computed(() => ({
     canIn: this.fontSize() < MAX_TEXT_SIZE,
     canOut: this.fontSize() > MIN_TEXT_SIZE,
@@ -188,7 +189,10 @@ export class EpubReaderPage {
       this.applyAppearance(this.theme(), this.fontSize(), this.leading(), this.paginated(), this.pagesRtl());
       untracked(() => this.drawAnnotations(this.rows()));
     });
-    effect(() => this.drawAnnotations(this.rows()));
+    effect(() => {
+      this.oneTapParagraphSelect();
+      this.drawAnnotations(this.rows());
+    });
     effect(() => {
       const frame = this.turnPreview()?.nativeElement;
       const chapter = this.chapterHtml();
@@ -1032,6 +1036,51 @@ export class EpubReaderPage {
     }
     for (const color of HIGHLIGHT_COLORS) this.paint(color === 'yellow' ? 'epub-highlight' : `epub-${color}`, ranges[color]);
     this.paint('epub-note', ranges.note);
+    if (this.oneTapParagraphSelect()) {
+      const doc = layer.ownerDocument;
+      for (const el of text.root.querySelectorAll<HTMLElement>('p, blockquote')) {
+        if ((el.textContent ?? '').trim().length < 12) continue;
+        if (el.tagName === 'BLOCKQUOTE' && el.querySelector('p')) continue;
+        const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let firstText: Text | null = null;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if ((n as Text).data.trim().length > 0) {
+            firstText = n as Text;
+            break;
+          }
+        }
+        if (!firstText) continue;
+        const range = doc.createRange();
+        range.setStart(firstText, 0);
+        range.setEnd(firstText, Math.min(firstText.length, 1));
+        const rect = Array.from(range.getClientRects()).find((r) => r.width > 0 && r.height > 0);
+        if (!rect) continue;
+        const isRtl = view.getComputedStyle(el).direction === 'rtl';
+        const paraRect = el.getBoundingClientRect();
+        const x = isRtl
+          ? paraRect.right + view.scrollX + 14
+          : Math.max(14, paraRect.left + view.scrollX - 14);
+        const y = rect.top + view.scrollY + rect.height / 2;
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'para-marker';
+        btn.setAttribute('aria-label', translate('Select paragraph', 'تحديد الفقرة'));
+        btn.style.setProperty('--para-x', `${x}px`);
+        btn.style.setProperty('--para-y', `${y}px`);
+        btn.addEventListener('pointerdown', (event) => event.stopPropagation());
+        btn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const sel = view.getSelection();
+          if (!sel) return;
+          const r = doc.createRange();
+          r.selectNodeContents(el);
+          sel.removeAllRanges();
+          sel.addRange(r);
+          this.updateSelection();
+        });
+        markers.append(btn);
+      }
+    }
     layer.replaceChildren(markers);
   }
 

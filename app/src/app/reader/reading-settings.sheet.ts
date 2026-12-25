@@ -84,6 +84,17 @@ interface Choice<T> {
             aria-labelledby="rs-spacing" (input)="spacingChange.emit(spacing.value)" />
         </section>
       }
+
+      <section class="group">
+        <label class="toggle-row">
+          <span class="toggle-text">
+            <span class="toggle-label">{{ oneTapLabel }}</span>
+            <span class="hint">{{ oneTapHint }}</span>
+          </span>
+          <input type="checkbox" role="switch" [checked]="oneTapParagraphSelect()"
+            (change)="setOneTapParagraphSelect($any($event.target).checked)" />
+        </label>
+      </section>
     </f-sheet>
   `,
   styles: `
@@ -96,6 +107,10 @@ interface Choice<T> {
     .direction.dimmed { opacity: .65; }
     .direction button:disabled { cursor: default; }
     .spacing { width: 100%; accent-color: var(--accent); }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
+    .toggle-text { display: flex; flex-direction: column; min-width: 0; }
+    .toggle-label { font-size: 14px; font-weight: 600; color: var(--fg); }
+    .toggle-row .hint { margin-top: 2px; }
     .guide { display: grid; place-items: center start; flex: none; width: 40px; height: 44px; padding: 0 2px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
     .guide span { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; }
     .guide:hover { background: var(--surface-2); }
@@ -129,6 +144,11 @@ export class ReadingSettingsSheetComponent {
     this.guide()?.settingsActivated();
   }
   protected readonly lineSpacing = translate('Line spacing', 'تباعد الأسطر');
+  protected readonly oneTapLabel = translate('One-tap paragraph select', 'تحديد الفقرة بضغطة واحدة');
+  protected readonly oneTapHint = translate(
+    'Show a subtle marker beside each paragraph to select it in one tap.',
+    'إظهار علامة هادئة بجانب كل فقرة لتحديدها بضغطة واحدة.',
+  );
   protected readonly chrome = CHROME_COPY;
   protected readonly details = COPY.details;
   protected readonly progressModes: Choice<Book['progressMode']>[] = [
@@ -157,9 +177,14 @@ export class ReadingSettingsSheetComponent {
   private readonly settings = inject(SettingsService);
 
   protected readonly theme = computed(() => this.settings.settings().readerTheme);
+  protected readonly oneTapParagraphSelect = computed(() => !!this.settings.settings().oneTapParagraphSelect);
   protected readonly textDirection = computed(() => this.book().textDirection ?? 'auto');
   protected pickProgress(mode: Book['progressMode']): void {
     if (mode !== this.book().progressMode) this.progressModeChange.emit(mode);
+  }
+
+  protected setOneTapParagraphSelect(oneTapParagraphSelect: boolean): void {
+    this.settings.update({ oneTapParagraphSelect }).catch((err) => console.warn('Could not save paragraph selection setting', err));
   }
 
   protected setTheme(readerTheme: Theme): void {

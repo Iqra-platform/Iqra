@@ -13,6 +13,12 @@ const copy = {
   preview: translate('Preview', 'معاينة'),
   sample: translate('Reading feeds the mind, and every page is a step forward.', 'القراءة غذاء العقل، وكل صفحة خطوة إلى الأمام.'),
   afterReading: translate('After reading', 'بعد القراءة'),
+  selection: translate('Selection', 'التحديد'),
+  oneTapTitle: translate('One-tap paragraph select', 'تحديد الفقرة بضغطة واحدة'),
+  oneTapDesc: translate(
+    'Show a subtle marker beside each paragraph to select it in one tap.',
+    'إظهار علامة هادئة بجانب كل فقرة لتحديدها بضغطة واحدة.',
+  ),
   existingTitle: translate('Books already in your library', 'الكتب الموجودة في مكتبتك'),
   existingBody: translate(
     'The choices above apply to new books. Apply page turning and progress tracking to your current books too.',
@@ -83,6 +89,16 @@ interface Picker { id: PickerId; label: string; title: string; icon: IconName; c
       </div>
     }
 
+    <h3 class="group-label">{{ c.selection }}</h3>
+    <div class="list">
+      <label class="row toggle">
+        <span class="row-icon" aria-hidden="true" [innerHTML]="svg('list')"></span>
+        <span class="choice-text"><span class="row-label">{{ c.oneTapTitle }}</span><span class="choice-desc">{{ c.oneTapDesc }}</span></span>
+        <input type="checkbox" role="switch" [checked]="oneTapParagraphSelect()" [disabled]="busy()"
+          (change)="setOneTapParagraphSelect($any($event.target).checked)" />
+      </label>
+    </div>
+
     <h3 class="group-label">{{ c.afterReading }}</h3>
     <div class="list"><iqra-reading-session-section /></div>
 
@@ -145,7 +161,8 @@ interface Picker { id: PickerId; label: string; title: string; icon: IconName; c
       border: 0; border-radius: 0; background: none; text-align: start; font-weight: 400; }
     .row-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px;
       background: var(--accent-soft); color: var(--accent); }
-    .row-label { flex: 1; min-width: 0; }
+    .row.toggle { cursor: pointer; }
+    .row-label { flex: 1; min-width: 0; display: block; }
     .row-value { color: var(--muted); font-size: 14px; text-align: end; }
     .chev { display: flex; color: var(--muted); }
     .chev:dir(ltr) { transform: scaleX(-1); }
@@ -210,6 +227,7 @@ export class ReadingSection {
   ];
 
   protected readonly pageColor = computed(() => this.settings.settings().readerTheme);
+  protected readonly oneTapParagraphSelect = computed(() => !!this.settings.settings().oneTapParagraphSelect);
   private readonly values = computed<Record<PickerId, string>>(() => {
     const s = this.settings.settings();
     return { view: s.defaultView, pdfTurn: defaultTurn('pdf', s), progress: s.defaultProgressMode, epubTurn: defaultTurn('epub', s) };
@@ -238,6 +256,10 @@ export class ReadingSection {
 
   protected setTheme(readerTheme: Settings['readerTheme']): void {
     if (readerTheme !== this.pageColor()) void this.save({ readerTheme });
+  }
+
+  protected setOneTapParagraphSelect(oneTapParagraphSelect: boolean): void {
+    if (oneTapParagraphSelect !== this.oneTapParagraphSelect()) void this.save({ oneTapParagraphSelect });
   }
 
   protected async choose(picker: Picker, choice: Choice): Promise<void> {

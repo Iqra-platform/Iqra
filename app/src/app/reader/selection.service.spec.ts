@@ -112,6 +112,32 @@ describe('SelectionService', () => {
     expect(svc.active()).toBe(false);
     expect(window.getSelection()!.isCollapsed).toBe(true);
   });
+
+  it('walks past <br> nodes when a selection boundary sits directly on the layer', async () => {
+    layers[0].insertBefore(document.createElement('br'), layers[0].children[1]);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    const r = document.createRange();
+    r.setStart(layers[0], 1); // points directly at <br>
+    r.setEnd(layers[0], 3); // ends after second span
+    sel.addRange(r);
+    svc.refreshNow();
+    await vi.waitFor(() => expect(svc.pending()).not.toBeNull());
+    expect(svc.pending()).toMatchObject({
+      page: 2,
+      start: { item: 1, offset: 0 },
+      end: { item: 1, offset: 'second line'.length },
+      quote: 'second line',
+    });
+  });
+
+  it('refreshNow() publishes synchronously without waiting for the debounce timer', async () => {
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.setBaseAndExtent(text(layers[0], 0), 0, text(layers[0], 0), 5);
+    svc.refreshNow();
+    await vi.waitFor(() => expect(svc.pending()?.quote).toBe('Hello'));
+  });
 });
 
 describe('SelectionService in reading mode', () => {

@@ -1704,5 +1704,28 @@ describe('ReaderPage', () => {
         vi.useRealTimers();
       }
     });
+
+    it('does not dismiss an active selection when a selectionchange occurs between pointerdown and click', async () => {
+      const sel = {
+        pending: signal<PendingSelection | null>(null),
+        active: signal(true),
+        attach: vi.fn(),
+        clear: vi.fn(),
+      };
+      TestBed.overrideComponent(ReaderPage, { set: { providers: [{ provide: SelectionService, useValue: sel }, UndoStack, ReaderActions] } });
+      await create();
+      const stage = el.querySelector('.stage')!;
+      const down = new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100, button: 0 });
+      Object.defineProperty(down, 'pointerType', { value: 'touch' });
+      stage.dispatchEvent(down);
+      document.dispatchEvent(new Event('selectionchange'));
+      stage.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 100, button: 0 }));
+      expect(sel.clear).not.toHaveBeenCalled();
+
+      // A plain tap without an intervening selectionchange still dismisses it.
+      stage.dispatchEvent(down);
+      stage.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 100, button: 0 }));
+      expect(sel.clear).toHaveBeenCalledTimes(1);
+    });
   });
 });

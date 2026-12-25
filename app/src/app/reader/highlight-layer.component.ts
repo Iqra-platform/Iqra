@@ -6,13 +6,26 @@ import { hasDetail } from '../annotations/anchor';
 import { icon } from '../ui/icons';
 import { NOTE_MARKER_GLYPH_STYLE, NOTE_MARKER_LINE_GAP, NOTE_MARKER_SIZE, NOTE_MARKER_STYLES, type NoteMarkerPosition } from './note-marker-position';
 
+interface FillGroup {
+  id: string;
+  fillColor: string;
+  alpha: string;
+  flash: boolean;
+  rects: { key: string; rect: Rect }[];
+}
+
 interface Mark {
   key: string;
   id: string;
-  kind: 'fill' | 'underline' | 'embedded';
-  color: string;
+  kind: 'underline' | 'embedded';
   rect: Rect;
-  note: Annotation | null;
+}
+
+interface NoteMarker {
+  key: string;
+  note: Annotation;
+  anchor: Rect;
+  rect: Rect;
 }
 
 /** Draws every text and area rect of a page's annotations, positioned in percent so zoom never matters. */
@@ -20,7 +33,23 @@ interface Mark {
   selector: 'iqra-highlight-layer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @for (m of marks(); track m.key) {
+    @for (g of layout().fillGroups; track g.id) {
+      <div class="hl-group" [attr.data-group]="g.id" [style.opacity]="g.alpha">
+        @for (r of g.rects; track r.key) {
+          <div
+            class="fill"
+            [class.flash]="g.flash"
+            [attr.data-id]="g.id"
+            [style.left.%]="r.rect.x * 100"
+            [style.top.%]="r.rect.y * 100"
+            [style.width.%]="r.rect.w * 100"
+            [style.height.%]="r.rect.h * 100"
+            [style.background]="g.fillColor"
+          ></div>
+        }
+      </div>
+    }
+    @for (m of layout().otherMarks; track m.key) {
       <div
         [class]="m.kind"
         [class.flash]="m.id === flashId()"
@@ -29,27 +58,25 @@ interface Mark {
         [style.top.%]="m.rect.y * 100"
         [style.width.%]="m.rect.w * 100"
         [style.height.%]="m.rect.h * 100"
-        [style.background]="m.kind === 'fill' ? m.color : null"
       ></div>
-      @if (m.note; as note) {
-        @if (interactive()) {
-          @let position = markerPositions().get(note.id);
-          @let anchor = note.text?.rects?.[0] ?? m.rect;
-          <button type="button" class="note-marker" [attr.aria-label]="translate('Open note', 'فتح الملاحظة')" [innerHTML]="noteIcon"
-            [attr.data-note-preview]="note.body || null"
-            [style.--note-x]="note.text ? (position?.x ?? anchor.x + anchor.w / 2) * 100 + '%'
-              : 'clamp(7px, ' + (m.rect.x + m.rect.w) * 100 + '%, 100% - 7px)'"
-            [style.--note-y]="position ? position.y * 100 + '%' : fallbackMarkerY(anchor)"
-            (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(note)"></button>
-        }
+    }
+    @if (interactive()) {
+      @for (nm of layout().noteMarkers; track nm.key) {
+        @let position = markerPositions().get(nm.note.id);
+        <button type="button" class="note-marker" [attr.aria-label]="translate('Open note', 'فتح الملاحظة')" [innerHTML]="noteIcon"
+          [attr.data-note-preview]="nm.note.body || null"
+          [style.--note-x]="nm.note.text ? (position?.x ?? nm.anchor.x + nm.anchor.w / 2) * 100 + '%'
+            : 'clamp(7px, ' + (nm.rect.x + nm.rect.w) * 100 + '%, 100% - 7px)'"
+          [style.--note-y]="position ? position.y * 100 + '%' : fallbackMarkerY(nm.anchor)"
+          (pointerdown)="$event.stopPropagation()" (click)="noteTap.emit(nm.note)"></button>
       }
     }
   `,
   styles: `
     :host { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .hl-group { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+    :host-context([data-rt='night']) .hl-group { mix-blend-mode: normal; }
     .fill, .underline, .embedded { position: absolute; }
-    .fill { mix-blend-mode: multiply; }
-    :host-context([data-rt='night']) .fill { mix-blend-mode: normal; }
     .underline::after { content: ''; position: absolute; inset-inline: 0; top: calc(100% + 1px); height: 1px; border-radius: 1px; background: var(--accent); }
     ${NOTE_MARKER_STYLES}
     .note-marker ::ng-deep svg { ${NOTE_MARKER_GLYPH_STYLE} }
@@ -72,18 +99,40 @@ export class HighlightLayerComponent {
     return `max(${radius}px, ${anchor.y * 100}% - ${radius + NOTE_MARKER_LINE_GAP}px)`;
   }
 
-  protected readonly marks = computed<Mark[]>(() => {
-    const out: Mark[] = [];
+  protected readonly layout = computed(() => {
+    const fillGroups: FillGroup[] = [];
+    const otherMarks: Mark[] = [];
+    const noteMarkers: NoteMarker[] = [];
+    const flash = this.flashId();
     for (const a of this.annotations()) {
       const rects = a.embeddedRects ?? (
         a.type === 'area' ? (a.rect ? [a.rect] : []) : a.type === 'highlight' || a.type === 'note' ? (a.text?.rects ?? []) : []);
+      if (rects.length === 0) continue;
       const kind = a.embeddedRects ? 'embedded' : a.type === 'note' ? 'underline' : 'fill';
-      const color = `var(--hl-${a.color ?? 'yellow'})`;
-      const detail = hasDetail(a);
-      rects.forEach((rect, i) => {
-        out.push({ key: `${a.id}:${i}`, id: a.id, kind, color, rect, note: detail && i === rects.length - 1 ? a : null });
-      });
+      if (kind === 'fill') {
+        const c = a.color ?? 'yellow';
+        fillGroups.push({
+          id: a.id,
+          fillColor: `var(--hl-${c}-fill, var(--hl-${c}))`,
+          alpha: `var(--hl-${c}-alpha, 1)`,
+          flash: a.id === flash,
+          rects: rects.map((rect, i) => ({ key: `${a.id}:${i}`, rect })),
+        });
+      } else {
+        rects.forEach((rect, i) => {
+          otherMarks.push({ key: `${a.id}:${i}`, id: a.id, kind, rect });
+        });
+      }
+      if (hasDetail(a)) {
+        const lastRect = rects[rects.length - 1];
+        noteMarkers.push({
+          key: `${a.id}:marker`,
+          note: a,
+          anchor: a.text?.rects?.[0] ?? lastRect,
+          rect: lastRect,
+        });
+      }
     }
-    return out;
+    return { fillGroups, otherMarks, noteMarkers };
   });
 }

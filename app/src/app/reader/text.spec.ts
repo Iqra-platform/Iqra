@@ -1,6 +1,7 @@
 import {
   buildReflow,
   findMatches,
+  groupParagraphs,
   hasSelectableText,
   normalizeWithMap,
   pageTextOf,
@@ -199,5 +200,32 @@ describe('buildReflow', () => {
       { text: 'قال محمد اليوم', rtl: true },
       { text: 'Hello world more text', rtl: false },
     ]);
+  });
+});
+
+describe('groupParagraphs', () => {
+  it('tracks accurate start, end, and itemIndices for LTR and RTL paragraphs', () => {
+    const items: TextItem[] = [
+      item('First line of paragraph', 10, 700),
+      item('continues here.', 10, 688),
+      item('العقل', 100, 630),
+      item('غذاء', 200, 630),
+      item('القراءة', 300, 630),
+    ];
+    const blocks = groupParagraphs(items, { rtl: false });
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toMatchObject({
+      rtl: false,
+      start: { item: 0, offset: 0 },
+      end: { item: 1, offset: 'continues here.'.length },
+      itemIndices: [0, 1],
+    });
+    expect(blocks[1]).toMatchObject({
+      rtl: true,
+      text: 'القراءة غذاء العقل',
+      start: { item: 2, offset: 0 },
+      end: { item: 4, offset: 'القراءة'.length },
+      itemIndices: [4, 3, 2],
+    });
   });
 });

@@ -451,6 +451,25 @@ describe('PagerComponent', () => {
     expect(panClip).not.toBeNull();
     expect(getComputedStyle(panClip).overflow).toBe('hidden');
   });
+
+  it('keeps off-center zoom-out preview centered horizontally and clamps zoom-in translation to bounds', () => {
+    const vp = viewport();
+    const pageEl = el.querySelector('.slot[data-slot="cur"] iqra-page-view') as HTMLElement;
+    vi.spyOn(vp, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 600));
+    vi.spyOn(pageEl, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
+
+    host.liveZoom.set({ zoom: 0.7, scale: 0.7, startX: 40, startY: 200, clientX: 40, clientY: 200 });
+    fixture.detectChanges();
+    expect(pageEl.style.transform).toContain('translate3d(60px,');
+
+    host.liveZoom.set(null);
+    fixture.detectChanges();
+    host.liveZoom.set({ zoom: 2, scale: 2, startX: 390, startY: 200, clientX: 500, clientY: 200 });
+    fixture.detectChanges();
+    const m = pageEl.style.transform.match(/translate3d\(([^p]+)px,/);
+    expect(Number(m?.[1])).toBeLessThanOrEqual(0);
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(-400);
+  });
 });
 
 describe('PagerComponent with a selection', () => {

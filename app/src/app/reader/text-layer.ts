@@ -2,6 +2,78 @@ import type { TextItem } from './text';
 import type { MeasureText } from '../annotations/anchor';
 import type { Rect } from '../core/models';
 
+/** Merges adjacent or overlapping rectangles on the same visual line into smooth ribbons without bridging column gutters. */
+export function mergeLineRects(rects: Rect[]): Rect[] {
+  if (rects.length <= 1) return rects;
+  const lines: Rect[][] = [];
+  const sameLine = (a: Rect, b: Rect) => {
+    const overlap = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (overlap >= 0.5 * Math.min(a.h, b.h)) return true;
+    const midA = a.y + a.h / 2;
+    const midB = b.y + b.h / 2;
+    return Math.abs(midA - midB) <= 0.45 * Math.max(a.h, b.h);
+  };
+  for (const r of rects) {
+    const line = lines.find((group) => group.some((g) => sameLine(g, r)));
+    if (line) line.push(r);
+    else lines.push([r]);
+  }
+  const merged: Rect[] = [];
+  for (const line of lines) {
+    line.sort((a, b) => a.x - b.x);
+    let cur = { ...line[0] };
+    for (let i = 1; i < line.length; i++) {
+      const next = line[i];
+      const gap = next.x - (cur.x + cur.w);
+      if (gap <= Math.max(cur.h, next.h) * 1.2) {
+        const left = Math.min(cur.x, next.x);
+        const top = Math.min(cur.y, next.y);
+        const right = Math.max(cur.x + cur.w, next.x + next.w);
+        const bottom = Math.max(cur.y + cur.h, next.y + next.h);
+        cur = { x: left, y: top, w: right - left, h: bottom - top };
+      } else {
+        merged.push(cur);
+        cur = { ...next };
+      }
+    }
+    merged.push(cur);
+  }
+  merged.sort((a, b) => a.y - b.y || a.x - b.x);
+  return merged;
+}
+
+/**
+ * Calibrates upright text-layer spans whose rendered font metrics overshoot or undershoot the PDF item's true width
+ * (common with substituted Arabic fonts), using a two-pass read-then-write loop to trigger at most one layout pass.
+ */
+export function calibrateTextLayerSpans(
+  container: HTMLElement,
+  items: readonly TextItem[],
+  pageWidthPt: number,
+  cssWidthPx: number,
+  rotation = 0,
+): void {
+  if (rotation !== 0 || pageWidthPt <= 0 || cssWidthPx <= 0 || container.getBoundingClientRect().width <= 0) return;
+  const writes: { span: HTMLElement; scaleX: number }[] = [];
+  for (const span of container.querySelectorAll<HTMLElement>('span[data-item]')) {
+    const idx = Number(span.dataset['item']);
+    const item = items[idx];
+    if (!item || item.width <= 0) continue;
+    const t = item.transform;
+    if (Math.abs(t[1]) >= 1e-3 || Math.abs(t[2]) >= 1e-3) continue;
+    const actualPx = span.getBoundingClientRect().width;
+    const expectedPx = (item.width / pageWidthPt) * cssWidthPx;
+    if (actualPx <= 0 || expectedPx <= 0) continue;
+    if (Math.abs(actualPx - expectedPx) / expectedPx <= 0.04) continue;
+    const ratio = Math.min(2, Math.max(0.5, expectedPx / actualPx));
+    const current = parseFloat(span.style.getPropertyValue('--scale-x')) || 1;
+    writes.push({ span, scaleX: current * ratio });
+  }
+  for (const { span, scaleX } of writes) {
+    span.style.setProperty('--scale-x', String(scaleX));
+  }
+}
+
 /** Measures the same glyph ranges as the browser selection, in page-relative coordinates. */
 export function measureTextLayer(layer: HTMLElement): MeasureText | undefined {
   const box = layer.getBoundingClientRect();
@@ -41,7 +113,7 @@ export function measureTextLayer(layer: HTMLElement): MeasureText | undefined {
         });
       }
     }
-    return rects.length ? rects : undefined;
+    return rects.length ? mergeLineRects(rects) : undefined;
   };
 }
 

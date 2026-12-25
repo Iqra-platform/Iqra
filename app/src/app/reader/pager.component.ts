@@ -77,6 +77,9 @@ interface Slot {
               [annotations]="onPage(page())"
               [flashId]="flashId()"
               [areaTool]="tool() === 'area'"
+              [paragraphSelect]="paragraphSelect()"
+              [rtl]="rtl()"
+              [forced]="forced()"
               (areaDrawn)="areaDrawn.emit($event)"
               (annotationTap)="annotationTap.emit($event)"
               (linkJump)="linkJump.emit($event)"
@@ -122,6 +125,9 @@ interface Slot {
                     [annotations]="onPage(slot.page)"
                     [flashId]="flashId()"
                     [areaTool]="tool() === 'area'"
+                    [paragraphSelect]="slot.role === 'cur' && paragraphSelect()"
+                    [rtl]="rtl()"
+                    [forced]="forced()"
                     (areaDrawn)="areaDrawn.emit($event)"
                     (annotationTap)="annotationTap.emit($event)"
                     (linkJump)="linkJump.emit($event)"
@@ -174,6 +180,8 @@ export class PagerComponent implements OnDestroy {
   readonly zoom = input<number>(1);
   readonly liveZoom = input<ZoomPreview | null>(null);
   readonly rtl = input<boolean>(false);
+  readonly forced = input(false);
+  readonly paragraphSelect = input(false);
   readonly curl = input(false);
   readonly theme = input<PageTheme>('paper');
   readonly pageChange = output<number>();
@@ -215,7 +223,18 @@ export class PagerComponent implements OnDestroy {
   });
   protected readonly zoomed = computed(() => this.zoom() > SWIPE_MAX_ZOOM);
   protected readonly zoomPreviewing = computed(() => this.liveZoom() !== null);
-  private previewOrigin: { ox: number; oy: number; startX: number; startY: number } | undefined;
+  private previewOrigin: {
+    ox: number;
+    oy: number;
+    startX: number;
+    startY: number;
+    pageLeftInVp: number;
+    pageTopInVp: number;
+    baseW: number;
+    baseH: number;
+    vpW: number;
+    vpH: number;
+  } | undefined;
   private pendingZoomScroll: { fx: number; fy: number; screenX: number; screenY: number } | undefined;
   protected readonly previewTransform = computed(() => {
     const p = this.liveZoom();
@@ -223,16 +242,37 @@ export class PagerComponent implements OnDestroy {
     if (!this.previewOrigin || this.previewOrigin.startX !== p.startX || this.previewOrigin.startY !== p.startY) {
       const pageEl = this.currentPageEl();
       const rect = pageEl?.getBoundingClientRect();
+      const vpRect = this.viewport().nativeElement.getBoundingClientRect();
       this.previewOrigin = {
         ox: rect ? p.startX - rect.left : 0,
         oy: rect ? p.startY - rect.top : 0,
         startX: p.startX,
         startY: p.startY,
+        pageLeftInVp: rect ? rect.left - vpRect.left : 0,
+        pageTopInVp: rect ? rect.top - vpRect.top : 0,
+        baseW: rect?.width ?? 0,
+        baseH: rect?.height ?? 0,
+        vpW: vpRect.width,
+        vpH: vpRect.height,
       };
     }
-    const { ox, oy } = this.previewOrigin;
-    const tx = (p.clientX - p.startX) + ox * (1 - p.scale);
-    const ty = (p.clientY - p.startY) + oy * (1 - p.scale);
+    const o = this.previewOrigin;
+    const rawTx = (p.clientX - p.startX) + o.ox * (1 - p.scale);
+    const rawTy = (p.clientY - p.startY) + o.oy * (1 - p.scale);
+    let tx = rawTx;
+    let ty = rawTy;
+    if (o.vpW > 0 && o.baseW > 0) {
+      const targetW = o.baseW * p.scale;
+      const targetH = o.baseH * p.scale;
+      const desiredLeftInVp = targetW <= o.vpW
+        ? (o.vpW - targetW) / 2
+        : Math.min(0, Math.max(o.vpW - targetW, o.pageLeftInVp + rawTx));
+      tx = desiredLeftInVp - o.pageLeftInVp;
+      const desiredTopInVp = targetH <= o.vpH
+        ? 0
+        : Math.min(0, Math.max(o.vpH - targetH, o.pageTopInVp + rawTy));
+      ty = desiredTopInVp - o.pageTopInVp;
+    }
     return `translate3d(${tx}px,${ty}px,0) scale(${p.scale})`;
   });
 

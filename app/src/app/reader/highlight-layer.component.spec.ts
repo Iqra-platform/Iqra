@@ -83,4 +83,18 @@ describe('HighlightLayerComponent', () => {
     const el = setup([ann({ type: 'bookmark', text: undefined }), ann({ id: 'x', type: 'side-note', text: undefined })]);
     expect(el.querySelectorAll('.fill, .underline, .note-marker')).toHaveLength(0);
   });
+
+  it('groups multi-rect fills inside one .hl-group with group opacity and keeps note markers outside', () => {
+    const rects = [{ x: 0.1, y: 0.2, w: 0.3, h: 0.05 }, { x: 0.25, y: 0.2, w: 0.3, h: 0.05 }];
+    const el = setup([
+      ann({ body: 'hello', text: { page: 1, start: { item: 0, offset: 0 }, end: { item: 1, offset: 1 }, quote: 'q', rects } }),
+    ]);
+    const groups = el.querySelectorAll<HTMLElement>('.hl-group');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].style.opacity).toContain('--hl-yellow-alpha');
+    expect(groups[0].querySelectorAll('.fill')).toHaveLength(2);
+    const marker = el.querySelector<HTMLButtonElement>('button[aria-label="Open note"]')!;
+    expect(marker).not.toBeNull();
+    expect(groups[0].contains(marker)).toBe(false);
+  });
 });
