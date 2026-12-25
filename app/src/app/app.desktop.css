@@ -55,6 +55,8 @@
 }
 
 .desktop-header {
+  position: relative;
+  z-index: 25;
   display: flex;
   justify-content: space-between;
   align-items: center;

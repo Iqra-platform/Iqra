@@ -161,8 +161,8 @@ test('opens links and search results, saves EPUB notes and restores the location
   await selectPassage(page);
   const selection = page.getByRole('toolbar', { name: 'Highlight', exact: true });
   await expect(selection).toBeVisible();
-  // The selection toolbar is black in every theme (Calm here, the default for a new reader).
-  await expect(selection).toHaveCSS('background-color', 'rgb(27, 29, 24)');
+  // The selection toolbar is dark in every theme (Warm Linen default palette here).
+  await expect(selection).toHaveCSS('background-color', 'oklch(0.21 0.014 68)');
   const passageBox = (await frame.locator('#passage em').boundingBox())!;
   const selectionBox = (await selection.boundingBox())!;
   const gap = selectionBox.y > passageBox.y

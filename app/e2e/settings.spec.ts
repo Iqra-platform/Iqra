@@ -82,38 +82,34 @@ test('deep link /profile/downloads lands on /settings/downloads, and Android Bac
   await expect(page).toHaveURL(/\/settings\?section=storage$/);
 });
 
-test('Appearance offers Modern, Calm, Dark and System; System uses the last light theme by day', async ({ page }) => {
-  const CALM_BG = 'rgb(247, 244, 236)';
-  const MODERN_BG = 'rgb(233, 236, 234)';
+test('Appearance offers three literary palettes and Light, Dark, and System modes', async ({ page }) => {
+  const LINEN_LIGHT_BG = 'oklch(0.952 0.015 80)';
+  const EMERALD_LIGHT_BG = 'oklch(0.958 0.011 92)';
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
-  const theme = (name: string) => page.getByRole('radio', { name, exact: true });
+  const radio = (name: string) => page.getByRole('radio', { name });
   const root = page.locator('html');
   const body = page.locator('body');
-  // New readers start on Calm, even on a dark device.
-  await expect(theme('Calm')).toBeChecked();
+  // New readers start on Warm Linen in Light mode, even on a dark device.
+  await expect(radio('Warm Linen')).toBeChecked();
+  await expect(radio('Light')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
-  await expect(body).toHaveCSS('background-color', CALM_BG);
+  await expect(body).toHaveCSS('background-color', LINEN_LIGHT_BG);
 
-  await theme('Modern').press('Space');
-  await expect(body).toHaveCSS('background-color', MODERN_BG);
+  await radio('Andalusian Emerald').press('Space');
+  await expect(root).toHaveAttribute('data-palette', 'emerald');
+  await expect(body).toHaveCSS('background-color', EMERALD_LIGHT_BG);
   await page.reload();
-  await expect(theme('Modern')).toBeChecked();
+  await expect(radio('Andalusian Emerald')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
 
   await page.emulateMedia({ colorScheme: 'light' });
-  await theme('Dark').press('Space');
+  await radio('Dark').press('Space');
   await expect(root).toHaveCSS('color-scheme', 'dark');
-  await theme('System').press('Space');
+  await radio('System').press('Space');
   await expect(root).toHaveAttribute('data-theme', 'system');
-  await expect(body).toHaveCSS('background-color', MODERN_BG);
+  await expect(body).toHaveCSS('background-color', EMERALD_LIGHT_BG);
 
-  await theme('Calm').press('Space');
-  // Let the Calm choice save before switching, as a person would.
-  await expect(body).toHaveCSS('background-color', CALM_BG);
-  await theme('System').press('Space');
-  await expect(root).toHaveAttribute('data-theme', 'system');
-  await expect(body).toHaveCSS('background-color', CALM_BG);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveCSS('color-scheme', 'dark');
 });

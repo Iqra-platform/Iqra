@@ -9,20 +9,18 @@ test('the tab bar is Library, Notes, Review, Community, Profile and Library is t
   await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
 });
 
-test('Community shows Circles and Leaderboard as coming soon, with nothing else to press, even offline', async ({ page, context }) => {
+test('Community shows calm Reading Circles as coming soon, with nothing else to press, even offline', async ({ page, context }) => {
   await page.goto('/library');
   await page.getByRole('link', { name: 'Community' }).click();
   await expect(page.getByRole('heading', { name: 'Community', exact: true })).toBeVisible();
   await context.setOffline(true);
 
   const panel = page.getByTestId('community-panel');
-  await expect(page.getByRole('tab', { name: 'Circles' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toContainText('Coming soon');
-  await expect(panel).toContainText('Small groups reading the same book');
-  await page.getByRole('tab', { name: 'Leaderboard' }).click();
-  await expect(panel).toContainText('See how your reading time compares');
-  await expect(page.locator('iqra-community-page').locator('a, input, select, textarea')).toHaveCount(0);
-  await expect(page.locator('iqra-community-page button')).toHaveCount(2);
+  await expect(panel).toContainText('Reading Circles');
+  await expect(panel).not.toContainText('Leaderboard');
+  await expect(panel).not.toContainText('BYOB');
+  await expect(page.locator('iqra-community-page').locator('a, button, input, select, textarea')).toHaveCount(0);
   await context.setOffline(false);
 });
 
