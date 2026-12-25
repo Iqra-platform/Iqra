@@ -7,8 +7,9 @@ import type { CommunicationSession } from '../communication/communication';
 import { gatewayReaderSession } from '../communication/gateway-session';
 import { DEVICE_ID } from '../core/ids';
 import { DEBUG_TOOLS } from './debug-flag';
-import type { DevGatewaySession } from './dev-gateway-session';
+import { DevGatewayAccessError, type DevGatewaySession } from './dev-gateway-session';
 import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
+import { diag } from './diag-log';
 
 export function matchingDevIdentity(
   reader: ReturnType<DevGatewaySession['verified']>, email: string | undefined, signedOut: boolean,
@@ -94,7 +95,11 @@ export function devCommunicationSession(): CommunicationSession | null {
                   dev.forget();
                   finish(new Error('Use the same Google account as in Iqra.'));
                 } else finish();
-              }, () => finish(new Error('Could not sign in.')));
+              }, (error) => {
+                const access = error instanceof DevGatewayAccessError;
+                diag('gateway', 'Web gateway sign-in failed', { access });
+                finish(access ? error : new Error('Could not sign in.'));
+              });
             },
             error_callback: () => finish(new Error('Could not open Google sign-in.')),
           }).requestCode();

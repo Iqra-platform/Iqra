@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthApi, type AuthState } from '../auth/auth.service';
 import { COMMUNICATION_SESSION } from '../communication/communication';
+import { DevGatewayAccessError } from '../debug/dev-gateway-session';
+import { ToastService } from '../ui/toast.service';
 import { SyncEngine, type SyncStatus } from './sync-engine';
 import { SyncStatusComponent } from './sync-status.component';
 
@@ -102,5 +104,34 @@ describe('SyncStatusComponent', () => {
     expect(authReconnect).not.toHaveBeenCalled();
     expect(gatewayConnect).toHaveBeenCalledOnce();
     expect(syncNow).toHaveBeenCalledOnce();
+  });
+
+  it('shows Cloudflare Access guidance toast when gateway reconnect fails with DevGatewayAccessError', async () => {
+    const toastShow = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [SyncStatusComponent],
+      providers: [
+        { provide: AuthApi, useValue: { state: signal<AuthState>('signed-in'), reconnect: vi.fn() } },
+        { provide: SyncEngine, useValue: { status: signal<SyncStatus>('paused'), syncNow: vi.fn() } },
+        { provide: ToastService, useValue: { show: toastShow } },
+        {
+          provide: COMMUNICATION_SESSION,
+          useValue: {
+            accountId: signal<string | null>(null),
+            connect: vi.fn().mockRejectedValue(new DevGatewayAccessError()),
+            request: vi.fn(),
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(SyncStatusComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button.status') as HTMLButtonElement;
+    button.click();
+    await fixture.whenStable();
+
+    expect(toastShow).toHaveBeenCalledOnce();
+    expect(toastShow.mock.calls[0][0]).toContain('Cloudflare Access');
   });
 });

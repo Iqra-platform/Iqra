@@ -12,7 +12,7 @@ export interface SnapshotContext {
   native: boolean;
   authState: string;
   authLapsed: boolean;
-  gateway?: 'connected' | 'disconnected' | 'connecting' | 'none';
+  gateway?: 'connected' | 'disconnected' | 'connecting' | 'revoked' | 'none';
   syncStatus: string;
   syncError: string | null;
   lastSyncedAt: number | null;

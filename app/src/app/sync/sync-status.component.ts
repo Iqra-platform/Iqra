@@ -1,7 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
 import { COMMUNICATION_SESSION } from '../communication/communication';
+import { translate } from '../core/app-language';
+import { DevGatewayAccessError } from '../debug/dev-gateway-session';
 import { COPY } from '../ui/copy';
+import { ToastService } from '../ui/toast.service';
 import { SyncEngine } from './sync-engine';
 
 /** The sync status line. Paused and error states are buttons: reconnect, or retry. */
@@ -50,6 +53,7 @@ export class SyncStatusComponent {
   protected readonly sync = inject(SyncEngine);
   private readonly auth = inject(AuthApi);
   private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
+  private readonly toast = inject(ToastService);
 
   protected readonly busy = signal(false);
   protected readonly connecting = computed(() =>
@@ -76,7 +80,13 @@ export class SyncStatusComponent {
         }
       }
       await this.sync.syncNow();
-    } catch {
+    } catch (error) {
+      if (error instanceof DevGatewayAccessError) {
+        this.toast.show(translate(
+          'Sign in to Cloudflare Access on the Dev Gateway first, then retry.',
+          'سجّل الدخول إلى Cloudflare Access على خادم التطوير أولًا ثم أعد المحاولة.',
+        ));
+      }
       // The reconnect popup was closed or failed: stay paused.
     } finally {
       this.busy.set(false);

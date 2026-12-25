@@ -157,3 +157,62 @@ it('returns 304 Not Modified and 204 No Content with null body while rejecting 3
     headers: { Location: 'https://example.test/login' },
   })).toThrow('Gateway redirected the native request.');
 });
+
+it('auto-resumes a saved session on cold start when legacy AuthApi is expired', async () => {
+  bridge.read.mockResolvedValue({ value: JSON.stringify({ email: reader.email, access, refreshToken: 'iqra-refresh' }) });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  profile.set(reader);
+  state.set('expired');
+  TestBed.tick();
+  await vi.waitFor(() => expect(gateway.accountId()).toBe('account-fixture'));
+  expect(bridge.authorize).not.toHaveBeenCalled();
+  expect(String(http.mock.calls[0][0])).toContain('/v1/auth/refresh');
+});
+
+it('pauses on revoked session during background auto-resume and re-authorizes on explicit connect()', async () => {
+  bridge.read.mockResolvedValue({ value: JSON.stringify({ email: reader.email, access, refreshToken: 'revoked-refresh' }) });
+  const baseHttp = http.getMockImplementation()!;
+  http.mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v1/auth/refresh') {
+      return Response.json({ error: 'session_revoked' }, { status: 401, headers: { 'Iqra-Request-Id': 'req-rev' } });
+    }
+    return baseHttp(input, init);
+  });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  profile.set(reader);
+  state.set('expired');
+  TestBed.tick();
+  await vi.waitFor(() => expect(gateway.revokedSession()).toEqual({ maxDevices: null }));
+  expect(gateway.accountId()).toBeNull();
+  expect(bridge.authorize).not.toHaveBeenCalled();
+
+  // An explicit tap when Keystore still returns session_revoked clears and re-authorizes in one tap
+  bridge.read.mockResolvedValue({ value: JSON.stringify({ email: reader.email, access, refreshToken: 'revoked-refresh' }) });
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(gateway.revokedSession()).toBeNull();
+  expect(bridge.authorize).toHaveBeenCalledOnce();
+  expect(google.authorize).toHaveBeenCalledOnce();
+});
+
+it('retries Cloudflare Access refresh once on a non-Gateway 401 during /v1/auth/refresh', async () => {
+  bridge.read.mockResolvedValue({ value: JSON.stringify({ email: reader.email, access, refreshToken: 'iqra-refresh' }) });
+  const baseHttp = http.getMockImplementation()!;
+  let refreshCalls = 0;
+  http.mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v1/auth/refresh') {
+      refreshCalls++;
+      if (refreshCalls === 1) return new Response(null, { status: 401 });
+    }
+    return baseHttp(input, init);
+  });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  login();
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(refreshCalls).toBe(2);
+  expect(http.mock.calls.some(([url]) => String(url) === oauth + 'token')).toBe(true);
+  expect(bridge.authorize).not.toHaveBeenCalled();
+});

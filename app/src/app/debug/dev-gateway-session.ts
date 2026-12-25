@@ -7,6 +7,13 @@ const KNOWN_ERRORS = new Set([
   'consent_required', 'account_suspended', 'feature_disabled', 'google_error', 'busy',
 ]);
 
+export class DevGatewayAccessError extends Error {
+  constructor() {
+    super('Open the protected Gateway and sign in to Cloudflare Access, then retry.');
+    this.name = 'DevGatewayAccessError';
+  }
+}
+
 type Settings = {
   apiOrigin: string;
   appOrigin: string;
@@ -112,17 +119,24 @@ export class DevGatewaySession {
         signal: AbortSignal.timeout(20_000),
       });
     } catch {
-      throw new Error('Open the protected Gateway and sign in to Cloudflare Access, then retry.');
+      throw new DevGatewayAccessError();
     }
     if (!response.ok) {
       const payload = await response.clone().json().catch(() => null) as { error?: unknown } | null;
       const code = typeof payload?.error === 'string' && KNOWN_ERRORS.has(payload.error) ? payload.error : null;
+      const hasRequestId = response.headers.has('Iqra-Request-Id');
+      const wwwAuth = response.headers.get('WWW-Authenticate') ?? '';
+      const isAccessChallenge = response.status === 401 && !hasRequestId && (
+        wwwAuth.includes('OAuth') || wwwAuth.includes('Cloudflare-Access') || payload?.error === 'invalid_token'
+      );
       diag('gateway', 'Web gateway request failed', {
         path,
         status: response.status,
         code,
-        gateway: response.headers.has('Iqra-Request-Id'),
+        gateway: hasRequestId,
+        accessChallenge: isAccessChallenge,
       });
+      if (isAccessChallenge) throw new DevGatewayAccessError();
       if (path === '/v1/auth/refresh' && response.status === 401) {
         if (this.verified() && await isRevokedSession(response) && generation === this.generation) this.revoke();
         throw new Error('No Iqra session to refresh. Continue with Google.');

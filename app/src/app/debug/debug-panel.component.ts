@@ -84,7 +84,9 @@ export class DebugPanelComponent {
             ? 'connected'
             : this.gatewaySession.connecting?.()
               ? 'connecting'
-              : 'disconnected',
+              : this.gatewaySession.revokedSession?.()
+                ? 'revoked'
+                : 'disconnected',
         syncStatus: this.sync.status(),
         syncError: this.sync.lastError(),
         lastSyncedAt: this.sync.lastSyncedAt(),
