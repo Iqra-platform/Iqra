@@ -86,6 +86,9 @@
         <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>
       }
     }
+    @case (5) {
+      <iqra-ga4-panel [language]="language()"></iqra-ga4-panel>
+    }
   }
 } @else if (page() === 'customers') {
   <iqra-admin-customers [language]="language()" [subscriptions]="false"

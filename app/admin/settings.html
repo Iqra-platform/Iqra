@@ -55,8 +55,16 @@
 
       @if (customersOpened()) {
         <div [hidden]="panel() !== 'customers'">
-          <iqra-admin-customers [language]="language()" [subscriptions]="false" [dates]="null"
-            (openSubscriptions)="openReportDestination('subscriptions')"></iqra-admin-customers>
+          <iqra-admin-customers
+            [language]="language()"
+            [subscriptions]="false"
+            [dates]="null"
+            [initialState]="customersInitialState()"
+            [initialLimitKey]="customersInitialLimitKey()"
+            [initialThreshold]="customersInitialThreshold()"
+            [filterVersion]="customersFilterVersion()"
+            (openSubscriptions)="openReportDestination('subscriptions')"
+          ></iqra-admin-customers>
         </div>
       }
 
@@ -64,8 +72,6 @@
         <iqra-admin-protection
           [language]="language()"
           [initialTab]="protectionInitialTab()"
-          [initialState]="protectionInitialState()"
-          [initialLimitKey]="protectionInitialLimitKey()"
           (navigate)="openReportDestination($event)"
         ></iqra-admin-protection>
       }
@@ -297,66 +303,75 @@
           </section>
 
           @if (selectedProfile(); as profile) {
-            <section class="report-card" aria-labelledby="profile-preview-heading">
-              <div class="between compact-heading">
-                <div>
-                  <h2 id="profile-preview-heading">{{ t('Preview profile:', 'معاينة الملف:') }} {{ t(profile.nameEn, profile.nameAr) }}</h2>
-                  <small>{{ t('Only keys differing from current live values will be written.', 'ستُحدَّث فقط المفاتيح التي تختلف عن القيم الحالية.') }}</small>
-                </div>
-                <select [attr.aria-label]="t('Apply scope', 'نطاق التطبيق')" [value]="profileScope()" (change)="profileScope.set($any($event.target).value)">
-                  <option value="all">{{ t('All matching plans & switches', 'جميع الباقات والمفاتيح المطابقة') }}</option>
-                  @for (entry of plans(); track entry.code) {
-                    <option [value]="entry.code">{{ planName(entry) }} + {{ t('switches', 'المفاتيح') }}</option>
-                  }
-                </select>
-              </div>
-              @if (selectedProfileDiff(); as diff) {
-                @if (diff.totalChanges === 0) {
-                  <p role="status">{{ t('Current settings already match this profile.', 'الإعدادات الحالية تطابق هذا الملف بالفعل.') }}</p>
-                } @else {
-                  <div class="data-table-wrap">
-                    <table class="data-table">
-                      <thead>
-                        <tr>
-                          <th>{{ t('Scope', 'النطاق') }}</th>
-                          <th>{{ t('Setting', 'الإعداد') }}</th>
-                          <th>{{ t('Current', 'الحالي') }}</th>
-                          <th>{{ t('New value', 'القيمة الجديدة') }}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (change of diff.switches; track change.key) {
-                          <tr>
-                            <td>{{ t('Global switch', 'مفتاح عام') }}</td>
-                            <td><strong>{{ label(change.key) }}</strong><small><bdi>{{ change.key }}</bdi></small></td>
-                            <td><bdi>{{ change.before }}</bdi></td>
-                            <td><strong><bdi>{{ change.value }}</bdi></strong></td>
-                          </tr>
-                        }
-                        @for (planCode of diffPlanCodes(); track planCode) {
-                          @for (change of diff.planLimits[planCode]; track change.key) {
-                            <tr>
-                              <td><code dir="ltr">{{ planCode }}</code></td>
-                              <td><strong>{{ label(change.key) }}</strong><small><bdi>{{ change.key }}</bdi></small></td>
-                              <td><bdi>{{ change.before }}</bdi></td>
-                              <td><strong><bdi>{{ change.value }}</bdi></strong></td>
-                            </tr>
-                          }
-                        }
-                      </tbody>
-                    </table>
+            <div class="drawer-backdrop" (click)="selectProfile(null)" role="presentation">
+              <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="profile-preview-heading" (click)="$event.stopPropagation()">
+                <header class="drawer-header between">
+                  <div>
+                    <h2 id="profile-preview-heading">{{ t('Preview profile:', 'معاينة الملف:') }} {{ t(profile.nameEn, profile.nameAr) }}</h2>
+                    <small>{{ t('Only keys differing from current live values will be written.', 'ستُحدَّث فقط المفاتيح التي تختلف عن القيم الحالية.') }}</small>
                   </div>
-                  <form class="profile-apply-form" (submit)="$event.preventDefault(); applySelectedProfile()">
-                    <label for="profile-reason">{{ t('Reason for applying profile', 'سبب تطبيق الملف') }}</label>
-                    <input id="profile-reason" required maxlength="1800" [value]="profileReason()" (input)="profileReason.set($any($event.target).value)">
-                    <div class="actions">
-                      <button type="submit" [disabled]="busy() || !profileReason().trim()">{{ t('Apply profile changes', 'تطبيق تغييرات الملف') }} ({{ diff.totalChanges }})</button>
-                      <button type="button" class="secondary" (click)="selectProfile(null)">{{ t('Close preview', 'إغلاق المعاينة') }}</button>
-                    </div>
-                  </form>
-                }
-              }
-            </section>
+                  <button type="button" class="quiet dialog-close" [attr.aria-label]="t('Close', 'إغلاق')" (click)="selectProfile(null)">×</button>
+                </header>
+                <div class="drawer-body">
+                  <div class="filter-bar">
+                    <label class="filter-field">{{ t('Apply scope', 'نطاق التطبيق') }}
+                      <select [value]="profileScope()" (change)="profileScope.set($any($event.target).value)">
+                        <option value="all">{{ t('All matching plans & switches', 'جميع الباقات والمفاتيح المطابقة') }}</option>
+                        @for (entry of plans(); track entry.code) {
+                          <option [value]="entry.code">{{ planName(entry) }} + {{ t('switches', 'المفاتيح') }}</option>
+                        }
+                      </select>
+                    </label>
+                  </div>
+                  @if (selectedProfileDiff(); as diff) {
+                    @if (diff.totalChanges === 0) {
+                      <p role="status" class="empty-calm">{{ t('Current settings already match this profile.', 'الإعدادات الحالية تطابق هذا الملف بالفعل.') }}</p>
+                    } @else {
+                      <div class="data-table-wrap">
+                        <table class="data-table compact-table">
+                          <thead>
+                            <tr>
+                              <th>{{ t('Scope', 'النطاق') }}</th>
+                              <th>{{ t('Setting', 'الإعداد') }}</th>
+                              <th>{{ t('Current', 'الحالي') }}</th>
+                              <th>{{ t('New value', 'القيمة الجديدة') }}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (change of diff.switches; track change.key) {
+                              <tr>
+                                <td>{{ t('Global switch', 'مفتاح عام') }}</td>
+                                <td><strong>{{ label(change.key) }}</strong><small><bdi>{{ change.key }}</bdi></small></td>
+                                <td><bdi>{{ change.before }}</bdi></td>
+                                <td><strong><bdi>{{ change.value }}</bdi></strong></td>
+                              </tr>
+                            }
+                            @for (planCode of diffPlanCodes(); track planCode) {
+                              @for (change of diff.planLimits[planCode]; track change.key) {
+                                <tr>
+                                  <td><code dir="ltr">{{ planCode }}</code></td>
+                                  <td><strong>{{ label(change.key) }}</strong><small><bdi>{{ change.key }}</bdi></small></td>
+                                  <td><bdi>{{ change.before }}</bdi></td>
+                                  <td><strong><bdi>{{ change.value }}</bdi></strong></td>
+                                </tr>
+                              }
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                      <form class="profile-apply-form" (submit)="$event.preventDefault(); applySelectedProfile()">
+                        <label for="profile-reason">{{ t('Reason for applying profile', 'سبب تطبيق الملف') }}</label>
+                        <input id="profile-reason" required maxlength="1800" [value]="profileReason()" (input)="profileReason.set($any($event.target).value)">
+                        <div class="actions">
+                          <button type="submit" [disabled]="busy() || !profileReason().trim()">{{ t('Apply profile changes', 'تطبيق تغييرات الملف') }} ({{ diff.totalChanges }})</button>
+                          <button type="button" class="secondary" (click)="selectProfile(null)">{{ t('Close preview', 'إغلاق المعاينة') }}</button>
+                        </div>
+                      </form>
+                    }
+                  }
+                </div>
+              </div>
+            </div>
           }
         } @else if (settingsTab() === 'plans') {
           <section class="plans-card" aria-labelledby="plans-heading">
@@ -525,32 +540,36 @@
                   }
                 </div>
 
-                <div class="filter-grid">
-                  <label class="filter-field search-field" for="adv-search">{{ t('Search setting', 'البحث عن إعداد') }}
-                    <input id="adv-search" type="search" [value]="advancedSearch()" (input)="advancedSearch.set($any($event.target).value)"
-                      [placeholder]="t('Name or key…', 'الاسم أو المفتاح…')">
-                  </label>
-                  <label class="filter-field" for="adv-group">{{ t('Group', 'المجموعة') }}
-                    <select id="adv-group" [value]="advancedGroupFilter()" (change)="advancedGroupFilter.set($any($event.target).value)">
-                      <option value="">{{ t('All groups', 'كل المجموعات') }}</option>
-                      @for (group of allAdvancedGroups; track group.id) {
-                        <option [value]="group.id">{{ t(group.titleEn, group.titleAr) }}</option>
-                      }
-                    </select>
-                  </label>
-                  <label class="check adv-mod-check">
-                    <input type="checkbox" [checked]="advancedModifiedOnly()" (change)="advancedModifiedOnly.set($any($event.target).checked)">
-                    {{ t('Modified from default only', 'المختلفة عن الافتراضي فقط') }}
-                  </label>
+                <div class="filter-bar">
+                  <div class="filter-row">
+                    <label class="filter-field search-field" for="adv-search">{{ t('Search setting', 'البحث عن إعداد') }}
+                      <input id="adv-search" type="search" [value]="advancedSearch()" (input)="advancedSearch.set($any($event.target).value)"
+                        [placeholder]="t('Name or key…', 'الاسم أو المفتاح…')">
+                    </label>
+                    <label class="check adv-mod-check">
+                      <input type="checkbox" [checked]="advancedModifiedOnly()" (change)="advancedModifiedOnly.set($any($event.target).checked)">
+                      {{ t('Modified from default only', 'المختلفة عن الافتراضي فقط') }}
+                    </label>
+                  </div>
+                  <div class="sub-pills" role="group" [attr.aria-label]="t('Setting groups', 'مجموعات الإعدادات')">
+                    <button type="button" class="pill-btn" [attr.aria-pressed]="!advancedGroupFilter()" (click)="advancedGroupFilter.set('')">{{ t('All groups', 'كل المجموعات') }}</button>
+                    @for (group of allAdvancedGroups; track group.id) {
+                      <button type="button" class="pill-btn" [attr.aria-pressed]="advancedGroupFilter() === group.id" (click)="advancedGroupFilter.set(group.id)">
+                        {{ t(group.titleEn, group.titleAr) }}
+                      </button>
+                    }
+                  </div>
                 </div>
 
                 @for (group of filteredAdvancedGroups(); track group.id) {
-                  <details class="adv-details" [open]="true">
-                    <summary>
-                      <span>{{ t(group.titleEn, group.titleAr) }}</span>
-                      <span class="badge">{{ group.keys.length }}</span>
-                      @if (group.sensitive) { <span class="badge badge-alert">{{ t('Sensitive', 'حساس') }}</span> }
-                    </summary>
+                  <section class="adv-group-card">
+                    <div class="between compact-heading">
+                      <div class="row-inline">
+                        <h3>{{ t(group.titleEn, group.titleAr) }}</h3>
+                        <span class="badge">{{ group.keys.length }}</span>
+                        @if (group.sensitive) { <span class="badge badge-alert">{{ t('Sensitive', 'حساس') }}</span> }
+                      </div>
+                    </div>
                     <div class="data-table-wrap">
                       <table class="data-table matrix-table">
                         <thead>
@@ -598,7 +617,7 @@
                         </tbody>
                       </table>
                     </div>
-                  </details>
+                  </section>
                 } @empty {
                   <p class="empty-cell">{{ t('No settings match the current filters.', 'لا توجد إعدادات تطابق التصفية الحالية.') }}</p>
                 }

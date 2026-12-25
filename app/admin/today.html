@@ -1,72 +1,46 @@
 @let report = snapshot();
+@let cap = capacitySummary();
 <section class="today-stack" aria-labelledby="today-attention-heading">
   <div class="report-context between">
     <div>
       @if (report) {
-        <small>{{ t('Saved snapshot', 'لقطة محفوظة') }} · <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC · {{ t('No live Gateway calls on launch', 'لا تُجرى طلبات حية إلى البوابة عند الفتح') }}</small>
+        <small>{{ t('Saved summary', 'ملخص محفوظ') }} · <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC · {{ t('Active profile:', 'الملف النشط:') }} <strong>{{ activeProfileName() ?? t('Custom', 'مخصّص') }}</strong></small>
       } @else if (state() === 'loading') {
-        <small role="status">{{ t('Loading saved summary…', 'جارٍ تحميل الملخص المحفوظ…') }}</small>
-      } @else if (state() === 'empty') {
-        <small role="status">{{ t('No saved summary snapshot yet. Run a report from Growth or Protection to generate one.', 'لا توجد لقطة ملخص محفوظة بعد. شغّل تقريرًا من قسم النمو أو الحماية لإنشاء لقطة.') }}</small>
-      } @else if (state() === 'denied') {
-        <small role="alert">{{ t('Owner permission required to view saved summaries.', 'يلزم إذن المالك لعرض الملخصات المحفوظة.') }}</small>
+        <small role="status">{{ t('Loading today summary…', 'جارٍ تحميل ملخص اليوم…') }}</small>
       } @else {
-        <small role="alert">{{ t('Saved summary is currently unavailable.', 'الملخص المحفوظ غير متاح حاليًا.') }}</small>
+        <small role="status">{{ t('Showing live lightweight counts (no Gateway calls). Run a usage report to add denial breakdowns.', 'تُعرض الأرقام الحية الخفيفة دون استدعاء البوابة. شغّل تقرير الاستهلاك لإضافة تفاصيل الرفض.') }} · {{ t('Active profile:', 'الملف النشط:') }} <strong>{{ activeProfileName() ?? t('Custom', 'مخصّص') }}</strong></small>
       }
     </div>
-    <button type="button" class="secondary" [disabled]="state() === 'loading'" (click)="load()">{{ t('Reload summary', 'إعادة تحميل الملخص') }}</button>
+    <div class="actions">
+      <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-profiles' })">{{ t('Settings profiles', 'ملفات الإعدادات') }}</button>
+      <button type="button" class="secondary" [disabled]="state() === 'loading'" (click)="load()">{{ t('Reload summary', 'إعادة تحميل الملخص') }}</button>
+    </div>
   </div>
-
-  <section class="report-card attention-panel" aria-labelledby="today-attention-heading">
-    <div class="between compact-heading">
-      <div>
-        <h2 id="today-attention-heading">{{ t('Needs attention', 'يتطلب انتباهك') }}</h2>
-        <small>{{ t('Only items requiring a decision or follow-up appear here.', 'تظهر هنا العناصر التي تستدعي قرارًا أو متابعة فقط.') }}</small>
-      </div>
-      @if (attentionItems().length) {
-        <span class="badge badge-alert">{{ num(attentionItems().length) }}</span>
-      }
-    </div>
-    @for (item of attentionItems(); track item.id) {
-      <article class="attn-item">
-        <span class="attn-sev" [class.high]="item.severity === 'high'" [class.mid]="item.severity === 'mid'" [class.low]="item.severity === 'low'" aria-hidden="true"></span>
-        <div class="attn-body">
-          <strong>{{ item.title }}</strong>
-          <small>{{ item.reason }}</small>
-        </div>
-        <button type="button" class="secondary" (click)="navigate.emit(item.destination)">{{ item.actionLabel }}</button>
-      </article>
-    } @empty {
-      <p class="empty-calm" role="status">
-        @if (state() === 'ready') {
-          {{ t('Nothing requires your attention today.', 'لا توجد عناصر تتطلب إجراءً اليوم.') }}
-        } @else if (state() === 'loading') {
-          {{ t('Checking saved summary…', 'جارٍ فحص الملخص المحفوظ…') }}
-        } @else {
-          {{ t('No actionable alerts are available until a summary snapshot is generated.', 'لا تتاح تنبيهات حتى تُنشأ لقطة ملخص محفوظة.') }}
-        }
-      </p>
-    }
-  </section>
 
   <section class="today-tiles" [attr.aria-label]="t('Daily overview questions', 'أسئلة المتابعة اليومية')">
     <article class="question-tile">
       <span class="tile-q">{{ t('Is the product growing?', 'هل ينمو المنتج؟') }}</span>
-      <strong class="big-number">{{ num(report?.metrics?.currentAccounts?.total) }}</strong>
+      <strong class="big-number">{{ num(totalAccounts()) }}</strong>
       <small>{{ t('Registered accounts', 'الحسابات المسجّلة') }}@if (report?.metrics?.currentAccounts?.newAccounts != null) { · +{{ num(report?.metrics?.currentAccounts?.newAccounts) }} {{ t('new', 'جديد') }} }</small>
       <div class="tile-footer">
-        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
+        <span class="source-chip measured">{{ t('Live count', 'عدد فعلي') }}</span>
         <button type="button" class="table-link" (click)="navigate.emit({ target: 'growth', tab: 'growth' })">{{ t('Growth details', 'تفاصيل النمو') }}</button>
       </div>
     </article>
 
     <article class="question-tile">
       <span class="tile-q">{{ t('Are readers facing issues?', 'هل يواجه القرّاء مشكلات؟') }}</span>
-      <strong class="big-number">{{ report ? num(readerIssuesCount()) : '—' }}</strong>
-      <small>{{ t('Accounts with recorded denials', 'حسابات سُجّلت لها حالات رفض') }}</small>
-      @if (report) {
-        <span class="verdict-chip" [class.warn]="readerIssuesCount() > 0" [class.ok]="readerIssuesCount() === 0">
-          {{ readerIssuesCount() > 0 ? t('Higher than usual', 'أعلى من المعتاد') : t('Normal', 'ضمن المعدل الطبيعي') }}
+      <strong class="big-number">{{ num(readerIssuesCount()) }}</strong>
+      <small>
+        @if (openMessagesCount() != null) {
+          {{ num(openMessagesCount()) }} {{ t('open messages', 'رسالة مفتوحة') }} · {{ num(restrictedCount()) }} {{ t('restricted', 'مقيّد') }}
+        } @else {
+          {{ t('Denials & restricted accounts', 'الرفض والحسابات المقيّدة') }}
+        }
+      </small>
+      @if (readerIssuesCount() !== null) {
+        <span class="verdict-chip" [class.warn]="(readerIssuesCount() ?? 0) > 0" [class.ok]="readerIssuesCount() === 0">
+          {{ (readerIssuesCount() ?? 0) > 0 ? t('Needs review', 'تستدعي المراجعة') : t('Normal', 'ضمن المعدل الطبيعي') }}
         </span>
       }
       <div class="tile-footer">
@@ -77,12 +51,24 @@
 
     <article class="question-tile">
       <span class="tile-q">{{ t('Is capacity at risk?', 'هل السعة معرّضة للخطر؟') }}</span>
-      <strong class="big-number">—</strong>
-      <small>{{ t('Provider quota snapshots are planned for Phase 2.', 'لقطات حصص المزوّدين مخططة للمرحلة الثانية.') }}</small>
-      <div class="tile-footer">
-        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
-        <button type="button" class="table-link" (click)="navigate.emit({ target: 'capacity' })">{{ t('Capacity & cost', 'السعة والتكلفة') }}</button>
-      </div>
+      @if (cap?.nearestLimit; as nearest) {
+        <strong class="big-number"><bdi>{{ nearest.pct }}%</bdi></strong>
+        <small>{{ t(nearest.labelEn, nearest.labelAr) }}</small>
+        <span class="verdict-chip" [class.warn]="nearest.pct >= 70" [class.ok]="nearest.pct < 70">
+          {{ nearest.pct >= 90 ? t('Critical', 'قريب جدًا') : nearest.pct >= 70 ? t('Watch closely', 'تحت المراقبة') : t('Healthy headroom', 'سعة مريحة') }}
+        </span>
+        <div class="tile-footer">
+          <span class="source-chip actual">{{ t('Provider', 'من المزوّد') }}</span>
+          <button type="button" class="table-link" (click)="navigate.emit({ target: 'capacity' })">{{ t('Capacity & cost', 'السعة والتكلفة') }}</button>
+        </div>
+      } @else {
+        <strong class="big-number">—</strong>
+        <small>{{ t('No provider snapshot yet. Open Capacity to capture one.', 'لا توجد لقطة مزوّدين بعد. افتح السعة والتكلفة لالتقاط لقطة.') }}</small>
+        <div class="tile-footer">
+          <span class="source-chip none">{{ t('No snapshot', 'لا توجد لقطة') }}</span>
+          <button type="button" class="table-link" (click)="navigate.emit({ target: 'capacity' })">{{ t('Capacity & cost', 'السعة والتكلفة') }}</button>
+        </div>
+      }
     </article>
 
     <article class="question-tile">
@@ -96,59 +82,85 @@
     </article>
   </section>
 
-  <section class="report-card operational-bar" aria-labelledby="today-ops-heading">
-    <div class="between">
-      <div>
-        <h2 id="today-ops-heading">{{ t('Operational state', 'الحالة التشغيلية') }}</h2>
-        <small>
-          {{ t('Active settings profile:', 'ملف الإعدادات النشط:') }}
-          <strong>{{ activeProfileName() ?? t('Custom / unloaded', 'مخصّص / غير محمّل') }}</strong>
-        </small>
-      </div>
-      <div class="actions">
-        <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-profiles' })">{{ t('Settings profiles', 'ملفات الإعدادات') }}</button>
-        <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-audit' })">{{ t('Audit log', 'سجل التغييرات') }}</button>
-      </div>
-    </div>
-  </section>
+  <nav class="report-tabs" [attr.aria-label]="t('Today views', 'تبويبات اليوم')">
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'attention' ? 'true' : null" (click)="activeTab.set('attention')">
+      {{ t('Needs attention', 'يتطلب انتباهك') }}
+      @if (attentionItems().length) { <span class="tab-badge">{{ num(attentionItems().length) }}</span> }
+    </button>
+    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'changes' ? 'true' : null" (click)="activeTab.set('changes')">
+      {{ t('Recent changes', 'أحدث التغييرات') }}
+    </button>
+  </nav>
 
-  <section class="report-card" aria-labelledby="today-audit-heading">
-    <div class="between compact-heading">
-      <div>
-        <h2 id="today-audit-heading">{{ t('Recent setting & admin changes', 'أحدث تغييرات الإعدادات والإدارة') }}</h2>
-        <small>{{ t('Helps correlate a new issue with a recent change.', 'يساعد على الربط بين أي مشكلة جديدة وتغيير سبقها.') }}</small>
+  @if (activeTab() === 'attention') {
+    <section class="report-card attention-panel" aria-labelledby="today-attention-heading">
+      <div class="between compact-heading">
+        <div>
+          <h2 id="today-attention-heading">{{ t('Needs attention', 'يتطلب انتباهك') }}</h2>
+          <small>{{ t('Only items requiring a decision or follow-up appear here.', 'تظهر هنا العناصر التي تستدعي قرارًا أو متابعة فقط.') }}</small>
+        </div>
+        @if (attentionItems().length) {
+          <span class="badge badge-alert">{{ num(attentionItems().length) }}</span>
+        }
       </div>
-      <button type="button" class="table-link" (click)="navigate.emit({ target: 'settings-audit' })">{{ t('Open audit log', 'فتح سجل التغييرات') }}</button>
-    </div>
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ t('Time', 'الوقت') }}</th>
-            <th>{{ t('Actor', 'المنفّذ') }}</th>
-            <th>{{ t('Action', 'الإجراء') }}</th>
-            <th>{{ t('Target', 'الهدف') }}</th>
-            <th>{{ t('Reason', 'السبب') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of recentAudit(); track row.id) {
-            <tr>
-              <td [attr.data-label]="t('Time', 'الوقت')"><bdi>{{ row.at.slice(0, 16).replace('T', ' ') }}</bdi></td>
-              <td [attr.data-label]="t('Actor', 'المنفّذ')"><bdi>{{ row.actor }}</bdi></td>
-              <td [attr.data-label]="t('Action', 'الإجراء')"><bdi>{{ row.action }}</bdi></td>
-              <td [attr.data-label]="t('Target', 'الهدف')"><small>{{ row.targetType }}</small> <bdi class="record-id">{{ row.targetId }}</bdi></td>
-              <td [attr.data-label]="t('Reason', 'السبب')" class="wrap-text">{{ row.reason }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="5" class="empty-cell">
-                {{ auditState() === 'loading' ? t('Loading recent changes…', 'جارٍ تحميل أحدث التغييرات…') : t('No recent changes available.', 'لا توجد تغييرات حديثة متاحة.') }}
-              </td>
-            </tr>
+      @for (item of attentionItems(); track item.id) {
+        <article class="attn-item">
+          <span class="attn-sev" [class.high]="item.severity === 'high'" [class.mid]="item.severity === 'mid'" [class.low]="item.severity === 'low'" aria-hidden="true"></span>
+          <div class="attn-body">
+            <strong>{{ item.title }}</strong>
+            <small>{{ item.reason }}</small>
+          </div>
+          <button type="button" class="secondary" (click)="navigate.emit(item.destination)">{{ item.actionLabel }}</button>
+        </article>
+      } @empty {
+        <p class="empty-calm" role="status">
+          @if (state() === 'loading') {
+            {{ t('Checking live counts and summary…', 'جارٍ فحص الأرقام والملخص…') }}
+          } @else {
+            {{ t('Nothing requires your attention today.', 'لا توجد عناصر تتطلب إجراءً اليوم.') }}
           }
-        </tbody>
-      </table>
-    </div>
-  </section>
+        </p>
+      }
+    </section>
+  } @else {
+    <section class="report-card" aria-labelledby="today-audit-heading">
+      <div class="between compact-heading">
+        <div>
+          <h2 id="today-audit-heading">{{ t('Recent setting & admin changes', 'أحدث تغييرات الإعدادات والإدارة') }}</h2>
+          <small>{{ t('Helps correlate a new issue with a recent change.', 'يساعد على الربط بين أي مشكلة جديدة وتغيير سبقها.') }}</small>
+        </div>
+        <button type="button" class="table-link" (click)="navigate.emit({ target: 'settings-audit' })">{{ t('Open audit log', 'فتح سجل التغييرات') }}</button>
+      </div>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('Time', 'الوقت') }}</th>
+              <th>{{ t('Actor', 'المنفّذ') }}</th>
+              <th>{{ t('Action', 'الإجراء') }}</th>
+              <th>{{ t('Target', 'الهدف') }}</th>
+              <th>{{ t('Reason', 'السبب') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of recentAudit(); track row.id) {
+              <tr>
+                <td [attr.data-label]="t('Time', 'الوقت')"><bdi>{{ row.at.slice(0, 16).replace('T', ' ') }}</bdi></td>
+                <td [attr.data-label]="t('Actor', 'المنفّذ')"><bdi>{{ row.actor }}</bdi></td>
+                <td [attr.data-label]="t('Action', 'الإجراء')"><bdi>{{ row.action }}</bdi></td>
+                <td [attr.data-label]="t('Target', 'الهدف')"><small>{{ row.targetType }}</small> <bdi class="record-id">{{ row.targetId }}</bdi></td>
+                <td [attr.data-label]="t('Reason', 'السبب')" class="wrap-text">{{ row.reason }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-cell">
+                  {{ auditState() === 'loading' ? t('Loading recent changes…', 'جارٍ تحميل أحدث التغييرات…') : t('No recent changes available.', 'لا توجد تغييرات حديثة متاحة.') }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
 </section>

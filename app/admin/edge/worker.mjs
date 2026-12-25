@@ -24,6 +24,7 @@ const routes = [
   [/^\/admin\/profiles\/[a-z0-9_-]{2,64}$/i, ['PUT', 'DELETE']],
   [/^\/admin\/capacity\/latest$/, ['GET']],
   [/^\/admin\/capacity\/refresh$/, ['POST']],
+  [/^\/admin\/analytics\/ga4$/, ['GET']],
   [/^\/admin\/(switches|support\/policy)$/, ['GET', 'PUT']],
   [/^\/admin\/plans$/, ['GET', 'POST']],
   [/^\/admin\/plans\/[a-z0-9_-]+$/, ['PATCH', 'DELETE']],

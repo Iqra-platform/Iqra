@@ -77,8 +77,10 @@ class AdminSettings {
   readonly settingsTab = signal<SettingsTab>('profiles');
   readonly growthInitialTab = signal(0);
   readonly protectionInitialTab = signal<'accounts' | 'fit' | 'reach'>('accounts');
-  readonly protectionInitialState = signal('');
-  readonly protectionInitialLimitKey = signal('');
+  readonly customersInitialState = signal('');
+  readonly customersInitialLimitKey = signal('');
+  readonly customersInitialThreshold = signal(90);
+  readonly customersFilterVersion = signal(0);
   readonly badges = signal<TodayCounts>({ attention: 0, openMessages: 0, protection: 0 });
   readonly caller = signal<{ email: string; role: 'owner' | 'support' | 'viewer' } | null>(null);
   readonly profilesSource = signal<'local' | 'server'>('local');
@@ -428,11 +430,15 @@ class AdminSettings {
       this.panel.set('support');
     } else if (dest.target === 'customers') {
       this.customersOpened.set(true);
+      if (dest.state || dest.limitKey) {
+        this.customersInitialState.set(dest.state ?? '');
+        this.customersInitialLimitKey.set(dest.limitKey ?? '');
+        this.customersInitialThreshold.set(90);
+        this.customersFilterVersion.update(v => v + 1);
+      }
       this.panel.set('customers');
     } else if (dest.target === 'protection') {
       this.protectionInitialTab.set(dest.tab === 'fit' ? 'fit' : dest.tab === 'reach' ? 'reach' : 'accounts');
-      this.protectionInitialState.set(dest.state ?? '');
-      this.protectionInitialLimitKey.set(dest.limitKey ?? '');
       this.panel.set('protection');
     } else if (dest.target === 'growth') {
       this.growthInitialTab.set(dest.tab === 'subscriptions' ? 3 : 0);
@@ -457,10 +463,27 @@ class AdminSettings {
     else if (destination === 'usage') { this.protectionInitialTab.set('reach'); this.panel.set('protection'); }
     else if (destination === 'support') { this.supportOpened.set(true); this.messageTab.set('inbox'); this.panel.set('support'); }
     else if (destination === 'customers') { this.customersOpened.set(true); this.panel.set('customers'); }
+    else if (destination.startsWith('readers-state:')) {
+      this.customersOpened.set(true);
+      this.customersInitialState.set(destination.slice('readers-state:'.length));
+      this.customersInitialLimitKey.set('');
+      this.customersInitialThreshold.set(90);
+      this.customersFilterVersion.update(v => v + 1);
+      this.panel.set('customers');
+    } else if (destination.startsWith('readers-limit:')) {
+      const parts = destination.slice('readers-limit:'.length).split(':');
+      this.customersOpened.set(true);
+      this.customersInitialState.set('');
+      this.customersInitialLimitKey.set(parts[0] ?? '');
+      this.customersInitialThreshold.set(Number(parts[1] || 90));
+      this.customersFilterVersion.update(v => v + 1);
+      this.panel.set('customers');
+    }
   }
 
   openSettingsTab(tab: SettingsTab) {
     this.settingsTab.set(tab);
+    this.selectedProfileId.set(null);
     this.panel.set('settings');
     if (tab === 'team' && this.teamState() === 'idle') void this.loadTeam();
     if (!this.loaded && tab !== 'audit' && tab !== 'team') void this.load();
@@ -640,7 +663,6 @@ class AdminSettings {
       this.profiles.set(saveCustomProfile(profile));
       this.profileStatus.set(this.t('Profile saved locally in this browser.', 'تم حفظ ملف الإعدادات محليًا في هذا المتصفح.'));
     }
-    this.selectedProfileId.set(profile.id);
     this.newProfileNameEn.set('');
     this.newProfileNameAr.set('');
     this.newProfileDescEn.set('');

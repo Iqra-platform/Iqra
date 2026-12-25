@@ -1,5 +1,5 @@
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { AdminCustomers } from './customers';
+import { Component, DestroyRef, HostListener, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { CustomerPrivateDetails } from './customer-private-details';
 import { AdminUsageReport } from './usage-report';
 import { cairoToday, presetRange } from './report-dates';
 import { labelFor, type Language } from './settings';
@@ -17,24 +17,23 @@ type Snapshot = {
     observedDenials: Denial[];
   };
 };
+type AccountRow = { id: string; joinedAt: string; planCode: string; state: string; maskedEmail: string | null; country?: string | null };
 
 @Component({
   selector: 'iqra-admin-protection',
-  imports: [AdminCustomers, AdminUsageReport],
+  imports: [CustomerPrivateDetails, AdminUsageReport],
   templateUrl: './protection.html',
 })
 export class AdminProtection {
   readonly language = input.required<Language>();
   readonly initialTab = input<'accounts' | 'fit' | 'reach'>('accounts');
-  readonly initialState = input('');
-  readonly initialLimitKey = input('');
   readonly navigate = output<string>();
 
   readonly activeTab = signal<'accounts' | 'fit' | 'reach'>('accounts');
-  readonly filterState = signal('');
-  readonly filterLimitKey = signal('');
-  readonly filterThreshold = signal(90);
-  readonly filterVersion = signal(0);
+  readonly queueState = signal<'all' | 'throttled' | 'suspended' | 'blocked'>('all');
+  readonly flaggedRows = signal<AccountRow[]>([]);
+  readonly flaggedLoading = signal(false);
+  readonly selectedRow = signal<AccountRow | null>(null);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly snapshotState = signal<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
   readonly stateCounts = signal<{ throttled: number | null; suspended: number | null; blocked: number | null }>({
@@ -49,8 +48,6 @@ export class AdminProtection {
   readonly totalDenials = computed(() =>
     (this.snapshot()?.metrics.observedDenials ?? []).reduce((sum, row) => sum + row.deniedAccounts, 0),
   );
-
-  readonly uploadDenials = computed(() => this.snapshot()?.metrics.attention?.uploadDenials ?? 0);
 
   readonly topDeniedLimit = computed<Denial | null>(() => {
     const denials = [...(this.snapshot()?.metrics.observedDenials ?? [])].sort((a, b) => b.deniedAccounts - a.deniedAccounts);
@@ -83,19 +80,42 @@ export class AdminProtection {
       const tab = this.initialTab();
       untracked(() => this.activeTab.set(tab));
     });
-    effect(() => {
-      const state = this.initialState();
-      const limitKey = this.initialLimitKey();
-      untracked(() => {
-        if (state || limitKey) {
-          this.filterState.set(state);
-          this.filterLimitKey.set(limitKey);
-          this.filterThreshold.set(limitKey ? 90 : 90);
-          this.filterVersion.update(v => v + 1);
-        }
-      });
-    });
     void this.loadSnapshot();
+    void this.loadStateCounts();
+    void this.loadFlagged('all');
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.selectedRow()) this.selectedRow.set(null);
+  }
+
+  t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  num(value: number | null | undefined) { return value == null ? '—' : new Intl.NumberFormat(this.language()).format(value); }
+  label(key: string) { return labelFor(key, this.language()); }
+  pct(value: number | null) { return value == null ? '—' : `${value.toFixed(1)}%`; }
+  country(code: string | null | undefined) { return code ? new Intl.DisplayNames([this.language()], { type: 'region' }).of(code) ?? code : this.t('Country unknown', 'الدولة غير معروفة'); }
+
+  selectQueueState(state: 'all' | 'throttled' | 'suspended' | 'blocked') {
+    this.queueState.set(state);
+    this.activeTab.set('accounts');
+    void this.loadFlagged(state);
+  }
+
+  openInReaders(opts: { state?: string; limitKey?: string; threshold?: number }) {
+    if (opts.state) this.navigate.emit('readers-state:' + opts.state);
+    else if (opts.limitKey) this.navigate.emit(`readers-limit:${opts.limitKey}:${opts.threshold ?? 90}`);
+    else this.navigate.emit('customers');
+  }
+
+  onReachNavigate(dest: string) {
+    if (dest.startsWith('limit:')) this.openInReaders({ limitKey: dest.slice(6), threshold: 90 });
+    else this.navigate.emit(dest);
+  }
+
+  updateAccountState(accountId: string, nextState: string) {
+    this.selectedRow.update(r => r && r.id === accountId ? { ...r, state: nextState } : r);
+    this.flaggedRows.update(list => list.map(r => r.id === accountId ? { ...r, state: nextState } : r));
     void this.loadStateCounts();
   }
 
@@ -120,24 +140,23 @@ export class AdminProtection {
     this.stateCounts.set({ throttled, suspended, blocked });
   }
 
-  t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
-  num(value: number | null | undefined) { return value == null ? '—' : new Intl.NumberFormat(this.language()).format(value); }
-  label(key: string) { return labelFor(key, this.language()); }
-  pct(value: number | null) { return value == null ? '—' : `${value.toFixed(1)}%`; }
-
-  drillDown(options: { state?: string; limitKey?: string; threshold?: number }) {
-    this.filterState.set(options.state ?? '');
-    this.filterLimitKey.set(options.limitKey ?? '');
-    this.filterThreshold.set(options.threshold ?? 90);
-    this.filterVersion.update(v => v + 1);
-    this.activeTab.set('accounts');
-  }
-
-  onReachNavigate(dest: string) {
-    if (dest.startsWith('limit:')) {
-      this.drillDown({ limitKey: dest.slice(6), threshold: 90 });
-    } else {
-      this.navigate.emit(dest);
+  async loadFlagged(state: 'all' | 'throttled' | 'suspended' | 'blocked') {
+    this.flaggedLoading.set(true);
+    try {
+      const states = state === 'all' ? ['throttled', 'suspended', 'blocked'] : [state];
+      const results = await Promise.all(states.map(async s => {
+        const res = await fetch(`/admin/customers?state=${s}&limit=15&page=1`, {
+          credentials: 'same-origin', cache: 'no-store',
+        });
+        if (!res.ok) return [] as AccountRow[];
+        const data = await res.json() as { items?: AccountRow[] };
+        return data.items ?? [];
+      }));
+      this.flaggedRows.set(results.flat());
+    } catch {
+      this.flaggedRows.set([]);
+    } finally {
+      this.flaggedLoading.set(false);
     }
   }
 
@@ -149,28 +168,15 @@ export class AdminProtection {
     try {
       const params = new URLSearchParams({ from: '0001-01-01', through: new Date().toISOString().slice(0, 10) });
       const response = await fetch('/admin/reports/usage?' + params, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: request.signal,
+        credentials: 'same-origin', cache: 'no-store', signal: request.signal,
       });
       if (request.signal.aborted) return;
-      if (response.status === 204) {
-        this.snapshot.set(null);
-        this.snapshotState.set('empty');
-        return;
-      }
-      if (!response.ok) {
-        this.snapshot.set(null);
-        this.snapshotState.set('unavailable');
-        return;
-      }
+      if (response.status === 204) { this.snapshot.set(null); this.snapshotState.set('empty'); return; }
+      if (!response.ok) { this.snapshot.set(null); this.snapshotState.set('unavailable'); return; }
       this.snapshot.set(await response.json() as Snapshot);
       this.snapshotState.set('ready');
     } catch {
-      if (!request.signal.aborted) {
-        this.snapshot.set(null);
-        this.snapshotState.set('unavailable');
-      }
+      if (!request.signal.aborted) { this.snapshot.set(null); this.snapshotState.set('unavailable'); }
     }
   }
 }

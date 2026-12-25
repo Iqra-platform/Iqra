@@ -59,6 +59,8 @@ export class AdminSupport {
   readonly busy = signal(false);
   readonly conflict = signal(false);
   readonly message = signal('');
+  readonly showFilters = signal(true);
+  readonly showReaderDrawer = signal(false);
   readonly statuses = statuses;
 
   private retry: { payload: string; key: string } | null = null;

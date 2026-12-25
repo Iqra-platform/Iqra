@@ -5,6 +5,7 @@ import { AdminUsageReport } from './usage-report';
 import { AdminCoupons } from './coupons';
 import { AdminOrders } from './orders';
 import { AdminCustomers } from './customers';
+import { AdminGa4Panel } from './ga4-panel';
 import type { Language } from './settings';
 
 export type ReportPage = 'growth' | 'customers' | 'coupons' | 'audit';
@@ -15,12 +16,13 @@ const growthTabs = [
   ['Revenue', 'الإيرادات'],
   ['Subscriptions', 'سجلات الاشتراك'],
   ['Coupons', 'القسائم'],
+  ['GA4 Analytics', 'تحليلات GA4'],
 ] as const;
 
 @Component({
   selector: 'iqra-admin-reports',
   templateUrl: './reports.html',
-  imports: [AdminAudit, AdminUsageReport, AdminCoupons, AdminOrders, AdminCustomers],
+  imports: [AdminAudit, AdminUsageReport, AdminCoupons, AdminOrders, AdminCustomers, AdminGa4Panel],
 })
 export class AdminReports {
   readonly navigate = output<string>();
