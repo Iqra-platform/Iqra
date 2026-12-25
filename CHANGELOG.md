@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed an issue where starting a mouse drag between words or lines on a dense PDF page could suddenly select text all the way to the bottom of the page.
+
 - Off-center pinch and `Ctrl+wheel` zoom previews now stay within post-commit horizontal and vertical bounds (centered when zoomed out), avoiding a snap or micro-shake when zooming ends (with `scrollbar-gutter: stable`, untransformed focal commits, and cached aspect ratios on remount). PDF highlights and live text selections now both render in a single uniform tone without double-shaded stripes across overlapping Arabic words, English lines, or bidi runs, and upright Arabic text-layer spans are calibrated against PDF widths. Mobile touch selection handles stay anchored across line breaks and trailing taps no longer dismiss freshly adjusted selections. An optional **One-tap paragraph select** setting (off by default) reveals a highlighter pen beside paragraphs on hover (desktop) or on the last-touched paragraph (mobile) to select them in one tap in PDF Page Mode, Reading Mode, and EPUB.
 
 - Pinch, trackpad, and `Ctrl+wheel` zooming in PDFs now preview smoothly around your fingers or cursor and commit a crisp redraw after the gesture settles, without clearing or rebuilding the text layer mid-zoom. New PDFs without a saved position also strictly default to Page view unless Reading mode is explicitly selected in Reading preferences.

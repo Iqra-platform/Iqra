@@ -136,10 +136,10 @@ const FILTERS: Record<PageTheme, string> = {
       color: transparent;
       /* Each span carries pdf.js's own dir; the layer itself must not force a direction on Arabic text. */
       unicode-bidi: plaintext;
-      user-select: text;
-      -webkit-user-select: text;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    .text-layer.inert { pointer-events: none; user-select: none; -webkit-user-select: none; }
+    .text-layer.inert { pointer-events: none; }
     .text-layer ::ng-deep span, .text-layer ::ng-deep br {
       position: absolute; margin: 0; padding: 0; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0;
       /* pdf.js sets --font-height, --scale-x and --rotate per span, and --total-scale-factor on the layer. */
