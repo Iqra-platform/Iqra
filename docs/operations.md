@@ -38,7 +38,28 @@ The Android Dev workflow signs `io.github.ibrahimdiab1.iqra.dev`. It runs only b
 
 ## Verify and roll back
 
-**Verify app** runs unit tests, a production web build, and two Playwright shards on PRs to `develop` and `main`, and on pushes to `main`. Check the PR runs before merging into `develop`. Cloudflare runs its branch preview build on the merged commit.
+Both `Iqra` and `iqra-backend` run under the **Balanced** CI/CD quota policy (adopted 2026-12-25) so the organization fits comfortably inside GitHub Free's shared private quota (**2,000 Linux minutes/month** and **500 MB** artifact storage).
+
+### CI/CD quota policy
+
+| Repository | Workflow | Trigger (Balanced — active) | Notes |
+| --- | --- | --- | --- |
+| `Iqra` | `verify.yml` (`verify` job) | PR to `develop`/`main` (ignores `docs/**`, `**/*.md`, `LICENSE`, `app/admin/**`) + manual | Unit tests + production web build. No redundant `push: main` run. |
+| `Iqra` | `verify.yml` (`browser` job) | Promotion PR to `main`, `run-e2e` label on any PR, or manual | Single non-sharded Playwright job. Day-to-day PRs run affected specs locally. |
+| `Iqra` | `verify-admin.yml` | PR to `develop`/`main` touching `app/admin/**`, `app/angular.json`, `app/package*.json`, or workflow + manual | Builds admin, runs edge tests and `settings.smoke.mjs`. |
+| `Iqra` | `deploy-admin-dev.yml` | `push` to `develop` (path-filtered) + manual | Deploys `iqra-admin-dev` Worker (~1 billed min/run). |
+| `Iqra` | `android-dev.yml` | Manual (`workflow_dispatch`) only | Builds and publishes signed Dev pre-release APK (~2–3 billed min). |
+| `Iqra` | `android.yml` | `push` to `main`, `android-apk` label on PR, or manual | Release publish is merged into `apk` (no extra job minute or prod artifact). Debug APK artifacts expire in 7 days. |
+| `iqra-backend` | `verify-gateway.yml` | PR to `develop` touching `gateway/**`, `packages/**`, `test/**`, root config/lockfile, or workflow + manual | Gateway + `@iqra/contracts` checks. No duplicate `push: develop` run. |
+| `iqra-backend` | `verify-control-plane.yml` | PR to `develop` touching `control-plane/**`, `packages/contracts/**`, or workflow + manual | Uses Gradle cache; `postgres-schema` artifact retention is 3 days. No duplicate `push: develop` run. |
+| `iqra-backend` | `deploy-gateway-dev.yml` | `push` to `develop` (path-filtered) + manual | Runs Gateway lint/typecheck/test and deploys `iqra-gateway-dev`. |
+| `iqra-backend` | `deploy-control-plane-dev.yml` | `push` to `develop` (path-filtered) + manual | Uses Gradle cache, tests, builds container, and deploys `control-plane-dev`. |
+
+- **Why Balanced:** Before this change, both repos together ran ~4,900–5,300 billed minutes/month (~3,800–4,100 in `Iqra` and ~1,100–1,200 in `iqra-backend`), more than 2.5× the free org quota. Balanced cuts expected usage to ~550–900 minutes/month while keeping fast PR checks, release E2E gating, and automated Dev/Prod deploys.
+- **Local checks before PR:** In `Iqra` (`app/`), run focused unit specs (`npm test -- --watch=false`) and relevant Playwright specs (`npm run e2e -- e2e/<spec>.spec.ts`), or `npx ng build admin && node --test admin/edge/*.test.mjs && node admin/settings.smoke.mjs` for admin changes. Add the `run-e2e` label on a PR when you want full CI Playwright on `develop`. In `iqra-backend`, run `npm run lint && npm run typecheck && npm test` (plus `-w @iqra/contracts`) for Gateway changes and `./gradlew test` in `control-plane/` (requires Java 21 + Docker) for Control Plane changes.
+- **Ultra-Economy fallback (documented for future use):** If monthly org usage approaches 2,000 minutes (or a heavier sprint spikes PR volume), switch `verify.yml`, `verify-admin.yml`, `verify-gateway.yml`, and `verify-control-plane.yml` to `workflow_dispatch` only, run all checks locally (plus Cloudflare branch previews), optionally move `deploy-admin-dev.yml` to Cloudflare Workers Builds, and trigger `android-dev.yml` only for milestone acceptance builds. That leaves only automated deploys and production Android releases (~260–410 minutes/month total across both repos).
+
+Check the relevant PR runs before merging into `develop`. Cloudflare runs its branch preview build on the merged commit.
 
 After web deployment, verify the entry page, direct routes, Google sign-in, opening and resuming a sample book, and offline reload. Check the relevant scenarios in the feature index. Roll back a web regression from Cloudflare Deployments, then revert or repair `main`. For a bad Android release, publish a corrected build with a higher version code and retain the previous versioned APK for diagnosis.
 

@@ -3,18 +3,24 @@ name: Verify app
 on:
   pull_request:
     branches: [develop, main]
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - 'app/admin/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.ref }}
+  group: verify-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name || 'verify' }}
   cancel-in-progress: true
 
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled'
     runs-on: ubuntu-latest
     env:
       TZ: Africa/Cairo
@@ -32,30 +38,14 @@ jobs:
       - run: npm test -- --watch=false
       - run: npm run build -- --configuration production
 
-  admin:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: app/.node-version
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - run: npx --no-install ng build admin
-      - run: node --test admin/edge/*.test.mjs
-      - run: npx --no-install playwright install --with-deps chromium
-      - run: node admin/settings.smoke.mjs
-
+  # Full Playwright suite runs on promotion PRs to main, when labeled `run-e2e`, or manually.
+  # Run targeted specs locally during day-to-day PRs to conserve private Actions minutes.
   browser:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.action != 'labeled' && github.base_ref == 'main') ||
+      (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'run-e2e')
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     defaults:
       run:
         working-directory: app
@@ -68,4 +58,4 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chromium
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/2
+      - run: npm run e2e
