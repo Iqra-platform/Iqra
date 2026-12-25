@@ -4,7 +4,7 @@ import type { Rect } from '../core/models';
 import type { Place } from './jump-history';
 import { repairArabicPdfRuns, toReadingOrder, type DirectionChoice } from './arabic-text';
 import { signal } from '@angular/core';
-import { applyReadingOrder, tagSpans, textLayerSource, type PdfTextContent } from './text-layer';
+import { applyReadingOrder, calibrateTextLayerSpans, tagSpans, textLayerSource, type PdfTextContent } from './text-layer';
 import { pageTextOf, type TextItem } from './text';
 import { canvasScale } from './zoom';
 
@@ -366,7 +366,9 @@ export class PdfSession implements PageRenderer {
       if (signal.aborted) throw abortError();
       // Spans are tagged with pdf.js's item index first, then moved to reading order along with `textItems`.
       tagSpans(layer.textDivs, source.kept);
-      applyReadingOrder(container, layer.textDivs, toReadingOrder(content.items, this.choice()).order);
+      const ordered = toReadingOrder(content.items, this.choice());
+      applyReadingOrder(container, layer.textDivs, ordered.order);
+      calibrateTextLayerSpans(container, ordered.items, base.width, cssWidthPx, viewport.rotation);
     } finally {
       p.cleanup();
     }

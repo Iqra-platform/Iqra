@@ -175,6 +175,15 @@ const FRAME_STYLE = `
   ${REFLOW_NAVIGATION_STYLES}
   ${NOTE_MARKER_STYLES}
   .note-marker svg { ${NOTE_MARKER_GLYPH_STYLE} }
+  .para-marker {
+    position: absolute; left: var(--para-x); top: var(--para-y); z-index: 2; width: 24px; height: 26px; padding: 0; border: 0;
+    border-radius: 999px; display: grid; place-items: center; background: transparent; cursor: pointer;
+    transform: translate(-50%, -50%); opacity: .45; user-select: none; -webkit-user-select: none;
+    transition: opacity 150ms;
+  }
+  .para-marker::before { content: ''; width: 4px; height: 14px; border-radius: 999px; background: var(--accent); }
+  .para-marker:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .para-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   ::highlight(epub-highlight) { background: var(--hl-yellow, #f6d56d); }
   ::highlight(epub-green) { background: var(--hl-green, #a7d7a2); }
   ::highlight(epub-blue) { background: var(--hl-blue, #a9c9fa); }

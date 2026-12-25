@@ -135,6 +135,7 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                 [zoom]="s.zoom()"
                 [rtl]="rtl()"
                 [forced]="directionChoice() !== undefined"
+                [paragraphSelect]="oneTapParagraphSelect()"
                 [theme]="theme()"
                 (pageChange)="s.pageChange($event)"
                 (showPage)="showPage()"
@@ -152,6 +153,9 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                 [annotations]="annotations()"
                 [flashId]="s.flash()"
                 [tool]="s.tool()"
+                [paragraphSelect]="oneTapParagraphSelect()"
+                [rtl]="rtl()"
+                [forced]="directionChoice() !== undefined"
                 (areaDrawn)="actions.onAreaDrawn($event)"
                 (placeChange)="s.placeChange($event)"
                 (tap)="toolbar()?.reveal()"
@@ -177,6 +181,8 @@ const ANNOTATION_JUMP_MARGIN = 0.05;
                   [zoom]="s.zoom()"
                   [liveZoom]="zoomPreview()"
                   [rtl]="rtl()"
+                  [forced]="directionChoice() !== undefined"
+                  [paragraphSelect]="oneTapParagraphSelect()"
                   [curl]="!!b.pageCurl"
                   [theme]="theme()"
                   [annotations]="annotations()"
@@ -379,6 +385,7 @@ export class ReaderPage implements OnDestroy {
   private lastPointerType = 'mouse';
 
   protected readonly theme = computed(() => this.settings.settings().readerTheme);
+  protected readonly oneTapParagraphSelect = computed(() => !!this.settings.settings().oneTapParagraphSelect);
   protected readonly rtl = computed(() => isRtl(this.book()));
   /** The reader's own text direction for this book; undefined is Auto (detected). */
   protected readonly directionChoice = computed(() => {
@@ -428,16 +435,20 @@ export class ReaderPage implements OnDestroy {
       untracked(() => this.tracking?.activity());
     });
     const activity = () => this.tracking?.activity();
+    const onSelectionChange = () => {
+      this.selectionChangeSeq++;
+      activity();
+    };
     const root = this.host.nativeElement;
     for (const type of ['pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll']) {
       root.addEventListener(type, activity, { capture: true, passive: true });
     }
-    document.addEventListener('selectionchange', activity);
+    document.addEventListener('selectionchange', onSelectionChange);
     document.addEventListener('pointerdown', this.armSelectionDismissal, true);
     document.addEventListener('click', this.dismissSelectionOnTap, true);
     this.stopListening = () => {
       for (const type of ['pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll']) root.removeEventListener(type, activity, { capture: true });
-      document.removeEventListener('selectionchange', activity);
+      document.removeEventListener('selectionchange', onSelectionChange);
       document.removeEventListener('pointerdown', this.armSelectionDismissal, true);
       document.removeEventListener('click', this.dismissSelectionOnTap, true);
     };
@@ -680,7 +691,8 @@ export class ReaderPage implements OnDestroy {
     this.menuAt.set({ x: box.left + box.width / 2, y: box.top + box.height / 2, keyboard: true });
   }
 
-  private selectionPress?: { at: number; x: number; y: number; touch: boolean };
+  private selectionChangeSeq = 0;
+  private selectionPress?: { at: number; x: number; y: number; touch: boolean; seq: number };
 
   private readonly armSelectionDismissal = (event: PointerEvent): void => {
     const target = event.target;
@@ -688,13 +700,13 @@ export class ReaderPage implements OnDestroy {
     this.selectionPress = this.selection.active() && event.button === 0 && !event.shiftKey &&
       !event.altKey && !event.ctrlKey && !event.metaKey && target instanceof Element &&
       !target.closest('iqra-selection-toolbar, iqra-translate-sheet')
-      ? { at: event.timeStamp, x: event.clientX, y: event.clientY, touch } : undefined;
+      ? { at: event.timeStamp, x: event.clientX, y: event.clientY, touch, seq: this.selectionChangeSeq } : undefined;
   };
 
   private readonly dismissSelectionOnTap = (event: MouseEvent): void => {
     const press = this.selectionPress;
     this.selectionPress = undefined;
-    if (!press || event.button !== 0 || (press.touch && event.timeStamp - press.at > 500) ||
+    if (!press || this.selectionChangeSeq !== press.seq || event.button !== 0 || (press.touch && event.timeStamp - press.at > 500) ||
         Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest('iqra-selection-toolbar, iqra-translate-sheet')) return;

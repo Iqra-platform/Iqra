@@ -23,6 +23,7 @@ import type { PageTheme } from './page-view.component';
 import type { PageRenderer } from './pdf-session';
 import { splitPageRuns, type RunMark } from './reflow-highlights';
 import { REFLOW_NAVIGATION_STYLES } from './reflow-navigation';
+import { SelectionService } from './selection.service';
 import { buildReflow, hasSelectableText, isArabicParagraph, type Paragraph, type TextItem } from './text';
 
 const BASE_FONT_PX = 17;
@@ -54,23 +55,34 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
       @switch (kind) {
         @case ('text') {
           <article class="reflow-article" [attr.data-page]="page()" [style.font-size.px]="fontPx()">
-            @for (p of rendered(); track $index) {
-              <p [attr.dir]="p.rtl ? 'rtl' : 'ltr'" [attr.lang]="p.rtl ? 'ar' : null">
-                @for (r of p.runs; track $index) {
-                  @if (r.annotationId) {
-                    <mark
-                      [attr.data-id]="r.annotationId"
-                      [class]="r.color ? 'hl-' + r.color : ''"
-                      [class.underline]="!!r.underline"
-                      [class.flash]="r.annotationId === flashId()"
-                    >{{ r.text }}</mark>@if (r.dot) {
-                      <button type="button" class="note-marker" [attr.aria-label]="openNoteLabel" [innerHTML]="noteIcon"
-                        [attr.data-note-preview]="noteFor(r.annotationId)?.body || null"
-                        (click)="openNote(r.annotationId)"></button>
-                    }
-                  } @else {{{ r.text }}}
+            @for (p of rendered(); track $index; let pi = $index) {
+              <div class="para-row" [attr.dir]="p.rtl ? 'rtl' : 'ltr'">
+                @if (paragraphSelect() && p.selectable) {
+                  <button
+                    type="button"
+                    class="para-btn"
+                    [attr.aria-label]="selectParaLabel"
+                    (pointerdown)="$event.stopPropagation()"
+                    (click)="selectParagraph($event, pi)"
+                  ></button>
                 }
-              </p>
+                <p [attr.dir]="p.rtl ? 'rtl' : 'ltr'" [attr.lang]="p.rtl ? 'ar' : null">
+                  @for (r of p.runs; track $index) {
+                    @if (r.annotationId) {
+                      <mark
+                        [attr.data-id]="r.annotationId"
+                        [class]="r.color ? 'hl-' + r.color : ''"
+                        [class.underline]="!!r.underline"
+                        [class.flash]="r.annotationId === flashId()"
+                      >{{ r.text }}</mark>@if (r.dot) {
+                        <button type="button" class="note-marker" [attr.aria-label]="openNoteLabel" [innerHTML]="noteIcon"
+                          [attr.data-note-preview]="noteFor(r.annotationId)?.body || null"
+                          (click)="openNote(r.annotationId)"></button>
+                      }
+                    } @else {{{ r.text }}}
+                  }
+                </p>
+              </div>
             }
           </article>
         }
@@ -95,7 +107,16 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
     :host { display: block; width: 100%; height: 100%; }
     .scroll { width: 100%; height: 100%; overflow-y: auto; padding: 24px 16px 32px; box-sizing: border-box; }
     article { max-width: 560px; margin: 0 auto; font-family: var(--book); line-height: 1.7; }
+    .para-row { position: relative; }
     article p { margin: 0 0 1em; }
+    .para-btn {
+      position: absolute; top: 0.15em; inset-inline-start: -24px; width: 22px; height: 26px; padding: 0; border: 0; border-radius: 999px;
+      display: grid; place-items: center; background: transparent; cursor: pointer; opacity: .45; user-select: none; -webkit-user-select: none;
+      transition: opacity 150ms;
+    }
+    .para-btn::before { content: ''; width: 4px; height: 14px; border-radius: 999px; background: var(--accent); }
+    .para-btn:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    .para-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     mark { background: transparent; color: inherit; border-radius: 2px; cursor: pointer; }
     mark.hl-yellow { background: var(--hl-yellow); }
     mark.hl-green { background: var(--hl-green); }
@@ -116,12 +137,14 @@ const THEME_VARS: Record<PageTheme, { paper: string; ink: string }> = {
 })
 export class ReflowViewComponent {
   protected readonly openNoteLabel = translate('Open note', 'فتح الملاحظة');
+  protected readonly selectParaLabel = translate('Select paragraph', 'تحديد الفقرة');
   readonly renderer = input.required<PageRenderer>();
   readonly page = input.required<number>();
   readonly zoom = input<number>(1);
   readonly rtl = input<boolean>(false);
   /** The reader chose a direction for the book (rtl input is then that choice, not a guess). */
   readonly forced = input<boolean>(false);
+  readonly paragraphSelect = input(false);
   readonly theme = input<PageTheme>('paper');
   readonly pageChange = output<number>();
   readonly showPage = output<void>();
@@ -134,6 +157,7 @@ export class ReflowViewComponent {
   protected readonly copy = COPY.reader;
   protected readonly noteIcon = inject(DomSanitizer).bypassSecurityTrustHtml(icon('note', 12));
   private readonly scroll = viewChild.required<ElementRef<HTMLElement>>('scroll');
+  private readonly selection = inject(SelectionService, { optional: true });
 
   protected readonly state = signal<State>({ kind: 'loading' });
   protected readonly paragraphs = computed(() => {
@@ -165,7 +189,7 @@ export class ReflowViewComponent {
       paragraphs.map((p) => p.text),
       marks,
     );
-    return paragraphs.map((p, i) => ({ rtl: p.rtl, runs: runs[i] }));
+    return paragraphs.map((p, i) => ({ rtl: p.rtl, selectable: p.text.trim().length >= 12, runs: runs[i] }));
   });
   protected readonly colors = computed(() => THEME_VARS[this.theme()]);
   protected readonly fontPx = computed(() => Math.round(BASE_FONT_PX * this.zoom() * 100) / 100);
@@ -199,6 +223,19 @@ export class ReflowViewComponent {
         );
       });
     });
+  }
+
+  protected selectParagraph(e: MouseEvent, index: number): void {
+    e.stopPropagation();
+    const para = this.scroll().nativeElement.querySelectorAll<HTMLElement>('article p')[index];
+    if (!para) return;
+    const sel = window.getSelection();
+    if (!sel) return;
+    const range = document.createRange();
+    range.selectNodeContents(para);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    this.selection?.refreshNow();
   }
 
   protected clicked(e: MouseEvent): void {

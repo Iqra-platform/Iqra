@@ -70,6 +70,9 @@ const DEFAULT_RATIO = 1.414;
                   [annotations]="onPage(box.index + 1)"
                   [flashId]="flashId()"
                   [areaTool]="tool() === 'area'"
+                  [paragraphSelect]="paragraphSelect()"
+                  [rtl]="rtl()"
+                  [forced]="forced()"
                   (areaDrawn)="areaDrawn.emit($event)"
                   (annotationTap)="annotationTap.emit($event)"
                   (linkJump)="linkJump.emit($event)"
@@ -104,6 +107,9 @@ export class ScrollerComponent implements OnDestroy {
   readonly linkJump = output<Place>();
   /** The active drawing tool; anything but 'none' turns pinch and tap handling off. */
   readonly tool = input<'none' | 'area'>('none');
+  readonly paragraphSelect = input(false);
+  readonly rtl = input(false);
+  readonly forced = input(false);
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
   readonly tap = output<void>();
 
@@ -201,7 +207,20 @@ export class ScrollerComponent implements OnDestroy {
   private destroyed = false;
   /** The page under the viewport centre and the fraction down it; survives zoom and height changes. */
   private anchor: { index: number; frac: number } = { index: 0, frac: 0 };
-  private gestureOrigin: { ox: number; oy: number; startX: number; startY: number } | undefined;
+  private gestureOrigin: {
+    ox: number;
+    oy: number;
+    startX: number;
+    startY: number;
+    stageLeftInVp: number;
+    stageTopInVp: number;
+    vpW: number;
+    vpH: number;
+    topPad: number;
+    basePageLeft: number;
+    basePageW: number;
+    baseTotalH: number;
+  } | undefined;
   private pendingFocal: { index: number; frac: number; fx: number; screenX: number; screenY: number } | undefined;
   private pendingZoomRestore = false;
   private lastZoom: number | undefined;
@@ -350,20 +369,44 @@ export class ScrollerComponent implements OnDestroy {
       this.gestureOrigin = undefined;
       return;
     }
-    const stage = this.viewport().nativeElement.querySelector<HTMLElement>('.stage');
+    const vp = this.viewport().nativeElement;
+    const stage = vp.querySelector<HTMLElement>('.stage');
     if (!stage) return;
     if (!this.gestureOrigin || this.gestureOrigin.startX !== preview.startX || this.gestureOrigin.startY !== preview.startY) {
       const rect = stage.getBoundingClientRect();
+      const vpRect = vp.getBoundingClientRect();
       this.gestureOrigin = {
         ox: preview.startX - rect.left,
         oy: preview.startY - rect.top,
         startX: preview.startX,
         startY: preview.startY,
+        stageLeftInVp: rect.left - vpRect.left,
+        stageTopInVp: rect.top - vpRect.top,
+        vpW: vpRect.width,
+        vpH: vpRect.height,
+        topPad: this.topPad(),
+        basePageLeft: this.pageLeft(),
+        basePageW: this.pageWidth(),
+        baseTotalH: this.totalHeight(),
       };
     }
-    const { ox, oy } = this.gestureOrigin;
-    const tx = (preview.clientX - preview.startX) + ox * (1 - preview.scale);
-    const ty = (preview.clientY - preview.startY) + oy * (1 - preview.scale);
+    const o = this.gestureOrigin;
+    const rawTx = (preview.clientX - preview.startX) + o.ox * (1 - preview.scale);
+    const rawTy = (preview.clientY - preview.startY) + o.oy * (1 - preview.scale);
+    let tx = rawTx;
+    let ty = rawTy;
+    if (o.vpW > 0 && o.basePageW > 0) {
+      const targetPageW = o.basePageW * preview.scale;
+      const desiredPageLeftInVp = targetPageW <= o.vpW
+        ? (o.vpW - targetPageW) / 2
+        : Math.min(0, Math.max(o.vpW - targetPageW, o.stageLeftInVp + rawTx + o.basePageLeft * preview.scale));
+      tx = desiredPageLeftInVp - o.stageLeftInVp - o.basePageLeft * preview.scale;
+      const targetTotalH = o.baseTotalH * preview.scale;
+      const rawTopInVp = o.stageTopInVp + rawTy;
+      const minTopInVp = Math.min(o.topPad, o.vpH - targetTotalH);
+      const clampedTopInVp = Math.min(o.topPad, Math.max(minTopInVp, rawTopInVp));
+      ty = clampedTopInVp - o.stageTopInVp;
+    }
     this.previewTransform.set(`translate3d(${tx}px,${ty}px,0) scale(${preview.scale})`);
   }
 

@@ -23,7 +23,7 @@ import { MouseSelectionDirective } from './mouse-selection.directive';
 import { normalizeArabicForms } from './arabic-text';
 import { SelectionService, selectWordAt } from './selection.service';
 import { measureTextLayer, selectedLayerText } from './text-layer';
-import type { TextItem } from './text';
+import { groupParagraphs, type TextItem } from './text';
 import { noteMarkerPosition, type NoteMarkerPosition } from './note-marker-position';
 import type { PdfLink, PageRenderer } from './pdf-session';
 import type { Place } from './jump-history';
@@ -68,6 +68,19 @@ const FILTERS: Record<PageTheme, string> = {
         (click)="onClick($event)"
         (copy)="onCopy($event)"
       ></div>
+      @if (paragraphMarkers().length > 0) {
+        @for (m of paragraphMarkers(); track m.key) {
+          <button
+            type="button"
+            class="para-btn"
+            [attr.aria-label]="translate('Select paragraph', 'تحديد الفقرة')"
+            [style.left]="'clamp(14px, ' + (m.x * 100) + '%, 100% - 14px)'"
+            [style.top.%]="m.y * 100"
+            (pointerdown)="$event.stopPropagation()"
+            (click)="selectParagraph($event, m)"
+          ></button>
+        }
+      }
       @if (interactive() && withText() && !areaTool() && painted() && !failed()) {
         @for (link of links(); track $index) {
           <button type="button" class="pdf-link" [attr.aria-label]="translate('Go to linked page', 'الانتقال إلى الصفحة المرتبطة')"
@@ -107,10 +120,10 @@ const FILTERS: Record<PageTheme, string> = {
       color: transparent;
       /* Each span carries pdf.js's own dir; the layer itself must not force a direction on Arabic text. */
       unicode-bidi: plaintext;
-      user-select: none;
-      -webkit-user-select: none;
+      user-select: text;
+      -webkit-user-select: text;
     }
-    .text-layer.inert { pointer-events: none; }
+    .text-layer.inert { pointer-events: none; user-select: none; -webkit-user-select: none; }
     .text-layer ::ng-deep span, .text-layer ::ng-deep br {
       position: absolute; margin: 0; padding: 0; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0;
       /* pdf.js sets --font-height, --scale-x and --rotate per span, and --total-scale-factor on the layer. */
@@ -120,8 +133,17 @@ const FILTERS: Record<PageTheme, string> = {
     .text-layer ::ng-deep span[data-item] { user-select: text; -webkit-user-select: text; }
     .text-layer ::ng-deep .markedContent { display: contents; }
     .text-layer ::ng-deep ::selection { background: var(--sel); color: transparent; }
-    .pdf-link { position: absolute; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
+    .pdf-link { position: absolute; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
     .pdf-link:is(:hover, :focus-visible) { background: var(--sel); }
+    .para-btn {
+      position: absolute; z-index: 2; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+      display: grid; place-items: center; background: transparent; cursor: pointer;
+      transform: translate(-50%, -50%); opacity: .45; user-select: none; -webkit-user-select: none;
+      transition: opacity 150ms;
+    }
+    .para-btn::before { content: ''; width: 5px; height: 14px; border-radius: 999px; background: var(--accent); }
+    .para-btn:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    .para-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .shimmer::after {
       content: '';
       position: absolute;
@@ -142,6 +164,8 @@ const FILTERS: Record<PageTheme, string> = {
       padding: 16px;
       text-align: center;
       color: var(--fg);
+      user-select: none;
+      -webkit-user-select: none;
       background: color-mix(in srgb, var(--surface) 85%, transparent);
     }
     .failed p { margin: 0; color: var(--muted); }
@@ -177,6 +201,9 @@ export class PageViewComponent implements OnDestroy {
   readonly withText = input(true);
   /** The area tool is on: drags draw a rectangle and the text layer ignores the pointer. */
   readonly areaTool = input(false);
+  readonly paragraphSelect = input(false);
+  readonly rtl = input(false);
+  readonly forced = input(false);
   readonly rendered = output<number>();
   readonly annotationTap = output<Annotation>();
   readonly areaDrawn = output<{ page: number; rect: Rect }>();
@@ -229,6 +256,64 @@ export class PageViewComponent implements OnDestroy {
     }
     return positions;
   });
+
+  protected readonly paragraphMarkers = computed(() => {
+    this.zoomTick();
+    if (!this.paragraphSelect() || !this.interactive() || !this.withText() || this.areaTool() || !this.painted() || this.failed()) {
+      return [] as { key: string; x: number; y: number; startItem: number; endItem: number }[];
+    }
+    const layout = this.laidOut();
+    if (layout?.page !== this.page()) return [];
+    const layer = this.textLayer().nativeElement;
+    const pageBox = layer.getBoundingClientRect();
+    if (!pageBox.width || !pageBox.height) return [];
+    const spans = new Map<number, HTMLElement>();
+    for (const span of layer.querySelectorAll<HTMLElement>('span[data-item]')) {
+      if (span.firstChild) spans.set(Number(span.dataset['item']), span);
+    }
+    if (!spans.size) return [];
+    const blocks = groupParagraphs(layout.items, { rtl: this.rtl(), forced: this.forced() });
+    const out: { key: string; x: number; y: number; startItem: number; endItem: number }[] = [];
+    blocks.forEach((block, bi) => {
+      if (block.text.trim().length < 12) return;
+      const connected: { item: number; rect: DOMRect }[] = [];
+      for (const idx of block.itemIndices) {
+        const span = spans.get(idx);
+        if (!span) continue;
+        const rect = span.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) connected.push({ item: idx, rect });
+      }
+      if (!connected.length) return;
+      const first = connected.reduce((best, cur) => (cur.rect.top < best.rect.top ? cur : best));
+      const lineSpans = connected.filter((c) => Math.abs(c.rect.top - first.rect.top) <= 0.5 * first.rect.height);
+      const lineLeft = Math.min(...lineSpans.map((c) => c.rect.left));
+      const lineRight = Math.max(...lineSpans.map((c) => c.rect.right));
+      const lineMidY = (Math.min(...lineSpans.map((c) => c.rect.top)) + Math.max(...lineSpans.map((c) => c.rect.bottom))) / 2;
+      const x = block.rtl
+        ? Math.min(0.97, (lineRight - pageBox.left) / pageBox.width + 0.018)
+        : Math.max(0.03, (lineLeft - pageBox.left) / pageBox.width - 0.018);
+      const y = Math.min(0.98, Math.max(0.02, (lineMidY - pageBox.top) / pageBox.height));
+      const sortedItems = connected.map((c) => c.item).sort((a, b) => a - b);
+      out.push({ key: `${bi}:${sortedItems[0]}`, x, y, startItem: sortedItems[0], endItem: sortedItems[sortedItems.length - 1] });
+    });
+    return out;
+  });
+
+  protected selectParagraph(e: MouseEvent, m: { startItem: number; endItem: number }): void {
+    e.stopPropagation();
+    const layer = this.textLayer().nativeElement;
+    const startSpan = layer.querySelector<HTMLElement>(`span[data-item="${m.startItem}"]`);
+    const endSpan = layer.querySelector<HTMLElement>(`span[data-item="${m.endItem}"]`);
+    const startNode = startSpan?.firstChild;
+    const endNode = endSpan?.firstChild;
+    if (!startNode || !endNode) return;
+    const endLen = endNode instanceof Text ? endNode.length : (endSpan.textContent ?? '').length;
+    const sel = window.getSelection();
+    if (!sel) return;
+    sel.removeAllRanges();
+    sel.setBaseAndExtent(startNode, 0, endNode, endLen);
+    this.selection?.refreshNow();
+  }
 
   /** Keep the measured lines for this render so editing a note does not remeasure every word. */
   private readonly noteTextLayout = computed(() => {

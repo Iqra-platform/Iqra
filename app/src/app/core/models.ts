@@ -210,6 +210,8 @@ export interface Settings extends SyncMeta {
   defaultView: 'page' | 'reflow';
   /** Missing retains the default, which shows an exit summary. */
   showReadingSessionSummary?: boolean;
+  /** Optional subtle marker beside paragraphs to select a paragraph in one tap (PDF & EPUB). */
+  oneTapParagraphSelect?: boolean;
   readerTheme: 'paper' | 'sepia' | 'night';
   /** App theme. 'light' is the stored value for Modern and is kept so older records and backups stay valid. */
   appTheme?: 'light' | 'calm' | 'dark' | 'system';

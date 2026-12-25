@@ -33,6 +33,7 @@ class FakeRenderer implements PageRenderer {
     [page]="page()"
     [zoom]="zoom()"
     [rtl]="false"
+    [paragraphSelect]="paragraphSelect()"
     theme="sepia"
     (pageChange)="changes.push($event)"
     (showPage)="shown = shown + 1"
@@ -46,6 +47,7 @@ class HostComponent {
   renderer = new FakeRenderer();
   page = signal(3);
   zoom = signal(1);
+  paragraphSelect = signal(false);
   changes: number[] = [];
   shown = 0;
   taps = 0;
@@ -235,6 +237,21 @@ describe('ReflowViewComponent', () => {
     it('the article carries its page for the selection service', async () => {
       await settle();
       expect(el.querySelector<HTMLElement>('article.reflow-article')!.dataset['page']).toBe('3');
+    });
+
+    it('renders .para-btn as a sibling outside <p> only when paragraphSelect is true and selects the paragraph without toggling bars', async () => {
+      await settle();
+      expect(el.querySelector('.para-btn')).toBeNull();
+      host.paragraphSelect.set(true);
+      await settle();
+      const btns = el.querySelectorAll<HTMLButtonElement>('.para-btn');
+      expect(btns).toHaveLength(2);
+      const firstPara = el.querySelectorAll('article p')[0];
+      expect(firstPara.contains(btns[0])).toBe(false);
+      btns[0].click();
+      expect(window.getSelection()?.toString()).toContain('This is the first paragraph');
+      expect(host.taps).toBe(0);
+      window.getSelection()?.removeAllRanges();
     });
   });
 });

@@ -117,4 +117,13 @@ describe('ReadingSettingsSheetComponent', () => {
     expect(radio(COPY.reader.night).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('One-tap paragraph select switch persists settings.oneTapParagraphSelect', async () => {
+    const toggle = el.querySelector<HTMLInputElement>('input[type="checkbox"][role="switch"]')!;
+    expect(toggle.checked).toBe(false);
+    toggle.click();
+    await vi.waitFor(async () => expect((await db.settings.get('settings'))?.oneTapParagraphSelect).toBe(true));
+    fixture.detectChanges();
+    expect(toggle.checked).toBe(true);
+  });
+
 });

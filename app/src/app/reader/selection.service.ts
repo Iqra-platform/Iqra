@@ -61,10 +61,17 @@ function caretOf(layer: HTMLElement, container: Node, offset: number, edge: 'sta
   let span: HTMLElement | null;
   const at = offset;
   if (container === layer || (container instanceof Element && !container.closest('[data-item]'))) {
-    // A boundary between the layer's children: it sits before the child at `offset` (start) or after the one before it (end).
-    const child = container.childNodes[edge === 'start' ? offset : offset - 1];
-    span =
-      child instanceof Element ? (child.closest<HTMLElement>('[data-item]') ?? child.querySelector<HTMLElement>('[data-item]')) : null;
+    // A boundary between the layer's children (which may land on a <br> or empty node): walk to the nearest [data-item] span.
+    const step = edge === 'start' ? 1 : -1;
+    let i = edge === 'start' ? offset : offset - 1;
+    span = null;
+    while (i >= 0 && i < container.childNodes.length) {
+      const child = container.childNodes[i];
+      span =
+        child instanceof Element ? (child.closest<HTMLElement>('[data-item]') ?? child.querySelector<HTMLElement>('[data-item]')) : null;
+      if (span) break;
+      i += step;
+    }
     if (!span) return null;
     const item = Number(span.dataset['item']);
     return { item, offset: edge === 'start' ? 0 : (span.textContent ?? '').length };
@@ -112,6 +119,11 @@ export class SelectionService implements OnDestroy {
 
   endMouseDrag(): void {
     this.mouseDragging = false;
+    this.onChange(true);
+  }
+
+  /** Immediately reads and publishes the current browser selection without waiting for debounce. */
+  refreshNow(): void {
     this.onChange(true);
   }
 

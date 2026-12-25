@@ -16,6 +16,12 @@ export interface Paragraph {
   rtl: boolean;
 }
 
+export interface ParagraphBlock extends Paragraph {
+  start: { item: number; offset: number };
+  end: { item: number; offset: number };
+  itemIndices: number[];
+}
+
 const ARABIC = /[؀-ۿﭐ-﷿ﹰ-﻿]/;
 const SENTENCE_END = /[.؟!?:]$/;
 const LATIN_HYPHEN_END = /[A-Za-z]-$/;
@@ -69,39 +75,46 @@ export function hasSelectableText(items: TextItem[]): boolean {
   return false;
 }
 
+interface IndexedItem {
+  item: TextItem;
+  index: number;
+}
+
 interface Line {
   y: number;
   text: string;
+  itemIndices: number[];
 }
 
-function groupLines(items: TextItem[], rtl: boolean, forced: boolean): Line[] {
-  const sorted = [...items].sort((a, b) => b.transform[5] - a.transform[5]);
-  const groups: { y: number; items: TextItem[] }[] = [];
-  for (const it of sorted) {
+function groupLines(items: IndexedItem[], rtl: boolean, forced: boolean): Line[] {
+  const sorted = [...items].sort((a, b) => b.item.transform[5] - a.item.transform[5]);
+  const groups: { y: number; entries: IndexedItem[] }[] = [];
+  for (const entry of sorted) {
+    const it = entry.item;
     const y = it.transform[5];
     const h = it.height || Math.abs(it.transform[3]);
     const current = groups[groups.length - 1];
     if (current && Math.abs(y - current.y) <= SAME_LINE_FACTOR * h) {
-      current.items.push(it);
+      current.entries.push(entry);
     } else {
-      groups.push({ y, items: [it] });
+      groups.push({ y, entries: [entry] });
     }
   }
   return groups.map((g) => {
-    const xOf = (it: TextItem) => it.transform[4];
+    const xOf = (e: IndexedItem) => e.item.transform[4];
     // An Arabic line reads right to left whatever the book's direction says, keeping Latin phrases in their own order.
     // A line with no Arabic in a book marked rtl keeps the plain right-to-left order.
     // When the reader chose a direction for the book, that choice decides every line.
-    const arabic = forced ? rtl : isArabicParagraph(g.items.map((it) => it.str).join(' '));
+    const arabic = forced ? rtl : isArabicParagraph(g.entries.map((e) => e.item.str).join(' '));
     const ordered = arabic
-      ? readRtlLine(g.items, (it) => it.str, xOf)
-      : [...g.items].sort((a, b) => (rtl ? xOf(b) - xOf(a) : xOf(a) - xOf(b)));
+      ? readRtlLine(g.entries, (e) => e.item.str, xOf)
+      : [...g.entries].sort((a, b) => (rtl ? xOf(b) - xOf(a) : xOf(a) - xOf(b)));
     const text = ordered
-      .map((it, i) => (i > 0 && !joinsArabicWord(ordered[i - 1], it) ? ' ' : '') + it.str)
+      .map((e, i) => (i > 0 && !joinsArabicWord(ordered[i - 1].item, e.item) ? ' ' : '') + e.item.str)
       .join('')
       .replace(/ {2,}/g, ' ')
       .trim();
-    return { y: g.y, text };
+    return { y: g.y, text, itemIndices: ordered.map((e) => e.index) };
   });
 }
 
@@ -125,9 +138,14 @@ export function isArabicParagraph(text: string): boolean {
   return arabic / letters.length >= ARABIC_SHARE;
 }
 
-/** Groups a page's text items into lines, then lines into paragraphs, in reading order. */
-export function buildReflow(items: TextItem[], opts: { rtl: boolean; forced?: boolean }): Paragraph[] {
-  const lines = groupLines(items.filter((it) => it.str.trim() !== ''), opts.rtl, opts.forced ?? false);
+/** Groups a page's text items into paragraph blocks with source item indices, in reading order. */
+export function groupParagraphs(items: TextItem[], opts: { rtl: boolean; forced?: boolean }): ParagraphBlock[] {
+  const indexed: IndexedItem[] = [];
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    if (item.str.trim() !== '') indexed.push({ item, index });
+  }
+  const lines = groupLines(indexed, opts.rtl, opts.forced ?? false);
   if (lines.length === 0) return [];
 
   const gaps: number[] = [];
@@ -135,8 +153,9 @@ export function buildReflow(items: TextItem[], opts: { rtl: boolean; forced?: bo
   const lineSpacing = gaps.length > 0 ? median(gaps) : 0;
   const longest = Math.max(...lines.map((l) => l.text.length));
 
-  const texts: string[] = [];
-  let current = lines[0].text;
+  const blocks: { text: string; itemIndices: number[] }[] = [];
+  let currentText = lines[0].text;
+  let currentIndices = [...lines[0].itemIndices];
   for (let i = 1; i < lines.length; i++) {
     const prev = lines[i - 1];
     const line = lines[i];
@@ -144,13 +163,30 @@ export function buildReflow(items: TextItem[], opts: { rtl: boolean; forced?: bo
     const shortEnd =
       prev.text.length < SHORT_LINE_FACTOR * longest && SENTENCE_END.test(prev.text);
     if (bigGap || shortEnd) {
-      texts.push(current);
-      current = line.text;
+      blocks.push({ text: currentText, itemIndices: currentIndices });
+      currentText = line.text;
+      currentIndices = [...line.itemIndices];
     } else {
-      current = joinLines(current, line.text);
+      currentText = joinLines(currentText, line.text);
+      currentIndices.push(...line.itemIndices);
     }
   }
-  texts.push(current);
+  blocks.push({ text: currentText, itemIndices: currentIndices });
 
-  return texts.map((text) => ({ text, rtl: isArabicParagraph(text) }));
+  return blocks.map(({ text, itemIndices }) => {
+    const firstItem = Math.min(...itemIndices);
+    const lastItem = Math.max(...itemIndices);
+    return {
+      text,
+      rtl: isArabicParagraph(text),
+      start: { item: firstItem, offset: 0 },
+      end: { item: lastItem, offset: items[lastItem].str.length },
+      itemIndices,
+    };
+  });
+}
+
+/** Groups a page's text items into lines, then lines into paragraphs, in reading order. */
+export function buildReflow(items: TextItem[], opts: { rtl: boolean; forced?: boolean }): Paragraph[] {
+  return groupParagraphs(items, opts).map(({ text, rtl }) => ({ text, rtl }));
 }

@@ -295,4 +295,27 @@ describe('ScrollerComponent', () => {
     // Immediately after zoom input changes, the visible page must not be evicted before restoreAnchor runs.
     expect(renderedPages()).toContain(currentPage);
   });
+
+  it('keeps off-center zoom-out preview centered horizontally and clamps zoom-in translation to bounds', async () => {
+    await create();
+    const scroller = fixture.debugElement.children[0].componentInstance as ScrollerComponent & {
+      onZoomPreview: (p: { zoom: number; scale: number; startX: number; startY: number; clientX: number; clientY: number } | null) => void;
+    };
+    const vp = viewport();
+    const stage = el.querySelector('.stage') as HTMLElement;
+    const column = el.querySelector('.column') as HTMLElement;
+    vi.spyOn(vp, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, VIEW_W, VIEW_H));
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, VIEW_W, 6000));
+
+    scroller.onZoomPreview({ zoom: 0.7, scale: 0.7, startX: 40, startY: 200, clientX: 40, clientY: 200 });
+    fixture.detectChanges();
+    expect(column.style.transform).toContain('translate3d(60px,');
+
+    scroller.onZoomPreview(null);
+    scroller.onZoomPreview({ zoom: 2, scale: 2, startX: 390, startY: 200, clientX: 500, clientY: 200 });
+    fixture.detectChanges();
+    const m = column.style.transform.match(/translate3d\(([^p]+)px,/);
+    expect(Number(m?.[1])).toBeLessThanOrEqual(0);
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(-VIEW_W);
+  });
 });

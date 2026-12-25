@@ -26,7 +26,10 @@ Opening a book and reading it: PDF and EPUB rendering on the device, page turnin
 ## Cross-cutting rules
 
 - PDF page mode zooms from 35% to 400% of fit width. Toolbar, keyboard and pinch share the bound. Reading Mode uses 80% to 200% text scaling.
-- Pinch and `Ctrl+wheel` / trackpad pinch zoom preview smoothly with GPU-composited `transform: scale()` anchored to the gesture midpoint or cursor, committing layout and crisp canvas redraws once the gesture settles. Zoom-only updates rescale the existing text layer via `--total-scale-factor` without rebuilding spans.
+- Pinch and `Ctrl+wheel` / trackpad pinch zoom preview smoothly with GPU-composited `transform: scale()` anchored to the gesture midpoint or cursor, clamped to post-commit horizontal/vertical bounds so off-center zooming never snaps on settle. Zoom-only updates rescale the existing text layer via `--total-scale-factor` without rebuilding spans.
+- Upright PDF text-layer spans are calibrated against PDF item widths (`calibrateTextLayerSpans`) to reduce Arabic RTL margin overshoot.
+- `.text-layer` keeps `user-select: text` for stable mobile touch handles, while UI buttons stay `user-select: none`, and taps preceded by a `selectionchange` do not clear an active selection.
+- Optional `Settings.oneTapParagraphSelect` (default off) shows a subtle inline-start margin marker beside paragraphs (`>= 12` chars) to select the full paragraph in one tap in PDF Page Mode, PDF Reading Mode, and EPUB without mutating paragraph/chapter DOM offsets.
 - New PDFs without a saved position default strictly to Page view (`'page'`) unless the reader explicitly chose Reading Mode in Reading preferences.
 - Rendering is on the device only; no book content leaves it except to the reader's own Drive.
 - Page turns are local writes. They do not start a sync; the position is pushed when the reader closes or at its 15-minute max wait ([sync policy](../sync/sync-policy.md)).

@@ -57,6 +57,8 @@ export class ZoomGesturesDirective implements OnDestroy {
   private wheelGesture: {
     baseZoom: number;
     targetZoom: number;
+    startX: number;
+    startY: number;
     clientX: number;
     clientY: number;
     timer: ReturnType<typeof setTimeout>;
@@ -129,7 +131,7 @@ export class ZoomGesturesDirective implements OnDestroy {
     this.cancelFrame();
     this.zoomPreview.emit(null);
     if (Math.abs(w.targetZoom - w.baseZoom) > 0.001) {
-      this.commit({ zoom: w.targetZoom, startX: w.clientX, startY: w.clientY, clientX: w.clientX, clientY: w.clientY });
+      this.commit({ zoom: w.targetZoom, startX: w.startX, startY: w.startY, clientX: w.clientX, clientY: w.clientY });
     }
   }
 
@@ -228,12 +230,16 @@ export class ZoomGesturesDirective implements OnDestroy {
     }
     const baseZoom = this.wheelGesture?.baseZoom ?? this.zoom();
     const current = this.wheelGesture?.targetZoom ?? this.zoom();
+    const startX = this.wheelGesture?.startX ?? e.clientX;
+    const startY = this.wheelGesture?.startY ?? e.clientY;
     const targetZoom = wheelZoom(current, e.deltaY, e.deltaMode, 'page');
     if (this.wheelGesture) clearTimeout(this.wheelGesture.timer);
     const timer = setTimeout(() => this.flushWheel(), WHEEL_SETTLE_MS);
     this.wheelGesture = {
       baseZoom,
       targetZoom,
+      startX,
+      startY,
       clientX: e.clientX,
       clientY: e.clientY,
       timer,
@@ -241,8 +247,8 @@ export class ZoomGesturesDirective implements OnDestroy {
     this.emitPreviewThrottled({
       zoom: targetZoom,
       scale: targetZoom / baseZoom,
-      startX: e.clientX,
-      startY: e.clientY,
+      startX,
+      startY,
       clientX: e.clientX,
       clientY: e.clientY,
     });

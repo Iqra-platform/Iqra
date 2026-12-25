@@ -4,6 +4,7 @@ import { COPY } from '../ui/copy';
 import type { Annotation } from '../core/models';
 import { PageRenderer, PageSize } from './pdf-session';
 import { PageViewComponent } from './page-view.component';
+import type { TextItem } from './text';
 
 interface Call {
   page: number;
@@ -33,7 +34,7 @@ class FakeRenderer implements PageRenderer {
       });
     });
   }
-  async textItems(page: number) {
+  async textItems(page: number): Promise<TextItem[]> {
     this.itemsAsked.push(page);
     return [];
   }
@@ -58,6 +59,7 @@ class FakeRenderer implements PageRenderer {
     [zoom]="zoom()"
     [theme]="theme()"
     [withText]="withText()"
+    [paragraphSelect]="paragraphSelect()"
     [annotations]="anns()"
     (rendered)="done.push($event)"
     (annotationTap)="taps.push($event)"
@@ -70,6 +72,7 @@ class HostComponent {
   fit = signal(400);
   zoom = signal(1);
   withText = signal(true);
+  paragraphSelect = signal(false);
   theme = signal<'paper' | 'sepia' | 'night'>('paper');
   done: number[] = [];
   anns = signal<Annotation[]>([]);
@@ -381,5 +384,41 @@ describe('PageViewComponent', () => {
     expect(box.classList.contains('shimmer')).toBe(false);
     expect(fx.componentInstance.renderer.calls).toHaveLength(1);
     fx.destroy();
+  });
+
+  it('renders .para-btn only when paragraphSelect is true and selects the paragraph spans on click', async () => {
+    document.body.appendChild(el);
+    try {
+      host.renderer.textItems = async () => [
+        { str: 'First paragraph text here.', transform: [10, 0, 0, 10, 10, 700], width: 200, height: 12 },
+      ];
+      const layer = el.querySelector('.text-layer') as HTMLElement;
+      const span = document.createElement('span');
+      span.dataset['item'] = '0';
+      span.textContent = 'First paragraph text here.';
+      layer.append(span);
+      vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 560));
+      vi.spyOn(span, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 40, 200, 14));
+
+      host.renderer.calls.at(-1)!.resolve();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host.renderer.textLayers).toHaveLength(1);
+      });
+      await settle();
+      expect(el.querySelector('.para-btn')).toBeNull();
+
+      host.paragraphSelect.set(true);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelector('.para-btn')).not.toBeNull();
+      });
+      const btn = el.querySelector<HTMLButtonElement>('.para-btn')!;
+      btn.click();
+      expect(window.getSelection()?.toString()).toBe('First paragraph text here.');
+      window.getSelection()?.removeAllRanges();
+    } finally {
+      el.remove();
+    }
   });
 });

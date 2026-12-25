@@ -92,6 +92,17 @@ describe('ZoomGesturesDirective', () => {
     expect(host.commits[0]).toMatchObject({ startX: 120, startY: 200, clientX: 120, clientY: 200 });
   });
 
+  it('ctrl+wheel preserves initial startX/startY when cursor moves mid-gesture', async () => {
+    box.dispatchEvent(new WheelEvent('wheel', { deltaY: -50, clientX: 80, clientY: 120, ctrlKey: true, bubbles: true, cancelable: true }));
+    box.dispatchEvent(new WheelEvent('wheel', { deltaY: -50, clientX: 160, clientY: 220, ctrlKey: true, bubbles: true, cancelable: true }));
+    await frame();
+    expect(host.previews.at(-1)).toMatchObject({ startX: 80, startY: 120, clientX: 160, clientY: 220 });
+
+    await new Promise((r) => setTimeout(r, 170));
+    expect(host.commits).toHaveLength(1);
+    expect(host.commits[0]).toMatchObject({ startX: 80, startY: 120, clientX: 160, clientY: 220 });
+  });
+
   it('plain wheel is left alone', () => {
     const e = new WheelEvent('wheel', { deltaY: -10, bubbles: true, cancelable: true });
     box.dispatchEvent(e);
