@@ -41,7 +41,7 @@ Honors [cost model and billing protection](cost-model-and-billing-protection.md)
 ### Track 2 — Iqra Visual Soul and Design Language Refresh
 
 - Interactive HTML design exploration sprint (2–3 distinct tactile, joyful, literary directions in Arabic RTL and English LTR, light and dark) before Angular CSS edits — moving away from flat SaaS card aesthetics toward a warm, unmistakable reading space.
-- Scope: App shell and Library bookshelf craft, **Deterministic Editorial Default Book Covers** (`book-cover.component.ts` + PDF cover page picker), Notes and Review commonplace-book feel, subtle joyful micro-interactions (calm, zero mascot or gimmicks), and **Branded Social Sharing Card** templates.
+- Scope: App shell and Library bookshelf craft, **Deterministic Editorial Default Book Covers** (`book-cover.component.ts` + PDF cover page picker), in-reader **Reading Settings sheet** redesign, Notes and Review commonplace-book feel, subtle joyful micro-interactions (calm, zero mascot or gimmicks), and **Branded Social Sharing Card** templates.
 
 ### Track 3 — v1.0 Launch and Activation Pack
 

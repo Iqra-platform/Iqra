@@ -79,6 +79,8 @@ export class ReaderGuideComponent {
   readonly settingsChange = output<boolean>();
   readonly closeContents = output<void>();
   readonly active = signal(false);
+  /** True while the PDF guide step highlights Track progress by inside Reading settings. */
+  readonly needsProgressControl = computed(() => this.active() && !this.epub() && this.index() === 2);
 
   protected readonly index = signal(0);
   protected readonly last = LAST_STEP;

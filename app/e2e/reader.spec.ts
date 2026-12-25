@@ -565,6 +565,7 @@ test.describe('reader', () => {
     const setMode = async (name: string) => {
       await showToolbar(page);
       await page.getByRole('button', { name: 'Reading settings' }).click();
+      await page.getByRole('button', { name: 'Advanced settings' }).click();
       await page.getByRole('radio', { name }).click();
       await page.getByRole('button', { name: 'Close' }).click();
     };

@@ -27,10 +27,6 @@ export const CHROME_COPY = {
   dirAuto: translate('Auto (detected)', 'تلقائي'),
   dirRtl: translate('Right to left', 'من اليمين إلى اليسار'),
   dirLtr: translate('Left to right', 'من اليسار إلى اليمين'),
-  textDirectionHint: translate(
-    'Auto follows the language of the book. Your choice is remembered for this book.',
-    'يتبع الوضع التلقائي لغة الكتاب. يُحفظ اختيارك لهذا الكتاب.',
-  ),
   chapterSep: '\u203a',
   expandAll: translate('Expand all', 'توسيع الكل'),
   collapseAll: translate('Collapse all', 'طيّ الكل'),
