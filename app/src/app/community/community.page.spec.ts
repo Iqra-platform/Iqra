@@ -27,26 +27,18 @@ describe('CommunityPage', () => {
     TestBed.resetTestingModule();
   });
 
-  const tabs = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   const panel = () => el.querySelector('[data-testid="community-panel"]')!.textContent!.replace(/\s+/g, ' ');
 
-  it('defaults to Circles, marked Coming soon', () => {
-    expect(tabs().map((t) => [t.textContent!.trim(), t.getAttribute('aria-selected')])).toEqual([['Circles', 'true'], ['Leaderboard', 'false']]);
+  it('shows the calm Reading Circles preview marked Coming soon without a leaderboard or BYOB jargon', () => {
     expect(panel()).toContain('Coming soon');
-    expect(panel()).toContain('Small groups reading the same book');
-    expect(panel()).toContain('Preview');
+    expect(panel()).toContain('Reading Circles');
+    expect(panel()).toContain('Early preview');
+    expect(panel().toLowerCase()).not.toContain('leaderboard');
+    expect(panel().toLowerCase()).not.toContain('byob');
   });
 
-  it('switching to Leaderboard shows its panel', () => {
-    tabs()[1].click();
-    fixture.detectChanges();
-    expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
-    expect(panel()).toContain('See how your reading time compares');
-    expect(el.querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe('tab-leaderboard');
-  });
-
-  it('has no controls besides the two tabs', () => {
-    expect(el.querySelectorAll('a, input, select, textarea').length).toBe(0);
-    expect(el.querySelectorAll('button').length).toBe(2);
+  it('keeps the coming-soon page completely offline and static with no controls', () => {
+    expect(el.querySelectorAll('a, button, input, select, textarea').length).toBe(0);
+    expect(el.textContent).toContain('private');
   });
 });

@@ -1,28 +1,33 @@
 import { translate } from '../core/app-language';
 
-/** Copy for the Community tab. Circles and Leaderboard are not built yet. */
+/** Copy for the Community tab: calm Reading Circles coming soon, no leaderboards. */
 export const COMMUNITY_COPY = {
   title: translate('Community', 'المجتمع'),
-  views: translate('Community features', 'ميزات المجتمع'),
+  subtitle: translate(
+    'Calm reading circles without social noise or stressful leaderboards.',
+    'حلقات قراءة هادئة بدون ضوضاء الشبكات الاجتماعية أو سباق الأرقام.',
+  ),
   soon: translate('Coming soon', 'قريبًا'),
-  preview: translate('Preview', 'معاينة'),
-  previewTitle: translate('What it will look like', 'كيف ستبدو'),
-  privacy: translate('Nothing is shared until you choose to join.', 'لا تتم مشاركة أي شيء حتى تختار الانضمام.'),
+  preview: translate('Early preview', 'معاينة أولية'),
+  privacy: translate(
+    'Your library, books and notes remain completely private unless you choose to share.',
+    'مكتبتك وكتبك وملاحظاتك خاصة بك وحدك ولا تُشارك إلا باختيارك.',
+  ),
   circles: {
-    tab: translate('Circles', 'الحلقات'),
-    body: translate('Small groups reading the same book, sharing notes and keeping each other going.', 'مجموعات صغيرة تقرأ الكتاب نفسه وتتشارك الملاحظات ويشجّع بعضها بعضًا.'),
+    heading: translate('Reading Circles are being crafted thoughtfully', 'حلقات القراءة قيد التصميم بعناية'),
+    body: translate(
+      'Small groups reading together at their own pace, sharing spoiler-safe notes and reflections while keeping full privacy.',
+      'مجموعات صغيرة تقرأ معًا بهدوء، تتشارك الملاحظات والتأملات دون حرق للأحداث مع الحفاظ الكامل على الخصوصية.',
+    ),
     examples: [
-      { title: translate('Book club', 'نادي الكتاب'), meta: translate('6 readers · 34 shared notes', '6 قرّاء · 34 ملاحظة مشتركة') },
-      { title: translate('Weekend reading circle', 'حلقة قراءة نهاية الأسبوع'), meta: translate('12 readers · chapter 4 this week', '12 قارئًا · الفصل 4 هذا الأسبوع') },
+      {
+        title: translate('Private study circle', 'حلقة قراءة مع الأصدقاء'),
+        meta: translate('6 friends · spoiler-safe notes & summaries', '6 أصدقاء · مشاركة الملاحظات والملخصات دون حرق'),
+      },
+      {
+        title: translate('Monthly reading club', 'نادي القراءة الشهري'),
+        meta: translate('Each reader opens their own copy · aligned margin notes', 'كل قارئ يقرأ من نسخته الخاصة · هوامش وملاحظات مشتركة'),
+      },
     ],
   },
-  leaderboard: {
-    tab: translate('Leaderboard', 'لوحة المتصدرين'),
-    body: translate('See how your reading time compares with friends each week.', 'قارن وقت قراءتك بأصدقائك كل أسبوع.'),
-    examples: [
-      { title: translate('1 · Reader', '1 · قارئ'), meta: translate('5 h 20 min this week', '5 س 20 د هذا الأسبوع') },
-      { title: translate('2 · Reader', '2 · قارئ'), meta: translate('4 h 05 min this week', '4 س 5 د هذا الأسبوع') },
-      { title: translate('3 · You', '3 · أنت'), meta: translate('3 h 10 min this week', '3 س 10 د هذا الأسبوع') },
-    ],
-  },
-};
+} as const;

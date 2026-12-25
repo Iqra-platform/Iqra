@@ -11,11 +11,11 @@ import { AccountMenuComponent } from './account-menu.component';
 describe('AccountMenuComponent', () => {
   let el: HTMLElement;
   let router: Router;
-  const settings = signal({ appTheme: 'calm' });
-  const updateTheme = vi.fn(async (patch: { appTheme: string }) => settings.set(patch));
+  const settings = signal<{ appTheme?: string; appPalette?: string }>({ appTheme: 'calm', appPalette: 'linen' });
+  const updateTheme = vi.fn(async (patch: { appTheme?: string; appPalette?: string }) => settings.update((s) => ({ ...s, ...patch })));
 
   beforeEach(async () => {
-    settings.set({ appTheme: 'calm' });
+    settings.set({ appTheme: 'calm', appPalette: 'linen' });
     updateTheme.mockClear();
     TestBed.configureTestingModule({
       providers: [
@@ -74,15 +74,21 @@ describe('AccountMenuComponent', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it('changes the theme from the checked choices and returns focus to its row', async () => {
+  it('changes palette and appearance mode from the checked choices and returns focus to its row', async () => {
     trigger().click();
     const theme = () => el.querySelector<HTMLButtonElement>('[data-testid="account-theme"]')!;
     await vi.waitFor(() => expect(theme()).not.toBeNull());
     theme().click();
     const radios = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]'));
-    await vi.waitFor(() => expect(radios().find(item => item.textContent?.trim() === 'Calm')?.getAttribute('aria-checked')).toBe('true'));
-    radios().find(item => item.textContent?.trim() === 'Modern')?.click();
-    expect(updateTheme).toHaveBeenCalledWith({ appTheme: 'light', appLightTheme: 'light' });
+    await vi.waitFor(() => expect(radios().find(item => item.textContent?.trim() === 'Warm Linen')?.getAttribute('aria-checked')).toBe('true'));
+    expect(radios().find(item => item.textContent?.trim() === 'Light')?.getAttribute('aria-checked')).toBe('true');
+    radios().find(item => item.textContent?.trim() === 'Andalusian Emerald')?.click();
+    expect(updateTheme).toHaveBeenCalledWith({ appPalette: 'emerald' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(theme()));
+    theme().click();
+    await vi.waitFor(() => expect(radios().find(item => item.textContent?.trim() === 'Dark')).toBeTruthy());
+    radios().find(item => item.textContent?.trim() === 'Dark')?.click();
+    expect(updateTheme).toHaveBeenCalledWith({ appTheme: 'dark' });
     await vi.waitFor(() => expect(document.activeElement).toBe(theme()));
   });
 });

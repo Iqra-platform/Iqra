@@ -81,9 +81,10 @@ export class App {
     const root = this.doc.documentElement;
     const settings = inject(SettingsService);
     effect(() => {
-      const { appTheme, appLightTheme } = settings.settings();
+      const { appTheme, appLightTheme, appPalette } = settings.settings();
       root.dataset['theme'] = appTheme ?? 'system';
       root.dataset['lightTheme'] = appLightTheme ?? 'light';
+      root.dataset['palette'] = appPalette ?? 'linen';
     });
     // Hover and focus labels for every icon-only button, from one place.
     inject(TooltipService).install();

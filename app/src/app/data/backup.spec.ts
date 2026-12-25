@@ -80,6 +80,10 @@ describe('app themes in a backup', () => {
     expect([parse({}), parse({ appLightTheme: 'calm' }), parse({ appLightTheme: 'light' })]).toEqual([true, true, true]);
     expect([parse({ appTheme: 'sepia' }), parse({ appLightTheme: 'dark' })]).toEqual([false, false]);
   });
+  it('accepts Warm Linen, Andalusian Emerald, Reading Lamp palettes and missing palette; rejects anything else', () => {
+    expect(['linen', 'emerald', 'atelier'].map((appPalette) => parse({ appPalette }))).toEqual([true, true, true]);
+    expect(parse({ appPalette: 'neon' })).toBe(false);
+  });
   it('accepts boolean oneTapParagraphSelect and deleteReviewWithNote settings and rejects non-booleans', () => {
     expect([parse({ oneTapParagraphSelect: true }), parse({ oneTapParagraphSelect: false }), parse({ oneTapParagraphSelect: 'yes' })]).toEqual([true, true, false]);
     expect([parse({ deleteReviewWithNote: true }), parse({ deleteReviewWithNote: false }), parse({ deleteReviewWithNote: 1 })]).toEqual([true, true, false]);

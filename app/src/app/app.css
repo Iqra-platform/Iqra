@@ -16,27 +16,31 @@
 .tabbar {
   display: flex;
   flex: none;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  gap: 2px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--dock-bg, var(--surface));
+  backdrop-filter: blur(16px) saturate(1.2);
 }
 
 .tab {
   position: relative;
   flex: 1;
   min-width: 40px;
-  min-height: 40px;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 6px 0;
-  border-radius: 10px;
+  padding: 6px 2px;
+  border-radius: 13px;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
   touch-action: manipulation;
+  transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 
 .tab > span { pointer-events: none; }
@@ -44,6 +48,7 @@
 .tab.active,
 .tab.within {
   color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .badge {
@@ -52,12 +57,12 @@
   inset-inline-start: calc(50% + 6px);
   min-width: 16px;
   height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--accent);
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-2, var(--accent));
   color: var(--accent-fg);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;

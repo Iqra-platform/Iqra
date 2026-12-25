@@ -18,28 +18,35 @@
   grid-column: 1;
   grid-row: 2;
   flex-direction: column;
-  gap: 6px;
-  padding: 24px 12px;
+  gap: 5px;
+  padding: 20px 12px;
   border-top: 0;
   border-inline-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(12px);
   overflow-y: auto;
 }
 
 :host([data-wide-web]) .tab {
   flex: none;
   flex-direction: row;
-  gap: 12px;
-  padding: 9px 12px;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
   font-size: 14px;
+  font-weight: 500;
 }
 
 :host([data-wide-web]) .tab.active,
 :host([data-wide-web]) .tab.within {
   background: var(--accent-soft);
+  font-weight: 600;
 }
 
-:host([data-wide-web]) .tab:hover {
+:host([data-wide-web]) .tab:hover:not(.active):not(.within) {
   background: var(--surface-2);
+  color: var(--fg);
 }
 
 :host([data-wide-web]) .badge {
@@ -54,7 +61,8 @@
   gap: 16px;
   padding: 10px 24px;
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--dock-bg, var(--surface));
+  backdrop-filter: blur(14px);
 }
 
 .desktop-brand {
