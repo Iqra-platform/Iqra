@@ -15,9 +15,18 @@ type Snapshot = {
     observedDenials: Denial[];
   };
 };
+type CapacityHealthAlert = {
+  id: string;
+  severity: 'high' | 'mid';
+  titleEn: string;
+  titleAr: string;
+  detailEn: string;
+  detailAr: string;
+};
 type CapacitySummary = {
   generatedAt: string;
   nearestLimit?: { labelEn: string; labelAr: string; pct: number };
+  health?: { status?: 'ok' | 'warn' | 'bad' | 'unknown'; alerts?: CapacityHealthAlert[] };
 };
 
 export type TodayCounts = { attention: number; openMessages: number; protection: number };
@@ -144,7 +153,19 @@ export class AdminToday {
         reason: this.t('Review provider quotas before approaching plan boundaries.', 'راجع حصص المزوّدين قبل الاقتراب من حدود الباقة.'),
         count: 1,
         actionLabel: this.t('Open capacity', 'عرض السعة'),
-        destination: { target: 'capacity' },
+        destination: { target: 'capacity', tab: 'quotas' },
+      });
+    }
+
+    for (const alert of this.capacitySummary()?.health?.alerts ?? []) {
+      items.push({
+        id: 'health-' + alert.id,
+        severity: alert.severity,
+        title: this.t(alert.titleEn, alert.titleAr),
+        reason: this.t(alert.detailEn, alert.detailAr),
+        count: 1,
+        actionLabel: this.t('Inspect health', 'فحص صحة الخدمات'),
+        destination: { target: 'capacity', tab: 'health' },
       });
     }
 

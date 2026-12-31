@@ -9,71 +9,269 @@
         <h2 id="ga4-heading">{{ t('GA4 Product Analytics (Last 28 days)', 'تحليلات المنتج من GA4 (آخر 28 يومًا)') }}</h2>
         <small>
           {{ t('Property:', 'المعرّف:') }} <bdi>{{ data.propertyId }}</bdi> ·
-          {{ t('Cached:', 'وقت التحديث:') }} <bdi>{{ data.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC
+          {{ t('Updated:', 'وقت التحديث:') }} <bdi>{{ data.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC
         </small>
       </div>
       <div class="actions">
         <span class="source-chip actual">GA4 Data API</span>
-        <button type="button" class="secondary" (click)="load()">{{ t('Refresh', 'تحديث') }}</button>
+        <button type="button" class="secondary" [disabled]="refreshing()" (click)="load(true)">
+          {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
+        </button>
         <a class="secondary-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a>
       </div>
     </div>
 
-    <div class="metric-strip compact">
-      <div><span>{{ t('DAU / WAU / MAU', 'نشط يومي / أسبوعي / شهري') }}</span><strong><bdi>{{ num(data.summary.dau) }}</bdi> / <bdi>{{ num(data.summary.wau) }}</bdi> / <bdi>{{ num(data.summary.mau) }}</bdi></strong><small>{{ t('Active users', 'المستخدمون النشطون') }}</small></div>
-      <div><span>{{ t('New users (28d)', 'مستخدمون جدد (28 يومًا)') }}</span><strong><bdi>{{ num(data.summary.newUsers28d) }}</bdi></strong><small>{{ t('First-time visitors', 'أول زيارة') }}</small></div>
-      <div><span>{{ t('Engagement rate', 'معدل التفاعل') }}</span><strong><bdi>{{ pct(data.summary.engagementRate) }}</bdi></strong><small>{{ num(data.summary.engagedSessions28d) }} / {{ num(data.summary.sessions28d) }} {{ t('sessions', 'جلسة') }}</small></div>
-      <div><span>{{ t('Avg session duration', 'متوسط مدة الجلسة') }}</span><strong><bdi>{{ duration(data.summary.avgSessionSec) }}</bdi></strong><small>{{ num(data.summary.pageViews28d) }} {{ t('views', 'مشاهدة') }}</small></div>
-    </div>
+    <nav class="report-tabs" [attr.aria-label]="t('GA4 analytics views', 'تبويبات تحليلات GA4')">
+      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'overview' ? 'true' : null" (click)="activeTab.set('overview')">{{ t('Overview', 'نظرة عامة') }}</button>
+      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'operations' ? 'true' : null" (click)="activeTab.set('operations')">{{ t('Operations health', 'صحة العمليات') }}</button>
+      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'features' ? 'true' : null" (click)="activeTab.set('features')">{{ t('Feature adoption', 'تبنّي الميزات') }}</button>
+    </nav>
   </section>
 
-  <div class="overview-grid">
+  @if (activeTab() === 'overview') {
     <section class="report-card">
-      <h3>{{ t('Top events (28d)', 'أكثر الأحداث (28 يومًا)') }}</h3>
-      <div class="data-table-wrap">
-        <table class="data-table compact-table">
-          <thead><tr><th>{{ t('Event', 'الحدث') }}</th><th class="numeric">{{ t('Count', 'العدد') }}</th></tr></thead>
-          <tbody>
-            @for (ev of data.topEvents; track ev.name) {
-              <tr><td><bdi>{{ ev.name }}</bdi></td><td class="numeric"><bdi>{{ num(ev.count) }}</bdi></td></tr>
-            } @empty {
-              <tr><td colspan="2" class="empty-cell">{{ t('No events recorded.', 'لا توجد أحداث مسجّلة.') }}</td></tr>
-            }
-          </tbody>
-        </table>
+      <div class="metric-strip compact">
+        <div>
+          <span>{{ t('DAU / WAU / MAU', 'نشط يومي / أسبوعي / شهري') }}</span>
+          <strong><bdi class="ratio-ltr">{{ num(data.summary.dau) }} / {{ num(data.summary.wau) }} / {{ num(data.summary.mau) }}</bdi></strong>
+          <small>{{ t('Stickiness (DAU/MAU):', 'معدل العودة اليومية:') }} <strong><bdi>{{ stickinessPct() }}%</bdi></strong></small>
+        </div>
+        <div>
+          <span>{{ t('New vs returning (28d)', 'الجدد مقابل العائدين (28 يومًا)') }}</span>
+          <strong><bdi>{{ num(data.summary.newUsers28d) }}</bdi> · <bdi>{{ num(data.summary.returningUsers28d ?? 0) }}</bdi></strong>
+          <small>{{ t('New · Returning active users', 'مستخدمون جدد · عائدون') }}</small>
+        </div>
+        <div>
+          <span>{{ t('Engagement rate', 'معدل التفاعل') }}</span>
+          <strong><bdi>{{ pct(data.summary.engagementRate) }}</bdi></strong>
+          <small><bdi class="ratio-ltr">{{ num(data.summary.engagedSessions28d) }} / {{ num(data.summary.sessions28d) }}</bdi> {{ t('sessions', 'جلسة') }}</small>
+        </div>
+        <div>
+          <span>{{ t('Avg session duration', 'متوسط مدة الجلسة') }}</span>
+          <strong><bdi>{{ duration(data.summary.avgSessionSec) }}</bdi></strong>
+          <small>
+            {{ num(data.summary.pageViews28d) }} {{ t('views', 'مشاهدة') }}
+            @if (offlineReplayPct() !== null) { · {{ t('Offline replay:', 'إعادة إرسال دون اتصال:') }} <bdi>{{ offlineReplayPct() }}%</bdi> }
+          </small>
+        </div>
       </div>
     </section>
 
-    <section class="report-card">
-      <h3>{{ t('Top countries (28d)', 'أكثر الدول (28 يومًا)') }}</h3>
-      <div class="data-table-wrap">
-        <table class="data-table compact-table">
-          <thead><tr><th>{{ t('Country', 'الدولة') }}</th><th class="numeric">{{ t('Active users', 'مستخدمون نشطون') }}</th></tr></thead>
-          <tbody>
-            @for (c of data.topCountries; track c.country) {
-              <tr><td><bdi>{{ c.country }}</bdi></td><td class="numeric"><bdi>{{ num(c.activeUsers) }}</bdi></td></tr>
-            } @empty {
-              <tr><td colspan="2" class="empty-cell">{{ t('No country data yet.', 'لا توجد بيانات دول بعد.') }}</td></tr>
-            }
-          </tbody>
-        </table>
+    @if (data.dailyTrend?.length) {
+      <section class="report-card spark-card">
+        <div class="between compact-heading">
+          <h3>{{ t('Active users trend (14d)', 'اتجاه المستخدمين النشطين (14 يومًا)') }}</h3>
+          <span class="source-chip actual">GA4</span>
+        </div>
+        <div class="spark-bars" role="img" [attr.aria-label]="t('14-day active users trend', 'اتجاه المستخدمين النشطين لآخر 14 يومًا')">
+          @for (pt of data.dailyTrend; track pt.date) {
+            <div class="spark-col" [title]="pt.date + ': ' + num(pt.activeUsers) + ' users · ' + num(pt.sessions) + ' sessions'">
+              <span class="spark-bar" [style.height.%]="barPct(pt.activeUsers, maxDailyUsers())"></span>
+              <small class="spark-label"><bdi>{{ shortDate(pt.date) }}</bdi></small>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <div class="overview-grid">
+      <section class="report-card">
+        <div class="between compact-heading">
+          <h3>{{ t('Platforms (28d)', 'المنصات (28 يومًا)') }}</h3>
+          <span class="source-chip actual">{{ data.surfaces?.length ? 'app_surface' : 'OS' }}</span>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table compact-table">
+            <thead><tr><th>{{ t('Platform', 'المنصة') }}</th><th class="numeric">{{ t('Active users', 'مستخدمون نشطون') }}</th></tr></thead>
+            <tbody>
+              @if (data.surfaces?.length) {
+                @for (s of data.surfaces; track s.surface) {
+                  <tr><td>{{ surfaceLabel(s.surface) }}</td><td class="numeric"><bdi>{{ num(s.activeUsers) }}</bdi></td></tr>
+                }
+              } @else {
+                @for (os of (data.operatingSystems ?? []); track os.os) {
+                  <tr><td><bdi>{{ os.os }}</bdi></td><td class="numeric"><bdi>{{ num(os.activeUsers) }}</bdi></td></tr>
+                } @empty {
+                  <tr><td colspan="2" class="empty-cell">{{ t('No platform data yet.', 'لا توجد بيانات منصات بعد.') }}</td></tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="report-card">
+        <div class="between compact-heading">
+          <h3>{{ t('App versions (28d)', 'إصدارات التطبيق (28 يومًا)') }}</h3>
+          <span class="source-chip actual">iqra_version</span>
+        </div>
+        @if (data.versions?.length) {
+          <div class="data-table-wrap">
+            <table class="data-table compact-table">
+              <thead><tr><th>{{ t('Version', 'الإصدار') }}</th><th class="numeric">{{ t('Active users', 'مستخدمون نشطون') }}</th></tr></thead>
+              <tbody>
+                @for (v of data.versions; track v.version) {
+                  <tr><td><bdi>{{ v.version }}</bdi></td><td class="numeric"><bdi>{{ num(v.activeUsers) }}</bdi></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-calm">{{ t('Register custom dimension iqra_version in GA4 Admin to see version adoption.', 'سجّل البُعد المخصّص iqra_version في إعدادات GA4 لعرض توزيع الإصدارات.') }}</p>
+        }
+      </section>
+    </div>
+
+    <div class="overview-grid">
+      <section class="report-card">
+        <h3>{{ t('Top events (28d)', 'أكثر الأحداث (28 يومًا)') }}</h3>
+        <div class="data-table-wrap">
+          <table class="data-table compact-table">
+            <thead><tr><th>{{ t('Event', 'الحدث') }}</th><th class="numeric">{{ t('Count', 'العدد') }}</th></tr></thead>
+            <tbody>
+              @for (ev of data.topEvents; track ev.name) {
+                <tr><td><bdi>{{ ev.name }}</bdi></td><td class="numeric"><bdi>{{ num(ev.count) }}</bdi></td></tr>
+              } @empty {
+                <tr><td colspan="2" class="empty-cell">{{ t('No events recorded.', 'لا توجد أحداث مسجّلة.') }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="report-card">
+        <h3>{{ t('Top countries (28d)', 'أكثر الدول (28 يومًا)') }}</h3>
+        <div class="data-table-wrap">
+          <table class="data-table compact-table">
+            <thead><tr><th>{{ t('Country', 'الدولة') }}</th><th class="numeric">{{ t('Active users', 'مستخدمون نشطون') }}</th></tr></thead>
+            <tbody>
+              @for (c of data.topCountries; track c.country) {
+                <tr><td><bdi>{{ c.country }}</bdi></td><td class="numeric"><bdi>{{ num(c.activeUsers) }}</bdi></td></tr>
+              } @empty {
+                <tr><td colspan="2" class="empty-cell">{{ t('No country data yet.', 'لا توجد بيانات دول بعد.') }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  } @else if (activeTab() === 'operations') {
+    <section class="report-card" aria-labelledby="ga4-ops-heading">
+      <div class="between compact-heading">
+        <div>
+          <h3 id="ga4-ops-heading">{{ t('Reader operations success & failures (28d)', 'معدل نجاح وفشل العمليات لدى القرّاء (28 يومًا)') }}</h3>
+          <small>{{ t('Measured directly from iqra_attempt and iqra_failure client events.', 'مقاس مباشرة من أحداث iqra_attempt وiqra_failure في التطبيق.') }}</small>
+        </div>
       </div>
+
+      @if (operationsMissingDims()) {
+        <div class="custom-dim-note">
+          <strong>{{ t('Optional GA4 Custom Dimensions required', 'يلزم تسجيل الأبعاد المخصّصة في GA4 (اختياري)') }}</strong>
+          <p>{{ t('In GA4 Admin → Custom definitions → Create custom dimension (Event scope), add:', 'من GA4 Admin ← التعريفات المخصّصة ← إنشاء بُعد مخصّص (نطاق Event)، أضف:') }}</p>
+          <div class="reason-chips">
+            @for (dim of customDimsList; track dim) {
+              <span class="badge"><bdi>{{ dim }}</bdi></span>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ t('Operation', 'العملية') }}</th>
+                <th class="numeric">{{ t('Attempts', 'المحاولات') }}</th>
+                <th class="numeric">{{ t('Failures', 'الإخفاقات') }}</th>
+                <th>{{ t('Success rate', 'نسبة النجاح') }}</th>
+                <th>{{ t('Top failure reasons', 'أبرز أسباب الفشل') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (op of (data.operations ?? []); track op.operation) {
+                @let lvl = opBarLevel(op.successRatePct);
+                <tr>
+                  <td [attr.data-label]="t('Operation', 'العملية')"><strong>{{ opLabel(op.operation) }}</strong></td>
+                  <td class="numeric" [attr.data-label]="t('Attempts', 'المحاولات')"><bdi>{{ num(op.attempts) }}</bdi></td>
+                  <td class="numeric" [attr.data-label]="t('Failures', 'الإخفاقات')"><bdi>{{ num(op.failures) }}</bdi></td>
+                  <td [attr.data-label]="t('Success rate', 'نسبة النجاح')">
+                    @if (op.successRatePct != null) {
+                      <div class="inline-meter">
+                        <div class="cap-bar" [class.warn]="lvl === 'warn'" [class.bad]="lvl === 'bad'">
+                          <span [style.width.%]="op.successRatePct"></span>
+                        </div>
+                        <strong><bdi>{{ op.successRatePct }}%</bdi></strong>
+                      </div>
+                    } @else {
+                      <span>—</span>
+                    }
+                  </td>
+                  <td [attr.data-label]="t('Top failure reasons', 'أبرز أسباب الفشل')">
+                    @if (op.topReasons.length) {
+                      <div class="reason-chips">
+                        @for (r of op.topReasons; track r.reason) {
+                          <span class="kind-chip rate">{{ reasonLabel(r.reason) }} · <bdi>{{ num(r.count) }}</bdi></span>
+                        }
+                      </div>
+                    } @else {
+                      <small>—</small>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="empty-cell">{{ t('No operation events recorded in the last 28 days.', 'لم تُسجَّل أحداث عمليات خلال آخر 28 يومًا.') }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     </section>
-  </div>
+  } @else {
+    <section class="report-card" aria-labelledby="ga4-features-heading">
+      <div class="between compact-heading">
+        <div>
+          <h3 id="ga4-features-heading">{{ t('Feature adoption (28d)', 'تبنّي الميزات (28 يومًا)') }}</h3>
+          <small>{{ t('Ranked by active users firing iqra_feature events.', 'مرتّبة حسب المستخدمين النشطين لكل ميزة في أحداث iqra_feature.') }}</small>
+        </div>
+      </div>
+
+      @if (featureMissingDims()) {
+        <div class="custom-dim-note">
+          <strong>{{ t('Register custom dimension feature in GA4 Admin', 'سجّل البُعد المخصّص feature في إعدادات GA4') }}</strong>
+          <p>{{ t('Create an event-scoped custom dimension named feature in GA4 Admin → Custom definitions to unlock this ranking.', 'أنشئ بُعدًا مخصّصًا بنطاق Event باسم feature داخل GA4 Admin ← التعريفات المخصّصة لتفعيل هذا الترتيب.') }}</p>
+        </div>
+      } @else if (data.features?.length) {
+        <div class="feature-bars">
+          @for (feat of data.features; track feat.feature) {
+            <div class="feature-row">
+              <span class="feature-name">{{ featureLabel(feat.feature) }}</span>
+              <div class="cap-bar"><span [style.width.%]="barPct(feat.users, maxFeatureUsers())"></span></div>
+              <small class="feature-stat"><bdi>{{ num(feat.users) }}</bdi> {{ t('users', 'مستخدم') }} · <bdi>{{ num(feat.count) }}</bdi> {{ t('events', 'حدث') }}</small>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-calm">{{ t('No feature events recorded in the last 28 days.', 'لم تُسجَّل أحداث ميزات خلال آخر 28 يومًا.') }}</p>
+      }
+    </section>
+  }
 } @else {
   <section class="locked-panel" aria-labelledby="ga4-unconnected-heading">
     <span class="source-chip none">{{ state() === 'error' ? t('Connection error', 'خطأ في الاتصال') : t('Not connected', 'غير مرتبط') }}</span>
     <h2 id="ga4-unconnected-heading">{{ t('GA4 Data API is not connected yet', 'تحليلات GA4 غير مرتبطة بعد') }}</h2>
-    <p>{{ t('Once connected, DAU/WAU/MAU, engagement rate, top events, and top countries from GA4 will appear directly here.', 'عند الربط ستظهر هنا مباشرةً مؤشرات DAU/WAU/MAU ومعدل التفاعل وأكثر الأحداث والدول من GA4.') }}</p>
+    <p>{{ t('Once connected, DAU/WAU/MAU, engagement, 14-day trend, operations success/failure, feature adoption, platforms, and versions will appear here.', 'عند الربط ستظهر هنا مباشرةً مؤشرات DAU/WAU/MAU والتفاعل واتجاه 14 يومًا وصحة العمليات وتبنّي الميزات والمنصات والإصدارات.') }}</p>
     <div class="locked-steps">
       <ol>
         <li>{{ t('Enable Google Analytics Data API (analyticsdata.googleapis.com) in project iqra-control-plane-dev.', 'فعّل Google Analytics Data API ‏(analyticsdata.googleapis.com) في المشروع iqra-control-plane-dev.') }}</li>
         <li>{{ t('In GA4 Admin → Property Access Management, add control-plane-dev-runtime@iqra-control-plane-dev.iam.gserviceaccount.com with Viewer role.', 'من GA4 Admin ← إدارة الوصول، أضف الحساب control-plane-dev-runtime@iqra-control-plane-dev.iam.gserviceaccount.com بدور Viewer.') }}</li>
         <li>{{ t('Set env var GA4_PROPERTY_ID (numeric property ID) on Cloud Run service control-plane-dev.', 'أضف المتغير GA4_PROPERTY_ID (المعرّف الرقمي للممتلك) على خدمة control-plane-dev.') }}</li>
       </ol>
+      <small class="muted-meta" style="display:block;margin-top:8px;">
+        {{ t('Optional for Operations health & Feature adoption: register event-scoped Custom Dimensions in GA4 Admin:', 'اختياري لتفعيل تبويبَي صحة العمليات وتبنّي الميزات: سجّل الأبعاد المخصّصة بنطاق Event في GA4 Admin:') }}
+        <bdi>operation, reason, feature, app_surface, iqra_version, delivery_mode</bdi>
+      </small>
     </div>
     <div class="locked-actions actions">
-      <button type="button" class="secondary" (click)="load()">{{ t('Retry connection', 'إعادة المحاولة') }}</button>
+      <button type="button" class="secondary" (click)="load(false)">{{ t('Retry connection', 'إعادة المحاولة') }}</button>
       <a class="secondary-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a>
     </div>
   </section>
