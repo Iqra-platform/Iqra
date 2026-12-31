@@ -236,13 +236,15 @@ export interface Settings extends SyncMeta {
   oneTapParagraphSelect?: boolean;
   /** Missing retains the default (true), which soft-deletes linked Review cards when a highlight or note is deleted. */
   deleteReviewWithNote?: boolean;
+  /** Missing retains the default (true), showing the due count badge on the Review tab. */
+  showReviewDueBadge?: boolean;
   readerTheme: 'paper' | 'sepia' | 'night';
   /** App appearance mode. 'calm' is retained alongside 'light' so older synced records and backups stay valid. */
   appTheme?: 'light' | 'calm' | 'dark' | 'system';
   /** Legacy light-theme choice retained for older records and backups. */
   appLightTheme?: 'light' | 'calm';
-  /** Literary color palette applied across Light and Dark modes. Missing defaults to 'linen' (Warm Linen). */
-  appPalette?: 'linen' | 'emerald' | 'atelier';
+  /** Color palette applied across Light and Dark modes. Missing defaults to 'linen' (Warm Linen). Legacy 'emerald'/'atelier' values map cleanly on load. */
+  appPalette?: 'linen' | 'modern' | 'emerald' | 'atelier';
   weekStartsOn: 0 | 1 | 6; // Sun / Mon / Sat; default 6 = Saturday [decided]
   reminders: ReminderSettings;
   cardDirection: 'en-ar' | 'ar-en' | 'mixed'; // phase 2

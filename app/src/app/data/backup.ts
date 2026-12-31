@@ -92,10 +92,10 @@ const FIELDS: Partial<Record<TableName, Record<string, Check>>> = {
   settings: {
     defaultProgressMode: oneOf('last-page', 'marked'), defaultPageMode: oneOf('swipe', 'scroll'), defaultView: oneOf('page', 'reflow'),
     defaultPageCurl: opt(bool), defaultEpubPageCurl: opt(bool), showReadingSessionSummary: opt(bool),
-    oneTapParagraphSelect: opt(bool), deleteReviewWithNote: opt(bool),
+    oneTapParagraphSelect: opt(bool), deleteReviewWithNote: opt(bool), showReviewDueBadge: opt(bool),
     readerTheme: oneOf('paper', 'sepia', 'night'), appTheme: opt(oneOf('light', 'calm', 'dark', 'system')),
     appLightTheme: opt(oneOf('light', 'calm')),
-    appPalette: opt(oneOf('linen', 'emerald', 'atelier')),
+    appPalette: opt(oneOf('linen', 'modern', 'emerald', 'atelier')),
     weekStartsOn: oneOf(0, 1, 6), cardDirection: oneOf('en-ar', 'ar-en', 'mixed'), introSeen: opt(bool), badgesIntroSeen: opt(bool), badgesCelebrated: opt(list(str)), badgesViewed: opt(list(str)),
     reminders: shape({
       enabled: opt(bool), days: opt(list(oneOf(0, 1, 2, 3, 4, 5, 6))), time: opt(str), quoteSource: opt(oneOf('highlights', 'builtin', 'both')),

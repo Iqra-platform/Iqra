@@ -10,6 +10,7 @@ import { newId } from './core/ids';
 import { routes } from './app.routes';
 import { AuthApi } from './auth/auth.service';
 import { FakeAuthService } from './auth/fake-auth.service';
+import { SettingsService } from './core/settings.service';
 import { DRIVE_ADAPTER } from './sync/drive-adapter';
 import { FakeDrive } from './sync/fake-drive';
 
@@ -97,6 +98,29 @@ describe('App shell', () => {
     tab.click();
     await fixture.whenStable();
     expect(router.url).toBe('/review');
+  });
+
+  it('hides and restores the Review due badge based on showReviewDueBadge', async () => {
+    const due = { id: 'r1', text: 'a', translation: 'b', kind: 'word', sourceLang: 'en', bookId: 'x', page: 1, context: '', createdAt: 1, updatedAt: 1, deviceId: 'd', srs: { due: 1, intervalDays: 0, ease: 2.5, reps: 0, lapses: 0 } };
+    await db.review.put(due as never);
+    await go('/library');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="due-badge"]')?.textContent?.trim()).toBe('1');
+    });
+
+    const settings = TestBed.inject(SettingsService);
+    await settings.update({ showReviewDueBadge: false });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="due-badge"]')).toBeNull();
+    });
+
+    await settings.update({ showReviewDueBadge: true });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="due-badge"]')?.textContent?.trim()).toBe('1');
+    });
   });
 
   it('closes the top sheet on Android Back before navigating', async () => {
