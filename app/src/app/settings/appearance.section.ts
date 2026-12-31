@@ -95,14 +95,15 @@ import {
     .palette-card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
     .palette-card.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-sm); }
     .palette-preview {
-      position: relative; display: grid; grid-template-columns: 22% 1fr; gap: 8px; height: 58px; padding: 8px;
-      border-radius: 11px; border: 1px solid rgba(0, 0, 0, .08); background: var(--p-bg); color: var(--p-accent);
+      position: relative; display: grid; grid-template-columns: 24% 1fr; gap: 7px; height: 58px; padding: 6px;
+      border-radius: 11px; border: 1px solid rgba(0, 0, 0, .09); background: var(--p-bg); color: var(--p-accent);
     }
-    .p-spine { border-radius: 4px; background: var(--p-accent); opacity: .88; }
+    .p-spine { border-radius: 5px; background: var(--p-chrome); border-inline-end: 2px solid var(--p-accent); }
     .p-lines { width: 84%; height: 28px; align-self: center; opacity: .45; background: repeating-linear-gradient(to bottom, var(--p-ink) 0 2.5px, transparent 2.5px 9px); }
     .p-dot { position: absolute; bottom: 8px; inset-inline-end: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--p-accent-2); }
-    .palette-preview[data-palette-sample='linen'] { --p-bg: #F2EDE3; --p-ink: #1C1915; --p-accent: #1E5C46; --p-accent-2: #9A5B2C; }
-    .palette-preview[data-palette-sample='modern'] { --p-bg: #EEF2F6; --p-ink: #13263E; --p-accent: #3F5F42; --p-accent-2: #1E3A5F; }
+    .palette-preview[data-palette-sample='linen'] { --p-bg: #F3EEE5; --p-chrome: #E5DDD0; --p-ink: #1C1915; --p-accent: #1E5C46; --p-accent-2: #9A5B2C; }
+    .palette-preview[data-palette-sample='emerald'] { --p-bg: #EEF3F0; --p-chrome: #DCE6E0; --p-ink: #142622; --p-accent: #135D52; --p-accent-2: #A6792A; }
+    .palette-preview[data-palette-sample='modern'] { --p-bg: #EFF3F7; --p-chrome: #DFE6EE; --p-ink: #13263E; --p-accent: #3F5F42; --p-accent-2: #1E3A5F; }
     .palette-meta { display: grid; gap: 2px; padding-inline: 2px; }
     .palette-name { font-size: 14px; font-weight: 600; color: var(--fg); }
     .palette-card.selected .palette-name { color: var(--accent); }

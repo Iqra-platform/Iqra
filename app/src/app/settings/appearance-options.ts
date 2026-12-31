@@ -5,12 +5,17 @@ export const PALETTES = [
   {
     value: 'linen',
     label: translate('Warm Linen', 'مخطوطة وورق'),
-    description: translate('Soft warm paper & forest green', 'ورق دافئ ناعم وأخضر هادئ'),
+    description: translate('Soft warm parchment & forest green', 'ورق دافئ ناعم وأخضر هادئ'),
+  },
+  {
+    value: 'emerald',
+    label: translate('Andalusian Emerald', 'حِبر وزُمُرُّد'),
+    description: translate('Deep emerald ink & antique brass', 'حبر زمردي عميق ولمسة نحاسية'),
   },
   {
     value: 'modern',
-    label: translate('Olive & Navy', 'زيتي وكحلي'),
-    description: translate('Crisp off-white, olive & deep navy', 'أبيض ناعم وزيتي وكحلي'),
+    label: translate('Reading Lamp', 'مصباح القراءة'),
+    description: translate('Soft off-white, olive & deep navy', 'أبيض ناعم وزيتي وكحلي'),
   },
 ] as const;
 
@@ -36,8 +41,10 @@ export function effectiveThemeMode(appTheme: Settings['appTheme']): ThemeChoice 
   return 'system';
 }
 
+/** Maps stored appPalette (including legacy 'atelier' -> 'modern') to one of the 3 palettes. */
 export function effectivePalette(appPalette: Settings['appPalette']): PaletteChoice {
-  if (appPalette === 'modern' || appPalette === 'emerald') return 'modern';
+  if (appPalette === 'emerald') return 'emerald';
+  if (appPalette === 'modern' || appPalette === 'atelier') return 'modern';
   return 'linen';
 }
 

@@ -82,9 +82,10 @@ test('deep link /profile/downloads lands on /settings/downloads, and Android Bac
   await expect(page).toHaveURL(/\/settings\?section=storage$/);
 });
 
-test('Appearance offers two high-contrast palettes and Light, Dark, and System modes', async ({ page }) => {
-  const LINEN_LIGHT_BG = 'rgb(242, 237, 227)';
-  const MODERN_LIGHT_BG = 'rgb(238, 242, 246)';
+test('Appearance offers three high-contrast palettes and Light, Dark, and System modes', async ({ page }) => {
+  const LINEN_LIGHT_BG = 'rgb(243, 238, 229)';
+  const EMERALD_LIGHT_BG = 'rgb(238, 243, 240)';
+  const MODERN_LIGHT_BG = 'rgb(239, 243, 247)';
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
   const radio = (name: string) => page.getByRole('radio', { name });
@@ -96,11 +97,15 @@ test('Appearance offers two high-contrast palettes and Light, Dark, and System m
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(body).toHaveCSS('background-color', LINEN_LIGHT_BG);
 
-  await radio('Olive & Navy').press('Space');
+  await radio('Andalusian Emerald').press('Space');
+  await expect(root).toHaveAttribute('data-palette', 'emerald');
+  await expect(body).toHaveCSS('background-color', EMERALD_LIGHT_BG);
+
+  await radio('Reading Lamp').press('Space');
   await expect(root).toHaveAttribute('data-palette', 'modern');
   await expect(body).toHaveCSS('background-color', MODERN_LIGHT_BG);
   await page.reload();
-  await expect(radio('Olive & Navy')).toBeChecked();
+  await expect(radio('Reading Lamp')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
 
   await page.emulateMedia({ colorScheme: 'light' });

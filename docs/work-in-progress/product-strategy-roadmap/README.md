@@ -1,19 +1,26 @@
 # Product strategy roadmap — execution progress
 
-**Status:** Active — Track 2 Stage 6 closing; Track 3 next · **Last updated:** 2027-01-01
+**Status:** Active — Track 2 Stage 7 closing; Track 3 next · **Last updated:** 2027-01-01
 **Strategy source:** [`docs/system/product-strategy.md`](../../system/product-strategy.md)
 **Figma exploration:** [Iqra — Visual Direction & Themes Exploration](https://www.figma.com/design/OmwgdQIs8cBtCl34PDuTyP)
+**Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
+**Design craft skill:** [`.agents/skills/iqra-design-craft/SKILL.md`](../../../.agents/skills/iqra-design-craft/SKILL.md)
 **Dev Web:** https://develop-iqra.ibrahim0diab.workers.dev
-**Latest Android Dev APK:** `android-dev-2.0.0-build.66` (to be superseded after Track 2 Stage 6 merges)
+**Latest Android Dev APK:** `android-dev-2.0.0-build.67` (to be superseded after Track 2 Stage 7 merges)
 
 ## Locked-in decisions log
 
-- **Two approved color palettes only (colors only — no layout changes):**
-  - **Warm Linen (`linen`, default):** soft warm parchment background `#F2EDE3`, glare-free off-white cards `#FAF7F1`, ink `#1C1915`, forest green accent `#1E5C46`, warm cedar `#9A5B2C`. Retains `--tool-bg: oklch(0.21 0.014 68)` for existing reader E2E specs.
-  - **Olive & Navy (`modern`):** cool off-white background `#EEF2F6`, glare-free off-white cards `#FAFBFD`, deep navy ink `#13263E` / `#1E3A5F`, olive accent `#3F5F42`.
-  - Legacy synced/backup values (`emerald` → `modern`, `atelier` → `linen`) map gracefully on load; union values stay accepted in `models.ts` and `backup.ts`.
+- **Three finalized color palettes with darker navigation chrome (colors only — no wooden bookshelf):**
+  - **Warm Linen / مخطوطة وورق (`linen`, default):** parchment canvas `#F3EEE5`, darker chrome `#E5DDD0`, glare-free off-white cards `#FAF7F1`, forest green `#1E5C46`, warm cedar `#9A5B2C`. Retains `--tool-bg: oklch(0.21 0.014 68)` for existing reader E2E specs.
+  - **Andalusian Emerald / حِبر وزُمُرُّد (`emerald`):** soft celadon canvas `#EEF3F0`, darker chrome `#DCE6E0`, cards `#F9FCFA`, emerald ink `#135D52`, antique brass `#A6792A`.
+  - **Reading Lamp / مصباح القراءة (`modern`, Olive & Navy):** cool off-white canvas `#EFF3F7`, darker chrome `#DFE6EE`, cards `#FAFBFD`, olive `#3F5F42`, deep navy `#1E3A5F`. Legacy `'atelier'` maps cleanly to `'modern'`.
+  - **Darker Header, Sidebar & Tabbar (`--chrome-bg` / `--dock-bg`):** applied consistently across all 3 palettes and both Light & Dark modes for figure-ground anchoring.
   - Wooden bookshelf **explicitly cancelled** (Figma comment `#2062146427`).
-  - Both Figma comments (`#2062146427` and `#2062146468`) explicitly approve **colors only**, preserving the existing desktop Header, Hero, Sidebar, 5 mobile tabs, and Stats/Badges/Settings layouts.
+  - Existing desktop Header, Hero, Sidebar, 5 mobile tabs, and Stats/Badges/Settings layouts preserved.
+- **Stitch-approved Reading Settings & Session Summary (Stage 7):**
+  - Reading Settings: `أ ب` / `Aa` swatches, vertical icon page-turn cards, primary **Track progress by**, and unified **Advanced settings** drawer ordered **One-tap paragraph select → Page direction → side-by-side Margin crop**.
+  - Reading Session Summary: Option A centered open-book medallion header + Option B hairline-bounded `tabular-nums` metrics & quiet quote + Option C full-width **Done** CTA & single unified opt-out card.
+- **Local UI/UX craft skill:** `.agents/skills/iqra-design-craft/SKILL.md` encodes Iqra's design laws, palettes, micro-craft rules, RTL/accessibility checks, and Stitch workflow.
 - **Review due cards counter:** Controlled by `Settings.showReviewDueBadge` (default `true`) under **Settings → Review preferences**.
 - **Community:** Stays a calm Reading Circles *Coming soon* preview (no Leaderboard, no BYOB jargon) until post-launch Wave B.
 
@@ -35,7 +42,8 @@
 - [x] Stage 3: Translucent masked Reader Toolbar and visual Reading Settings with grouped Advanced card (`PR #237`, `e4ecacb`).
 - [x] Stage 4: Crafted Notes cards (no Bookmarks filter chip), unified **Share** sheet (`Copy text` + offline branded Quote Card PNG), and Review 2-day Snooze (`PR #238`, `2574c64`).
 - [x] Stage 5: Bespoke Iqra duotone literary icons and palette-aware editorial spot art (`PR #239`, `3cbf973`).
-- [x] Stage 6: Figma-approved 2 high-contrast, glare-free palettes (`Warm Linen` & `Olive & Navy`, colors only, no bookshelf) and `Settings.showReviewDueBadge` toggle (branch `feat/approved-themes-review-badge-and-progress`).
+- [x] Stage 6: Figma-approved 2 high-contrast, glare-free palettes (`Warm Linen` & `Olive & Navy`, colors only, no bookshelf) and `Settings.showReviewDueBadge` toggle (`PR #240`, `97251ac`).
+- [x] Stage 7: 3 finalized palettes (**مخطوطة وورق**, **حِبر وزُمُرُّد**, **مصباح القراءة**) with darker Header/Sidebar/Tabbar chrome, Stitch-approved Reading Settings & Reading Session Summary redesign, and `.agents/skills/iqra-design-craft/SKILL.md` (branch `feat/stitch-reading-ui-themes-and-craft-skill`).
 
 ### Track 3 — v1.0 Launch & Activation Pack (next up)
 
