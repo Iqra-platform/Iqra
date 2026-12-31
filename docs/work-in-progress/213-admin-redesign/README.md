@@ -57,6 +57,8 @@ Turn the admin console from a list of reports and settings into a daily tool tha
 - [x] Implement Today, Protection, Capacity views (`today.*`, `protection.*`, `capacity.*`).
 - [x] Consolidate navigation, tabs, copy and styles (`main.ts`, `settings.html`, `reports.*`, `customers.*`, `campaigns.html`, `support.html`, `styles.css`).
 - [x] Update `app/admin/settings.smoke.mjs` and verify `ng build admin`, edge tests, and Playwright smoke suite.
+- [x] Package 1 — Service Health Hub in Capacity (`schemaVersion: 3`): parallelized provider telemetry, Cloudflare Workers per-script breakdown + 7d trend, Durable Objects isolated SQLite `rowsWritten`/`rowsRead` + `GB-s` duration + `storedBytes` + 7d trend, Cloud Run 24h 4xx/5xx/latency/cold-start/CPU/memory/instances, Drive Monitoring 4xx/5xx/latency + 7d governor trend, Neon written bytes + endpoint counts, internal `ingest_dead_letters`, unified service health table, and live Today health alerts.
+- [x] Package 2 — GA4 Product Health Hub (`/admin/analytics/ga4`): parallelized queries + `?refresh=true`, `stickinessPct` (DAU/MAU), returning users, 14-day trend, platforms (`app_surface` / OS fallback), app versions, offline replay share, operations success/failure & reasons, and feature adoption ranking with graceful Custom Dimension detection.
 
 ## Verification and release
 

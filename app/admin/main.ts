@@ -75,6 +75,8 @@ class AdminSettings {
   readonly panel = signal<NavPanel>('today');
   readonly messageTab = signal<MessageTab>('inbox');
   readonly settingsTab = signal<SettingsTab>('profiles');
+  readonly capacityInitialTab = signal<'quotas' | 'health' | 'costs'>('quotas');
+  readonly capacityTabVersion = signal(0);
   readonly growthInitialTab = signal(0);
   readonly protectionInitialTab = signal<'accounts' | 'fit' | 'reach'>('accounts');
   readonly customersInitialState = signal('');
@@ -447,6 +449,8 @@ class AdminSettings {
       this.growthInitialTab.set(2);
       this.panel.set('growth');
     } else if (dest.target === 'capacity') {
+      this.capacityInitialTab.set(dest.tab === 'health' ? 'health' : dest.tab === 'costs' ? 'costs' : 'quotas');
+      this.capacityTabVersion.update(v => v + 1);
       this.panel.set('capacity');
     } else if (dest.target === 'settings-profiles') {
       this.openSettingsTab('profiles');

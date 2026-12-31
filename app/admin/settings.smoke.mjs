@@ -163,8 +163,67 @@ const server = createServer(async (request, response) => {
     }
     return response.writeHead(201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true }));
   }
+  if (url.pathname === '/admin/analytics/ga4') {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      generatedAt: '2026-12-24T09:00:00Z',
+      propertyId: '123456789',
+      summary: {
+        dau: 18, wau: 46, mau: 120, stickinessPct: 15.0,
+        newUsers28d: 34, returningUsers28d: 86,
+        sessions28d: 260, engagedSessions28d: 210,
+        engagementRate: 0.808, avgSessionSec: 412, pageViews28d: 940,
+      },
+      dailyTrend: [
+        { date: '2026-12-18', activeUsers: 12, sessions: 20 },
+        { date: '2026-12-19', activeUsers: 15, sessions: 24 },
+        { date: '2026-12-20', activeUsers: 22, sessions: 35 },
+        { date: '2026-12-21', activeUsers: 19, sessions: 29 },
+        { date: '2026-12-22', activeUsers: 24, sessions: 38 },
+        { date: '2026-12-23', activeUsers: 17, sessions: 27 },
+        { date: '2026-12-24', activeUsers: 18, sessions: 28 },
+      ],
+      surfaces: [
+        { surface: 'android', activeUsers: 72 },
+        { surface: 'web', activeUsers: 31 },
+        { surface: 'pwa', activeUsers: 17 },
+      ],
+      versions: [
+        { version: '2.0.0', activeUsers: 88 },
+        { version: '1.9.8', activeUsers: 24 },
+        { version: '1.9.5', activeUsers: 8 },
+      ],
+      deliveryModes: [
+        { mode: 'live', count: 820 },
+        { mode: 'offline_replay', count: 180 },
+      ],
+      operations: [
+        { operation: 'sync', attempts: 240, failures: 12, successRatePct: 95.0, topReasons: [{ reason: 'timeout', count: 7 }, { reason: 'offline', count: 5 }] },
+        { operation: 'download', attempts: 90, failures: 2, successRatePct: 97.8, topReasons: [{ reason: 'rate_limited', count: 2 }] },
+        { operation: 'book_open', attempts: 410, failures: 0, successRatePct: 100.0, topReasons: [] },
+      ],
+      features: [
+        { feature: 'highlight', users: 64, count: 310 },
+        { feature: 'note', users: 48, count: 195 },
+        { feature: 'translate', users: 39, count: 140 },
+        { feature: 'listen', users: 21, count: 68 },
+      ],
+      topEvents: [
+        { name: 'iqra_app_open', count: 420 },
+        { name: 'iqra_feature', count: 310 },
+        { name: 'iqra_attempt', count: 240 },
+      ],
+      topCountries: [
+        { country: 'Egypt', activeUsers: 68 },
+        { country: 'Saudi Arabia', activeUsers: 24 },
+        { country: 'Germany', activeUsers: 12 },
+      ],
+      customDimensionsReady: true,
+      missingCustomDimensions: [],
+    }));
+  }
   if (url.pathname === '/admin/capacity/latest' || url.pathname === '/admin/capacity/refresh') {
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      schemaVersion: 3,
       generatedAt: '2026-12-24T08:00:00Z',
       nearestLimit: { labelEn: 'Durable Objects requests', labelAr: 'طلبات Durable Objects', pct: 74, daysToLimit: 9 },
       providers: [
@@ -174,22 +233,81 @@ const server = createServer(async (request, response) => {
           meters: [{ labelEn: 'Units / min (peak)', labelAr: 'وحدات / دقيقة', limitKind: 'rate', pct: 3.1, usedText: '31,000', limitText: '1,000,000', source: 'measured', sourceLabelEn: 'Gateway governor', sourceLabelAr: 'منظّم البوابة' }],
         },
         {
-          id: 'do', vendor: 'cloudflare', name: 'Durable Objects', planEn: 'Workers Paid', planAr: 'Workers المدفوعة',
+          id: 'do', vendor: 'cloudflare', name: 'Durable Objects', planEn: 'Workers Free', planAr: 'Workers المجانية',
           consoleUrl: 'https://dash.cloudflare.com/',
-          meters: [{ labelEn: 'Monthly requests', labelAr: 'الطلبات الشهرية', limitKind: 'bill', pct: 74, usedText: '740K', limitText: '1M', daysToLimit: 9, source: 'actual', sourceLabelEn: 'Cloudflare', sourceLabelAr: 'Cloudflare' }],
+          meters: [
+            { labelEn: 'Today requests (UTC)', labelAr: 'طلبات اليوم (UTC)', limitKind: 'hard', pct: 74, usedText: '74K', limitText: '100,000/day', source: 'actual', sourceLabelEn: 'Cloudflare', sourceLabelAr: 'Cloudflare' },
+            { labelEn: 'SQLite rows written', labelAr: 'صفوف SQLite المكتوبة', limitKind: 'hard', pct: 22.5, usedText: '22.5K', limitText: '100,000/day', source: 'actual', sourceLabelEn: 'Cloudflare', sourceLabelAr: 'Cloudflare' },
+            { labelEn: 'Duration (GB-s)', labelAr: 'مدة التشغيل (GB-s)', limitKind: 'hard', pct: 11.2, usedText: '1,456 GB-s', limitText: '13,000 GB-s/day', source: 'actual', sourceLabelEn: 'Cloudflare', sourceLabelAr: 'Cloudflare' },
+          ],
         },
         {
           id: 'neon', vendor: 'neon', name: 'Neon PostgreSQL', planEn: 'Free', planAr: 'مجانية',
           consoleUrl: 'https://console.neon.tech/',
-          meters: [{ labelEn: 'Compute hours', labelAr: 'ساعات الحوسبة', limitKind: 'hard', pct: 38, usedText: '38 CU-h', limitText: '100 CU-h', source: 'actual', sourceLabelEn: 'Neon API', sourceLabelAr: 'Neon API' }],
+          meters: [
+            { labelEn: 'Compute hours', labelAr: 'ساعات الحوسبة', limitKind: 'hard', pct: 38, usedText: '38 CU-h', limitText: '100 CU-h/mo', daysToLimit: 18, source: 'actual', sourceLabelEn: 'Neon API', sourceLabelAr: 'Neon API' },
+            { labelEn: 'Storage', labelAr: 'التخزين', limitKind: 'hard', pct: 12, usedText: '123 MB', limitText: '1 GB', source: 'actual', sourceLabelEn: 'Neon API', sourceLabelAr: 'Neon API' },
+          ],
         },
       ],
+      health: {
+        status: 'warn',
+        alerts: [
+          {
+            id: 'ingest-dead-letters',
+            severity: 'mid',
+            titleEn: '2 failed ingest event(s) in dead-letter queue (24h)',
+            titleAr: '2 حدث استيعاب فاشل في طابور المراجعة (24 ساعة)',
+            detailEn: 'Top reason: invalid_schema',
+            detailAr: 'السبب الأبرز: invalid_schema',
+          },
+        ],
+        services: [
+          { id: 'cloud-run', name: 'Google Cloud Run', status: 'ok', errorRateText: '5xx: 0 (0.00%) · 4xx: 3', latencyText: 'p50 42ms · p95 168ms', detailEn: 'Cold start p95: 920ms · Mem p95: 44% · CPU p95: 18% · Peak inst: 1', detailAr: 'الإقلاع البارد p95: 920ms · الذاكرة p95: 44% · المعالج p95: 18% · ذروة النسخ: 1', consoleUrl: 'https://console.cloud.google.com/run' },
+          { id: 'workers', name: 'Cloudflare Workers', status: 'ok', errorRateText: '2 (0.03%)', latencyText: 'CPU p99 4.2ms', detailEn: '2 active script(s) · 7,450 requests', detailAr: '2 خدمة نشطة · 7,450 طلب', consoleUrl: 'https://dash.cloudflare.com/' },
+          { id: 'durable-objects', name: 'Durable Objects', status: 'ok', errorRateText: '0 (0.00%)', latencyText: '1,456.0 GB-s', detailEn: 'Rows written: 22.5K · Stored: 18.4 MiB', detailAr: 'صفوف مكتوبة: 22.5K · التخزين: 18.4 MiB', consoleUrl: 'https://dash.cloudflare.com/' },
+          { id: 'pipeline', name: 'Ingest Pipeline', status: 'warn', errorRateText: '24h: 2 · 7d: 2', latencyText: '—', detailEn: 'Top reason: invalid_schema', detailAr: 'السبب الأبرز: invalid_schema', consoleUrl: '' },
+        ],
+        workersByScript: [
+          { scriptName: 'iqra-gateway-dev', requests: 6120, errors: 2, errorRatePct: 0.03, cpuP50Ms: 1.4, cpuP99Ms: 4.2 },
+          { scriptName: 'iqra-admin-dev', requests: 1330, errors: 0, errorRatePct: 0.0, cpuP50Ms: 0.8, cpuP99Ms: 2.1 },
+        ],
+      },
+      trends: {
+        workers7d: [
+          { date: '2026-12-18', requests: 4100, errors: 0 },
+          { date: '2026-12-19', requests: 5200, errors: 1 },
+          { date: '2026-12-20', requests: 6300, errors: 0 },
+          { date: '2026-12-21', requests: 5800, errors: 0 },
+          { date: '2026-12-22', requests: 7100, errors: 0 },
+          { date: '2026-12-23', requests: 6800, errors: 0 },
+          { date: '2026-12-24', requests: 7450, errors: 2 },
+        ],
+        do7d: [
+          { date: '2026-12-18', requests: 3900, errors: 0 },
+          { date: '2026-12-19', requests: 4800, errors: 0 },
+          { date: '2026-12-20', requests: 5900, errors: 0 },
+          { date: '2026-12-21', requests: 5400, errors: 0 },
+          { date: '2026-12-22', requests: 6600, errors: 0 },
+          { date: '2026-12-23', requests: 6100, errors: 0 },
+          { date: '2026-12-24', requests: 6900, errors: 0 },
+        ],
+        governor7d: [
+          { date: '2026-12-18', driveUnits: 120000, egressBytes: 50000000, peakUnitsPerMin: 2200, deferMinutes: 0, essentialMinutes: 0 },
+          { date: '2026-12-19', driveUnits: 145000, egressBytes: 62000000, peakUnitsPerMin: 2900, deferMinutes: 0, essentialMinutes: 0 },
+          { date: '2026-12-20', driveUnits: 190000, egressBytes: 84000000, peakUnitsPerMin: 3600, deferMinutes: 2, essentialMinutes: 0 },
+          { date: '2026-12-21', driveUnits: 160000, egressBytes: 71000000, peakUnitsPerMin: 3100, deferMinutes: 0, essentialMinutes: 0 },
+          { date: '2026-12-22', driveUnits: 210000, egressBytes: 95000000, peakUnitsPerMin: 4100, deferMinutes: 0, essentialMinutes: 0 },
+          { date: '2026-12-23', driveUnits: 175000, egressBytes: 76000000, peakUnitsPerMin: 3300, deferMinutes: 0, essentialMinutes: 0 },
+          { date: '2026-12-24', driveUnits: 198000, egressBytes: 88000000, peakUnitsPerMin: 3800, deferMinutes: 0, essentialMinutes: 0 },
+        ],
+      },
       costs: [
-        { serviceEn: 'Cloudflare (Workers + DO)', serviceAr: 'Cloudflare', monthToDate: '$5.00', projected: '$5.30', sourceKind: 'estimated', sourceEn: 'Estimated', sourceAr: 'تقديري' },
+        { serviceEn: 'Cloudflare (Workers + DO)', serviceAr: 'Cloudflare', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free plan', sourceAr: 'مجانية' },
         { serviceEn: 'Google Drive API', serviceAr: 'Google Drive API', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free tier', sourceAr: 'مجانية' },
         { serviceEn: 'Neon PostgreSQL', serviceAr: 'Neon PostgreSQL', monthToDate: '$0', projected: '$0', sourceKind: 'actual', sourceEn: 'Free plan', sourceAr: 'مجانية' },
       ],
-      totalMonthToDate: '$5.00', totalProjected: '$5.30',
+      totalMonthToDate: '$0', totalProjected: '$0',
     }));
   }
   if (/^\/admin\/customers\/[^/]+\/errors$/.test(url.pathname)) {
@@ -315,7 +433,7 @@ try {
   await page.getByRole('heading', { name: 'Recent setting & admin changes', exact: true }).waitFor();
   await page.getByText('Reduce Drive load', { exact: true }).waitFor();
   await page.getByRole('button', { name: /Needs attention/ }).click();
-  await expect(sidebar.getByRole('button', { name: /Today/ }).locator('.nav-count')).toHaveText('5');
+  await expect(sidebar.getByRole('button', { name: /Today/ }).locator('.nav-count')).toHaveText('6');
   await expect(sidebar.getByRole('button', { name: /Messages/ }).locator('.nav-count')).toHaveText('3');
   await expect(sidebar.getByRole('button', { name: /Protection/ }).locator('.nav-count')).toHaveText('33');
   assert.equal(settingsReads, 0);
@@ -382,9 +500,9 @@ try {
   await coupons.getByText('Flexible duration', { exact: true }).waitFor();
   assert.equal(couponInput.durationMonths,18);
 
-  // GA4 Analytics tab inside Growth & revenue (honest Not connected fallback when unconfigured).
+  // GA4 Analytics tab inside Growth & revenue (live fixture).
   await page.getByRole('button', { name: 'GA4 Analytics', exact: true }).click();
-  await page.getByRole('heading', { name: 'GA4 Data API is not connected yet', exact: true }).waitFor();
+  await page.getByRole('heading', { name: /GA4 Product Analytics/ }).waitFor();
 
   // Capacity & cost with live Phase 2 fixture, horizontal tabs, and vendor filter pills.
   await sidebar.getByRole('button', { name: 'Capacity & cost', exact: true }).click();
@@ -703,7 +821,46 @@ try {
   await page.getByLabel('Rows per page').selectOption('25');
   await paging.waitFor({ state: 'hidden' });
   await expect(page.locator('.plans-card .plan')).toHaveCount(catalog.plans.length);
-  console.log('Admin V3 reporting controls, pagination, settings, plans, support and campaigns passed against synthetic HTTP fixtures.');
+  // Verify Today health alert -> Capacity Service health drill-down
+  await sidebar.getByRole('button', { name: /Today/ }).click();
+  await page.getByText('2 failed ingest event(s) in dead-letter queue (24h)').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '10-today-health-alert.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Inspect health', exact: true }).click();
+  await page.getByRole('heading', { name: 'Operational health summary' }).waitFor();
+  await page.getByText('iqra-gateway-dev', { exact: true }).waitFor();
+  await page.getByText('Workers daily requests (7d)').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '11-capacity-health-en.png'), fullPage: true });
+
+  // Verify GA4 Product Health Hub tabs
+  await sidebar.getByRole('button', { name: /Growth/ }).click();
+  await page.getByRole('button', { name: 'GA4 Analytics', exact: true }).click();
+  await page.getByText('Active users trend (14d)').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '12-ga4-overview-en.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Operations health', exact: true }).click();
+  await page.getByText('Sync', { exact: true }).waitFor();
+  await page.getByText('95%').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '13-ga4-operations-en.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Feature adoption', exact: true }).click();
+  await page.getByText('Highlights', { exact: true }).waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '14-ga4-features-en.png'), fullPage: true });
+
+  // Verify Arabic RTL & 390px mobile zero horizontal overflow on new views
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText('تبنّي الميزات (28 يومًا)').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '15-ga4-ar-mobile.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sidebar.getByRole('button', { name: /السعة والتكلفة/ }).click();
+  await page.getByRole('button', { name: /صحة الخدمات/ }).click();
+  await page.getByText('ملخص صحة الخدمات').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '16-capacity-health-ar.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '17-capacity-health-ar-mobile.png'), fullPage: true });
+
+  console.log('Admin V3 reporting controls, pagination, settings, plans, support, campaigns, service health, and GA4 product health passed against synthetic HTTP fixtures.');
 } finally {
   await browser?.close();
   server.close();

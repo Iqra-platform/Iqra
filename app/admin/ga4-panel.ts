@@ -1,6 +1,16 @@
-import { Component, signal } from '@angular/core';
-import { input } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import type { Language } from './settings';
+
+type Ga4Reason = { reason: string; count: number };
+type Ga4Operation = {
+  operation: string;
+  attempts: number;
+  failures: number;
+  successRatePct?: number | null;
+  topReasons: Ga4Reason[];
+};
+type Ga4Feature = { feature: string; count: number; users: number };
+type Ga4DayPoint = { date: string; activeUsers: number; sessions: number };
 
 type Ga4Report = {
   generatedAt: string;
@@ -9,7 +19,9 @@ type Ga4Report = {
     dau: number;
     wau: number;
     mau: number;
+    stickinessPct?: number;
     newUsers28d: number;
+    returningUsers28d?: number;
     sessions28d: number;
     engagedSessions28d: number;
     engagementRate: number;
@@ -18,6 +30,60 @@ type Ga4Report = {
   };
   topEvents: { name: string; count: number }[];
   topCountries: { country: string; activeUsers: number }[];
+  dailyTrend?: Ga4DayPoint[];
+  operatingSystems?: { os: string; activeUsers: number }[];
+  surfaces?: { surface: string; activeUsers: number }[];
+  versions?: { version: string; activeUsers: number }[];
+  deliveryModes?: { mode: string; count: number }[];
+  operations?: Ga4Operation[];
+  features?: Ga4Feature[];
+  customDimensionsReady?: boolean;
+  missingCustomDimensions?: string[];
+};
+
+const OPERATION_LABELS: Record<string, [string, string]> = {
+  sign_in: ['Sign in', 'تسجيل الدخول'],
+  sync: ['Sync', 'المزامنة'],
+  import: ['Import book', 'استيراد كتاب'],
+  book_open: ['Open book', 'فتح كتاب'],
+  download: ['Download book', 'تنزيل كتاب'],
+  translate: ['Translate', 'الترجمة'],
+  listen: ['Listen (TTS)', 'الاستماع'],
+  practice: ['Practice', 'التدريب'],
+  note: ['Notes', 'الملاحظات'],
+  highlight: ['Highlights', 'التظليلات'],
+  area_highlight: ['Area highlights', 'تظليل المساحات'],
+  review: ['Review', 'المراجعة'],
+  edit: ['Edit', 'التحرير'],
+  stats: ['Reading stats', 'إحصاءات القراءة'],
+};
+
+const REASON_LABELS: Record<string, [string, string]> = {
+  failed: ['Failed', 'فشل عام'],
+  offline: ['Offline', 'دون اتصال'],
+  timeout: ['Timeout', 'انتهاء المهلة'],
+  permission: ['Permission', 'صلاحية'],
+  rate_limited: ['Rate limited', 'تقييد معدل'],
+  storage_full: ['Storage full', 'امتلاء التخزين'],
+  unsupported: ['Unsupported', 'غير مدعوم'],
+};
+
+const FEATURE_LABELS: Record<string, [string, string]> = {
+  listen: ['Listen (Audio)', 'الاستماع'],
+  note: ['Notes', 'الملاحظات'],
+  highlight: ['Highlights', 'التظليل'],
+  area_highlight: ['Area highlights', 'تظليل المساحات'],
+  review: ['Spaced review', 'المراجعة'],
+  practice: ['Practice', 'التدريب'],
+  translate: ['Translate', 'الترجمة'],
+  edit: ['Edit book', 'تحرير الكتاب'],
+  stats: ['Reading stats', 'إحصاءات القراءة'],
+};
+
+const SURFACE_LABELS: Record<string, [string, string]> = {
+  android: ['Android app', 'تطبيق أندرويد'],
+  pwa: ['PWA (Installed)', 'تطبيق ويب مثبّت (PWA)'],
+  web: ['Web browser', 'متصفح الويب'],
 };
 
 @Component({
@@ -26,10 +92,49 @@ type Ga4Report = {
 })
 export class AdminGa4Panel {
   readonly language = input.required<Language>();
+  readonly activeTab = signal<'overview' | 'operations' | 'features'>('overview');
   readonly state = signal<'loading' | 'live' | 'unconnected' | 'error'>('loading');
+  readonly refreshing = signal(false);
   readonly report = signal<Ga4Report | null>(null);
 
-  constructor() { void this.load(); }
+  readonly customDimsList = ['operation', 'reason', 'feature', 'app_surface', 'iqra_version', 'delivery_mode'];
+
+  readonly offlineReplayPct = computed<number | null>(() => {
+    const modes = this.report()?.deliveryModes ?? [];
+    if (!modes.length) return null;
+    const total = modes.reduce((s, m) => s + m.count, 0);
+    if (total <= 0) return null;
+    const replay = modes.find(m => m.mode === 'offline_replay')?.count ?? 0;
+    return Math.round((replay * 1000) / total) / 10;
+  });
+
+  readonly stickinessPct = computed<number>(() => {
+    const s = this.report()?.summary;
+    if (!s) return 0;
+    if (typeof s.stickinessPct === 'number') return s.stickinessPct;
+    return s.mau > 0 ? Math.round((s.dau * 1000) / s.mau) / 10 : 0;
+  });
+
+  readonly maxDailyUsers = computed(() => {
+    const pts = this.report()?.dailyTrend ?? [];
+    return Math.max(1, ...pts.map(p => p.activeUsers));
+  });
+
+  readonly maxFeatureUsers = computed(() => {
+    const feats = this.report()?.features ?? [];
+    return Math.max(1, ...feats.map(f => f.users));
+  });
+
+  readonly operationsMissingDims = computed(() => {
+    const m = this.report()?.missingCustomDimensions ?? [];
+    return m.includes('operation') || m.includes('reason');
+  });
+
+  readonly featureMissingDims = computed(() =>
+    (this.report()?.missingCustomDimensions ?? []).includes('feature'),
+  );
+
+  constructor() { void this.load(false); }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   num(v: number | null | undefined) { return v == null ? '—' : new Intl.NumberFormat(this.language()).format(v); }
@@ -41,25 +146,44 @@ export class AdminGa4Panel {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   }
 
-  async load() {
-    this.state.set('loading');
+  opLabel(key: string) { return OPERATION_LABELS[key] ? this.t(...OPERATION_LABELS[key]) : key; }
+  reasonLabel(key: string) { return REASON_LABELS[key] ? this.t(...REASON_LABELS[key]) : key; }
+  featureLabel(key: string) { return FEATURE_LABELS[key] ? this.t(...FEATURE_LABELS[key]) : key; }
+  surfaceLabel(key: string) { return SURFACE_LABELS[key] ? this.t(...SURFACE_LABELS[key]) : key; }
+  shortDate(date: string) { return date.length >= 10 ? date.slice(5, 10) : date; }
+  barPct(value: number, max: number) { return value <= 0 || max <= 0 ? 2 : Math.max(6, Math.min(100, Math.round((value / max) * 100))); }
+  opBarLevel(rate: number | null | undefined): 'ok' | 'warn' | 'bad' {
+    if (rate == null) return 'ok';
+    return rate < 90 ? 'bad' : rate < 97 ? 'warn' : 'ok';
+  }
+
+  async load(forceRefresh = false) {
+    if (forceRefresh) this.refreshing.set(true);
+    else this.state.set('loading');
     try {
-      const res = await fetch('/admin/analytics/ga4', { credentials: 'same-origin', cache: 'no-store' });
+      const url = forceRefresh ? '/admin/analytics/ga4?refresh=true' : '/admin/analytics/ga4';
+      const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (res.status === 204 || res.status === 404) {
         this.report.set(null);
         this.state.set('unconnected');
         return;
       }
       if (!res.ok) {
-        this.report.set(null);
-        this.state.set('error');
+        if (!forceRefresh) {
+          this.report.set(null);
+          this.state.set('error');
+        }
         return;
       }
       this.report.set(await res.json() as Ga4Report);
       this.state.set('live');
     } catch {
-      this.report.set(null);
-      this.state.set('error');
+      if (!forceRefresh) {
+        this.report.set(null);
+        this.state.set('error');
+      }
+    } finally {
+      this.refreshing.set(false);
     }
   }
 }

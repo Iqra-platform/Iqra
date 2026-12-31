@@ -1,7 +1,8 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import type { Language } from './settings';
 
 type LimitKind = 'hard' | 'free' | 'bill' | 'rate' | 'app';
+export type CapacityTab = 'quotas' | 'health' | 'costs';
 
 type CapacityMeter = {
   labelEn: string;
@@ -39,11 +40,88 @@ type CostRow = {
   sourceAr: string;
 };
 
+type HealthAlert = {
+  id: string;
+  severity: 'high' | 'mid';
+  titleEn: string;
+  titleAr: string;
+  detailEn: string;
+  detailAr: string;
+};
+
+type ServiceHealthRow = {
+  id: string;
+  name: string;
+  status: 'ok' | 'warn' | 'bad' | 'unknown';
+  errorRateText: string;
+  latencyText: string;
+  detailEn: string;
+  detailAr: string;
+  consoleUrl: string;
+};
+
+type WorkerScriptStat = {
+  scriptName: string;
+  requests: number;
+  errors: number;
+  errorRatePct: number;
+  cpuP50Ms: number;
+  cpuP99Ms: number;
+};
+
+type DailyRequestPoint = {
+  date: string;
+  requests: number;
+  errors: number;
+};
+
+type GovernorDayPoint = {
+  date: string;
+  driveUnits: number;
+  egressBytes: number;
+  peakUnitsPerMin: number;
+  deferMinutes: number;
+  essentialMinutes: number;
+};
+
+type CapacityHealth = {
+  status: 'ok' | 'warn' | 'bad' | 'unknown';
+  alerts: HealthAlert[];
+  services: ServiceHealthRow[];
+  workersByScript: WorkerScriptStat[];
+  cloudRun?: {
+    requests24h: number;
+    errors4xx24h: number;
+    errors5xx24h: number;
+    latencyP50Ms?: number;
+    latencyP95Ms?: number;
+    coldStartP95Ms?: number;
+    memoryPeakPct?: number;
+    cpuP95Pct?: number;
+    peakInstances?: number;
+  };
+  pipeline?: {
+    deadLetters24h: number;
+    deadLetters7d: number;
+    topReasonCode?: string;
+    latestAt?: string;
+  };
+};
+
+type CapacityTrends = {
+  workers7d: DailyRequestPoint[];
+  do7d: DailyRequestPoint[];
+  governor7d: GovernorDayPoint[];
+};
+
 type CapacitySnapshot = {
+  schemaVersion?: number;
   generatedAt: string;
   nearestLimit?: { labelEn: string; labelAr: string; pct: number; daysToLimit?: number | null };
   providers: CapacityProvider[];
   costs: CostRow[];
+  health?: CapacityHealth;
+  trends?: CapacityTrends;
   totalMonthToDate?: string;
   totalProjected?: string;
 };
@@ -68,9 +146,11 @@ type PlaceholderCard = {
 })
 export class AdminCapacity {
   readonly language = input.required<Language>();
+  readonly initialTab = input<CapacityTab>('quotas');
+  readonly tabVersion = input(0);
   readonly openLab = output<void>();
 
-  readonly activeTab = signal<'quotas' | 'costs'>('quotas');
+  readonly activeTab = signal<CapacityTab>('quotas');
   readonly vendorFilter = signal<'all' | 'cloudflare' | 'google' | 'neon'>('all');
   readonly snapshot = signal<CapacitySnapshot | null>(null);
   readonly state = signal<'loading' | 'live' | 'empty' | 'unconnected' | 'error'>('loading');
@@ -150,9 +230,21 @@ export class AdminCapacity {
     return rows.filter(r => !/domain/i.test(r.serviceEn));
   });
 
-  constructor() { void this.load(); }
+  readonly healthAlertsCount = computed(() => this.snapshot()?.health?.alerts?.length ?? 0);
+
+  constructor() {
+    effect(() => {
+      const version = this.tabVersion();
+      const target = this.initialTab();
+      if (version >= 0) {
+        untracked(() => this.activeTab.set(target));
+      }
+    });
+    void this.load();
+  }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
+  num(v: number | null | undefined) { return v == null ? '—' : new Intl.NumberFormat(this.language()).format(v); }
 
   kindLabel(kind: LimitKind) {
     const map: Record<LimitKind, [string, string]> = {
@@ -165,8 +257,41 @@ export class AdminCapacity {
     return this.t(...map[kind]);
   }
 
+  healthStatusLabel(status: 'ok' | 'warn' | 'bad' | 'unknown') {
+    const map: Record<typeof status, [string, string]> = {
+      ok: ['Healthy', 'سليم'],
+      warn: ['Watch', 'تحت المراقبة'],
+      bad: ['Degraded', 'متدهور'],
+      unknown: ['Unavailable', 'غير متاح'],
+    };
+    return this.t(...map[status]);
+  }
+
   barLevel(pct: number): 'ok' | 'warn' | 'bad' {
     return pct >= 90 ? 'bad' : pct >= 70 ? 'warn' : 'ok';
+  }
+
+  maxRequests(points: DailyRequestPoint[] | undefined): number {
+    if (!points?.length) return 1;
+    return Math.max(1, ...points.map(p => p.requests));
+  }
+
+  maxGovernorUnits(points: GovernorDayPoint[] | undefined): number {
+    if (!points?.length) return 1;
+    return Math.max(1, ...points.map(p => p.driveUnits));
+  }
+
+  totalDeferMinutes(points: GovernorDayPoint[] | undefined): number {
+    return (points ?? []).reduce((sum, p) => sum + p.deferMinutes, 0);
+  }
+
+  shortDate(date: string): string {
+    return date.length >= 10 ? date.slice(5, 10) : date;
+  }
+
+  barPct(value: number, max: number): number {
+    if (value <= 0 || max <= 0) return 2;
+    return Math.max(6, Math.min(100, Math.round((value / max) * 100)));
   }
 
   async load() {

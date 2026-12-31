@@ -77,7 +77,12 @@
       }
 
       @if (panel() === 'capacity') {
-        <iqra-admin-capacity [language]="language()" (openLab)="openPage(navigation[6])"></iqra-admin-capacity>
+        <iqra-admin-capacity
+          [language]="language()"
+          [initialTab]="capacityInitialTab()"
+          [tabVersion]="capacityTabVersion()"
+          (openLab)="openPage(navigation[6])"
+        ></iqra-admin-capacity>
       }
 
       <iqra-admin-reports
