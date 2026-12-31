@@ -18,6 +18,7 @@ import { NotificationBellComponent } from './communication/notification-bell.com
 import { translate } from './core/app-language';
 import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
+import { effectivePalette } from './settings/appearance-options';
 import { COPY } from './ui/copy';
 import { icon, IconName } from './ui/icons';
 import { ReconnectBannerComponent } from './sync/reconnect-banner.component';
@@ -70,21 +71,22 @@ export class App {
   private readonly sheets = inject(SheetStack);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly tabIcons = new Map<IconName, SafeHtml>();
+  private readonly settings = inject(SettingsService);
   /** Items due now, shown as a badge on the Review tab. */
   protected readonly updates = inject(UpdateNotice);
   protected readonly androidRelease = ANDROID_RELEASE;
   protected readonly due = inject(ReviewService).dueCount();
+  protected readonly showDueBadge = this.settings.showReviewDueBadge;
   /** Dev builds only: shake, `?debug=1` or seven taps on the version open the debug screen. */
   protected readonly debug = inject(DebugTrigger);
 
   constructor() {
     const root = this.doc.documentElement;
-    const settings = inject(SettingsService);
     effect(() => {
-      const { appTheme, appLightTheme, appPalette } = settings.settings();
+      const { appTheme, appLightTheme, appPalette } = this.settings.settings();
       root.dataset['theme'] = appTheme ?? 'system';
       root.dataset['lightTheme'] = appLightTheme ?? 'light';
-      root.dataset['palette'] = appPalette ?? 'linen';
+      root.dataset['palette'] = effectivePalette(appPalette);
     });
     // Hover and focus labels for every icon-only button, from one place.
     inject(TooltipService).install();

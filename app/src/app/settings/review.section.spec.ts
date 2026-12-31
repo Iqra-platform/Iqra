@@ -30,6 +30,34 @@ describe('ReviewSection', () => {
   });
 
   const toggle = () => fixture.nativeElement.querySelector('[data-testid="delete-review-with-note"]') as HTMLInputElement;
+  const badgeToggle = () => fixture.nativeElement.querySelector('[data-testid="show-review-due-badge"]') as HTMLInputElement;
+
+  it('defaults showReviewDueBadge to checked and persists toggling off and back on', async () => {
+    expect(badgeToggle().checked).toBe(true);
+
+    badgeToggle().checked = false;
+    badgeToggle().dispatchEvent(new Event('change'));
+    await vi.waitFor(async () => expect((await db.settings.get('settings'))?.showReviewDueBadge).toBe(false));
+    fixture.detectChanges();
+    expect(badgeToggle().checked).toBe(false);
+
+    badgeToggle().checked = true;
+    badgeToggle().dispatchEvent(new Event('change'));
+    await vi.waitFor(async () => expect((await db.settings.get('settings'))?.showReviewDueBadge).toBe(true));
+    fixture.detectChanges();
+    expect(badgeToggle().checked).toBe(true);
+  });
+
+  it('reverts the due badge toggle and shows an error alert if saving fails', async () => {
+    vi.spyOn(settings, 'update').mockRejectedValueOnce(new Error('disk full'));
+    badgeToggle().checked = false;
+    badgeToggle().dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    });
+    expect(badgeToggle().checked).toBe(true);
+  });
 
   it('defaults deleteReviewWithNote to checked and persists toggling off and back on', async () => {
     expect(toggle().checked).toBe(true);

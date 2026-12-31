@@ -82,9 +82,9 @@ test('deep link /profile/downloads lands on /settings/downloads, and Android Bac
   await expect(page).toHaveURL(/\/settings\?section=storage$/);
 });
 
-test('Appearance offers three literary palettes and Light, Dark, and System modes', async ({ page }) => {
-  const LINEN_LIGHT_BG = 'oklch(0.952 0.015 80)';
-  const EMERALD_LIGHT_BG = 'oklch(0.958 0.011 92)';
+test('Appearance offers two high-contrast palettes and Light, Dark, and System modes', async ({ page }) => {
+  const LINEN_LIGHT_BG = 'rgb(242, 237, 227)';
+  const MODERN_LIGHT_BG = 'rgb(238, 242, 246)';
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
   const radio = (name: string) => page.getByRole('radio', { name });
@@ -96,11 +96,11 @@ test('Appearance offers three literary palettes and Light, Dark, and System mode
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(body).toHaveCSS('background-color', LINEN_LIGHT_BG);
 
-  await radio('Andalusian Emerald').press('Space');
-  await expect(root).toHaveAttribute('data-palette', 'emerald');
-  await expect(body).toHaveCSS('background-color', EMERALD_LIGHT_BG);
+  await radio('Olive & Navy').press('Space');
+  await expect(root).toHaveAttribute('data-palette', 'modern');
+  await expect(body).toHaveCSS('background-color', MODERN_LIGHT_BG);
   await page.reload();
-  await expect(radio('Andalusian Emerald')).toBeChecked();
+  await expect(radio('Olive & Navy')).toBeChecked();
   await expect(root).toHaveCSS('color-scheme', 'light');
 
   await page.emulateMedia({ colorScheme: 'light' });
@@ -108,7 +108,7 @@ test('Appearance offers three literary palettes and Light, Dark, and System mode
   await expect(root).toHaveCSS('color-scheme', 'dark');
   await radio('System').press('Space');
   await expect(root).toHaveAttribute('data-theme', 'system');
-  await expect(body).toHaveCSS('background-color', EMERALD_LIGHT_BG);
+  await expect(body).toHaveCSS('background-color', MODERN_LIGHT_BG);
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveCSS('color-scheme', 'dark');

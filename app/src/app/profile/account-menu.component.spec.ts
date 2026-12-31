@@ -82,8 +82,8 @@ describe('AccountMenuComponent', () => {
     const radios = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]'));
     await vi.waitFor(() => expect(radios().find(item => item.textContent?.trim() === 'Warm Linen')?.getAttribute('aria-checked')).toBe('true'));
     expect(radios().find(item => item.textContent?.trim() === 'Light')?.getAttribute('aria-checked')).toBe('true');
-    radios().find(item => item.textContent?.trim() === 'Andalusian Emerald')?.click();
-    expect(updateTheme).toHaveBeenCalledWith({ appPalette: 'emerald' });
+    radios().find(item => item.textContent?.trim() === 'Olive & Navy')?.click();
+    expect(updateTheme).toHaveBeenCalledWith({ appPalette: 'modern' });
     await vi.waitFor(() => expect(document.activeElement).toBe(theme()));
     theme().click();
     await vi.waitFor(() => expect(radios().find(item => item.textContent?.trim() === 'Dark')).toBeTruthy());

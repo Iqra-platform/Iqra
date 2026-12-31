@@ -51,6 +51,10 @@ export class SettingsService {
     this.settings().deleteReviewWithNote ?? true
   );
 
+  readonly showReviewDueBadge = computed(() =>
+    this.settings().showReviewDueBadge ?? true
+  );
+
   /** Saves the given fields over the current settings. */
   async update(patch: Partial<Omit<Settings, keyof SyncMeta>>): Promise<void> {
     await this.repo.upsert<Settings>('settings', this.fallback, patch);

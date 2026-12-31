@@ -5,17 +5,12 @@ export const PALETTES = [
   {
     value: 'linen',
     label: translate('Warm Linen', 'مخطوطة وورق'),
-    description: translate('Sunlit paper & forest green', 'ورق دافئ وأخضر هادئ'),
+    description: translate('Soft warm paper & forest green', 'ورق دافئ ناعم وأخضر هادئ'),
   },
   {
-    value: 'emerald',
-    label: translate('Andalusian Emerald', 'حِبر وزُمُرُّد'),
-    description: translate('Botanical ink & antique gold', 'حبر زمردي وذهب عتيق'),
-  },
-  {
-    value: 'atelier',
-    label: translate('Reading Lamp', 'مصباح القراءة'),
-    description: translate('Warm terracotta & dusk ink', 'تيراكوتا دافئ وضوء مسائي'),
+    value: 'modern',
+    label: translate('Olive & Navy', 'زيتي وكحلي'),
+    description: translate('Crisp off-white, olive & deep navy', 'أبيض ناعم وزيتي وكحلي'),
   },
 ] as const;
 
@@ -42,7 +37,7 @@ export function effectiveThemeMode(appTheme: Settings['appTheme']): ThemeChoice 
 }
 
 export function effectivePalette(appPalette: Settings['appPalette']): PaletteChoice {
-  if (appPalette === 'emerald' || appPalette === 'atelier') return appPalette;
+  if (appPalette === 'modern' || appPalette === 'emerald') return 'modern';
   return 'linen';
 }
 
