@@ -93,7 +93,8 @@ describe('ReadingSettingsSheetComponent', () => {
     expect(host.state.view()).toBe('page');
   });
 
-  it('Page direction starts on Auto and a choice is saved on the book', async () => {
+  it('Page direction starts on Auto inside Advanced settings and a choice is saved on the book', async () => {
+    openAdvanced();
     expect(radio(CHROME_COPY.dirAuto).getAttribute('aria-checked')).toBe('true');
     radio(CHROME_COPY.dirRtl).click();
     await vi.waitFor(async () => expect((await db.books.get('b1'))!.textDirection).toBe('rtl'));
@@ -101,20 +102,32 @@ describe('ReadingSettingsSheetComponent', () => {
     expect(host.changed.at(-1)!.pageMode).toBe('swipe');
   });
 
-  it('Page direction stays visible and is disabled when pages scroll', async () => {
+  it('Page direction stays visible inside Advanced settings and is disabled when pages scroll', async () => {
+    openAdvanced();
     expect(el.querySelector('#rs-dir')!.textContent).toBe('Page direction');
     const scrolling = TestBed.createComponent(HostComponent);
     scrolling.componentInstance.book.set({ ...BOOK, pageMode: 'scroll' });
     scrolling.detectChanges();
     const root = scrolling.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('[data-testid="reading-advanced-toggle"]')!.click();
+    scrolling.detectChanges();
     expect(root.querySelector('#rs-dir')?.textContent).toBe('Page direction');
     expect(root.querySelector('.direction')?.classList.contains('dimmed')).toBe(true);
     expect(root.querySelectorAll('.direction button:disabled')).toHaveLength(3);
     expect(el.querySelectorAll('.direction button:disabled')).toHaveLength(0);
   });
 
-  it('Progress mode is a per-book choice here: it shows the book\u2019s mode and reports a change', () => {
+  it('orders Advanced settings as one-tap paragraph select, page direction, and margin crop', () => {
     openAdvanced();
+    const body = el.querySelector('[data-testid="reading-advanced-body"]')!;
+    const labels = Array.from(body.querySelectorAll<HTMLElement>('section.group')).map((section) =>
+      section.querySelector('h4, .toggle-label')?.textContent?.trim(),
+    );
+    expect(labels).toEqual(['One-tap paragraph select', 'Page direction', 'Margin crop']);
+  });
+
+  it('Progress mode is a primary per-book choice outside Advanced settings', () => {
+    expect(el.querySelector('[data-testid="reading-advanced-body"]')).toBeNull();
     expect(el.textContent).toContain(COPY.details.progressMode);
     expect(radio(COPY.details.lastPage).getAttribute('aria-checked')).toBe('true');
     expect(radio(COPY.details.marked).getAttribute('aria-checked')).toBe('false');

@@ -8,6 +8,7 @@ import { translate } from '../core/app-language';
 import { SettingsService } from '../core/settings.service';
 import { SESSION_SUMMARY_COPY, sessionCount, sessionDuration } from '../reader/session-summary-copy';
 import { SessionService, type CompletedReading } from '../reader/session.service';
+import { IconComponent } from '../ui/icon.component';
 import { ToastService } from '../ui/toast.service';
 import { SheetComponent } from '../ui/sheet.component';
 import { SPECIALS, TRACKS, badgeImage, type GlyphName, type TrackId } from './badge-catalog';
@@ -106,21 +107,28 @@ export class BadgeCelebrationService {
 
 @Component({
   selector: 'iqra-badge-celebration',
-  imports: [SheetComponent, BadgeEmblemComponent],
+  imports: [SheetComponent, BadgeEmblemComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let list = shown();
     @let summary = shownSummary();
     <f-sheet [open]="list.length > 0 || !!summary"
+      [hideTitle]="!!summary"
       [title]="summary ? sessionCopy.title : list.length > 1 ? c.newBadges(list.length) : c.newBadgeEarned" (closed)="celebration.close()">
       @if (summary) {
         <section class="summary" data-testid="reading-session-summary">
-          <p class="book-title" dir="auto">{{ summary.title }}</p>
-          <dl>
-            <div><dt>{{ sessionCopy.activeTime }}</dt><dd>{{ duration(summary.activeMs) }}</dd></div>
-            <div><dt>{{ summary.format === 'epub' ? sessionCopy.sections : sessionCopy.pages }}</dt><dd>{{ count(summary.readCount) }}</dd></div>
+          <div class="summary-head">
+            <span class="summary-medallion" aria-hidden="true">
+              <f-icon name="bookOpen" [size]="24" />
+            </span>
+            <h2 class="summary-title">{{ sessionCopy.title }}</h2>
+            <p class="book-title" dir="auto">{{ summary.title }}</p>
+          </div>
+          <dl class="metrics">
+            <div class="metric"><dt>{{ sessionCopy.activeTime }}</dt><dd>{{ duration(summary.activeMs) }}</dd></div>
+            <div class="metric"><dt>{{ summary.format === 'epub' ? sessionCopy.sections : sessionCopy.pages }}</dt><dd>{{ count(summary.readCount) }}</dd></div>
           </dl>
-          <p class="encouragement">{{ sessionCopy.encouragement }}</p>
+          <p class="encouragement">{{ encouragementQuote() }}</p>
         </section>
       }
       @if (list.length) {
@@ -144,34 +152,103 @@ export class BadgeCelebrationService {
         </div>
       }
       @if (summary || list.length) {
-        <div class="actions">
+        <div class="footer-stack" [class.has-summary]="!!summary">
+          <div class="actions" [class.primary-row]="!!summary">
+            @if (list.length) {
+              <button type="button" class="btn-ghost" (click)="celebration.close()">{{ c.done }}</button>
+              <button type="button" class="btn-primary" (click)="open()">{{ c.viewBadges }}</button>
+            } @else {
+              <button type="button" class="btn-primary full" (click)="celebration.close()">{{ c.done }}</button>
+            }
+          </div>
           @if (summary) {
-            <button type="button" class="btn-ghost opt-out-button" [disabled]="saving()" (click)="turnOffSummary()">{{ sessionCopy.optOut }}</button>
-          }
-          <button type="button" [class.btn-primary]="!list.length" [class.btn-ghost]="list.length" (click)="celebration.close()">{{ c.done }}</button>
-          @if (list.length) {
-            <button type="button" class="btn-primary" (click)="open()">{{ c.viewBadges }}</button>
+            <button type="button" class="opt-out-card" [disabled]="saving()" (click)="turnOffSummary()">
+              <span class="opt-out-icon" aria-hidden="true"><f-icon name="eyeOff" [size]="18" /></span>
+              <span class="opt-out-copy">
+                <span class="opt-out-title">{{ sessionCopy.optOut }}</span>
+                <span class="opt-out-hint">{{ sessionCopy.optOutHint }}</span>
+              </span>
+            </button>
           }
         </div>
-      }
-      @if (summary) {
-        <p class="opt-out-hint">{{ sessionCopy.optOutHint }}</p>
       }
     </f-sheet>
   `,
   styles: `
-    .book-title { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
-    .summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-    .summary dl div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-control); }
-    dt, .opt-out-hint { color: var(--muted); font-size: 13px; }
-    dd { margin: 0; color: var(--fg); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .encouragement { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
-    .combined { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    /* Option A: Centered editorial medallion header */
+    .summary-head {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      margin: -4px 0 18px;
+    }
+    .summary-medallion {
+      display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 10px;
+      border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    .summary-title { margin: 0; font-size: 19px; font-weight: 700; color: var(--fg); line-height: 1.3; }
+    .book-title {
+      margin: 4px 0 0; max-width: 100%; font-family: var(--book); font-size: 14.5px; font-weight: 500;
+      color: var(--muted); line-height: 1.4;
+    }
+
+    /* Option B: Hairline-bounded 2-column metrics + quiet centered quote (no heavy grey boxes) */
+    .metrics {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0;
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    }
+    .metric {
+      display: flex; flex-direction: column-reverse; align-items: center; justify-content: center;
+      gap: 4px; padding: 16px 10px; text-align: center;
+    }
+    .metric + .metric { border-inline-start: 1px solid var(--line); }
+    dt { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+    dd {
+      margin: 0; color: var(--fg); font-size: 26px; font-weight: 700; line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+    .encouragement {
+      margin: 14px 0 0; text-align: center; font-family: var(--book); font-size: 14px;
+      color: var(--muted); line-height: 1.5;
+    }
+
+    /* Option C: Full-width primary CTA + single unified opt-out card */
+    .footer-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-self: stretch; }
+    .actions.primary-row { flex-wrap: nowrap; }
+    .actions.primary-row .btn-primary,
+    .actions.primary-row .btn-ghost { flex: 1; justify-content: center; }
+    .btn-primary {
+      min-height: 44px; border: 0; border-radius: var(--radius-control); padding: 10px 18px;
+      background: var(--accent); color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer;
+      transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+    }
+    .btn-primary:hover { opacity: .94; }
+    .btn-primary.full { width: 100%; }
+    .btn-ghost {
+      border: 1px solid var(--line); border-radius: var(--radius-control); background: none;
+      color: var(--fg); font: inherit; font-weight: 600; min-height: 44px; padding: 0 14px; cursor: pointer;
+    }
+    .btn-ghost:hover { background: var(--surface-2); }
+
+    .opt-out-card {
+      display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 10px 13px;
+      border: 1px solid var(--line); border-radius: 14px;
+      background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-elev, var(--surface)));
+      color: var(--fg); text-align: start; font: inherit; cursor: pointer;
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+    .opt-out-card:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
+    .opt-out-card:disabled { opacity: .6; cursor: default; }
+    .opt-out-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .opt-out-icon { display: grid; place-items: center; flex: none; color: var(--muted); }
+    .opt-out-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .opt-out-title { font-size: 13.5px; font-weight: 600; color: var(--fg); line-height: 1.3; }
+    .opt-out-hint { font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+    .combined { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
     .combined h4 { margin: 0 0 3px; font-size: 14px; }
     .combined .name { margin-top: 3px; font-size: 18px; }
     .combined .desc { margin-top: 5px; font-size: 14px; }
-    .opt-out-hint { margin: 4px 0 0; text-align: end; }
-    .actions .opt-out-button { color: var(--accent); }
     .cele { display: flex; flex-direction: column; align-items: center; text-align: center; }
     .glow { padding: 8px; border-radius: 50%; background: radial-gradient(circle, rgba(233, 185, 71, .28), transparent 70%); animation: pop .5s ease-out; }
     @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -180,9 +257,6 @@ export class BadgeCelebrationService {
     .desc { margin: 10px 0 0; line-height: 1.6; }
     .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
     .mini { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; font-size: 11.5px; color: var(--muted); }
-    .btn-primary { min-height: 40px; border: 0; border-radius: 12px; padding: 10px 18px; background: var(--accent); color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-self: stretch; margin-top: 18px; }
-    .btn-ghost { border: 0; background: none; color: var(--muted); font: inherit; min-height: 40px; padding: 0 12px; cursor: pointer; }
   `,
 })
 export class BadgeCelebrationComponent {
@@ -193,6 +267,7 @@ export class BadgeCelebrationComponent {
   protected readonly sessionCopy = SESSION_SUMMARY_COPY;
   protected readonly duration = sessionDuration;
   protected readonly count = sessionCount;
+  protected readonly encouragementQuote = computed(() => `«${this.sessionCopy.encouragement}»`);
   protected readonly saving = signal(false);
   private readonly settings = inject(SettingsService);
   private readonly toast = inject(ToastService);

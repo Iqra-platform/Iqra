@@ -20,9 +20,9 @@
   flex: none;
   gap: 2px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line);
-  background: var(--dock-bg, var(--surface));
-  backdrop-filter: blur(16px) saturate(1.2);
+  border-top: 1px solid var(--line-strong, var(--line));
+  background: var(--dock-bg, var(--chrome-bg, var(--surface)));
+  backdrop-filter: blur(16px) saturate(1.18);
 }
 
 .tab {

@@ -48,9 +48,9 @@ const FOCUSABLE =
     >
       <div class="sheet-top" [class.desktop-swipe]="desktopSwipeToClose()">
         <div class="grab" aria-hidden="true"></div>
-        <header class="head">
+        <header class="head" [class.compact]="hideTitle()">
           <div class="heading">
-            <h3 [id]="titleId">{{ title() }}</h3>
+            <h3 [id]="titleId" [class.sr-only]="hideTitle()">{{ title() }}</h3>
             <ng-content select="[sheet-title-action]" />
           </div>
           <button type="button" class="close" [attr.aria-label]="closeLabel" (click)="closed.emit()">
@@ -143,8 +143,13 @@ const FOCUSABLE =
       gap: 6px;
       padding: 6px 10px 10px var(--gutter);
     }
+    .head.compact { padding: 8px 10px 0 var(--gutter); }
     .heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+    }
     .close {
       display: grid;
       place-items: center;
@@ -176,6 +181,7 @@ const FOCUSABLE =
 export class SheetComponent {
   readonly open = input(false);
   readonly title = input('');
+  readonly hideTitle = input(false);
   readonly tall = input(false);
   readonly roomyDesktop = input(false);
   readonly desktopSwipeToClose = input(false);

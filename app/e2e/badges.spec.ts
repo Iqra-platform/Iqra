@@ -225,8 +225,10 @@ test('reading session statistics and an earned badge share one sheet and opt-out
   await expect(sheet.getByTestId('badge-celebration')).toContainText('Long-Haul Reader');
   await expect(page.getByRole('dialog')).toHaveCount(1);
   const done = await sheet.getByRole('button', { name: 'Done' }).boundingBox();
+  const viewBadges = await sheet.getByRole('button', { name: 'View badges' }).boundingBox();
   const optOut = await sheet.getByRole('button', { name: 'Don’t show again' }).boundingBox();
-  expect(done?.y).toBe(optOut?.y);
+  expect(done?.y).toBe(viewBadges?.y);
+  expect(done!.y).toBeLessThan(optOut!.y);
   await sheet.getByRole('button', { name: 'Don’t show again' }).click();
   await expect(page.getByTestId('reading-session-summary')).toHaveCount(0);
   await expect(page.getByTestId('badge-celebration')).toContainText('Long-Haul Reader');

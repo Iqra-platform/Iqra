@@ -119,6 +119,8 @@ const ICON = {
     '<path d="M12 3.8v11M7.6 8.2 12 3.8l4.4 4.4"/><path d="M5 13.5v4.7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.7" fill="currentColor" fill-opacity=".09"/>',
   snooze:
     '<circle cx="12" cy="13" r="7.5" fill="currentColor" fill-opacity=".12"/><path d="M12 9.4v3.8l2.7 1.5M5.4 4.6 3.2 6.8M18.6 4.6 20.8 6.8"/>',
+  eyeOff:
+    '<path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5"/><path d="M9.9 5.3A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a18.2 18.2 0 0 1-3.2 4.3M6.6 6.6C4.1 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" fill="currentColor" fill-opacity=".07"/>',
 } as const;
 
 export type IconName = keyof typeof ICON;
