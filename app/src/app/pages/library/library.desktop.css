@@ -1,6 +1,6 @@
 :host-context([data-wide-web]) .page {
   max-width: var(--desktop-page-width);
-  padding: 6px var(--desktop-page-gutter) 36px;
+  padding: 10px var(--desktop-page-gutter) 36px;
 }
 
 :host-context([data-wide-web]) .top-slot { min-height: 52px; }
@@ -21,7 +21,7 @@
 :host-context([data-wide-web]) .lib-head h2 { font-size: 22px; }
 :host-context([data-wide-web]) .library-controls {
   display: flex; flex-wrap: wrap; align-items: center;
-  gap: 8px; padding-block: 8px; border-block: 1px solid var(--line);
+  gap: 8px; margin-bottom: 12px; padding-block: 8px; border-block: 1px solid var(--line);
 }
 :host-context([data-wide-web]) .library-controls .seg { width: fit-content; padding: 3px; margin: 0; order: -1; }
 /* Tabs hug their label and count, so the selected background always covers both (the phone shares one width). */
@@ -33,6 +33,12 @@
   margin: 0; min-width: 20px; padding: 1px 6px; border-radius: 999px;
   background: color-mix(in srgb, var(--fg) 8%, transparent); line-height: 16px; text-align: center;
 }
-:host-context([data-wide-web]) .library-controls .search { margin: 0; margin-inline-start: auto; width: min(210px, 100%); }
-:host-context([data-wide-web]) .library-controls .search input { padding-block: 8px; }
+:host-context([data-wide-web]) .library-controls .search {
+  margin: 0;
+  margin-inline-start: auto;
+  width: min(220px, 100%);
+  min-height: 36px;
+  padding: 0 11px;
+}
+:host-context([data-wide-web]) .library-controls .search input { padding-block: 7px; }
 :host-context([data-wide-web]) .library-controls .tools { margin: 0; }

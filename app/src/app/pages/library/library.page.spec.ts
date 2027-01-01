@@ -12,6 +12,7 @@ import type { Book, Category } from '../../core/models';
 import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
 import { FakeDrive } from '../../sync/fake-drive';
 import { COPY } from '../../ui/copy';
+import { ViewportLayout } from '../../core/viewport-layout';
 import { ToastService } from '../../ui/toast.service';
 import { LibraryPage } from './library.page';
 
@@ -476,5 +477,30 @@ describe('LibraryPage', () => {
     await create();
     tab('All').click();
     expect(JSON.parse(localStorage.getItem('iqra.library')!).tab).toBe('all');
+  });
+
+  it('opens Filter and Sort as anchored dropdown popovers on wide web, closing each other and dismissing on Escape', async () => {
+    const viewport = TestBed.inject(ViewportLayout);
+    Object.defineProperty(viewport, 'wideWeb', { configurable: true, value: () => true });
+    await seed([reading, paused]);
+    await create();
+    const [filterBtn, sortBtn] = [...el.querySelectorAll<HTMLButtonElement>('.tools .pill')];
+
+    filterBtn.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="filter-popover"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="sort-popover"]')).toBeNull();
+    expect(filterBtn.getAttribute('aria-expanded')).toBe('true');
+
+    sortBtn.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="filter-popover"]')).toBeNull();
+    expect(el.querySelector('[data-testid="sort-popover"]')).not.toBeNull();
+    expect(sortBtn.getAttribute('aria-expanded')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="sort-popover"]')).toBeNull();
+    expect(sortBtn.getAttribute('aria-expanded')).toBe('false');
   });
 });

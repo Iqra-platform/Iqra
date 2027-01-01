@@ -157,13 +157,27 @@ function hasFiles(e: DragEvent): boolean {
       @if (!wideWeb()) { <ng-container [ngTemplateOutlet]="libraryTools" /> }
       <ng-template #libraryTools>
         <div class="tools">
-          <button type="button" class="pill" aria-haspopup="dialog" (click)="filterOpen.set(true)">
+          <button
+            #filterBtn
+            type="button"
+            class="pill"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="filterOpen()"
+            (click)="toggleFilter(filterBtn)"
+          >
             <span [innerHTML]="filterIcon"></span>{{ copy.filter }}
             @if (sheetFilterCount() > 0) {
               <span class="badge">{{ sheetFilterCount() }}</span>
             }
           </button>
-          <button type="button" class="pill" aria-haspopup="dialog" (click)="sortOpen.set(true)">
+          <button
+            #sortBtn
+            type="button"
+            class="pill"
+            [attr.aria-haspopup]="wideWeb() ? 'menu' : 'dialog'"
+            [attr.aria-expanded]="sortOpen()"
+            (click)="toggleSort(sortBtn)"
+          >
             <span>{{ sortLabel() }}</span>
             <span aria-hidden="true">{{ state().dir === 'desc' ? '↓' : '↑' }}</span>
           </button>
@@ -239,6 +253,7 @@ function hasFiles(e: DragEvent): boolean {
 
     <iqra-filter-sheet
       [open]="filterOpen()"
+      [anchor]="filterAnchor()"
       [value]="filterValue()"
       [tags]="allTags()"
       [subjects]="filterSubjects()"
@@ -247,6 +262,7 @@ function hasFiles(e: DragEvent): boolean {
     />
     <iqra-sort-menu
       [open]="sortOpen()"
+      [anchor]="sortAnchor()"
       [sort]="state().sort"
       [dir]="state().dir"
       (choose)="chooseSort($event)"
@@ -327,6 +343,7 @@ function hasFiles(e: DragEvent): boolean {
       display: flex;
       align-items: center;
       gap: 8px;
+      min-height: 36px;
       margin-bottom: 12px;
       padding: 0 12px;
       border: 1px solid var(--line);
@@ -336,15 +353,22 @@ function hasFiles(e: DragEvent): boolean {
       box-shadow: var(--shadow-sm);
       transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
     }
+    .search > span {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      line-height: 0;
+    }
     .search input {
       flex: 1;
       min-width: 0;
-      padding: 10px 0;
+      padding: 8px 0;
       border: 0;
       background: none;
       color: var(--fg);
       font: inherit;
       font-size: 13px;
+      line-height: 1.3;
       outline: none;
     }
     .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
@@ -420,6 +444,7 @@ function hasFiles(e: DragEvent): boolean {
       transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
     }
     .pill:hover { background: var(--surface-2); border-color: var(--line-strong); }
+    .pill[aria-expanded='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .badge {
       display: inline-grid;
@@ -615,6 +640,8 @@ export class LibraryPage {
   });
   protected readonly filterOpen = signal(false);
   protected readonly sortOpen = signal(false);
+  protected readonly filterAnchor = signal<HTMLElement | null>(null);
+  protected readonly sortAnchor = signal<HTMLElement | null>(null);
   protected readonly dropActive = signal(false);
   private readonly vcr = inject(ViewContainerRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -862,6 +889,26 @@ export class LibraryPage {
     e.preventDefault();
     this.selectTab(TABS[next]);
     (el.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+  }
+
+  protected toggleFilter(anchor: HTMLElement): void {
+    this.filterAnchor.set(anchor);
+    if (this.filterOpen()) {
+      this.filterOpen.set(false);
+      return;
+    }
+    this.sortOpen.set(false);
+    this.filterOpen.set(true);
+  }
+
+  protected toggleSort(anchor: HTMLElement): void {
+    this.sortAnchor.set(anchor);
+    if (this.sortOpen()) {
+      this.sortOpen.set(false);
+      return;
+    }
+    this.filterOpen.set(false);
+    this.sortOpen.set(true);
   }
 
   protected applyFilters(value: FilterValue): void {
