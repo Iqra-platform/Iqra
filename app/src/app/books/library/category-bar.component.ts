@@ -214,42 +214,9 @@ const ADD_KEY = '+';
     .chip[aria-pressed='true'] .ct { color: inherit; opacity: 0.85; }
     .plus { justify-content: center; width: 40px; padding: 0; border-style: dashed; border-color: var(--line-strong); }
 
-    /* The menu button sits inside the pill, after the chip. It shows on hover, focus and for selected chips. */
-    .more {
-      display: none;
-      flex: none;
-      place-items: center;
-      width: 32px;
-      height: 40px;
-      margin-inline-start: -6px;
-      padding: 0;
-      border: 0;
-      border-radius: 999px;
-      background: none;
-      color: var(--muted);
-      cursor: pointer;
-    }
-    .wrap:hover .more, .wrap:focus-within .more, .wrap.on .more { display: grid; }
-    .wrap:hover .chip.has-more, .wrap:focus-within .chip.has-more, .wrap.on .chip.has-more {
-      border-start-end-radius: 0;
-      border-end-end-radius: 0;
-      border-inline-end-width: 0;
-    }
-    .wrap.on .more, .wrap:hover .more, .wrap:focus-within .more {
-      height: 40px;
-      width: 36px;
-      margin-inline-start: 0;
-      border: 1px solid var(--line);
-      border-inline-start-width: 0;
-      border-start-start-radius: 0;
-      border-end-start-radius: 0;
-      background: var(--surface);
-    }
-    .wrap.on .more { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .more:hover { color: var(--fg); }
-    .wrap.on .more:hover { color: var(--accent-fg); }
-    :host-context([data-wide-web]) .chip,
-    :host-context([data-wide-web]) .more { min-height: 34px; height: 34px; }
+    /* Kept hidden visually so right-click / F2 / Alt+Arrow manage categories without hover pop-out chrome. */
+    .more { display: none; }
+    :host-context([data-wide-web]) .chip { min-height: 34px; height: 34px; }
     :host-context([data-wide-web]) .plus { width: 34px; }
 
     .field {
@@ -257,17 +224,25 @@ const ADD_KEY = '+';
       flex: none;
       width: 180px;
       max-width: 70vw;
-      min-height: 40px;
-      padding: 0 12px;
+      height: 40px;
+      padding: 0 14px;
       border: 1px solid var(--accent);
       border-radius: 999px;
-      background: var(--surface-2);
+      background: var(--surface);
       color: var(--fg);
-      font: 16px var(--ui);
+      font: 500 13.5px var(--ui);
+      box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-sm);
+      outline: none;
     }
-    .chip:focus-visible, .more:focus-visible, .field:focus-visible, .menu button:focus-visible {
+    .field::placeholder { color: var(--muted); font-weight: 400; }
+    :host-context([data-wide-web]) .field { height: 34px; font-size: 13px; }
+    .chip:focus-visible, .more:focus-visible, .menu button:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
+    }
+    .field:focus-visible {
+      outline: 2px solid transparent;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent), var(--shadow-sm);
     }
     .error { margin: 4px 6px 0; color: var(--danger); font-size: 13px; }
 

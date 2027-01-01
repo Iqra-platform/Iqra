@@ -1,12 +1,12 @@
 # Product strategy roadmap — execution progress
 
-**Status:** Active — Track 2 Stage 9 closing; Track 3 next · **Last updated:** 2027-01-01
+**Status:** Active — Track 2 Stage 10 closing; Track 3 next · **Last updated:** 2027-01-01
 **Strategy source:** [`docs/system/product-strategy.md`](../../system/product-strategy.md)
 **Figma exploration:** [Iqra — Visual Direction & Themes Exploration](https://www.figma.com/design/OmwgdQIs8cBtCl34PDuTyP)
 **Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
 **Design craft skill:** [`.agents/skills/iqra-design-craft/SKILL.md`](../../../.agents/skills/iqra-design-craft/SKILL.md)
 **Dev Web:** https://develop-iqra.ibrahim0diab.workers.dev
-**Latest Android Dev APK:** `android-dev-2.0.0-build.67` (to be superseded after Track 2 Stage 7 merges)
+**Latest Android Dev APK:** `android-dev-2.0.0-build.70` (to be superseded after Track 2 Stage 10 merges)
 
 ## Locked-in decisions log
 
@@ -45,7 +45,8 @@
 - [x] Stage 6: Figma-approved 2 high-contrast, glare-free palettes (`Warm Linen` & `Olive & Navy`, colors only, no bookshelf) and `Settings.showReviewDueBadge` toggle (`PR #240`, `97251ac`).
 - [x] Stage 7: 3 finalized palettes (**مخطوطة وورق**, **حِبر وزُمُرُّد**, **مصباح القراءة**) with darker Header/Sidebar/Tabbar chrome, Stitch-approved Reading Settings & Reading Session Summary redesign, and `.agents/skills/iqra-design-craft/SKILL.md` (`PR #241`, `bc2ef7b`).
 - [x] Stage 8: Luminous calm literary palettes app-wide (`linen` ivory/olive/ochre, `emerald` matte deep petrol-teal rail, `modern` daylight Prussian blue/terracotta), wide-web **Floating Sidebar** with toggleable **Today’s quote** card, streamlined greeting, and compact **Unified Reading Desk** (`PR #244`, `05a72ae`).
-- [x] Stage 9: Mock-fidelity polish, fixed `.masked-rail` & medallion clipping, crisp bordered controls & header pills, header Sync Status, manual click-to-cycle stat pill, hover-only PDF cover page count badge, and cross-screen card/segment border & shadow consistency (branch `feat/mock-fidelity-polish-and-consistent-borders`).
+- [x] Stage 9: Mock-fidelity polish, fixed `.masked-rail` & medallion clipping, crisp bordered controls & header pills, header Sync Status, manual click-to-cycle stat pill, hover-only PDF cover page count badge, and cross-screen card/segment border & shadow consistency (`PR #245`, `0b829ae`).
+- [x] Stage 10: Removed greeting shadow box, aligned desktop header with page column, centered search icon, anchored wide-web Filter & Sort dropdown popovers, crisp category row spacing, right-click-only category management (removed hover `•••` pop-out), pill inline category `+` input, and compact Book Details / Review dialogs (branch `feat/library-dropdowns-spacing-and-compact-book-details`).
 
 ### Track 3 — v1.0 Launch & Activation Pack (next up)
 

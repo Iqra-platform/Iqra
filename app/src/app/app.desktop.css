@@ -23,7 +23,7 @@
   min-height: 0;
 }
 
-/* Slim, calm borderless utility header inside the content column */
+/* Slim, calm borderless utility header aligned with the main page column */
 :host([data-wide-web]) .desktop-header {
   grid-column: 2;
   grid-row: 1;
@@ -33,7 +33,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 14px var(--desktop-page-gutter, 28px) 0;
+  width: 100%;
+  max-width: var(--desktop-page-width);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 16px var(--desktop-page-gutter, 28px) 8px;
   border-bottom: 0;
   background: transparent;
   backdrop-filter: none;
