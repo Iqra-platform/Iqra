@@ -1,4 +1,4 @@
-import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
+import { featureUsed, operationFailed, operationSucceeded } from '../analytics/events';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -227,11 +227,11 @@ export function stopSpeaking(): void {
 /** Reads `text` aloud; `onEnd` runs when it finishes, is stopped or fails. */
 export function speak(text: string, lang: ReviewLang, onEnd?: () => void, onError?: () => void): boolean {
   if (text.trim() === '') return false;
-  operationStarted('listen');
   const tag = lang === 'ar' ? 'ar' : 'en-US';
   const native = nativeSpeech();
   if (native) {
-    featureUsed('listen');
+    operationSucceeded('listen');
+    featureUsed('listen', 'open');
     void native.speak({ text, language: tag }).then(onEnd, () => {
       operationFailed('listen');
       onEnd?.();
@@ -257,6 +257,7 @@ export function speak(text: string, lang: ReviewLang, onEnd?: () => void, onErro
   };
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
-  featureUsed('listen');
+  operationSucceeded('listen');
+  featureUsed('listen', 'open');
   return true;
 }

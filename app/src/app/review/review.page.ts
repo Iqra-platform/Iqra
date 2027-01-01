@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { SyncEngine } from '../sync/sync-engine';
 import { ViewportLayout } from '../core/viewport-layout';
 import { appLanguage, translate } from '../core/app-language';
-import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
+import { featureUsed } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, DestroyRef, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -494,7 +494,7 @@ export class ReviewPage {
     this.reviews.refreshClock();
     const pool = this.queue();
     if (pool.length === 0) return;
-    featureUsed('practice');
+    featureUsed('practice', 'open');
     this.practice.set(pool);
   }
 
@@ -507,7 +507,7 @@ export class ReviewPage {
   }
 
   protected edit(r: ReviewItem): void {
-    featureUsed('edit');
+    featureUsed('edit', 'open');
     this.draftNote = r.note ?? '';
     this.draftTranslation = r.translation;
     this.draftQuestion = r.question ?? '';
@@ -524,7 +524,6 @@ export class ReviewPage {
     const translation = this.draftTranslation.trim();
     const question = this.draftQuestion.trim();
     this.savingEdit.set(true);
-    operationStarted('edit');
     try {
       if (tags.length !== this.originalTags.length || tags.some((tag) => !this.originalTags.includes(tag))) {
         await this.reviews.updateTags(item, tags);
@@ -535,9 +534,9 @@ export class ReviewPage {
         ...(this.whole(item) && question !== (item.question ?? '') ? { question } : {}),
       };
       if (Object.keys(patch).length) await this.reviews.update(item.id, patch);
+      featureUsed('edit', 'save');
       if (this.editing() === item) this.editing.set(null);
-    } catch (error) {
-      operationFailed('edit', networkReason(error));
+    } catch {
       this.toast.show(REVIEW_COPY.sheet.saveFailed);
     } finally {
       this.savingEdit.set(false);

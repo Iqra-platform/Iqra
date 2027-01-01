@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { readingMilestone, type ReadingMilestone } from '../analytics/events';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
 import { DEVICE_ID } from '../core/ids';
@@ -143,7 +144,18 @@ export class PositionService {
 
     await this.repo.update<Book>('books', w.bookId, (book) => {
       const reached = book.format === 'epub' ? Math.min(book.pageCount, w.epubProgress ?? 0) : w.page;
-      return reached > book.lastPageReached ? { lastPageReached: reached } : null;
+      if (reached <= book.lastPageReached) return null;
+      if (book.pageCount > 0) {
+        const prevPct = (book.lastPageReached * 100) / book.pageCount;
+        const nextPct = (reached * 100) / book.pageCount;
+        const fmt = book.format === 'epub' ? 'epub' : 'pdf';
+        for (const m of [25, 50, 100] as const) {
+          if (prevPct < m && nextPct >= m) {
+            readingMilestone(fmt, String(m) as ReadingMilestone);
+          }
+        }
+      }
+      return { lastPageReached: reached };
     }, { syncClass: 'readingState' });
   }
 }

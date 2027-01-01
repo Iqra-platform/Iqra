@@ -1,5 +1,5 @@
 import { translate } from '../core/app-language';
-import { practiceCompleted, operationFailed, operationStarted, networkReason } from '../analytics/events';
+import { featureUsed } from '../analytics/events';
 import { normalizeArabicForms } from '../reader/arabic-text';
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -223,7 +223,6 @@ export class PracticeComponent {
     if (!k || this.savingGrade() || (this.needsFlip() && !this.flipped())) return;
     this.savingGrade.set(true);
     this.gradeError.set('');
-    operationStarted('practice');
     try {
       if (!await this.reviews.gradeItem(k.id, g)) {
         this.gradeError.set(translate('This card is no longer available. Go back to Review to refresh the batch.',
@@ -234,14 +233,13 @@ export class PracticeComponent {
       if (g === 'again') this.extra.update((extra) => [...extra, k]);
       else this.doneCount.update((count) => count + 1);
       this.pos.update((pos) => pos + 1);
-      if (!this.card()) practiceCompleted();
+      if (!this.card()) featureUsed('practice', 'complete');
     } catch (error) {
       if (error instanceof ReviewDailyLimitReached) {
         this.gradeError.set(translate('Daily limit reached. Go back to Review for the current batch.',
           'وصلت لسقف المراجعة النهارده. ارجع للمراجعة عشان تشوف الدفعة الحالية.'));
       } else {
         this.gradeError.set(translate('Could not save the grade. Try again.', 'التقييم ما اتحفظش. جرّب تاني.'));
-        operationFailed('practice', networkReason(error));
       }
     } finally {
       this.savingGrade.set(false);

@@ -196,8 +196,27 @@ const server = createServer(async (request, response) => {
         { mode: 'live', count: 820 },
         { mode: 'offline_replay', count: 180 },
       ],
+      userStates: [
+        { state: 'signed_in', activeUsers: 92 },
+        { state: 'guest', activeUsers: 28 },
+      ],
+      activationFunnel: [
+        { step: 'sign_in', users: 92 },
+        { step: 'drive_connected', users: 84 },
+        { step: 'first_book_added', users: 68 },
+        { step: 'first_book_opened', users: 61 },
+        { step: 'first_annotation', users: 37 },
+      ],
+      reading: {
+        booksAdded: 140,
+        booksOpened: 410,
+        milestones: 95,
+        pdfEvents: 490,
+        epubEvents: 155,
+      },
       operations: [
-        { operation: 'sync', attempts: 240, failures: 12, successRatePct: 95.0, topReasons: [{ reason: 'timeout', count: 7 }, { reason: 'offline', count: 5 }] },
+        { operation: 'sync_manual', attempts: 240, failures: 12, successRatePct: 95.0, topReasons: [{ reason: 'timeout', count: 7 }, { reason: 'offline', count: 5 }] },
+        { operation: 'sync_auto', attempts: 0, failures: 4, successRatePct: null, topReasons: [{ reason: 'offline', count: 4 }] },
         { operation: 'download', attempts: 90, failures: 2, successRatePct: 97.8, topReasons: [{ reason: 'rate_limited', count: 2 }] },
         { operation: 'book_open', attempts: 410, failures: 0, successRatePct: 100.0, topReasons: [] },
       ],
@@ -834,10 +853,13 @@ try {
   // Verify GA4 Product Health Hub tabs
   await sidebar.getByRole('button', { name: /Growth/ }).click();
   await page.getByRole('button', { name: 'GA4 Analytics', exact: true }).click();
+  await page.getByText('Activation funnel (28d)').waitFor();
+  await page.getByText('Reading depth (28d)').waitFor();
   await page.getByText('Active users trend (14d)').waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '12-ga4-overview-en.png'), fullPage: true });
   await page.getByRole('button', { name: 'Operations health', exact: true }).click();
-  await page.getByText('Sync', { exact: true }).waitFor();
+  await page.getByText('Manual sync', { exact: true }).waitFor();
+  await page.getByText('Background only', { exact: true }).waitFor();
   await page.getByText('95%').waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '13-ga4-operations-en.png'), fullPage: true });
   await page.getByRole('button', { name: 'Feature adoption', exact: true }).click();

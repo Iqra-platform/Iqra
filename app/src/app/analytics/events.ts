@@ -1,10 +1,26 @@
 import { signal } from '@angular/core';
 import { devicePrefKey, getDevicePref, setDevicePref } from '../core/device-prefs';
 
-export type Feature = 'listen' | 'note' | 'highlight' | 'area_highlight' | 'review' | 'practice' | 'translate' | 'edit' | 'stats';
-export type Operation = 'sign_in' | 'sync' | 'import' | 'book_open' | 'download' | 'translate' | 'listen' | 'practice' | 'note' | 'highlight' | 'area_highlight' | 'review' | 'edit' | 'stats';
+export type ActivationStep = 'sign_in' | 'drive_connected' | 'first_book_added' | 'first_book_opened' | 'first_annotation';
+export type BookFormat = 'pdf' | 'epub';
+export type BookSource = 'local' | 'drive' | 'sample';
+export type ReadingMilestone = '25' | '50' | '100';
+export type Feature =
+  | 'highlight'
+  | 'area_highlight'
+  | 'note'
+  | 'translate'
+  | 'listen'
+  | 'review'
+  | 'practice'
+  | 'edit'
+  | 'stats'
+  | 'search'
+  | 'backup_export';
+export type Operation = 'sign_in' | 'sync_manual' | 'sync_auto' | 'import' | 'book_open' | 'download' | 'translate' | 'listen';
 export type Reason = 'failed' | 'offline' | 'timeout' | 'permission' | 'rate_limited' | 'storage_full' | 'unsupported';
-export type EventName = 'iqra_app_open' | 'iqra_activity' | 'iqra_feature' | 'iqra_attempt' | 'iqra_failure' | 'iqra_practice_done';
+export type CommunityAction = 'tab_open' | 'circle_create' | 'circle_join' | 'share_quote' | 'club_post' | 'reaction';
+export type EventName = 'iqra_session' | 'iqra_activation' | 'iqra_reading' | 'iqra_feature' | 'iqra_operation' | 'iqra_community';
 export type Parameters = Record<string, string | number>;
 export type EventSink = (name: EventName, values: Parameters) => void;
 
@@ -32,31 +48,55 @@ function track(name: EventName, values: Parameters): void {
   if (consent()) sink?.(name, values);
 }
 
-export function appOpened(kind: 'launch' | 'resume'): void {
-  track('iqra_app_open', { open_kind: kind });
+export function sessionOpened(kind: 'launch' | 'resume'): void {
+  track('iqra_session', { action: kind });
 }
 
-export function foregroundActivity(seconds: number, minutes: number): void {
-  track('iqra_activity', {
-    foreground_seconds: seconds,
-    session_minute: 'm' + String(Math.min(minutes, 99999)).padStart(5, '0'),
-  });
+export function sessionEnded(durationSec: number): void {
+  const seconds = Math.min(86_400, Math.round(durationSec));
+  if (!Number.isFinite(seconds) || seconds < 3) return;
+  track('iqra_session', { action: 'end', duration_sec: seconds });
 }
 
-export function featureUsed(feature: Feature, action?: 'open' | 'save'): void {
+export function activationStep(step: ActivationStep): void {
+  if (!consent() || !sink) return;
+  const prefKey = 'act.' + step;
+  if (getDevicePref<boolean>(prefKey, false)) return;
+  setDevicePref(prefKey, true);
+  track('iqra_activation', { step });
+}
+
+export function bookAdded(format: BookFormat, source: BookSource): void {
+  track('iqra_reading', { action: 'book_added', format, source });
+  activationStep('first_book_added');
+}
+
+export function bookOpened(format: BookFormat): void {
+  track('iqra_reading', { action: 'book_opened', format });
+  activationStep('first_book_opened');
+}
+
+export function readingMilestone(format: BookFormat, milestone: ReadingMilestone): void {
+  track('iqra_reading', { action: 'milestone', format, milestone });
+}
+
+export function featureUsed(feature: Feature, action?: 'open' | 'save' | 'complete'): void {
   track('iqra_feature', action ? { feature, action } : { feature });
+  if (feature === 'highlight' || feature === 'area_highlight' || feature === 'note') {
+    activationStep('first_annotation');
+  }
 }
 
-export function operationStarted(operation: Operation): void {
-  track('iqra_attempt', { operation });
+export function operationSucceeded(operation: Operation): void {
+  track('iqra_operation', { operation, outcome: 'ok' });
 }
 
 export function operationFailed(operation: Operation, reason: Reason = 'failed'): void {
-  track('iqra_failure', { operation, reason });
+  track('iqra_operation', { operation, outcome: 'fail', reason });
 }
 
-export function practiceCompleted(): void {
-  track('iqra_practice_done', {});
+export function communityAction(action: CommunityAction): void {
+  track('iqra_community', { action });
 }
 
 export function networkReason(error: unknown): Reason {

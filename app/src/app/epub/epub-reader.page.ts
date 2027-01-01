@@ -1,3 +1,4 @@
+import { bookOpened, networkReason, operationFailed, operationSucceeded } from '../analytics/events';
 import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, effect, inject, signal, untracked, viewChild, type Signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
@@ -280,10 +281,13 @@ export class EpubReaderPage {
       const chosen = await this.queryDestination(id, annotationId, selectedPage);
       abort.signal.throwIfAborted();
       void this.positions.markOpened(book).catch(() => undefined);
+      operationSucceeded('book_open');
+      bookOpened('epub');
       this.tracking = this.sessions.start(book, Math.max(1, bookFile.indexOf(chosen?.path ?? restoredPath) + 1));
       await this.show(chosen ?? { path: restoredPath, fragment: '', anchor: restored.epub }, false);
     } catch (error) {
       if (!abort.signal.aborted) {
+        operationFailed('book_open', networkReason(error));
         this.error.set(error instanceof EpubError ? epubErrorMessage(error) : COPY.reader.failed);
         this.loading.set(false);
       }

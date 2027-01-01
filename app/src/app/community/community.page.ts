@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { communityAction } from '../analytics/events';
 import { EditorialArtComponent } from '../ui/editorial-art.component';
 import { COMMUNITY_COPY } from './community-copy';
 
@@ -82,4 +83,5 @@ import { COMMUNITY_COPY } from './community-copy';
 })
 export class CommunityPage {
   protected readonly c = COMMUNITY_COPY;
+  constructor() { communityAction('tab_open'); }
 }

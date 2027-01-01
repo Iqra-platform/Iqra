@@ -1,4 +1,4 @@
-import { networkReason, operationFailed, operationStarted } from '../analytics/events';
+import { activationStep, networkReason, operationFailed, operationSucceeded } from '../analytics/events';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -226,8 +226,10 @@ export class WelcomePage {
     this.busy.set(true);
     this.failed.set(false);
     try {
-      operationStarted('sign_in');
       await this.auth.signIn();
+      operationSucceeded('sign_in');
+      activationStep('sign_in');
+      activationStep('drive_connected');
     } catch (error) {
       if (!(error instanceof AuthCancelledError)) operationFailed('sign_in', networkReason(error));
       // Popup closed or sign-in failed: stay here so the user can try again.

@@ -14,6 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { featureUsed } from '../analytics/events';
 import { findSummary } from '../annotations/summary-scope';
 import { isRtl } from '../core/direction';
 import type { Annotation, Book, EpubLocation, SummaryScope } from '../core/models';
@@ -282,6 +283,7 @@ export class BookPanelDrawerComponent implements OnDestroy {
     this.searched.set(false);
     this.progress.set({ done: 0, total: renderer.numPages });
     this.running.set(true);
+    featureUsed('search', 'open');
     const found: SearchHit[] = [];
     try {
       const { capped } = await this.searchService.search(renderer, query, {

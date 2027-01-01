@@ -4,44 +4,49 @@ import { ForegroundSession } from './foreground-session';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-it('reports two checkpoints and one tail during 135 seconds of quiet reading', () => {
-  const report = vi.fn();
-  const session = new ForegroundSession(report, Date.now, Date.now);
+it('emits one session summary and one 10s activity signal during quiet reading', () => {
+  const onEnd = vi.fn();
+  const onActivity = vi.fn();
+  const session = new ForegroundSession(onEnd, onActivity, Date.now, Date.now);
   session.start();
   session.start();
   vi.advanceTimersByTime(135_000);
+  expect(onActivity).toHaveBeenCalledTimes(1);
+  expect(onEnd).not.toHaveBeenCalled();
   session.stop(true);
   session.stop(true);
-  expect(report.mock.calls).toEqual([[60, 1], [60, 2], [15, 2]]);
+  expect(onEnd).toHaveBeenCalledTimes(1);
+  expect(onEnd).toHaveBeenCalledWith(135);
   vi.advanceTimersByTime(120_000);
-  expect(report).toHaveBeenCalledTimes(3);
+  expect(onEnd).toHaveBeenCalledTimes(1);
 });
 
-it('counts five uninterrupted hours and restarts the session after losing foreground', () => {
-  const report = vi.fn();
-  const session = new ForegroundSession(report, Date.now, Date.now);
+it('skips very short sessions (< 3s) and triggers activity threshold on tail stop', () => {
+  const onEnd = vi.fn();
+  const onActivity = vi.fn();
+  const session = new ForegroundSession(onEnd, onActivity, Date.now, Date.now);
   session.start();
-  vi.advanceTimersByTime(300 * 60_000);
-  expect(report).toHaveBeenCalledTimes(300);
-  expect(report).toHaveBeenLastCalledWith(60, 300);
+  vi.advanceTimersByTime(2_000);
   session.stop(true);
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(onActivity).not.toHaveBeenCalled();
+
   session.start();
-  vi.advanceTimersByTime(5_000);
+  vi.advanceTimersByTime(12_000);
   session.stop(true);
-  expect(report).toHaveBeenLastCalledWith(5, 0);
+  expect(onActivity).toHaveBeenCalledTimes(1);
+  expect(onEnd).toHaveBeenCalledWith(12);
 });
 
-it('starts a new run across a suspended clock gap and drops a tail on revocation', () => {
+it('resets active duration across a suspended clock gap and drops tail on revocation', () => {
   let monotonic = 0;
-  const report = vi.fn();
-  const session = new ForegroundSession(report, () => monotonic, Date.now);
+  const onEnd = vi.fn();
+  const session = new ForegroundSession(onEnd, undefined, () => monotonic, Date.now);
   session.start();
-  vi.advanceTimersByTime(60_000);
-  expect(report).not.toHaveBeenCalled();
-  monotonic += 60_000;
-  vi.advanceTimersByTime(60_000);
-  expect(report).toHaveBeenLastCalledWith(60, 1);
+  vi.advanceTimersByTime(30_000);
+  monotonic += 30_000;
+  vi.advanceTimersByTime(30_000);
   monotonic += 15_000;
   session.stop(false);
-  expect(report).toHaveBeenCalledTimes(1);
+  expect(onEnd).not.toHaveBeenCalled();
 });

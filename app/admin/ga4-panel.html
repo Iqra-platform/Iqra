@@ -10,6 +10,9 @@
         <small>
           {{ t('Property:', 'المعرّف:') }} <bdi>{{ data.propertyId }}</bdi> ·
           {{ t('Updated:', 'وقت التحديث:') }} <bdi>{{ data.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC
+          @if (signedInSummary(); as us) {
+            · <span class="source-chip measured">{{ t(`Signed-in: ${num(us.signedIn)} · Guest: ${num(us.guest)}`, `مسجّلون: ${num(us.signedIn)} · ضيوف: ${num(us.guest)}`) }}</span>
+          }
         </small>
       </div>
       <div class="actions">
@@ -56,6 +59,42 @@
         </div>
       </div>
     </section>
+
+    @if (data.activationFunnel?.length) {
+      <section class="report-card" aria-labelledby="ga4-activation-heading">
+        <div class="between compact-heading">
+          <div>
+            <h3 id="ga4-activation-heading">{{ t('Activation funnel (28d)', 'قمع التفعيل (28 يومًا)') }}</h3>
+            <small>{{ t('Tracks each reader once per step from sign-in to first annotation.', 'يقيس وصول كل قارئ مرة واحدة لكل خطوة من تسجيل الدخول حتى أول تظليل أو ملاحظة.') }}</small>
+          </div>
+          <span class="source-chip actual">iqra_activation</span>
+        </div>
+        <div class="feature-bars">
+          @for (step of data.activationFunnel; track step.step) {
+            <div class="feature-row">
+              <span class="feature-name">{{ activationLabel(step.step) }}</span>
+              <div class="cap-bar"><span [style.width.%]="barPct(step.users, activationBase())"></span></div>
+              <small class="feature-stat"><bdi>{{ num(step.users) }}</bdi> {{ t('users', 'مستخدم') }} · <bdi>{{ funnelPct(step.users) }}%</bdi></small>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (data.reading; as r) {
+      <section class="report-card">
+        <div class="between compact-heading">
+          <h3>{{ t('Reading depth (28d)', 'عمق القراءة (28 يومًا)') }}</h3>
+          <span class="source-chip actual">iqra_reading</span>
+        </div>
+        <div class="metric-strip compact">
+          <div><span>{{ t('Books added', 'كتب مضافة') }}</span><strong><bdi>{{ num(r.booksAdded) }}</bdi></strong></div>
+          <div><span>{{ t('Books opened', 'مرات فتح الكتب') }}</span><strong><bdi>{{ num(r.booksOpened) }}</bdi></strong></div>
+          <div><span>{{ t('Milestones reached', 'محطات قراءة مكتملة') }}</span><strong><bdi>{{ num(r.milestones) }}</bdi></strong><small>25% · 50% · 100%</small></div>
+          <div><span>{{ t('PDF vs EPUB', 'PDF مقابل EPUB') }}</span><strong><bdi class="ratio-ltr">{{ num(r.pdfEvents) }} / {{ num(r.epubEvents) }}</bdi></strong></div>
+        </div>
+      </section>
+    }
 
     @if (data.dailyTrend?.length) {
       <section class="report-card spark-card">
@@ -160,7 +199,7 @@
       <div class="between compact-heading">
         <div>
           <h3 id="ga4-ops-heading">{{ t('Reader operations success & failures (28d)', 'معدل نجاح وفشل العمليات لدى القرّاء (28 يومًا)') }}</h3>
-          <small>{{ t('Measured directly from iqra_attempt and iqra_failure client events.', 'مقاس مباشرة من أحداث iqra_attempt وiqra_failure في التطبيق.') }}</small>
+          <small>{{ t('Combines iqra_operation (v2) with legacy attempts/failures. Background auto-sync logs failures only.', 'يدمج أحداث iqra_operation الجديدة مع الأحداث السابقة. المزامنة التلقائية تسجّل الإخفاقات فقط لتفادي الضوضاء.') }}</small>
         </div>
       </div>
 
@@ -191,7 +230,13 @@
                 @let lvl = opBarLevel(op.successRatePct);
                 <tr>
                   <td [attr.data-label]="t('Operation', 'العملية')"><strong>{{ opLabel(op.operation) }}</strong></td>
-                  <td class="numeric" [attr.data-label]="t('Attempts', 'المحاولات')"><bdi>{{ num(op.attempts) }}</bdi></td>
+                  <td class="numeric" [attr.data-label]="t('Attempts', 'المحاولات')">
+                    @if (op.operation === 'sync_auto' && op.attempts === 0) {
+                      <small>{{ t('Failures only', 'إخفاقات فقط') }}</small>
+                    } @else {
+                      <bdi>{{ num(op.attempts) }}</bdi>
+                    }
+                  </td>
                   <td class="numeric" [attr.data-label]="t('Failures', 'الإخفاقات')"><bdi>{{ num(op.failures) }}</bdi></td>
                   <td [attr.data-label]="t('Success rate', 'نسبة النجاح')">
                     @if (op.successRatePct != null) {
@@ -202,7 +247,7 @@
                         <strong><bdi>{{ op.successRatePct }}%</bdi></strong>
                       </div>
                     } @else {
-                      <span>—</span>
+                      <small>{{ t('Background only', 'فشل تلقائي فقط') }}</small>
                     }
                   </td>
                   <td [attr.data-label]="t('Top failure reasons', 'أبرز أسباب الفشل')">
@@ -258,7 +303,7 @@
   <section class="locked-panel" aria-labelledby="ga4-unconnected-heading">
     <span class="source-chip none">{{ state() === 'error' ? t('Connection error', 'خطأ في الاتصال') : t('Not connected', 'غير مرتبط') }}</span>
     <h2 id="ga4-unconnected-heading">{{ t('GA4 Data API is not connected yet', 'تحليلات GA4 غير مرتبطة بعد') }}</h2>
-    <p>{{ t('Once connected, DAU/WAU/MAU, engagement, 14-day trend, operations success/failure, feature adoption, platforms, and versions will appear here.', 'عند الربط ستظهر هنا مباشرةً مؤشرات DAU/WAU/MAU والتفاعل واتجاه 14 يومًا وصحة العمليات وتبنّي الميزات والمنصات والإصدارات.') }}</p>
+    <p>{{ t('Once connected, DAU/WAU/MAU, activation funnel, reading depth, 14-day trend, operations health, feature adoption, platforms, and versions will appear here.', 'عند الربط ستظهر هنا مباشرةً مؤشرات DAU/WAU/MAU وقمع التفعيل وعمق القراءة واتجاه 14 يومًا وصحة العمليات وتبنّي الميزات والمنصات والإصدارات.') }}</p>
     <div class="locked-steps">
       <ol>
         <li>{{ t('Enable Google Analytics Data API (analyticsdata.googleapis.com) in project iqra-control-plane-dev.', 'فعّل Google Analytics Data API ‏(analyticsdata.googleapis.com) في المشروع iqra-control-plane-dev.') }}</li>
@@ -266,8 +311,8 @@
         <li>{{ t('Set env var GA4_PROPERTY_ID (numeric property ID) on Cloud Run service control-plane-dev.', 'أضف المتغير GA4_PROPERTY_ID (المعرّف الرقمي للممتلك) على خدمة control-plane-dev.') }}</li>
       </ol>
       <small class="muted-meta" style="display:block;margin-top:8px;">
-        {{ t('Optional for Operations health & Feature adoption: register event-scoped Custom Dimensions in GA4 Admin:', 'اختياري لتفعيل تبويبَي صحة العمليات وتبنّي الميزات: سجّل الأبعاد المخصّصة بنطاق Event في GA4 Admin:') }}
-        <bdi>operation, reason, feature, app_surface, iqra_version, delivery_mode</bdi>
+        {{ t('Optional event-scoped Custom Dimensions in GA4 Admin:', 'أبعاد مخصّصة اختيارية بنطاق Event في GA4 Admin:') }}
+        <bdi>operation, outcome, reason, feature, step, user_state, app_surface, iqra_version, delivery_mode</bdi>
       </small>
     </div>
     <div class="locked-actions actions">
