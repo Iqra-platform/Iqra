@@ -298,17 +298,21 @@ function hasFiles(e: DragEvent): boolean {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      min-height: 40px;
+      min-height: 38px;
       margin-inline-start: 4px;
-      padding: 8px 12px;
+      padding: 0 16px;
       border: 0;
-      border-radius: var(--radius-control);
+      border-radius: 999px;
       background: var(--accent);
       color: var(--accent-fg);
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 700;
       white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: filter 150ms var(--ease-out), transform 150ms var(--ease-out);
     }
+    .add:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
 
     .add-icon {
       display: grid;
@@ -325,54 +329,63 @@ function hasFiles(e: DragEvent): boolean {
       gap: 8px;
       margin-bottom: 12px;
       padding: 0 12px;
+      border: 1px solid var(--line);
       border-radius: var(--radius-control);
-      background: var(--surface-2);
+      background: var(--surface);
       color: var(--muted);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
     }
     .search input {
       flex: 1;
       min-width: 0;
-      padding: 11px 0;
+      padding: 10px 0;
       border: 0;
       background: none;
       color: var(--fg);
       font: inherit;
+      font-size: 13px;
       outline: none;
     }
-    /* The field's outline stands in for the input's own focus ring. */
-    .search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
 
     .seg {
       display: flex;
       gap: 2px;
       margin-bottom: 12px;
       padding: 3px;
+      border: 1px solid var(--line);
       border-radius: var(--radius-control);
       background: var(--surface-2);
     }
     .seg-tab {
       flex: 1;
       min-width: 0;
-      min-height: 40px;
-      padding: 8px 4px;
+      min-height: 36px;
+      padding: 6px 4px;
       border: 0;
       border-radius: 9px;
       background: none;
       color: var(--muted);
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
       white-space: nowrap;
+      cursor: pointer;
     }
     .seg-tab[aria-selected='true'] {
       background: var(--surface);
       color: var(--fg);
-      box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 12%, transparent);
+      box-shadow: var(--shadow-sm);
     }
     .ct {
       margin-inline-start: 3px;
       color: var(--muted);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
+    }
+    .seg-tab[aria-selected='true'] .ct {
+      background: var(--accent-soft);
+      color: var(--accent);
     }
 
     /* Holds the row's height while the bar's code loads. */
@@ -393,17 +406,20 @@ function hasFiles(e: DragEvent): boolean {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      min-height: 40px;
-      padding: 6px 12px;
-      border: 0;
-      border-radius: 999px;
-      background: none;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-control);
+      background: var(--surface);
       color: var(--fg);
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
       white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
     }
-    .pill:hover { background: var(--surface-2); }
+    .pill:hover { background: var(--surface-2); border-color: var(--line-strong); }
     .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .badge {
       display: inline-grid;

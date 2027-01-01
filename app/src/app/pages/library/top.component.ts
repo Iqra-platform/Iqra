@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, input, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { icon } from '../../ui/icons';
 import { AuthApi } from '../../auth/auth.service';
+import { translate } from '../../core/app-language';
 import { CLOCK } from '../../core/clock';
 import { DB } from '../../core/db';
 import { Repo } from '../../core/repo';
@@ -17,11 +18,9 @@ import { ViewportLayout } from '../../core/viewport-layout';
 import { TOP_COPY } from './top-copy';
 import { NotificationBellComponent } from '../../communication/notification-bell.component';
 
-const ROTATE_MS = 3000;
-
 /**
- * The top of the Library: the greeting with a stat line that rotates every few seconds, and the Continue reading row.
- * The page loads it with `@defer`, so the statistics code stays out of the initial bundle.
+ * The top of the Library: the greeting with a manual cycling stat pill (no distracting auto-rotation),
+ * and the Continue reading / Unified Reading Desk row.
  */
 @Component({
   selector: 'iqra-library-top',
@@ -57,20 +56,22 @@ const ROTATE_MS = 3000;
             </div>
           }
         </div>
-        <p
+        <button
+          type="button"
           class="stats"
           data-testid="welcome-stats"
-          (mouseenter)="paused.set(true)"
-          (mouseleave)="paused.set(false)"
-          (focusin)="paused.set(true)"
-          (focusout)="paused.set(false)"
+          [attr.title]="cycleStatsHint"
+          (click)="nextStat()"
         >
-          @for (l of [line()]; track l) {
-            <span class="line" [title]="l">{{ l }}</span>
-          }
-        </p>
+          <span class="line">{{ line() }}</span>
+          <svg class="cycle-ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
       </div>
-      <iqra-sync-status />
+      @if (!wide()) {
+        <iqra-sync-status />
+      }
     </header>
 
     @if (wide() && recent().length > 0) {
@@ -93,10 +94,20 @@ const ROTATE_MS = 3000;
     .brand { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
     .logo { border-radius: 8px; }
     .wordmark { color: var(--accent); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .card { padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .card { padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); }
     .hello { margin-bottom: 14px; }
     .greeting-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; }
-    .stats { min-width: 0; margin: 0; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    .stats {
+      display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%;
+      margin: 0; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+      background: var(--surface); color: var(--muted); font: inherit; font-size: 12.5px;
+      font-variant-numeric: tabular-nums; cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .stats:hover { background: var(--surface-2); border-color: var(--line-strong); color: var(--fg); }
+    .stats:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .cycle-ic { flex: none; opacity: .75; transition: color 150ms var(--ease-out), transform 200ms var(--ease-out); }
+    .stats:hover .cycle-ic { color: var(--accent); opacity: 1; transform: rotate(45deg); }
     .quote-wrap { position: relative; flex: none; }
     .quote-btn { display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; min-height: 28px; padding: 2px 8px 2px 6px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
     .quote-btn:hover { color: var(--fg); background: color-mix(in srgb, currentColor 8%, transparent); }
@@ -106,9 +117,7 @@ const ROTATE_MS = 3000;
     .q-text { margin: 0; font-size: 16px; font-style: italic; line-height: 1.5; overflow-wrap: anywhere; }
     .q-author { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
     .q-close { display: block; margin: 10px 0 0 auto; padding: 4px 10px; border: 0; border-radius: var(--radius-control); background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
-    .line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: line-in .4s ease; }
-    @keyframes line-in { from { opacity: 0; } to { opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .line { animation: none; } }
+    .line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sec-h { margin: 0 0 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
     .recent { margin-bottom: 14px; }
     .recent-row {
@@ -138,7 +147,8 @@ export class LibraryTopComponent {
   private readonly auth = inject(AuthApi);
   private readonly clock = inject(CLOCK);
   protected readonly copy = TOP_COPY;
-  /** Wide web shows the Resume hero and Also reading list; phones keep the Continue reading row. */
+  protected readonly cycleStatsHint = translate('Show next reading stat', 'عرض الإحصائية التالية');
+  /** Wide web shows the Unified Reading Desk; phones keep the Continue reading row. */
   protected readonly wide = inject(ViewportLayout).wideWeb;
 
   private readonly goalService = inject(GoalService);
@@ -148,10 +158,7 @@ export class LibraryTopComponent {
   private readonly books = this.repo.live(() => this.db.books.filter((b) => !b.deleted).toArray());
   private readonly categories = this.repo.live(() => this.db.categories.filter((c) => !c.deleted).toArray());
 
-  /** Rotation is paused while the pointer or focus is on the line, so it can be read. */
-  protected readonly paused = signal(false);
   private readonly tick = signal(0);
-  /** Refreshed with every tick, so the day and week rollovers are followed. */
   private readonly now = signal(this.clock.now());
 
   protected readonly lines = computed(() =>
@@ -169,6 +176,11 @@ export class LibraryTopComponent {
     const l = this.lines();
     return l[this.tick() % l.length];
   });
+
+  protected nextStat(): void {
+    this.now.set(this.clock.now());
+    this.tick.update((n) => n + 1);
+  }
 
   protected readonly quote = computed(() => {
     const [text, author] = fullQuoteOfTheDay(this.now()).split(/\s+\u2014\s+/);
@@ -197,12 +209,4 @@ export class LibraryTopComponent {
     const name = firstName(this.auth.profile()?.name);
     return name ? this.copy.welcome(name) : this.copy.welcomeAnon;
   });
-
-  constructor() {
-    const timer = setInterval(() => {
-      this.now.set(this.clock.now());
-      if (!this.paused()) this.tick.update((n) => n + 1);
-    }, ROTATE_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
-  }
 }

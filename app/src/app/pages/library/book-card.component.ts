@@ -70,6 +70,9 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
           } @else if (!view().downloaded) {
             <span class="cloud" role="img" [attr.aria-label]="notDownloaded" [innerHTML]="cloudIcon"></span>
           }
+          @if (pageCountLabel(); as pages) {
+            <span class="cover-pages" data-testid="cover-pages">{{ pages }}</span>
+          }
         </span>
         <span class="bt" dir="auto" [title]="view().book.title">{{ view().book.title }}</span>
         <span class="metadata">
@@ -81,7 +84,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
               <span class="cn">{{ translate('Uncategorized', 'غير مصنّف') }}</span>
             }
           </span>
-          <span class="bs">{{ line() }}</span>
+          <span class="bs">{{ shortStatus() }}</span>
         </span>
         @if (showBar()) {
           <span class="bar" aria-hidden="true"><i [style.width.%]="barPercent()"></i></span>
@@ -121,8 +124,35 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     }
     .details ::ng-deep svg { position: relative; }
     .details:hover::before, .details:focus-visible::before { background: var(--surface-2); }
-    .metadata { display: block; }
+    .metadata {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 4px;
+      min-width: 0;
+    }
     .book:focus-visible { border-radius: 8px; }
+    .cover-pages {
+      position: absolute;
+      inset-block-end: 6px;
+      inset-inline-start: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--tool-bg) 86%, transparent);
+      color: var(--tool-fg);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms var(--ease-out);
+      z-index: 3;
+    }
+    .tile:hover .cover-pages,
+    .tile:focus-within .cover-pages { opacity: 1; }
     /* Wide web: the cover fills the card, and the details button shows on hover or focus (always on touch). */
     :host-context([data-wide-web]) .bt { margin-top: 8px; font-size: 13px; }
     :host-context([data-wide-web]) .cat, :host-context([data-wide-web]) .bs { font-size: 11.5px; }
@@ -154,37 +184,34 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
     .ring-track { stroke: var(--line); }
     .ring-arc { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 200ms linear; }
     .bt {
-      display: block;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       margin-top: 6px;
       overflow: hidden;
-      font-size: 12px;
-      font-weight: 600;
-      line-height: 1.25;
-      block-size: 1lh;
-      white-space: nowrap;
-      text-overflow: ellipsis;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.35;
     }
     .bt:dir(rtl) { font-family: var(--ar); }
     .bs {
-      display: block;
-      margin-top: 3px;
+      flex: none;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
-    .cat { display: flex; block-size: 1lh; align-items: center; gap: 5px; margin-top: 4px; min-width: 0; color: var(--muted); font-size: 11px; }
-    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+    .cat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11.5px; }
+    .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
     .cn { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
     .bar {
       display: block;
-      height: 3px;
+      height: 3.5px;
       margin-top: 6px;
-      border-radius: 3px;
+      border-radius: 999px;
       overflow: hidden;
-      background: color-mix(in srgb, var(--fg) 12%, transparent);
+      background: var(--surface-2);
     }
     .bar i { display: block; height: 100%; background: var(--accent); }
   `,
@@ -207,9 +234,23 @@ export class BookCardComponent {
   /** Set when a long press opened the details, so the release does not also open the book. */
   private suppressClick = false;
 
-  protected line(): string {
+  protected shortStatus(): string {
     const v = this.view();
-    return bookLine(v.book, v.progress, v.downloaded);
+    if (!v.downloaded && v.book.driveFileId === '') return COPY.library.uploadingElsewhere;
+    if (v.book.status === 'reading' || v.book.status === 'paused') return `${bookProgressPercent(v.progress)}%`;
+    return statusLine(v.book, v.progress);
+  }
+
+  protected pageCountLabel(): string | null {
+    const v = this.view();
+    const b = v.book;
+    if (b.format === 'epub' || b.pageCount <= 0) return null;
+    if (b.status !== 'reading' && b.status !== 'paused') return null;
+    const p = Math.min(
+      b.pageCount,
+      Math.max(0, Math.round(b.progressMode === 'marked' ? v.progress * b.pageCount : b.lastPageReached || v.progress * b.pageCount)),
+    );
+    return translate(`p. ${p}/${b.pageCount}`, `ص. ${p}/${b.pageCount}`);
   }
 
   protected showBar(): boolean {

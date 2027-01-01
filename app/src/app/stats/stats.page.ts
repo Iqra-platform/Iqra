@@ -315,7 +315,7 @@ const LOAD_TIMEOUT_MS = 8000;
     .back:hover { background: var(--surface-2); }
     .back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     :host-context([dir='rtl']) .back { transform: scaleX(-1); }
-    .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    .card { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); }
     .card > h2:first-child { margin-top: 0; }
     h2 { margin: 24px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .week.all { min-height: 40px; display: grid; place-items: center; }
@@ -358,10 +358,10 @@ const LOAD_TIMEOUT_MS = 8000;
     .bar { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
     .fill { display: block; height: 100%; background: var(--accent); }
     .add { margin-top: 10px; min-height: 40px; padding: 0 14px; border: 1px dashed var(--line); border-radius: 12px; background: none; color: var(--accent); font: 600 14px var(--ui); cursor: pointer; }
-    .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; margin-bottom: 8px; }
+    .seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; margin-bottom: 8px; }
     .seg.periods { margin-bottom: 10px; }
     .seg button { flex: 1; min-height: 40px; border: 0; background: none; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--muted); }
-    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-sm); }
     .step:focus-visible, .today:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   `,
 })

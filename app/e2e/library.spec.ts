@@ -292,16 +292,18 @@ test('the Today\u2019s quote button opens the quote and closes on Escape and on 
   await expect(page.getByTestId('quote')).toHaveCount(0);
 });
 
-test('Filter and Sort are borderless and the greeting stat line rotates', async ({ browser }) => {
+test('Filter and Sort are crisp bordered pills and the greeting stat cycles on click', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
   try {
     const page = await openDevice(context);
     await page.locator('input[type="file"]').setInputFiles([SAMPLE]);
     await expect(bookCard(page, 'Sample Book')).toBeVisible();
     const pill = page.locator('.tools .pill').first();
-    expect(await pill.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
-    const first = await page.getByTestId('welcome-stats').textContent();
-    await expect.poll(async () => page.getByTestId('welcome-stats').textContent(), { timeout: 8000 }).not.toBe(first);
+    expect(await pill.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px');
+    const stats = page.getByTestId('welcome-stats');
+    const first = await stats.textContent();
+    await stats.click();
+    await expect(stats).not.toHaveText(first ?? '');
   } finally {
     await context.close();
   }

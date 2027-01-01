@@ -30,13 +30,20 @@
   position: relative;
   z-index: 25;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 14px var(--desktop-page-gutter, 28px) 0;
   border-bottom: 0;
   background: transparent;
   backdrop-filter: none;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 :host([data-wide-web]) .view {

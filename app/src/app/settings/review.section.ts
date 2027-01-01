@@ -50,7 +50,7 @@ import { ReviewService } from '../review/review.service';
   `,
   styles: `
     :host { display: grid; gap: 14px; }
-    form, .card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+    form, .card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); }
     label { font-weight: 650; }
     p { margin: 0; color: var(--muted); }
     .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

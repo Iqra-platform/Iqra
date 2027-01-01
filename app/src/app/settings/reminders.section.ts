@@ -170,7 +170,7 @@ type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
       border: 1px solid var(--danger); border-radius: 14px; }
     .notice p { margin: 0; font-size: 14px; }
     .notice.inline { margin: 12px 0 0; }
-    .card { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .card { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); }
     .card:first-child { margin-top: 0; }
     .switch-row { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
     .title { display: block; font: 600 16px var(--ui); }

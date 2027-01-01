@@ -116,11 +116,9 @@ f-icon.set-icon { display: grid; }
 .scroll-rail { scrollbar-width: none; }
 .scroll-rail::-webkit-scrollbar { display: none; }
 
-/* Masked scroll edges: soft fade on horizontally scrollable chip/category/toolbar rails. */
+/* Horizontal scroll rails without edge-fading masks so active chips and covers stay crisp. */
 .masked-rail {
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
 }
 .masked-rail::-webkit-scrollbar { display: none; }
 

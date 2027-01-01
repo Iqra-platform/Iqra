@@ -208,11 +208,11 @@ const ADD_KEY = '+';
       user-select: none;
     }
     .chip:hover { background: var(--surface-2); }
-    .chip[aria-pressed='true'] { background: var(--fg); border-color: var(--fg); color: var(--surface); }
+    .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
     .nm { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
     .ct { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-    .chip[aria-pressed='true'] .ct { color: inherit; opacity: 0.75; }
-    .plus { justify-content: center; width: 40px; padding: 0; }
+    .chip[aria-pressed='true'] .ct { color: inherit; opacity: 0.85; }
+    .plus { justify-content: center; width: 40px; padding: 0; border-style: dashed; border-color: var(--line-strong); }
 
     /* The menu button sits inside the pill, after the chip. It shows on hover, focus and for selected chips. */
     .more {
@@ -245,9 +245,12 @@ const ADD_KEY = '+';
       border-end-start-radius: 0;
       background: var(--surface);
     }
-    .wrap.on .more { background: var(--fg); border-color: var(--fg); color: var(--surface); }
+    .wrap.on .more { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
     .more:hover { color: var(--fg); }
-    .wrap.on .more:hover { color: var(--surface); }
+    .wrap.on .more:hover { color: var(--accent-fg); }
+    :host-context([data-wide-web]) .chip,
+    :host-context([data-wide-web]) .more { min-height: 34px; height: 34px; }
+    :host-context([data-wide-web]) .plus { width: 34px; }
 
     .field {
       box-sizing: border-box;
