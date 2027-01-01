@@ -106,10 +106,10 @@ h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 700; let
 
 .menu-preview { margin: 0 4px 12px; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .menu-danger { margin-top: 10px; }
-.help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
-.help-list li { display: flex; gap: 12px; align-items: flex-start; }
-.help-list f-icon { color: var(--accent); margin-top: 2px; }
-.got-it { width: 100%; min-height: 44px; }
+.help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.help-list li { display: flex; gap: 11px; align-items: center; padding: 11px 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2); }
+.help-list f-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.got-it { width: 100%; min-height: 42px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font: 600 14px var(--ui); box-shadow: var(--shadow-sm); cursor: pointer; }
 .imports-title { margin: 18px 0 0; font: 600 20px var(--book); }
 .imported-link { display: inline-flex; align-items: center; }
 

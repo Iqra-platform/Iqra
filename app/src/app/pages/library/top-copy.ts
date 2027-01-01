@@ -11,8 +11,16 @@ const periodLabel = {
 
 /** Copy for the Library's greeting and Continue reading row. Lazy, with the component that uses it. */
 export const TOP_COPY = {
-  welcome: (name: string) => translate(`Welcome, ${name}`, `أهلًا، ${name}`),
-  welcomeAnon: translate('Welcome', 'أهلًا'),
+  welcome: (name: string) => translate(`Welcome, ${name}`, `مرحبًا، ${name}`),
+  welcomeAnon: translate('Welcome', 'مرحبًا'),
+  greetingMorning: (name?: string) =>
+    name ? translate(`Good morning, ${name}`, `صباح الخير، ${name}`) : translate('Good morning', 'صباح الخير'),
+  greetingAfternoon: (name?: string) =>
+    name ? translate(`Welcome, ${name}`, `مرحبًا، ${name}`) : translate('Welcome', 'مرحبًا'),
+  greetingEvening: (name?: string) =>
+    name ? translate(`Good evening, ${name}`, `مساء الخير، ${name}`) : translate('Good evening', 'مساء الخير'),
+  greetingBack: (name?: string) =>
+    name ? translate(`Welcome back, ${name}`, `مرحبًا بعودتك، ${name}`) : translate('Welcome back', 'مرحبًا بعودتك'),
   streakDays: (n: number) =>
     n === 1
       ? translate('1-day streak', 'سلسلة قراءة ليوم واحد')

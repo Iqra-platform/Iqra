@@ -14,6 +14,7 @@ import { FakeDrive } from '../../sync/fake-drive';
 import { COPY } from '../../ui/copy';
 import { ViewportLayout } from '../../core/viewport-layout';
 import { ToastService } from '../../ui/toast.service';
+import { greetingText } from './greeting';
 import { LibraryPage } from './library.page';
 
 function makeBook(overrides: Partial<Book> & Pick<Book, 'id' | 'title' | 'status'>): Book {
@@ -341,9 +342,7 @@ describe('LibraryPage', () => {
     await seed([reading]);
     await create();
     await waitFor(() => el.querySelector('[data-testid="welcome-stats"]')!.textContent!.includes('1 h 30 min read today'));
-    const name = auth.profile()?.name ?? '';
-    const first = name.trim().split(/\s+/)[0];
-    expect(el.querySelector('[data-testid="welcome"]')!.textContent).toBe(first ? `Welcome, ${first}` : 'Welcome');
+    expect(el.querySelector('[data-testid="welcome"]')!.textContent).toBe(greetingText(auth.profile()?.name, 5000));
     expect(el.querySelector('[data-testid="welcome-stats"]')!.textContent).toContain('1 h 30 min read today');
   });
 

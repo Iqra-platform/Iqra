@@ -192,6 +192,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
       font-size: 12.5px;
       font-weight: 700;
       line-height: 1.35;
+      min-height: calc(1.35em * 2);
     }
     .bt:dir(rtl) { font-family: var(--ar); }
     .bs {

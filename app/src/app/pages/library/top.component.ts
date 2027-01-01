@@ -9,8 +9,9 @@ import { Repo } from '../../core/repo';
 import { GoalService } from '../../stats/goal.service';
 import { SettingsService } from '../../core/settings.service';
 import { SyncStatusComponent } from '../../sync/sync-status.component';
+import { getDevicePref, setDevicePref } from '../../core/device-prefs';
 import type { BookView } from './book-card.component';
-import { firstName, statLines } from './greeting';
+import { greetingText, statLines } from './greeting';
 import { fullQuoteOfTheDay } from './quotes';
 import { RecentCardComponent } from './recent-card.component';
 import { ResumeHeroComponent } from './resume-hero.component';
@@ -64,8 +65,8 @@ import { NotificationBellComponent } from '../../communication/notification-bell
           (click)="nextStat()"
         >
           <span class="line">{{ line() }}</span>
-          <svg class="cycle-ic" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <svg class="cycle-ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 8h10m0 0-2.5-2.5M17 8l-2.5 2.5M17 16H7m0 0 2.5-2.5M7 16l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
       </div>
@@ -106,8 +107,8 @@ import { NotificationBellComponent } from '../../communication/notification-bell
     }
     .stats:hover { background: var(--surface-2); border-color: var(--line-strong); color: var(--fg); }
     .stats:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .cycle-ic { flex: none; opacity: .75; transition: color 150ms var(--ease-out), transform 200ms var(--ease-out); }
-    .stats:hover .cycle-ic { color: var(--accent); opacity: 1; transform: rotate(45deg); }
+    .cycle-ic { flex: none; opacity: .75; transition: color 150ms var(--ease-out), opacity 150ms var(--ease-out), transform 180ms var(--ease-out); }
+    .stats:hover .cycle-ic { color: var(--accent); opacity: 1; transform: scaleX(1.08); }
     .quote-wrap { position: relative; flex: none; }
     .quote-btn { display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; min-height: 28px; padding: 2px 8px 2px 6px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
     .quote-btn:hover { color: var(--fg); background: color-mix(in srgb, currentColor 8%, transparent); }
@@ -160,6 +161,11 @@ export class LibraryTopComponent {
 
   private readonly tick = signal(0);
   private readonly now = signal(this.clock.now());
+  private readonly previousVisitAt = (() => {
+    const prev = getDevicePref<number | null>('libraryLastVisitAt', null);
+    setDevicePref('libraryLastVisitAt', this.clock.now());
+    return prev;
+  })();
 
   protected readonly lines = computed(() =>
     statLines({
@@ -205,8 +211,7 @@ export class LibraryTopComponent {
     if (this.quoteOpen() && !(e.target as Element | null)?.closest('.quote-wrap')) this.quoteOpen.set(false);
   }
 
-  protected readonly welcomeText = computed(() => {
-    const name = firstName(this.auth.profile()?.name);
-    return name ? this.copy.welcome(name) : this.copy.welcomeAnon;
-  });
+  protected readonly welcomeText = computed(() =>
+    greetingText(this.auth.profile()?.name, this.now(), this.previousVisitAt),
+  );
 }

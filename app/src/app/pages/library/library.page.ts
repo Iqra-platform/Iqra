@@ -59,8 +59,8 @@ import { SortMenuComponent } from './sort-menu.component';
 
 const TABS: readonly LibraryTab[] = ['all', 'reading', 'to-read', 'finished'];
 const RECENT_LIMIT = 5;
-/** Wide web: the hero plus a scrolling "Recently read" list of up to ten more. */
-const WIDE_RECENT_LIMIT = 11;
+/** Wide web: the hero plus a calm "Recently read" rail of up to four more. */
+const WIDE_RECENT_LIMIT = 5;
 
 /** The palette slot (1 to 8) of a category, the same rule Stats uses (its `order` modulo eight), so colours match. */
 const categoryHue = (order: number): number => (((Math.trunc(order) % 8) + 8) % 8) + 1;

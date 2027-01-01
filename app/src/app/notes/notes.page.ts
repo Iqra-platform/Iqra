@@ -85,7 +85,7 @@ export function chapterTitle(outline: readonly OutlineNode[] | undefined, page: 
       <div class="title-row">
         <h1>{{ title }}</h1>
         @if (wide() && total() > 0) { <span class="total" data-testid="notes-total">{{ nc.itemsInBooks(total(), bookCount()) }}</span> }
-        @if (total() > 0) {
+        @if (!wide() && total() > 0) {
           <button type="button" class="help" data-testid="notes-help" [attr.aria-label]="nc.help" (click)="helpOpen.set(true)">
             <f-icon name="help" [size]="22" />
           </button>
@@ -473,9 +473,9 @@ export class NotesPage {
         setTimeout(() => el.classList.remove('focused'), 1800);
       });
     });
-    // The tips open by themselves once, the first time there are cards to try them on.
+    // The tips open by themselves once on touch devices, the first time there are cards to try them on.
     effect(() => {
-      if (this.rows().length > 0 && !untracked(() => this.helpOpen()) && !notesTipSeen()) this.helpOpen.set(true);
+      if (!this.wide() && this.rows().length > 0 && !untracked(() => this.helpOpen()) && !notesTipSeen()) this.helpOpen.set(true);
     });
   }
 

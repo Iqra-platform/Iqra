@@ -62,24 +62,29 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
               (click)="details.open(h.view.book.id)" [innerHTML]="moreIcon"></button>
           </div>
           <div class="hero-body">
-            <p id="hero-label" class="eyebrow">{{ copy.continue }}</p>
+            <div class="hero-top">
+              <p id="hero-label" class="eyebrow">{{ copy.continue }}</p>
+              @if (h.facts.lastReadAt; as at) {
+                <span class="top-dot" aria-hidden="true">·</span>
+                <span class="last" data-testid="resume-last">{{ copy.lastRead(ago(at), h.facts.elsewhere) }}</span>
+              }
+            </div>
             <h2 class="hero-title" dir="auto">{{ h.view.book.title }}</h2>
             @if (h.view.book.author) { <p class="hero-author" dir="auto">{{ h.view.book.author }}</p> }
-            <p class="where">
-              <span class="where-text">
+            @if (h.facts.chapter || h.facts.page) {
+              <p class="where-text">
                 @if (h.facts.chapter; as ch) { <bdi class="chapter">{{ ch }}</bdi><span class="dot" aria-hidden="true">·</span> }
                 @if (h.facts.page; as n) { <span data-testid="recent-progress-page">{{ copy.pageOf(n, h.view.book.pageCount) }}</span> }
-              </span>
+              </p>
+            }
+            <div class="progress-row">
+              <span class="bar" aria-hidden="true"><i [style.width.%]="h.percent"></i></span>
               <span class="pct" data-testid="recent-progress">{{ h.percent }}%</span>
-            </p>
-            <span class="bar" aria-hidden="true"><i [style.width.%]="h.percent"></i></span>
+            </div>
             <div class="actions">
               <button type="button" class="resume-btn" data-testid="recent-resume" [attr.aria-label]="openLabel(h.view, h.percent)" (click)="open(h.view.book)">
                 <i class="play" aria-hidden="true"></i>{{ copy.resume }}
               </button>
-              @if (h.facts.lastReadAt; as at) {
-                <span class="last" data-testid="resume-last">{{ copy.lastRead(ago(at), h.facts.elsewhere) }}</span>
-              }
             </div>
           </div>
         </section>
@@ -90,16 +95,13 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
               <h2 id="also-h" class="eyebrow">{{ copy.alsoReading }}</h2>
               <span class="also-count">{{ copy.openBooksCount(others().length) }}</span>
             </div>
-            <ul class="also-list masked-rail" tabindex="0" aria-labelledby="also-h">
+            <ul class="also-list" tabindex="0" aria-labelledby="also-h">
               @for (o of others(); track o.view.book.id) {
                 <li>
                   <button type="button" class="recent-tile" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
                     <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
                     <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
-                    <span class="tile-meta">
-                      <span class="tile-pct">{{ o.percent }}%</span>
-                    </span>
-                    <span class="bar thin" aria-hidden="true"><i [style.width.%]="o.percent"></i></span>
+                    <span class="tile-pct">{{ o.percent }}%</span>
                   </button>
                 </li>
               }
@@ -116,7 +118,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
       align-items: center;
       border: 1px solid var(--line);
-      border-radius: var(--radius-card);
+      border-radius: 20px;
       background: var(--surface);
       box-shadow: var(--shadow-md, var(--shadow-sm));
       overflow: hidden;
@@ -125,19 +127,20 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
     .hero {
       display: grid;
-      grid-template-columns: 86px minmax(0, 1fr);
-      gap: 16px;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 18px;
       align-items: center;
-      padding: 14px 18px;
+      padding: 16px 22px;
     }
     .hero-cover-wrap { position: relative; }
     .hero-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
     .hero-more {
       position: absolute; inset-block-end: 4px; inset-inline-end: 4px;
-      display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+      display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
       border: 1px solid var(--line-strong); border-radius: 50%;
       background: color-mix(in srgb, var(--surface-elev, var(--surface)) 94%, transparent);
       color: var(--fg); box-shadow: var(--shadow-sm);
+      cursor: pointer;
       transition: opacity 150ms var(--ease-out), background-color 150ms var(--ease-out);
     }
     .hero-more:hover, .hero-more:focus-visible { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
@@ -149,37 +152,55 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       :host-context([dir='rtl']) .hero-cover-wrap:hover ::ng-deep .book-frame { transform: perspective(680px) rotateY(-4deg) translateY(-2px); }
     }
 
-    .eyebrow {
-      margin: 0; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .03em;
+    .hero-body { display: grid; gap: 0; min-width: 0; }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+      font-size: 12px;
     }
-    .hero-title { margin: 3px 0 0; font: 700 clamp(17px, 1.35vw, 20px)/1.28 var(--book); overflow-wrap: anywhere; }
+    .eyebrow {
+      margin: 0; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .02em;
+    }
+    .top-dot { color: var(--line-strong); }
+    .last { min-width: 0; color: var(--muted); font-size: 12px; }
+    .hero-title { margin: 5px 0 0; font: 700 clamp(18px, 1.35vw, 20px)/1.28 var(--book); overflow-wrap: anywhere; }
     .hero-author { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-    .where { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 5px; font-size: 12.5px; color: var(--muted); }
-    .where-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .where-text {
+      margin: 6px 0 0; font-size: 12.5px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .dot { margin-inline: 5px; opacity: .7; }
-    .pct { flex: none; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
-    .bar { display: block; height: 5px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
-    .bar.thin { height: 3px; }
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 340px;
+      margin-top: 10px;
+    }
+    .bar { display: block; flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
     .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+    .pct { flex: none; color: var(--accent); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
     .resume-btn {
-      display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 36px; padding: 0 16px;
+      display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 36px; padding: 0 20px;
       border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg);
       font: 600 13.5px var(--ui); white-space: nowrap; cursor: pointer;
+      box-shadow: var(--shadow-sm);
       transition: transform 150ms var(--ease-out), filter 150ms;
     }
     .resume-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
     .resume-btn:focus-visible, .recent-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .play { width: 0; height: 0; border-block: 4.5px solid transparent; border-left: 7px solid currentColor; }
-    .last { min-width: 0; color: var(--muted); font-size: 12px; }
 
-    /* Unified Recently Read horizontal shelf of crisp tactile mini-covers */
+    /* Unified Recently Read horizontal shelf matching the approved Reading Desk mock */
     .also {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
       min-width: 0;
-      padding: 14px 18px;
+      padding: 16px 22px;
       border-inline-start: 1px solid var(--line);
     }
     .also-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -189,7 +210,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     }
     .also-list {
       display: flex;
-      gap: 12px;
+      gap: 14px;
       margin: 0;
       padding: 2px 2px 2px;
       overflow-x: auto;
@@ -197,7 +218,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       scroll-snap-type: x proximity;
       scrollbar-width: none;
     }
-    .also-list li { flex: none; width: 68px; scroll-snap-align: start; }
+    .also-list li { flex: none; width: 80px; scroll-snap-align: start; }
     .recent-tile {
       display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 0;
       border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;
@@ -207,13 +228,9 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .recent-tile:hover .tile-cover { transform: translateY(-2px); }
     .tile-title {
       display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-size: 11.5px; font-weight: 600; color: var(--fg); line-height: 1.3;
+      font-size: 12px; font-weight: 600; color: var(--fg); line-height: 1.3;
     }
-    .tile-meta {
-      display: flex; align-items: center; justify-content: space-between; gap: 4px;
-      font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
-    }
-    .tile-pct { font-weight: 600; color: var(--accent); }
+    .tile-pct { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; }
 
     @media (max-width: 1120px) {
       .resume { grid-template-columns: minmax(0, 1fr); }

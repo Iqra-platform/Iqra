@@ -11,19 +11,48 @@ import { Communication, type Notice } from './communication';
   styleUrl: './communication.css',
   styles: `
     .item { display: flex; gap: 12px; align-items: flex-start; }
-    .item f-icon { background: var(--surface-2); color: var(--accent); padding: 8px; border-radius: 50%; }
+    .item f-icon { background: var(--accent-soft); color: var(--accent); padding: 8px; border-radius: 50%; flex: none; }
     .content { flex: 1; min-inline-size: 0; }
     .meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-block: 4px; }
     .meta time { white-space: nowrap; }
     .sr-only { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
     .item.unread { background: var(--surface-2); }
     .content p { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-    .embedded { padding: 14px; }
-    .embedded h2 { margin: 0; }
-    .close { display: grid; place-items: center; inline-size: 36px; padding: 0; }
+    .embedded { padding: 14px 16px 16px; }
+    .embedded .heading { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .embedded h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .embedded .tabs { margin-block: 12px; }
+    .close { display: grid; place-items: center; inline-size: 32px; block-size: 32px; min-height: 32px; padding: 0; border-radius: 8px; color: var(--muted); }
+    .close:hover { background: var(--surface-2); color: var(--fg); }
     .heading-actions { display: flex; align-items: center; gap: 4px; }
     .row[aria-expanded='true'] { background: var(--surface-2); }
     .detail { margin: 0; padding: 8px 16px 12px; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .notice-state {
+      display: grid;
+      justify-items: start;
+      gap: 10px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-2);
+    }
+    .notice-state p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+    .notice-state .error { color: var(--danger); }
+    .retry-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
+    .retry-pill:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
   `,
   template: `
     <section class="page" [class.embedded]="embedded()" [attr.aria-label]="t('Notifications', 'الإشعارات')">
@@ -57,22 +86,24 @@ import { Communication, type Notice } from './communication';
         <button type="button" [attr.aria-pressed]="unread()" (click)="load(true)">{{ t('Unread', 'غير مقروءة') }}</button>
       </div>
       @if (api.connectionRequired()) {
-        <p class="status" role="status">{{ api.connecting() ? t('Connecting…', 'جاري الاتصال…') :
-          t('Connect to load new notifications.', 'اتصل بالإنترنت لعرض الإشعارات الجديدة.') }}</p>
-        @if (!api.connecting()) {
-          <button type="button" class="plain" (click)="api.connect()">{{ t('Retry', 'حاول مجددًا') }}</button>
-          @if (api.accessHelpUrl; as url) {
-            <a [href]="url" target="_blank" rel="noopener">{{ t('Open secure sign-in', 'افتح تسجيل الدخول الآمن') }}</a>
+        <div class="notice-state" role="status">
+          <p>{{ connectionMessage() }}</p>
+          @if (!api.connecting()) {
+            <button type="button" class="retry-pill" (click)="api.connect()">{{ t('Retry', 'حاول مجددًا') }}</button>
           }
-        }
+        </div>
       }
-      @if (loading()) { <p role="status">{{ t('Loading notifications…', 'جاري تحميل الإشعارات…') }}</p> }
+      @if (loading()) { <p class="muted" role="status">{{ t('Loading notifications…', 'جاري تحميل الإشعارات…') }}</p> }
       @if (error()) {
-        <p class="status error" role="alert">{{ t('Could not update notifications. Try again when you’re connected.', 'تعذّر تحديث الإشعارات. حاول مجددًا عند الاتصال بالإنترنت.') }}</p>
-        <button type="button" class="plain" (click)="load(unread())">{{ t('Retry', 'حاول مجددًا') }}</button>
+        <div class="notice-state" role="alert">
+          <p class="error">{{ errorMessage() }}</p>
+          <button type="button" class="retry-pill" (click)="load(unread())">{{ t('Retry', 'حاول مجددًا') }}</button>
+        </div>
       }
       @if (!loading() && !error() && !api.connectionRequired() && !items().length) {
-        <p class="card padded muted">{{ unread() ? t('No unread notifications.', 'لا توجد إشعارات غير مقروءة.') : t('No notifications yet.', 'لا توجد إشعارات بعد.') }}</p>
+        <div class="notice-state">
+          <p>{{ unread() ? t('No unread notifications.', 'لا توجد إشعارات غير مقروءة.') : t('No notifications yet.', 'لا توجد إشعارات بعد.') }}</p>
+        </div>
       }
       @if (items().length) {
         <div class="card">
@@ -148,6 +179,21 @@ export class NotificationsPage {
       this.loading.set(false);
       if (account || scope) void this.load(this.unread());
     });
+  }
+
+  protected isOnline(): boolean {
+    return typeof navigator === 'undefined' || navigator.onLine;
+  }
+
+  protected connectionMessage(): string {
+    if (this.api.connecting()) return t('Connecting…', 'جاري الاتصال…');
+    if (!this.isOnline()) return t('You’re offline. New notifications will appear when you’re back online.', 'أنت غير متصل بالإنترنت. ستظهر الإشعارات الجديدة عند عودة الاتصال.');
+    return t('Reconnect your account to load new notifications.', 'أعد الاتصال بحسابك لعرض الإشعارات الجديدة.');
+  }
+
+  protected errorMessage(): string {
+    if (!this.isOnline()) return t('You’re offline. Try again when you’re back online.', 'أنت غير متصل بالإنترنت. حاول مجددًا عند عودة الاتصال.');
+    return t('Could not update notifications. Try again.', 'تعذّر تحديث الإشعارات. حاول مرة أخرى.');
   }
 
   protected source(value: Notice['source']): string {

@@ -15,7 +15,7 @@ let nextInboxId = 0;
       <button #trigger type="button" class="bell" [attr.popovertarget]="panelId"
         [attr.aria-expanded]="isOpen()" [attr.aria-controls]="panelId" [attr.aria-label]="label()"
         (click)="position(trigger, panel); api.connect()" data-testid="notification-bell">
-        <f-icon name="bell" [size]="21" />
+        <f-icon name="bell" [size]="18" />
         @if (api.unreadCount() > 0) { <span class="dot" aria-hidden="true"></span> }
       </button>
       <div #panel popover="auto" [id]="panelId" class="popover" role="dialog"
@@ -37,7 +37,7 @@ let nextInboxId = 0;
     .popover { position: fixed; inset: auto; margin: 0; padding: 0; inline-size: min(25rem, calc(100vw - 24px));
       color: var(--fg); background: var(--surface); border: 1px solid var(--line);
       border-radius: var(--radius-card); overflow: auto; overscroll-behavior: contain;
-      box-shadow: 0 12px 34px rgb(0 0 0 / 22%); box-sizing: border-box; }
+      box-shadow: var(--shadow); box-sizing: border-box; }
 
   `,
 })
