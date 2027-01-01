@@ -7,7 +7,7 @@ import { APP_VERSION } from '../core/app-version';
 import { isNativeApp } from '../core/platform';
 import { analyticsUserId } from './account-id';
 import {
-  ANALYTICS_CONSENT_KEY, analyticsConsent, applyAnalyticsConsent, appOpened, foregroundActivity, setEventSink, type EventSink,
+  ANALYTICS_CONSENT_KEY, analyticsConsent, applyAnalyticsConsent, sessionEnded, sessionOpened, setEventSink, type EventSink,
 } from './events';
 import { ForegroundSession } from './foreground-session';
 import { OfflineAnalyticsQueue, type CapturedEvent } from './offline-queue';
@@ -53,7 +53,10 @@ export class AnalyticsService {
   private readonly remoteProfile = signal<Identity | undefined>(undefined);
   private readonly native = isNativeApp();
   private readonly surface = appSurface(this.native);
-  private readonly session = new ForegroundSession(foregroundActivity);
+  private readonly session = new ForegroundSession(
+    (totalSec) => sessionEnded(totalSec),
+    (sec) => { void this.recordDailyActivity(sec); },
+  );
   private queue: OfflineAnalyticsQueue | undefined;
   private queueCleanup = Promise.resolve();
   private transport: AnalyticsTransport | null = null;
@@ -88,10 +91,14 @@ export class AnalyticsService {
       this.active = current;
       setEventSink((name, values) => {
         if (!this.isCurrent(current)) return;
-        if (name === 'iqra_activity') void this.recordDailyActivity(values['foreground_seconds']);
         this.capture(current, {
           name,
-          values: { ...values, app_surface: this.surface, iqra_version: APP_VERSION },
+          values: {
+            ...values,
+            app_surface: this.surface,
+            iqra_version: APP_VERSION,
+            user_state: current.guest ? 'guest' : 'signed_in',
+          },
           capturedAt: Date.now(),
           offline: !navigator.onLine,
         });
@@ -290,7 +297,7 @@ export class AnalyticsService {
     const visible = !this.pageHidden && document.visibilityState === 'visible';
     if (this.visible && !visible) this.hiddenAt = Date.now();
     if (visible && this.active && (!this.hasOpened || (!this.visible && Date.now() - this.hiddenAt >= MIN_AWAY_MS))) {
-      appOpened(this.hasOpened ? 'resume' : 'launch');
+      sessionOpened(this.hasOpened ? 'resume' : 'launch');
       this.hasOpened = true;
     }
     this.visible = visible;

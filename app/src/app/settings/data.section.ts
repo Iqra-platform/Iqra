@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { featureUsed } from '../analytics/events';
 import { BACKUP_TABLES, buildBackup, mergeInto, parseBackup, type BackupTables } from '../data/backup';
 import { exportNotes, exportReview } from '../data/export-markdown';
 import { zipFiles } from '../data/zip';
@@ -144,6 +145,7 @@ export class DataSection {
       for (const name of BACKUP_TABLES) tables[name] = (await this.db.table(name).toArray()) as SyncRecord[];
       const json = JSON.stringify(buildBackup(tables, this.clock.now()));
       saveFile(`iqra-backup-${dateStamp(this.clock.now())}.json`, new Blob([json], { type: 'application/json' }));
+      featureUsed('backup_export', 'save');
       this.toast.show(this.c.backedUp);
     }, this.c.exportFailed);
   }

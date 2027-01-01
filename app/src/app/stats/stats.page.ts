@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { appLanguage, translate } from '../core/app-language';
 import { ViewportLayout } from '../core/viewport-layout';
 import { amountText, goalHistory, goalPace, goalSentence, periodEndText } from './goal-insight';
-import { featureUsed, operationFailed, operationStarted } from '../analytics/events';
+import { featureUsed } from '../analytics/events';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { UNCATEGORIZED } from '../books/library/library-query';
@@ -393,13 +393,7 @@ export class StatsPage {
   private readonly categoriesRec = this.categoriesQuery.value;
 
   constructor() {
-    featureUsed('stats');
-    effect(() => {
-      if (this.failed() && !this.reportedFailure) {
-        this.reportedFailure = true;
-        operationFailed('stats', this.timedOut() ? 'timeout' : 'failed');
-      }
-    });
+    featureUsed('stats', 'open');
     const refresh = () => this.now.set(this.clock.now());
     const timer = setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', refresh);
@@ -412,7 +406,6 @@ export class StatsPage {
   }
 
   // ---- loading failures: the page shows an error with Retry instead of staying blank ----
-  private reportedFailure = false;
   private loadTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly timedOut = signal(false);
   /** A query failed, or loading has taken longer than LOAD_TIMEOUT_MS (a database that never opens never answers). */
@@ -421,8 +414,6 @@ export class StatsPage {
   );
 
   private watchLoading(): void {
-    this.reportedFailure = false;
-    operationStarted('stats');
     this.timedOut.set(false);
     clearTimeout(this.loadTimer);
     this.loadTimer = setTimeout(() => {

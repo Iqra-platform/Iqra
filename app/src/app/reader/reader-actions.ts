@@ -1,4 +1,4 @@
-import { featureUsed, networkReason, operationFailed, operationStarted } from '../analytics/events';
+import { featureUsed } from '../analytics/events';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { buildAnchor, type MeasureText } from '../annotations/anchor';
 import { AnnotationService, type HighlightColor } from '../annotations/annotation.service';
@@ -249,11 +249,10 @@ export class ReaderActions {
     const book = this.ctx.book();
     if (!book || this.savingArea) return;
     this.savingArea = true;
-    operationStarted('area_highlight');
     try {
       const created = await this.annotationService.create({ bookId: book.id, type: 'area', page: area.page, rect: area.rect, color });
-      featureUsed('area_highlight');
-      if (openNote) featureUsed('note');
+      featureUsed('area_highlight', 'save');
+      if (openNote) featureUsed('note', 'save');
       this.pendingArea.set(null);
       const cmd = this.creation(created, CHROME_COPY.actions.area);
       if (openNote) {
@@ -269,7 +268,6 @@ export class ReaderActions {
         });
       }
     } catch (err) {
-      operationFailed('area_highlight', networkReason(err));
       console.warn('Could not save the area', err);
       this.toast.show(COPY.annotations.saveFailed);
     } finally {
@@ -290,11 +288,10 @@ export class ReaderActions {
     const sel = this.selection.pending();
     const book = this.ctx.book();
     if (!sel || !book || !this.ctx.session()) return;
-    operationStarted('highlight');
     try {
       const { anchor, geometry } = await this.anchorOf(sel);
       const result = await this.annotationService.addHighlight(book.id, anchor, color, geometry);
-      featureUsed('highlight');
+      featureUsed('highlight', 'save');
       this.selection.clear();
       const cmd: UndoCommand = {
         label: CHROME_COPY.actions.highlight,
@@ -307,7 +304,6 @@ export class ReaderActions {
         extra: { label: COPY.annotations.addToReview, run: () => void this.addToReview(result.created) },
       });
     } catch (err) {
-      operationFailed('highlight', networkReason(err));
       console.warn('Could not save the highlight', err);
       this.toast.show(COPY.annotations.saveFailed);
     }
@@ -330,17 +326,15 @@ export class ReaderActions {
     const sel = this.selection.pending();
     const book = this.ctx.book();
     if (!sel || !book || !this.ctx.session()) return;
-    operationStarted('note');
     try {
       const { anchor } = await this.anchorOf(sel);
       const note = await this.annotationService.create({ bookId: book.id, type: 'note', page: anchor.page, text: anchor });
       this.selection.clear();
       this.undoStack.push(this.creation(note, CHROME_COPY.actions.note));
-      featureUsed('note');
+      featureUsed('note', 'save');
       this.newNoteId.set(note.id);
       this.noteTarget.set(note);
     } catch (err) {
-      operationFailed('note', networkReason(err));
       console.warn('Could not save the note', err);
       this.toast.show(COPY.annotations.saveFailed);
     }

@@ -11,6 +11,14 @@ type Ga4Operation = {
 };
 type Ga4Feature = { feature: string; count: number; users: number };
 type Ga4DayPoint = { date: string; activeUsers: number; sessions: number };
+type Ga4ActivationStep = { step: string; users: number };
+type Ga4Reading = {
+  booksAdded: number;
+  booksOpened: number;
+  milestones: number;
+  pdfEvents: number;
+  epubEvents: number;
+};
 
 type Ga4Report = {
   generatedAt: string;
@@ -35,6 +43,9 @@ type Ga4Report = {
   surfaces?: { surface: string; activeUsers: number }[];
   versions?: { version: string; activeUsers: number }[];
   deliveryModes?: { mode: string; count: number }[];
+  userStates?: { state: string; activeUsers: number }[];
+  activationFunnel?: Ga4ActivationStep[];
+  reading?: Ga4Reading;
   operations?: Ga4Operation[];
   features?: Ga4Feature[];
   customDimensionsReady?: boolean;
@@ -43,19 +54,14 @@ type Ga4Report = {
 
 const OPERATION_LABELS: Record<string, [string, string]> = {
   sign_in: ['Sign in', 'تسجيل الدخول'],
-  sync: ['Sync', 'المزامنة'],
+  sync: ['Sync (legacy)', 'المزامنة (سابق)'],
+  sync_manual: ['Manual sync', 'مزامنة يدوية'],
+  sync_auto: ['Background sync', 'مزامنة تلقائية'],
   import: ['Import book', 'استيراد كتاب'],
   book_open: ['Open book', 'فتح كتاب'],
   download: ['Download book', 'تنزيل كتاب'],
   translate: ['Translate', 'الترجمة'],
   listen: ['Listen (TTS)', 'الاستماع'],
-  practice: ['Practice', 'التدريب'],
-  note: ['Notes', 'الملاحظات'],
-  highlight: ['Highlights', 'التظليلات'],
-  area_highlight: ['Area highlights', 'تظليل المساحات'],
-  review: ['Review', 'المراجعة'],
-  edit: ['Edit', 'التحرير'],
-  stats: ['Reading stats', 'إحصاءات القراءة'],
 };
 
 const REASON_LABELS: Record<string, [string, string]> = {
@@ -78,12 +84,22 @@ const FEATURE_LABELS: Record<string, [string, string]> = {
   translate: ['Translate', 'الترجمة'],
   edit: ['Edit book', 'تحرير الكتاب'],
   stats: ['Reading stats', 'إحصاءات القراءة'],
+  search: ['In-book search', 'البحث داخل الكتاب'],
+  backup_export: ['Backup export', 'تصدير نسخة احتياطية'],
 };
 
 const SURFACE_LABELS: Record<string, [string, string]> = {
   android: ['Android app', 'تطبيق أندرويد'],
   pwa: ['PWA (Installed)', 'تطبيق ويب مثبّت (PWA)'],
   web: ['Web browser', 'متصفح الويب'],
+};
+
+const ACTIVATION_LABELS: Record<string, [string, string]> = {
+  sign_in: ['Sign in', 'تسجيل الدخول'],
+  drive_connected: ['Drive connected', 'ربط Google Drive'],
+  first_book_added: ['First book added', 'إضافة أول كتاب'],
+  first_book_opened: ['First book opened', 'فتح أول كتاب'],
+  first_annotation: ['First highlight or note', 'أول تظليل أو ملاحظة'],
 };
 
 @Component({
@@ -97,7 +113,10 @@ export class AdminGa4Panel {
   readonly refreshing = signal(false);
   readonly report = signal<Ga4Report | null>(null);
 
-  readonly customDimsList = ['operation', 'reason', 'feature', 'app_surface', 'iqra_version', 'delivery_mode'];
+  readonly customDimsList = [
+    'operation', 'outcome', 'reason', 'feature', 'step',
+    'user_state', 'app_surface', 'iqra_version', 'delivery_mode',
+  ];
 
   readonly offlineReplayPct = computed<number | null>(() => {
     const modes = this.report()?.deliveryModes ?? [];
@@ -106,6 +125,20 @@ export class AdminGa4Panel {
     if (total <= 0) return null;
     const replay = modes.find(m => m.mode === 'offline_replay')?.count ?? 0;
     return Math.round((replay * 1000) / total) / 10;
+  });
+
+  readonly signedInSummary = computed<{ signedIn: number; guest: number } | null>(() => {
+    const rows = this.report()?.userStates ?? [];
+    if (!rows.length) return null;
+    return {
+      signedIn: rows.find(r => r.state === 'signed_in')?.activeUsers ?? 0,
+      guest: rows.find(r => r.state === 'guest')?.activeUsers ?? 0,
+    };
+  });
+
+  readonly activationBase = computed(() => {
+    const steps = this.report()?.activationFunnel ?? [];
+    return Math.max(1, steps[0]?.users ?? 0, ...steps.map(s => s.users));
   });
 
   readonly stickinessPct = computed<number>(() => {
@@ -139,6 +172,10 @@ export class AdminGa4Panel {
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   num(v: number | null | undefined) { return v == null ? '—' : new Intl.NumberFormat(this.language()).format(v); }
   pct(v: number | null | undefined) { return v == null ? '—' : `${(v * 100).toFixed(1)}%`; }
+  funnelPct(users: number) {
+    const base = this.activationBase();
+    return base > 0 ? Math.round((users * 1000) / base) / 10 : 0;
+  }
   duration(sec: number | null | undefined) {
     if (sec == null || sec <= 0) return '—';
     const m = Math.floor(sec / 60);
@@ -150,6 +187,7 @@ export class AdminGa4Panel {
   reasonLabel(key: string) { return REASON_LABELS[key] ? this.t(...REASON_LABELS[key]) : key; }
   featureLabel(key: string) { return FEATURE_LABELS[key] ? this.t(...FEATURE_LABELS[key]) : key; }
   surfaceLabel(key: string) { return SURFACE_LABELS[key] ? this.t(...SURFACE_LABELS[key]) : key; }
+  activationLabel(key: string) { return ACTIVATION_LABELS[key] ? this.t(...ACTIVATION_LABELS[key]) : key; }
   shortDate(date: string) { return date.length >= 10 ? date.slice(5, 10) : date; }
   barPct(value: number, max: number) { return value <= 0 || max <= 0 ? 2 : Math.max(6, Math.min(100, Math.round((value / max) * 100))); }
   opBarLevel(rate: number | null | undefined): 'ok' | 'warn' | 'bad' {

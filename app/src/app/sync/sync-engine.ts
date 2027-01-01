@@ -1,6 +1,6 @@
 import { diag, errorText } from '../debug/diag-log';
 import { LiveSyncState } from './live-sync-state';
-import { networkReason, operationFailed, operationStarted } from '../analytics/events';
+import { networkReason, operationFailed, operationSucceeded } from '../analytics/events';
 import { Injectable, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import Dexie from 'dexie';
 import type { Subscription } from 'rxjs';
@@ -244,7 +244,7 @@ export class SyncEngine implements OnDestroy {
     const fail = (reason?: Parameters<typeof operationFailed>[1]) => {
       if (reportedFailure) return;
       reportedFailure = true;
-      operationFailed('sync', reason);
+      operationFailed(flush ? 'sync_manual' : 'sync_auto', reason);
     };
     const expired = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
@@ -333,7 +333,6 @@ export class SyncEngine implements OnDestroy {
     }
     if (solo || flush) this.autoPasses.record(now);
     clearTimeout(this.retryTimer);
-    operationStarted('sync');
     const id = ++this.runId;
     const account = this.gatewaySession?.accountId();
     const current = (): boolean => id === this.runId && account === this.gatewaySession?.accountId();
@@ -373,6 +372,7 @@ export class SyncEngine implements OnDestroy {
         return;
       }
       this.statusSignal.set('synced');
+      if (flush) operationSucceeded('sync_manual');
       diag('sync', 'pass done', { run: id, changed: this.changed });
     } catch (error) {
       authStopped = error instanceof DriveAuthError;

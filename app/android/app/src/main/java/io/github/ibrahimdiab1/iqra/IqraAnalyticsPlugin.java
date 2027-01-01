@@ -46,6 +46,7 @@ public class IqraAnalyticsPlugin extends Plugin {
         if (version != null && version.matches("[0-9]{1,6}([.][0-9]{1,6}){2}")) {
             params.putString("iqra_version", version);
         }
+        put(values, params, "user_state", "signed_in", "guest");
         params.putString("app_surface", "android");
         params.putString("delivery_mode", "live");
         FirebaseAnalytics.getInstance(getContext()).logEvent(name, params);
@@ -54,41 +55,46 @@ public class IqraAnalyticsPlugin extends Plugin {
 
     private boolean putAllowedParams(String name, JSObject values, Bundle params) {
         switch (name) {
-            case "iqra_app_open":
-                return put(values, params, "open_kind", "launch", "resume");
-            case "iqra_activity":
-                return putActivity(values, params);
-            case "iqra_feature":
-                put(values, params, "action", "open", "save");
-                return put(values, params, "feature", "listen", "note", "highlight", "area_highlight", "review",
-                    "practice", "translate", "edit", "stats");
-            case "iqra_failure":
-                if (!put(values, params, "reason", "failed", "offline", "timeout", "permission",
-                    "rate_limited", "storage_full", "unsupported")) return false;
-                return putOperation(values, params);
-            case "iqra_attempt":
-                return putOperation(values, params);
-            case "iqra_practice_done":
+            case "iqra_session": {
+                if (!put(values, params, "action", "launch", "resume", "end")) return false;
+                if ("end".equals(values.getString("action"))) {
+                    Object duration = values.opt("duration_sec");
+                    if (!(duration instanceof Number)) return false;
+                    long seconds = Math.round(((Number) duration).doubleValue());
+                    if (seconds < 3 || seconds > 86_400) return false;
+                    params.putLong("duration_sec", seconds);
+                }
                 return true;
+            }
+            case "iqra_activation":
+                return put(values, params, "step", "sign_in", "drive_connected",
+                    "first_book_added", "first_book_opened", "first_annotation");
+            case "iqra_reading": {
+                if (!put(values, params, "action", "book_added", "book_opened", "milestone")) return false;
+                if (!put(values, params, "format", "pdf", "epub")) return false;
+                String action = values.getString("action");
+                if ("book_added".equals(action)) put(values, params, "source", "local", "drive", "sample");
+                if ("milestone".equals(action)) return put(values, params, "milestone", "25", "50", "100");
+                return true;
+            }
+            case "iqra_feature":
+                put(values, params, "action", "open", "save", "complete");
+                return put(values, params, "feature", "highlight", "area_highlight", "note",
+                    "translate", "listen", "review", "practice", "edit", "stats", "search", "backup_export");
+            case "iqra_operation":
+                if (!put(values, params, "outcome", "ok", "fail")) return false;
+                if ("fail".equals(values.getString("outcome"))) {
+                    if (!put(values, params, "reason", "failed", "offline", "timeout", "permission",
+                        "rate_limited", "storage_full", "unsupported")) return false;
+                }
+                return put(values, params, "operation", "sign_in", "sync_manual", "sync_auto",
+                    "import", "book_open", "download", "translate", "listen");
+            case "iqra_community":
+                return put(values, params, "action", "tab_open", "circle_create", "circle_join",
+                    "share_quote", "club_post", "reaction");
             default:
                 return false;
         }
-    }
-
-    private boolean putActivity(JSObject values, Bundle params) {
-        Object duration = values.opt("foreground_seconds");
-        String minute = values.getString("session_minute");
-        if (!(duration instanceof Number) || minute == null || !minute.matches("m[0-9]{5}")) return false;
-        double seconds = ((Number) duration).doubleValue();
-        if (!Double.isFinite(seconds) || seconds <= 0 || seconds > 65) return false;
-        params.putDouble("foreground_seconds", seconds);
-        params.putString("session_minute", minute);
-        return true;
-    }
-
-    private boolean putOperation(JSObject values, Bundle params) {
-        return put(values, params, "operation", "sign_in", "sync", "import", "book_open", "download",
-            "translate", "listen", "practice", "note", "highlight", "area_highlight", "review", "edit", "stats");
     }
 
     private boolean put(JSObject values, Bundle params, String key, String... allowed) {

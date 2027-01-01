@@ -1,4 +1,4 @@
-import { networkReason, operationFailed, operationStarted } from '../../analytics/events';
+import { bookAdded, networkReason, operationFailed, operationSucceeded, type BookSource } from '../../analytics/events';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { CLOCK } from '../../core/clock';
 import { DB } from '../../core/db';
@@ -46,29 +46,32 @@ export class ImportService {
    * reports the outcome, so a success toast cannot hide a failure: the message for a single failure,
    * or a summary naming the failed files. A success count is prefixed when anything was added.
    */
-  async importFiles(files: File[]): Promise<ImportResult> {
-    const { added, skipped } = await this.importBatch(files, false);
+  async importFiles(files: File[], source: BookSource = 'local'): Promise<ImportResult> {
+    const { added, skipped } = await this.importBatch(files, false, source);
     return { added, skipped };
   }
 
   /** Opening a file from the OS also restores the local copy of an existing library entry. */
   async importForReading(file: File): Promise<ID | undefined> {
-    const result = await this.importBatch([file], true);
+    const result = await this.importBatch([file], true, 'local');
     return result.added[0] ?? result.existing[0];
   }
 
-  private async importBatch(files: File[], openExisting: boolean): Promise<ImportResult & { existing: ID[] }> {
+  private async importBatch(files: File[], openExisting: boolean, source: BookSource): Promise<ImportResult & { existing: ID[] }> {
     const added: ID[] = [];
     const existing: ID[] = [];
     const skipped: string[] = [];
     const failures: { name: string; message: string; duplicate?: boolean }[] = [];
 
     for (const file of files) {
-      operationStarted('import');
       try {
         const book = await this.importOne(file, openExisting);
-        if (book.added) added.push(book.id);
-        else if (openExisting) existing.push(book.id);
+        if (book.added) {
+          added.push(book.id);
+          const format = bookFileFormat(file) ?? 'pdf';
+          operationSucceeded('import');
+          bookAdded(format, source);
+        } else if (openExisting) existing.push(book.id);
         else {
           failures.push({ name: file.name, message: COPY.import.duplicate(file.name), duplicate: true });
           skipped.push(file.name);

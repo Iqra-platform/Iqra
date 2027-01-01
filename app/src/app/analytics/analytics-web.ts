@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setConsent, setUserId } from 'firebase/analytics';
+import { DEBUG_TOOLS } from '../debug/debug-flag';
 import type { AnalyticsTransport } from './analytics.service';
 
 const firebaseConfig = {
@@ -13,7 +14,21 @@ const firebaseConfig = {
 };
 const safePage = { page_location: new URL('/', location.origin).href, page_referrer: '', page_title: 'Iqra' };
 
+/**
+ * Ensures production GA4 only receives events from real production builds and hosts.
+ * Localhost, PR/Dev previews (*.workers.dev, *.pages.dev), debug builds, and automated browsers stay silent.
+ */
+export function isProductionAnalyticsHost(hostname: string, debugTools: boolean, webdriver: boolean): boolean {
+  if (debugTools || webdriver) return false;
+  const host = hostname.trim().toLowerCase();
+  if (!host) return false;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1') return false;
+  if (host.endsWith('.local') || host.endsWith('.workers.dev') || host.endsWith('.pages.dev')) return false;
+  return true;
+}
+
 export async function webTransport(allowed: () => boolean): Promise<AnalyticsTransport | null> {
+  if (!isProductionAnalyticsHost(location.hostname, DEBUG_TOOLS, Boolean(navigator.webdriver))) return null;
   if (!await isSupported() || !allowed()) return null;
   // Block SDK initialization from emitting until consent and identity have been applied.
   const disableKey = 'ga-disable-' + firebaseConfig.measurementId;

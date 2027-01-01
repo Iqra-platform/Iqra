@@ -1,4 +1,4 @@
-import { featureUsed, operationFailed, operationStarted, networkReason } from '../analytics/events';
+import { featureUsed } from '../analytics/events';
 import { annotationQuote } from '../annotations/annotation-quote';
 import { DestroyRef, Injectable, Injector, Signal, computed, inject, runInInjectionContext, signal, untracked } from '@angular/core';
 import { CLOCK } from '../core/clock';
@@ -198,16 +198,9 @@ export class ReviewService {
   }
 
   private async saveReview<T extends { existed: boolean } | undefined>(save: () => Promise<T>): Promise<T> {
-    operationStarted('review');
-    try {
-      const result = await save();
-      if (result && !result.existed) featureUsed('review', 'save');
-      else if (!result) operationFailed('review', 'unsupported');
-      return result;
-    } catch (error) {
-      operationFailed('review', networkReason(error));
-      throw error;
-    }
+    const result = await save();
+    if (result && !result.existed) featureUsed('review', 'save');
+    return result;
   }
 
   update(id: ID, patch: Partial<Pick<ReviewItem, 'text' | 'translation' | 'note' | 'question' | 'context' | 'tags'>>): Promise<ReviewItem | undefined> {

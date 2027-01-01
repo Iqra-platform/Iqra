@@ -774,7 +774,7 @@ export class LibraryPage {
     try {
       const projectNumber = environment.googleClientId.split('-')[0];
       const file = await importFromGoogleDrive(this.driveKey(), projectNumber, this.auth, this.drive);
-      if (file && this.auth.state() !== 'signed-out') await this.importer.importFiles([file]);
+      if (file && this.auth.state() !== 'signed-out') await this.importer.importFiles([file], 'drive');
     } catch (error) {
       if (!(error instanceof AuthCancelledError)) {
         this.toast.show(translate('Couldn’t import from Google Drive. Try again.', 'تعذّر الاستيراد من Google Drive. حاول مرة أخرى.'));

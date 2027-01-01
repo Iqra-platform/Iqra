@@ -1,4 +1,4 @@
-import { featureUsed, networkReason, operationFailed, operationStarted } from '../analytics/events';
+import { featureUsed } from '../analytics/events';
 import { Injectable, Injector, Signal, inject, runInInjectionContext } from '@angular/core';
 import { CLOCK } from '../core/clock';
 import { DB } from '../core/db';
@@ -82,13 +82,9 @@ export class AnnotationService {
   create(input: NewAnnotation): Promise<Annotation> {
     const insert = this.insert({ ...input, tags: input.tags ?? [], createdAt: this.clock.now() });
     if (input.type !== 'side-note' && input.type !== 'summary') return insert;
-    operationStarted('note');
     return insert.then((annotation) => {
-      featureUsed('note');
+      featureUsed('note', 'save');
       return annotation;
-    }, (error: unknown) => {
-      operationFailed('note', networkReason(error));
-      throw error;
     });
   }
 

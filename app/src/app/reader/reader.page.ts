@@ -1,4 +1,4 @@
-import { networkReason, operationFailed, operationStarted } from '../analytics/events';
+import { bookOpened, networkReason, operationFailed, operationSucceeded } from '../analytics/events';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -499,7 +499,6 @@ export class ReaderPage implements OnDestroy {
   }
 
   async load(): Promise<void> {
-    operationStarted('book_open');
     const id = ++this.loadId;
     this.cropDetectId++;
     this.autoCrop.set(null);
@@ -544,6 +543,8 @@ export class ReaderPage implements OnDestroy {
       this.session.set(session);
       this.state.set(state);
       this.status.set('ready');
+      operationSucceeded('book_open');
+      bookOpened('pdf');
       void this.tracking?.end();
       this.tracking = this.sessions.start(book, state.page());
       this.actions.undoStack.clear();
