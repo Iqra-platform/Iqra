@@ -1,11 +1,42 @@
 :host([data-wide-web]) .shell {
   display: grid;
-  grid-template-columns: clamp(168px, 16vw, 220px) minmax(0, 1fr);
+  grid-template-columns: clamp(224px, 18vw, 252px) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* Floating rounded sidebar rail spanning full height */
+:host([data-wide-web]) .sidebar-shell {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: 12px;
+  margin-inline-start: 12px;
+  padding: 16px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--rail-line, var(--line));
+  background: var(--rail-bg, var(--surface));
+  color: var(--rail-fg, var(--fg));
+  box-shadow: var(--shadow-sm);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* Slim, calm borderless utility header inside the content column */
 :host([data-wide-web]) .desktop-header {
-  grid-area: 1 / 1 / 2 / -1;
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 25;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 14px var(--desktop-page-gutter, 28px) 0;
+  border-bottom: 0;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 :host([data-wide-web]) .view {
@@ -14,16 +45,42 @@
   min-width: 0;
 }
 
-:host([data-wide-web]) .tabbar {
-  grid-column: 1;
-  grid-row: 2;
+:host([data-wide-web]) .desktop-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 6px;
+  color: var(--rail-fg, var(--fg));
+  text-decoration: none;
+}
+:host([data-wide-web]) .desktop-brand img {
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.brand-copy {
+  display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 20px 12px;
+  min-width: 0;
+  line-height: 1.2;
+}
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--rail-fg, var(--fg));
+}
+.brand-tag {
+  font-size: 11.5px;
+  color: var(--rail-muted, var(--muted));
+}
+
+:host([data-wide-web]) .tabbar {
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
   border-top: 0;
-  border-inline-end: 1px solid var(--line-strong, var(--line));
-  background: var(--chrome-bg, var(--surface-2));
-  overflow-y: auto;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 :host([data-wide-web]) .tab {
@@ -31,54 +88,129 @@
   flex-direction: row;
   justify-content: flex-start;
   gap: 11px;
-  padding: 10px 12px;
+  min-height: 42px;
+  padding: 9px 12px;
   border-radius: var(--radius-control);
+  color: var(--rail-muted, var(--muted));
   font-size: 14px;
   font-weight: 500;
 }
 
 :host([data-wide-web]) .tab.active,
 :host([data-wide-web]) .tab.within {
-  background: var(--surface-elev, var(--surface));
-  color: var(--accent);
+  background: var(--rail-active-bg, var(--surface-elev, var(--surface)));
+  color: var(--rail-active-fg, var(--accent));
   font-weight: 600;
   box-shadow: var(--shadow-sm);
 }
 
 :host([data-wide-web]) .tab:hover:not(.active):not(.within) {
-  background: color-mix(in srgb, var(--surface-elev, var(--surface)) 56%, transparent);
-  color: var(--fg);
+  background: color-mix(in srgb, var(--rail-fg, var(--fg)) 6%, transparent);
+  color: var(--rail-fg, var(--fg));
 }
 
 :host([data-wide-web]) .badge {
   position: static;
   margin-inline-start: auto;
+  background: var(--accent-2, var(--accent));
+  color: var(--accent-fg);
 }
 
-.desktop-header {
-  position: relative;
-  z-index: 25;
+/* Toggleable Today's quote card tucked cleanly at the bottom of the floating sidebar */
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.sidebar-quote {
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--rail-line, var(--line));
+  background: var(--rail-card, var(--surface));
+  color: var(--rail-fg, var(--fg));
+}
+
+.sq-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--line-strong, var(--line));
-  background: var(--dock-bg, var(--chrome-bg, var(--surface)));
-  backdrop-filter: blur(14px);
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rail-line, var(--line));
 }
 
-.desktop-brand {
-  display: flex;
+.sq-title {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  color: var(--accent);
-  font-size: 20px;
-  font-weight: 600;
-  text-decoration: none;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rail-active-fg, var(--accent));
 }
-.desktop-brand img { border-radius: 8px; }
+
+.sq-ic {
+  display: inline-grid;
+  place-items: center;
+}
+
+.sq-hide {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rail-muted, var(--muted));
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.sq-hide:hover {
+  background: color-mix(in srgb, var(--rail-fg, var(--fg)) 8%, transparent);
+  color: var(--rail-fg, var(--fg));
+}
+.sq-hide:focus-visible,
+.sq-restore:focus-visible {
+  outline: 2px solid var(--rail-active-fg, var(--accent));
+  outline-offset: 2px;
+}
+
+.sq-text {
+  margin: 9px 0 0;
+  font-family: var(--book);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--rail-fg, var(--fg));
+  opacity: .92;
+}
+
+.sq-author {
+  margin: 5px 0 0;
+  font-size: 11.5px;
+  color: var(--rail-muted, var(--muted));
+}
+
+.sq-restore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px dashed var(--rail-line, var(--line-strong));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--rail-muted, var(--muted));
+  font: 600 12px var(--ui);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.sq-restore:hover {
+  background: color-mix(in srgb, var(--rail-fg, var(--fg)) 6%, transparent);
+  color: var(--rail-fg, var(--fg));
+}
 
 :host([data-wide-web]) {
   --desktop-page-width: 1380px;
@@ -86,7 +218,7 @@
 }
 
 :host([data-wide-web]) .nav-divider {
-  margin: 8px 12px;
+  margin: 8px 10px;
   border: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rail-line, var(--line));
 }

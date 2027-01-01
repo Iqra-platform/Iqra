@@ -42,8 +42,9 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 }
 
 /**
- * The wide Library's Continue reading: the last book read as a hero (cover, chapter, page, %, Resume and Details,
- * and when and where it was last read), then the other recent books (up to ten) as a "Recently read" list exactly as tall as the hero, scrolling inside. Phone keeps its row.
+ * Wide Library's Unified Reading Desk: a single calm card pairing the active book spotlight
+ * (cover, chapter, page, %, Resume, hover Details) beside a clean horizontal rail of tactile
+ * mini-covers for "Recently read" — replacing the cramped vertical scrolling list.
  */
 @Component({
   selector: 'iqra-resume-hero',
@@ -51,7 +52,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (hero(); as h) {
-      <div class="resume" data-testid="recent">
+      <div class="resume" [class.solo]="others().length === 0" data-testid="recent">
         <section class="hero" data-testid="resume-hero" aria-labelledby="hero-label">
           <div class="hero-cover-wrap">
             <button type="button" class="hero-cover" tabindex="-1" aria-hidden="true" (click)="open(h.view.book)">
@@ -85,18 +86,21 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
         @if (others().length > 0) {
           <section class="also" aria-labelledby="also-h" data-testid="also-reading">
-            <h2 id="also-h" class="eyebrow">{{ copy.alsoReading }}</h2>
-            <ul class="also-list" tabindex="0" aria-labelledby="also-h">
+            <div class="also-head">
+              <h2 id="also-h" class="eyebrow">{{ copy.alsoReading }}</h2>
+              <span class="also-count">{{ others().length }}</span>
+            </div>
+            <ul class="also-list masked-rail" tabindex="0" aria-labelledby="also-h">
               @for (o of others(); track o.view.book.id) {
                 <li>
-                  <button type="button" class="row" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
-                    <span class="mini"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
-                    <span class="row-body">
-                      <span class="row-title" dir="auto">{{ o.view.book.title }}</span>
-                      <span class="row-sub">{{ subline(o.facts) }}</span>
-                      <span class="bar" aria-hidden="true"><i [style.width.%]="o.percent"></i></span>
+                  <button type="button" class="recent-tile" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
+                    <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
+                    <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
+                    <span class="tile-meta">
+                      <span class="tile-pct">{{ o.percent }}%</span>
+                      @if (o.facts.page; as p) { <span class="tile-page">{{ copy.pageShort(p) }}</span> }
                     </span>
-                    <span class="row-pct">{{ o.percent }}%</span>
+                    <span class="bar thin" aria-hidden="true"><i [style.width.%]="o.percent"></i></span>
                   </button>
                 </li>
               }
@@ -108,26 +112,34 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
   `,
   styles: `
     :host { display: block; margin-bottom: 18px; }
-    /* The hero sets the row height (its cover drives it); Recently read stretches to match it exactly and scrolls inside. */
-    .resume { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 14px; align-items: stretch; }
-    .hero, .also {
-      padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-card);
-      background: var(--surface); box-shadow: var(--shadow-sm);
+    .resume {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      box-shadow: var(--shadow-md, var(--shadow-sm));
+      overflow: hidden;
     }
+    .resume.solo { grid-template-columns: minmax(0, 1fr); }
+
     .hero {
-      display: grid; grid-template-columns: clamp(94px, 8.4vw, 120px) minmax(0, 1fr); gap: 20px; align-items: center; padding-block: 18px;
-      background: linear-gradient(135deg, var(--surface-elev, var(--surface)), color-mix(in srgb, var(--surface) 84%, var(--accent-soft)));
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      gap: 18px;
+      align-items: center;
+      padding: 16px 20px;
     }
-    .also { display: flex; flex-direction: column; min-height: 0; }
     .hero-cover-wrap { position: relative; }
     .hero-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
     .hero-more {
       position: absolute; inset-block-end: 4px; inset-inline-end: 4px;
-      display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+      display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
       border: 1px solid var(--line-strong); border-radius: 50%;
-      background: color-mix(in srgb, var(--surface-elev, var(--surface)) 92%, transparent);
+      background: color-mix(in srgb, var(--surface-elev, var(--surface)) 94%, transparent);
       color: var(--fg); box-shadow: var(--shadow-sm);
-      transition: opacity 150ms var(--ease-out), background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+      transition: opacity 150ms var(--ease-out), background-color 150ms var(--ease-out);
     }
     .hero-more:hover, .hero-more:focus-visible { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
     @media (hover: hover) {
@@ -137,44 +149,79 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       .hero-cover-wrap:hover ::ng-deep .book-frame { transform: perspective(680px) rotateY(4deg) translateY(-2px); }
       :host-context([dir='rtl']) .hero-cover-wrap:hover ::ng-deep .book-frame { transform: perspective(680px) rotateY(-4deg) translateY(-2px); }
     }
-    .eyebrow { margin: 0 0 4px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-    .hero-title { margin: 0; font: 700 clamp(19px, 1.5vw, 23px)/1.25 var(--book); overflow-wrap: anywhere; }
-    .hero-author { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
-    .where { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 6px; font-size: 13.5px; }
+
+    .eyebrow {
+      margin: 0; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .03em;
+    }
+    .hero-title { margin: 3px 0 0; font: 700 clamp(17px, 1.35vw, 20px)/1.28 var(--book); overflow-wrap: anywhere; }
+    .hero-author { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .where { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 5px; font-size: 12.5px; color: var(--muted); }
     .where-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dot { margin-inline: 6px; color: var(--muted); }
-    .pct { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .bar { display: block; height: 6px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--fg) 10%, transparent); }
-    .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+    .dot { margin-inline: 5px; opacity: .7; }
+    .pct { flex: none; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .bar { display: block; height: 5px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+    .bar.thin { height: 3px; }
+    .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
     .resume-btn {
-      display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px;
+      display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 36px; padding: 0 16px;
       border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg);
-      font: 600 14px var(--ui); white-space: nowrap; cursor: pointer;
+      font: 600 13.5px var(--ui); white-space: nowrap; cursor: pointer;
       transition: transform 150ms var(--ease-out), filter 150ms;
     }
     .resume-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
-    .row:hover { background: var(--surface-2); }
-    .resume-btn:focus-visible, .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    /* A play mark points right in both languages, like media controls. */
-    .play { width: 0; height: 0; border-block: 5px solid transparent; border-left: 8px solid currentColor; }
-    .last { min-width: 0; color: var(--muted); font-size: 13px; }
-    .also ul { margin: 0; padding: 0; list-style: none; }
-    /* Stacked, about four and a half rows show; side by side, the list fills the card. The rest scroll, with a thin bar and gentle snapping. */
-    .also-list { flex: 1 1 auto; min-height: 0; max-height: 270px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: var(--radius-control); }
-    .also-list li { scroll-snap-align: start; }
-    .also-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .also li + li { border-top: 1px solid var(--line); }
-    .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 7px 4px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-    .mini { display: block; width: 30px; }
-    .row-body { display: grid; gap: 3px; min-width: 0; }
-    .row-title { overflow: hidden; font-weight: 600; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-    .row-sub { color: var(--muted); font-size: 12.5px; }
-    .row .bar { height: 3px; margin-top: 3px; }
-    .row-pct { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-    @media (max-width: 1180px) { .resume { grid-template-columns: minmax(0, 1fr); } }
-    /* contain: size keeps the list's length out of the row height, so the card ends where the hero ends. */
-    @media (min-width: 1181px) { .also { contain: size; } .also-list { max-height: none; } }
+    .resume-btn:focus-visible, .recent-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .play { width: 0; height: 0; border-block: 4.5px solid transparent; border-left: 7px solid currentColor; }
+    .last { min-width: 0; color: var(--muted); font-size: 12px; }
+
+    /* Unified Recently Read horizontal shelf of crisp tactile mini-covers */
+    .also {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      padding: 16px 20px;
+      border-inline-start: 1px solid var(--line);
+    }
+    .also-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .also-head .eyebrow { color: var(--muted); }
+    .also-count {
+      padding: 1px 7px; border-radius: 999px; background: var(--surface-2);
+      color: var(--muted); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+    .also-list {
+      display: flex;
+      gap: 12px;
+      margin: 0;
+      padding: 2px 2px 4px;
+      overflow-x: auto;
+      list-style: none;
+      scroll-snap-type: x proximity;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line) transparent;
+    }
+    .also-list li { flex: none; width: 82px; scroll-snap-align: start; }
+    .recent-tile {
+      display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 0;
+      border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;
+      text-align: start; cursor: pointer;
+    }
+    .tile-cover { display: block; width: 100%; transition: transform 180ms var(--ease-out); }
+    .recent-tile:hover .tile-cover { transform: translateY(-2px); }
+    .tile-title {
+      display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 11.5px; font-weight: 600; color: var(--fg); line-height: 1.3;
+    }
+    .tile-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .tile-pct { font-weight: 600; color: var(--accent); }
+
+    @media (max-width: 1120px) {
+      .resume { grid-template-columns: minmax(0, 1fr); }
+      .also { border-inline-start: 0; border-top: 1px solid var(--line); }
+    }
   `,
 })
 export class ResumeHeroComponent {
@@ -209,12 +256,6 @@ export class ResumeHeroComponent {
 
   protected ago(at: number): string {
     return relativeTime(at, this.clock.now(), this.copy.justNow, appLanguage);
-  }
-
-  protected subline(f: ResumeFacts): string {
-    const where = f.page !== null ? this.copy.pageShort(f.page) : '';
-    const when = f.lastReadAt ? this.ago(f.lastReadAt) : '';
-    return [where, when].filter(Boolean).join(' · ');
   }
 
   protected openLabel(view: BookView, percent: number): string {

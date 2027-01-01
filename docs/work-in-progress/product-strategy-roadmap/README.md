@@ -1,6 +1,6 @@
 # Product strategy roadmap — execution progress
 
-**Status:** Active — Track 2 Stage 7 closing; Track 3 next · **Last updated:** 2027-01-01
+**Status:** Active — Track 2 Stage 8 closing; Track 3 next · **Last updated:** 2027-01-01
 **Strategy source:** [`docs/system/product-strategy.md`](../../system/product-strategy.md)
 **Figma exploration:** [Iqra — Visual Direction & Themes Exploration](https://www.figma.com/design/OmwgdQIs8cBtCl34PDuTyP)
 **Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
@@ -43,7 +43,8 @@
 - [x] Stage 4: Crafted Notes cards (no Bookmarks filter chip), unified **Share** sheet (`Copy text` + offline branded Quote Card PNG), and Review 2-day Snooze (`PR #238`, `2574c64`).
 - [x] Stage 5: Bespoke Iqra duotone literary icons and palette-aware editorial spot art (`PR #239`, `3cbf973`).
 - [x] Stage 6: Figma-approved 2 high-contrast, glare-free palettes (`Warm Linen` & `Olive & Navy`, colors only, no bookshelf) and `Settings.showReviewDueBadge` toggle (`PR #240`, `97251ac`).
-- [x] Stage 7: 3 finalized palettes (**مخطوطة وورق**, **حِبر وزُمُرُّد**, **مصباح القراءة**) with darker Header/Sidebar/Tabbar chrome, Stitch-approved Reading Settings & Reading Session Summary redesign, and `.agents/skills/iqra-design-craft/SKILL.md` (branch `feat/stitch-reading-ui-themes-and-craft-skill`).
+- [x] Stage 7: 3 finalized palettes (**مخطوطة وورق**, **حِبر وزُمُرُّد**, **مصباح القراءة**) with darker Header/Sidebar/Tabbar chrome, Stitch-approved Reading Settings & Reading Session Summary redesign, and `.agents/skills/iqra-design-craft/SKILL.md` (`PR #241`, `bc2ef7b`).
+- [x] Stage 8: Luminous calm literary palettes app-wide (`linen` ivory/olive/ochre, `emerald` matte deep petrol-teal rail, `modern` daylight Prussian blue/terracotta), wide-web **Floating Sidebar** with toggleable **Today’s quote** card, streamlined greeting, and compact **Unified Reading Desk** (branch `feat/calm-literary-themes-floating-sidebar-reading-desk`).
 
 ### Track 3 — v1.0 Launch & Activation Pack (next up)
 

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { SheetStack } from './ui/sheet-stack.service';
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
@@ -11,6 +12,7 @@ import { routes } from './app.routes';
 import { AuthApi } from './auth/auth.service';
 import { FakeAuthService } from './auth/fake-auth.service';
 import { SettingsService } from './core/settings.service';
+import { ViewportLayout } from './core/viewport-layout';
 import { DRIVE_ADAPTER } from './sync/drive-adapter';
 import { FakeDrive } from './sync/fake-drive';
 
@@ -187,5 +189,41 @@ describe('App shell', () => {
     await go('/welcome');
     expect(router.url).toBe('/welcome');
     expect(el.querySelector('nav.tabbar')).toBeNull();
+  });
+
+  it('wide web floating sidebar keeps nav to 6 links and toggles Today’s quote with persistence', async () => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter(routes),
+        { provide: DB, useValue: db },
+        { provide: CLOCK, useValue: { now: () => NOW } },
+        { provide: AuthApi, useFactory: signedInAuth },
+        { provide: DRIVE_ADAPTER, useFactory: () => new FakeDrive() },
+        { provide: ViewportLayout, useValue: { wideWeb: signal(true).asReadonly() } },
+      ],
+    });
+    router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(App);
+    el = fixture.nativeElement as HTMLElement;
+    await go('/library');
+
+    expect(el.querySelectorAll('nav.tabbar a.tab')).toHaveLength(6);
+    expect(el.querySelector('[data-testid="sidebar-quote"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="sidebar-quote-show"]')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="sidebar-quote-hide"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="sidebar-quote"]')).toBeNull();
+    expect(el.querySelector('[data-testid="sidebar-quote-show"]')).not.toBeNull();
+    expect(localStorage.getItem('iqra.device.hideSidebarQuote')).toBe('true');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="sidebar-quote-show"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="sidebar-quote"]')).not.toBeNull();
+    expect(localStorage.getItem('iqra.device.hideSidebarQuote')).toBe('false');
+    localStorage.clear();
   });
 });

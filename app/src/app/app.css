@@ -13,6 +13,9 @@
   touch-action: pan-x pan-y;
 }
 
+/* On narrow/mobile viewports, let nav.tabbar stay a direct flex child at the bottom. */
+.sidebar-shell { display: contents; }
+
 .tabbar {
   position: relative;
   z-index: 20;
@@ -20,9 +23,9 @@
   flex: none;
   gap: 2px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line-strong, var(--line));
-  background: var(--dock-bg, var(--chrome-bg, var(--surface)));
-  backdrop-filter: blur(16px) saturate(1.18);
+  border-top: 1px solid var(--rail-line, var(--line-strong, var(--line)));
+  background: var(--dock-bg, var(--rail-bg, var(--surface)));
+  backdrop-filter: blur(16px) saturate(1.16);
 }
 
 .tab {
@@ -37,20 +40,20 @@
   gap: 3px;
   padding: 6px 2px;
   border-radius: 13px;
-  color: var(--muted);
+  color: var(--rail-muted, var(--muted));
   font-size: 11px;
   font-weight: 600;
   text-decoration: none;
   touch-action: manipulation;
-  transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
 
 .tab > span { pointer-events: none; }
 
 .tab.active,
 .tab.within {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--rail-active-fg, var(--accent));
+  background: var(--rail-active-bg, var(--accent-soft));
 }
 
 .badge {
