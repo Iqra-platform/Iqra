@@ -126,9 +126,9 @@ import { STATS_COPY } from './stats-copy';
     .chips::-webkit-scrollbar { display: none; }
     .chip { flex: none; white-space: nowrap; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 13px; }
     .chip[aria-pressed="true"] { background: var(--fg); color: var(--surface); border-color: var(--fg); }
-    .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; }
+    .seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
     .seg button { flex: 1; min-height: 40px; border: 0; background: none; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--muted); }
-    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-sm); }
     .field { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; font: 16px var(--ui); background: var(--surface-2); color: var(--fg); }
     .hint { margin: 6px 2px 0; font-size: 13px; color: var(--muted); }
     .hint.err { color: var(--danger); }

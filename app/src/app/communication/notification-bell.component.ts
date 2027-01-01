@@ -26,12 +26,14 @@ let nextInboxId = 0;
   `,
   styles: `
     :host { display: contents; }
-    .bell { border: 0; background: transparent; cursor: pointer; padding: 0; inline-size: 44px; block-size: 44px; display: inline-grid; place-items: center; position: relative;
-      color: var(--accent); border-radius: var(--radius-control); margin-inline-start: auto; }
-    .bell:hover { background: var(--surface-2); }
+    .bell { border: 1px solid var(--line); background: var(--surface); cursor: pointer; padding: 0; inline-size: 38px; block-size: 38px; display: inline-grid; place-items: center; position: relative;
+      color: var(--muted); border-radius: var(--radius-control); margin-inline-start: auto; box-shadow: var(--shadow-sm);
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+    :host-context(.header-actions) .bell { margin-inline-start: 0; }
+    .bell:hover { background: var(--surface-2); border-color: var(--line-strong); color: var(--fg); }
     .bell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .dot { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; inline-size: 9px; block-size: 9px;
-      border: 1px solid var(--surface); border-radius: 50%; background: var(--danger); }
+    .dot { position: absolute; inset-block-start: 7px; inset-inline-end: 7px; inline-size: 7px; block-size: 7px;
+      border: 1.5px solid var(--surface); border-radius: 50%; background: var(--accent-2, var(--danger)); }
     .popover { position: fixed; inset: auto; margin: 0; padding: 0; inline-size: min(25rem, calc(100vw - 24px));
       color: var(--fg); background: var(--surface); border: 1px solid var(--line);
       border-radius: var(--radius-card); overflow: auto; overscroll-behavior: contain;

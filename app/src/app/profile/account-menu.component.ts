@@ -60,7 +60,9 @@ export const ACCOUNT_MENU_COPY = {
         <span class="avatar initial" aria-hidden="true">{{ initial() }}</span>
       }
       <span class="name" dir="auto">{{ firstName() }}</span>
-      <span class="caret" aria-hidden="true"></span>
+      <svg class="caret" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
     </button>
     @if (open()) {
       <div class="menu" role="menu" [attr.aria-label]="choice() === 'theme' ? c.theme : choice() === 'language' ? c.language : c.open"
@@ -126,14 +128,14 @@ export const ACCOUNT_MENU_COPY = {
   `,
   styles: `
     :host { position: relative; display: block; }
-    .trigger { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 10px 4px 5px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--fg); font: 600 14px var(--ui); cursor: pointer; }
-    .trigger:hover, .trigger[aria-expanded='true'] { background: var(--surface-2); }
-    .trigger.current { border-color: var(--line); }
+    .trigger { display: flex; align-items: center; gap: 8px; min-height: 38px; padding-block: 3px; padding-inline: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 600 13.5px var(--ui); cursor: pointer; box-shadow: var(--shadow-sm); transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
+    .trigger:hover, .trigger[aria-expanded='true'] { background: var(--surface-2); border-color: var(--line-strong); }
+    .trigger.current { border-color: var(--accent); }
     .trigger:focus-visible, .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
-    .initial { display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); font-size: 14px; }
+    .avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+    .initial { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 700; }
     .name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .caret { width: 0; height: 0; border-inline: 4.5px solid transparent; border-top: 5px solid currentColor; opacity: .7; }
+    .caret { flex: none; color: var(--muted); }
     .menu { position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-end: 0; width: 264px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow); }
     .who { display: grid; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
     .who-name { font-weight: 600; overflow-wrap: anywhere; }

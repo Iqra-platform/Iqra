@@ -178,7 +178,7 @@ export class BadgeCelebrationService {
     /* Option A: Centered editorial medallion header */
     .summary-head {
       display: flex; flex-direction: column; align-items: center; text-align: center;
-      margin: -4px 0 18px;
+      margin: 4px 0 18px;
     }
     .summary-medallion {
       display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 10px;

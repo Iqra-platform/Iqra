@@ -39,7 +39,7 @@ h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 700; let
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
 
 .list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-.card { display: grid; gap: 9px; padding: 14px 16px 8px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.card { display: grid; gap: 9px; padding: 14px 16px 8px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); }
 .swipe { position: relative; border-radius: var(--radius-card); overflow: hidden; }
 .swipe.focused > .card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .swipe > .card { position: relative; transform: translateX(var(--swipe-x, 0)); }

@@ -54,6 +54,10 @@ export const TOP_COPY = {
   resume: translate('Resume', 'متابعة'),
   details: translate('Details', 'التفاصيل'),
   alsoReading: translate('Recently read', 'قرأتها مؤخرًا'),
+  openBooksCount: (n: number) =>
+    n === 1
+      ? translate('1 open book', 'كتاب واحد مفتوح')
+      : translate(`${n} open books`, `${arCount(n, AR.book)} مفتوحة`),
   pageOf: (n: number, total: number) =>
     total > 0 ? translate(`p. ${n} of ${total}`, `ص. ${n} من ${total}`) : translate(`p. ${n}`, `ص. ${n}`),
   pageShort: (n: number) => translate(`p. ${n}`, `ص. ${n}`),

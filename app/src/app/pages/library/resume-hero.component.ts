@@ -88,7 +88,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
           <section class="also" aria-labelledby="also-h" data-testid="also-reading">
             <div class="also-head">
               <h2 id="also-h" class="eyebrow">{{ copy.alsoReading }}</h2>
-              <span class="also-count">{{ others().length }}</span>
+              <span class="also-count">{{ copy.openBooksCount(others().length) }}</span>
             </div>
             <ul class="also-list masked-rail" tabindex="0" aria-labelledby="also-h">
               @for (o of others(); track o.view.book.id) {
@@ -98,7 +98,6 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
                     <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
                     <span class="tile-meta">
                       <span class="tile-pct">{{ o.percent }}%</span>
-                      @if (o.facts.page; as p) { <span class="tile-page">{{ copy.pageShort(p) }}</span> }
                     </span>
                     <span class="bar thin" aria-hidden="true"><i [style.width.%]="o.percent"></i></span>
                   </button>
@@ -126,10 +125,10 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
     .hero {
       display: grid;
-      grid-template-columns: 96px minmax(0, 1fr);
-      gap: 18px;
+      grid-template-columns: 86px minmax(0, 1fr);
+      gap: 16px;
       align-items: center;
-      padding: 16px 20px;
+      padding: 14px 18px;
     }
     .hero-cover-wrap { position: relative; }
     .hero-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -178,29 +177,27 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .also {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
-      padding: 16px 20px;
+      padding: 14px 18px;
       border-inline-start: 1px solid var(--line);
     }
     .also-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .also-head .eyebrow { color: var(--muted); }
     .also-count {
-      padding: 1px 7px; border-radius: 999px; background: var(--surface-2);
-      color: var(--muted); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+      color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
     }
     .also-list {
       display: flex;
       gap: 12px;
       margin: 0;
-      padding: 2px 2px 4px;
+      padding: 2px 2px 2px;
       overflow-x: auto;
       list-style: none;
       scroll-snap-type: x proximity;
-      scrollbar-width: thin;
-      scrollbar-color: var(--line) transparent;
+      scrollbar-width: none;
     }
-    .also-list li { flex: none; width: 82px; scroll-snap-align: start; }
+    .also-list li { flex: none; width: 68px; scroll-snap-align: start; }
     .recent-tile {
       display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 0;
       border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;

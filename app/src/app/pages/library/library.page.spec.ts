@@ -366,7 +366,7 @@ describe('LibraryPage', () => {
     expect(el.querySelector('section.card')).not.toBeNull();
   });
 
-  it('rotates the stat line every 3 s, pauses while hovered or focused, and is not a live region', async () => {
+  it('cycles the stat line on click instead of auto-rotating, and is not a live region', async () => {
     await db.sessions.put({
       id: 's1', updatedAt: 1, deviceId: 'd', bookId: 'r', startedAt: 4000, endedAt: 5000, activeMs: 90 * 60_000, pagesRead: [1, 2],
     } as never);
@@ -374,18 +374,16 @@ describe('LibraryPage', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
       await create();
-      const stats = () => el.querySelector('[data-testid="welcome-stats"]')!;
+      const stats = () => el.querySelector<HTMLButtonElement>('[data-testid="welcome-stats"]')!;
       await waitFor(() => stats().textContent!.includes('1 h 30 min read today'));
       expect(stats().getAttribute('aria-live')).toBeNull();
-      vi.advanceTimersByTime(3000);
-      fixture.detectChanges();
-      expect(stats().textContent).toContain('2 pages today');
-      stats().dispatchEvent(new Event('mouseenter'));
       vi.advanceTimersByTime(9000);
       fixture.detectChanges();
+      expect(stats().textContent).toContain('1 h 30 min read today');
+      stats().click();
+      fixture.detectChanges();
       expect(stats().textContent).toContain('2 pages today');
-      stats().dispatchEvent(new Event('mouseleave'));
-      vi.advanceTimersByTime(3000);
+      stats().click();
       fixture.detectChanges();
       expect(stats().textContent).toContain('pages read so far');
     } finally {
@@ -428,7 +426,8 @@ describe('LibraryPage', () => {
     await create();
     await waitFor(() => mainCards()[0]?.querySelector('.cn')?.textContent === 'History');
     const card = mainCards()[0];
-    expect(card.textContent).toContain('p. 40/100 · 40%');
+    expect(card.querySelector('.bs')!.textContent!.trim()).toBe('40%');
+    expect(card.querySelector('[data-testid="cover-pages"]')!.textContent!.trim()).toBe('p. 40/100');
     expect(card.querySelector('.cn')!.textContent).toBe('History');
     expect(card.querySelector<HTMLElement>('.dot')!.style.background).toContain('var(--cat-2)');
   });
