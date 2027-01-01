@@ -1,85 +1,64 @@
 @let report = snapshot();
 @let cap = capacitySummary();
 <section class="today-stack" aria-labelledby="today-attention-heading">
-  <div class="report-context between">
-    <div>
+  <div class="inline-header-bar between">
+    <div class="inline-header-meta">
+      <button type="button" class="profile-status-pill" (click)="navigate.emit({ target: 'settings-profiles' })">
+        <span class="health-dot ok" aria-hidden="true"></span>
+        <span>{{ t('Active profile:', 'الملف النشط:') }} <strong>{{ activeProfileName() ?? t('Custom', 'مخصّص') }}</strong></span>
+      </button>
       @if (report) {
-        <small>{{ t('Saved summary', 'ملخص محفوظ') }} · <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC · {{ t('Active profile:', 'الملف النشط:') }} <strong>{{ activeProfileName() ?? t('Custom', 'مخصّص') }}</strong></small>
+        <small>{{ t('Updated:', 'آخر تحديث:') }} <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC</small>
       } @else if (state() === 'loading') {
-        <small role="status">{{ t('Loading today summary…', 'جارٍ تحميل ملخص اليوم…') }}</small>
-      } @else {
-        <small role="status">{{ t('Showing live lightweight counts (no Gateway calls). Run a usage report to add denial breakdowns.', 'تُعرض الأرقام الحية الخفيفة دون استدعاء البوابة. شغّل تقرير الاستهلاك لإضافة تفاصيل الرفض.') }} · {{ t('Active profile:', 'الملف النشط:') }} <strong>{{ activeProfileName() ?? t('Custom', 'مخصّص') }}</strong></small>
+        <small role="status">{{ t('Loading summary…', 'جارٍ تحميل الملخص…') }}</small>
       }
     </div>
-    <div class="actions">
-      <button type="button" class="secondary" (click)="navigate.emit({ target: 'settings-profiles' })">{{ t('Settings profiles', 'ملفات الإعدادات') }}</button>
-      <button type="button" class="secondary" [disabled]="state() === 'loading'" (click)="load()">{{ t('Reload summary', 'إعادة تحميل الملخص') }}</button>
-    </div>
+    <button type="button" class="secondary compact-btn" [disabled]="state() === 'loading'" (click)="load()">
+      ↻ {{ state() === 'loading' ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
+    </button>
   </div>
 
-  <section class="today-tiles" [attr.aria-label]="t('Daily overview questions', 'أسئلة المتابعة اليومية')">
-    <article class="question-tile">
-      <span class="tile-q">{{ t('Is the product growing?', 'هل ينمو المنتج؟') }}</span>
+  <section class="today-tiles" [attr.aria-label]="t('Executive overview', 'ملخص تنفيذي')">
+    <button type="button" class="question-tile kpi-tile clickable" (click)="navigate.emit({ target: 'growth', tab: 'growth' })">
+      <span class="tile-q">{{ t('Registered readers', 'القرّاء المسجّلون') }}</span>
       <strong class="big-number">{{ num(totalAccounts()) }}</strong>
-      <small>{{ t('Registered accounts', 'الحسابات المسجّلة') }}@if (report?.metrics?.currentAccounts?.newAccounts != null) { · +{{ num(report?.metrics?.currentAccounts?.newAccounts) }} {{ t('new', 'جديد') }} }</small>
-      <div class="tile-footer">
-        <span class="source-chip measured">{{ t('Live count', 'عدد فعلي') }}</span>
-        <button type="button" class="table-link" (click)="navigate.emit({ target: 'growth', tab: 'growth' })">{{ t('Growth details', 'تفاصيل النمو') }}</button>
-      </div>
-    </article>
-
-    <article class="question-tile">
-      <span class="tile-q">{{ t('Are readers facing issues?', 'هل يواجه القرّاء مشكلات؟') }}</span>
-      <strong class="big-number">{{ num(readerIssuesCount()) }}</strong>
       <small>
-        @if (openMessagesCount() != null) {
-          {{ num(openMessagesCount()) }} {{ t('open messages', 'رسالة مفتوحة') }} · {{ num(restrictedCount()) }} {{ t('restricted', 'مقيّد') }}
+        @if (report?.metrics?.currentAccounts?.newAccounts != null) {
+          +{{ num(report?.metrics?.currentAccounts?.newAccounts) }} {{ t('new in period', 'جديد في الفترة') }}
         } @else {
-          {{ t('Denials & restricted accounts', 'الرفض والحسابات المقيّدة') }}
+          {{ t('Free & subscribers', 'مجاني ومشتركون') }}
         }
       </small>
-      @if (readerIssuesCount() !== null) {
-        <span class="verdict-chip" [class.warn]="(readerIssuesCount() ?? 0) > 0" [class.ok]="readerIssuesCount() === 0">
-          {{ (readerIssuesCount() ?? 0) > 0 ? t('Needs review', 'تستدعي المراجعة') : t('Normal', 'ضمن المعدل الطبيعي') }}
-        </span>
-      }
-      <div class="tile-footer">
-        <span class="source-chip measured">{{ t('Measured', 'مقاس داخليًا') }}</span>
-        <button type="button" class="table-link" (click)="navigate.emit({ target: 'protection', tab: 'accounts' })">{{ t('Inspect protection', 'عرض الحماية') }}</button>
-      </div>
-    </article>
+    </button>
 
-    <article class="question-tile">
-      <span class="tile-q">{{ t('Is capacity at risk?', 'هل السعة معرّضة للخطر؟') }}</span>
+    <button type="button" class="question-tile kpi-tile clickable" (click)="navigate.emit({ target: 'capacity', tab: 'health' })">
+      <span class="tile-q">{{ t('System health', 'صحة النظام') }}</span>
+      <strong class="big-number health-value" [class.ok]="systemHealthStatus() === 'ok'" [class.warn]="systemHealthStatus() === 'warn'" [class.bad]="systemHealthStatus() === 'bad'">
+        <span class="health-dot" [class.ok]="systemHealthStatus() === 'ok'" [class.warn]="systemHealthStatus() === 'warn'" [class.bad]="systemHealthStatus() === 'bad'" [class.unknown]="systemHealthStatus() === 'unknown'" aria-hidden="true"></span>
+        {{ systemHealthLabel() }}
+      </strong>
+      <small>{{ systemHealthDetail() }}</small>
+    </button>
+
+    <button type="button" class="question-tile kpi-tile clickable" (click)="navigate.emit({ target: (openMessagesCount() ?? 0) > 0 ? 'support' : 'protection', tab: 'accounts' })">
+      <span class="tile-q">{{ t('Open queue', 'طابور المتابعة') }}</span>
+      <strong class="big-number">{{ num(openQueueTotal()) }}</strong>
+      <small>
+        {{ num(openMessagesCount() ?? 0) }} {{ t('messages', 'رسائل') }} · {{ num(restrictedCount()) }} {{ t('restricted', 'مقيّد') }}
+      </small>
+    </button>
+
+    <button type="button" class="question-tile kpi-tile clickable" (click)="navigate.emit({ target: 'capacity', tab: 'quotas' })">
+      <span class="tile-q">{{ t('Nearest infra limit', 'أقرب حد للبنية') }}</span>
       @if (cap?.nearestLimit; as nearest) {
-        <strong class="big-number"><bdi>{{ nearest.pct }}%</bdi></strong>
-        <small>{{ t(nearest.labelEn, nearest.labelAr) }}</small>
-        <span class="verdict-chip" [class.warn]="nearest.pct >= 70" [class.ok]="nearest.pct < 70">
-          {{ nearest.pct >= 90 ? t('Critical', 'قريب جدًا') : nearest.pct >= 70 ? t('Watch closely', 'تحت المراقبة') : t('Healthy headroom', 'سعة مريحة') }}
-        </span>
-        <div class="tile-footer">
-          <span class="source-chip actual">{{ t('Provider', 'من المزوّد') }}</span>
-          <button type="button" class="table-link" (click)="navigate.emit({ target: 'capacity' })">{{ t('Capacity & cost', 'السعة والتكلفة') }}</button>
-        </div>
+        <strong class="big-number" [class.warn-text]="nearest.pct >= 70 && nearest.pct < 90" [class.bad-text]="nearest.pct >= 90"><bdi>{{ nearest.pct }}%</bdi></strong>
+        <small>{{ t(nearest.labelEn, nearest.labelAr) }}@if (cap?.totalMonthToDate) { · <bdi>{{ cap!.totalMonthToDate }}</bdi>{{ t('/mo', '/شهر') }}
+        }</small>
       } @else {
         <strong class="big-number">—</strong>
-        <small>{{ t('No provider snapshot yet. Open Capacity to capture one.', 'لا توجد لقطة مزوّدين بعد. افتح السعة والتكلفة لالتقاط لقطة.') }}</small>
-        <div class="tile-footer">
-          <span class="source-chip none">{{ t('No snapshot', 'لا توجد لقطة') }}</span>
-          <button type="button" class="table-link" (click)="navigate.emit({ target: 'capacity' })">{{ t('Capacity & cost', 'السعة والتكلفة') }}</button>
-        </div>
+        <small>{{ t('No provider snapshot yet', 'لا توجد لقطة مزوّدين بعد') }}</small>
       }
-    </article>
-
-    <article class="question-tile">
-      <span class="tile-q">{{ t('Are costs outpacing revenue?', 'هل تنمو التكلفة أسرع من الإيرادات؟') }}</span>
-      <strong class="big-number">—</strong>
-      <small>{{ t('Live payment billing is not connected yet.', 'نظام المدفوعات الفعلي غير مرتبط بعد.') }}</small>
-      <div class="tile-footer">
-        <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
-        <button type="button" class="table-link" (click)="navigate.emit({ target: 'revenue' })">{{ t('Revenue status', 'حالة الإيرادات') }}</button>
-      </div>
-    </article>
+    </button>
   </section>
 
   <nav class="report-tabs" [attr.aria-label]="t('Today views', 'تبويبات اليوم')">

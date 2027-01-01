@@ -10,6 +10,17 @@ export class AdminAudit {
   readonly dates=input<DateRange|null>(null);
   readonly action=signal('');
   readonly target=signal('');
+  readonly actionOptions = [
+    ['', 'All actions', 'كل الإجراءات'],
+    ['limits.update', 'Limits updated', 'تحديث الحدود'],
+    ['switches.update', 'Feature switches updated', 'تحديث مفاتيح التشغيل'],
+    ['profile.apply', 'Profile applied', 'تطبيق ملف إعدادات'],
+    ['account.state', 'Account status changed', 'تغيير حالة حساب'],
+    ['plan', 'Plan changed', 'تعديل باقة'],
+    ['coupon', 'Coupon changed', 'تعديل قسيمة'],
+    ['team', 'Team changed', 'تعديل الفريق'],
+    ['customer.email.reveal', 'Email revealed', 'إظهار البريد'],
+  ] as const;
   readonly rows=signal<Entry[]>([]);
   readonly page=signal(1);
   readonly size=signal(10);

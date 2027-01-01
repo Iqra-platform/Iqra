@@ -1,7 +1,13 @@
 <section class="report-card"><h2>{{t('Audit history','سجل التغييرات')}}</h2>
   <form class="filter-bar" (submit)="$event.preventDefault();apply()">
     <div class="filter-row">
-      <label class="filter-field">{{t('Action','الإجراء')}}<input type="search" maxlength="100" [value]="action()" (input)="action.set($any($event.target).value)"></label>
+      <label class="filter-field" for="audit-action">{{t('Action type','نوع الإجراء')}}
+        <select id="audit-action" [value]="action()" (change)="action.set($any($event.target).value); apply()">
+          @for (opt of actionOptions; track opt[0]) {
+            <option [value]="opt[0]">{{t(opt[1], opt[2])}}</option>
+          }
+        </select>
+      </label>
       <label class="filter-field">{{t('Target ID','معرّف الهدف')}}<input type="search" maxlength="256" [value]="target()" (input)="target.set($any($event.target).value)"></label>
       <div class="filter-actions"><button type="submit">{{t('Filter','تصفية')}}</button><button type="button" class="secondary" (click)="reset()">{{t('Reset','مسح')}}</button></div>
     </div>

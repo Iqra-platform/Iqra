@@ -1,45 +1,26 @@
 @let snap = snapshot();
-<section class="capacity-stack" aria-labelledby="capacity-heading">
-  <section class="report-card">
-    <div class="between compact-heading">
-      <div>
-        <small>{{ t('Nearest quota boundary', 'أقرب حد') }}</small>
-        @if (snap?.nearestLimit; as nearest) {
-          <h2 id="capacity-heading">{{ t(nearest.labelEn, nearest.labelAr) }} · <bdi>{{ nearest.pct }}%</bdi></h2>
-          <small>
-            @if (nearest.daysToLimit != null) {
-              {{ t(`Projected to reach limit in ${nearest.daysToLimit} days`, `يُتوقَّع بلوغ الحد خلال ${nearest.daysToLimit} يومًا`) }} ·
-            }
-            {{ t('Snapshot:', 'اللقطة:') }} <bdi>{{ snap!.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC
-          </small>
-        } @else if (state() === 'empty') {
-          <h2 id="capacity-heading">{{ t('No provider snapshot captured yet', 'لم تُلتقط أي لقطة للمزوّدين بعد') }}</h2>
-          <small>{{ t('Click Fetch first snapshot to pull current metrics from connected providers.', 'اضغط «جلب أول لقطة» لسحب القراءات الحالية من المزوّدين المرتبطين.') }}</small>
-        } @else {
-          <h2 id="capacity-heading">{{ t('Waiting for provider snapshots', 'بانتظار لقطات المزوّدين') }}</h2>
-          <small>{{ t('No estimated values are displayed as actual provider data.', 'لا تُعرض أي قيم تقديرية بوصفها بيانات فعلية من المزوّد.') }}</small>
-        }
-      </div>
-      <div class="actions">
-        @if (state() !== 'loading') {
-          <button type="button" [disabled]="refreshing()" (click)="refresh()">
-            {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : (state() === 'empty' ? t('Fetch first snapshot', 'جلب أول لقطة') : t('Refresh snapshot', 'تحديث اللقطة')) }}
-          </button>
-        }
-        <button type="button" class="secondary" (click)="openLab.emit()">{{ t('Open Usage lab (Dev)', 'فتح معمل القياس (Dev)') }}</button>
-      </div>
+<section class="capacity-stack" aria-labelledby="capacity-tabs-label">
+  <div class="inline-header-bar between">
+    <nav id="capacity-tabs-label" class="report-tabs inline-tabs" [attr.aria-label]="t('Capacity views', 'تبويبات السعة والتكلفة')">
+      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'quotas' ? 'true' : null" (click)="activeTab.set('quotas')">{{ t('Provider quotas', 'حصص المزوّدين') }}</button>
+      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'health' ? 'true' : null" (click)="activeTab.set('health')">
+        {{ t('Service health', 'صحة الخدمات') }}
+        @if (healthAlertsCount() > 0) { <span class="tab-badge">{{ num(healthAlertsCount()) }}</span> }
+      </button>
+      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'costs' ? 'true' : null" (click)="activeTab.set('costs')">{{ t('Monthly cost', 'التكلفة الشهرية') }}</button>
+    </nav>
+    <div class="inline-header-meta">
+      @if (snap) {
+        <small>{{ t('Last updated:', 'آخر تحديث:') }} <bdi>{{ snap.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC</small>
+      }
+      <button type="button" class="secondary compact-btn" [disabled]="refreshing() || state() === 'loading'" (click)="refresh()">
+        ↻ {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
+      </button>
     </div>
-    @if (statusMessage()) { <p role="status">{{ statusMessage() }}</p> }
-  </section>
-
-  <nav class="report-tabs" [attr.aria-label]="t('Capacity views', 'تبويبات السعة والتكلفة')">
-    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'quotas' ? 'true' : null" (click)="activeTab.set('quotas')">{{ t('Provider quotas', 'حصص المزوّدين') }}</button>
-    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'health' ? 'true' : null" (click)="activeTab.set('health')">
-      {{ t('Service health', 'صحة الخدمات') }}
-      @if (healthAlertsCount() > 0) { <span class="tab-badge">{{ num(healthAlertsCount()) }}</span> }
-    </button>
-    <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'costs' ? 'true' : null" (click)="activeTab.set('costs')">{{ t('Monthly cost', 'التكلفة الشهرية') }}</button>
-  </nav>
+  </div>
+  @if (statusMessage()) {
+    <p class="inline-status-note" role="status" aria-live="polite">{{ statusMessage() }}</p>
+  }
 
   @if (activeTab() === 'quotas') {
     <div class="between sub-toolbar">
@@ -300,6 +281,9 @@
           <h2 id="monthly-cost-heading">{{ t('Monthly infrastructure cost', 'التكلفة الشهرية للبنية التحتية') }}</h2>
           <small>{{ t('Measured and plan-based costs only. Non-infrastructure items (such as domains) are intentionally excluded.', 'تقتصر على تكاليف خدمات البنية التحتية الفعلية فقط، دون أرقام ثابتة تقديرية.') }}</small>
         </div>
+        @if (costSummaryLabel(); as total) {
+          <span class="source-chip actual">{{ t('Total:', 'الإجمالي:') }} <bdi>{{ total }}</bdi></span>
+        }
       </div>
       <div class="data-table-wrap">
         <table class="data-table">
@@ -324,12 +308,6 @@
                 </td>
               </tr>
             }
-            <tr class="cost-total-row">
-              <td><strong>{{ t(snap?.totalProjected ? 'Total' : 'Revenue comparison', snap?.totalProjected ? 'الإجمالي' : 'مقارنة الإيرادات') }}</strong></td>
-              <td class="numeric"><strong><bdi>{{ snap?.totalMonthToDate ?? '—' }}</bdi></strong></td>
-              <td class="numeric"><strong><bdi>{{ snap?.totalProjected ?? '—' }}</bdi></strong></td>
-              <td><span class="source-chip none">{{ t('Revenue: Not connected', 'الإيرادات: غير مرتبطة') }}</span></td>
-            </tr>
           </tbody>
         </table>
       </div>

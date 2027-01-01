@@ -78,7 +78,9 @@ class AdminSettings {
   readonly capacityInitialTab = signal<'quotas' | 'health' | 'costs'>('quotas');
   readonly capacityTabVersion = signal(0);
   readonly growthInitialTab = signal(0);
-  readonly protectionInitialTab = signal<'accounts' | 'fit' | 'reach'>('accounts');
+  readonly productSubTab = signal<'overview' | 'operations' | 'features' | 'countries'>('overview');
+  readonly productSubTabVersion = signal(0);
+  readonly protectionInitialTab = signal<'accounts' | 'limits'>('accounts');
   readonly customersInitialState = signal('');
   readonly customersInitialLimitKey = signal('');
   readonly customersInitialThreshold = signal(90);
@@ -440,13 +442,15 @@ class AdminSettings {
       }
       this.panel.set('customers');
     } else if (dest.target === 'protection') {
-      this.protectionInitialTab.set(dest.tab === 'fit' ? 'fit' : dest.tab === 'reach' ? 'reach' : 'accounts');
+      this.protectionInitialTab.set(dest.tab === 'fit' || dest.tab === 'reach' || dest.tab === 'limits' ? 'limits' : 'accounts');
       this.panel.set('protection');
     } else if (dest.target === 'growth') {
-      this.growthInitialTab.set(dest.tab === 'subscriptions' ? 3 : 0);
+      this.growthInitialTab.set(dest.tab === 'subscriptions' ? 1 : 0);
+      this.productSubTab.set('overview');
+      this.productSubTabVersion.update(v => v + 1);
       this.panel.set('growth');
     } else if (dest.target === 'revenue') {
-      this.growthInitialTab.set(2);
+      this.growthInitialTab.set(3);
       this.panel.set('growth');
     } else if (dest.target === 'capacity') {
       this.capacityInitialTab.set(dest.tab === 'health' ? 'health' : dest.tab === 'costs' ? 'costs' : 'quotas');
@@ -461,10 +465,15 @@ class AdminSettings {
 
   openReportDestination(destination: string) {
     if (destination === 'usage-limits') this.openSettingsTab('advanced');
-    else if (destination === 'countries') { this.growthInitialTab.set(1); this.panel.set('growth'); }
-    else if (destination === 'payments') { this.growthInitialTab.set(2); this.panel.set('growth'); }
-    else if (destination === 'subscriptions') { this.growthInitialTab.set(3); this.panel.set('growth'); }
-    else if (destination === 'usage') { this.protectionInitialTab.set('reach'); this.panel.set('protection'); }
+    else if (destination === 'countries') {
+      this.growthInitialTab.set(0);
+      this.productSubTab.set('countries');
+      this.productSubTabVersion.update(v => v + 1);
+      this.panel.set('growth');
+    }
+    else if (destination === 'payments') { this.growthInitialTab.set(3); this.panel.set('growth'); }
+    else if (destination === 'subscriptions') { this.growthInitialTab.set(1); this.panel.set('growth'); }
+    else if (destination === 'usage') { this.protectionInitialTab.set('limits'); this.panel.set('protection'); }
     else if (destination === 'support') { this.supportOpened.set(true); this.messageTab.set('inbox'); this.panel.set('support'); }
     else if (destination === 'customers') { this.customersOpened.set(true); this.panel.set('customers'); }
     else if (destination.startsWith('readers-state:')) {

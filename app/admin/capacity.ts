@@ -230,6 +230,16 @@ export class AdminCapacity {
     return rows.filter(r => !/domain/i.test(r.serviceEn));
   });
 
+  readonly costSummaryLabel = computed(() => {
+    const snap = this.snapshot();
+    if (snap?.totalMonthToDate || snap?.totalProjected) {
+      return `${snap.totalMonthToDate ?? '—'} / ${snap.totalProjected ?? '—'}`;
+    }
+    const rows = this.displayCosts();
+    const allZero = rows.length > 0 && rows.every(r => r.monthToDate === '$0' && r.projected === '$0');
+    return allZero ? '$0' : null;
+  });
+
   readonly healthAlertsCount = computed(() => this.snapshot()?.health?.alerts?.length ?? 0);
 
   constructor() {

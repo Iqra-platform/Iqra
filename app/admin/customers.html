@@ -57,7 +57,7 @@
         <label class="filter-field" for="customer-limit">{{ t('Usage limit reached', 'حد الاستخدام الذي تم بلوغه') }}
           <select id="customer-limit" [value]="limitFilter()" (change)="limitFilter.set($any($event.target).value)">
             <option value="" [selected]="limitFilter() === ''">{{ t('Any limit', 'أي حد') }}</option>
-            @for (key of usageLimits; track key) { <option [value]="key" [selected]="limitFilter() === key">{{ key }}</option> }
+            @for (key of usageLimits; track key) { <option [value]="key" [selected]="limitFilter() === key">{{ limitLabel(key) }}</option> }
           </select>
         </label>
         @if (limitFilter()) {
@@ -73,7 +73,7 @@
     <div class="active-filter-bar" role="status">
       <span class="source-chip measured">
         @if (filters().state) { {{ t('State:', 'الحالة:') }} {{ filters().state }} }
-        @if (filters().limitKey) { {{ t('Limit:', 'الحد:') }} {{ filters().limitKey }} ({{ filters().threshold }}%+) }
+        @if (filters().limitKey) { {{ t('Limit:', 'الحد:') }} {{ limitLabel(filters().limitKey) }} ({{ filters().threshold }}%+) }
       </span>
       <button type="button" class="quiet" (click)="reset()">{{ t('Clear filter', 'إزالة التصفية') }}</button>
     </div>
@@ -91,17 +91,53 @@
 
   <div class="data-table-wrap">
     <table class="data-table customer-table">
-      <thead><tr><th>{{ t('User', 'المستخدم') }}</th><th>{{ subscriptions() ? t('Subscription / source', 'الاشتراك / المصدر') : t('Access / plan', 'الصلاحية / الباقة') }}</th><th>{{ t('Status', 'الحالة') }}</th><th>{{ subscriptions() ? t('Period', 'الفترة') : t('Usage', 'الاستهلاك') }}</th><th>{{ t('Actions', 'إجراءات') }}</th></tr></thead>
+      <thead>
+        <tr>
+          <th>{{ t('User', 'المستخدم') }}</th>
+          <th>{{ subscriptions() ? t('Subscription / source', 'الاشتراك / المصدر') : t('Access / plan', 'الصلاحية / الباقة') }}</th>
+          <th>{{ t('Status', 'الحالة') }}</th>
+          @if (subscriptions()) {
+            <th>{{ t('Period', 'الفترة') }}</th>
+          } @else if (filters().limitKey) {
+            <th>{{ t('Usage', 'الاستهلاك') }}</th>
+          } @else {
+            <th>{{ t('Country', 'الدولة') }}</th>
+          }
+          <th>{{ t('Actions', 'إجراءات') }}</th>
+        </tr>
+      </thead>
       <tbody>
         @if (data(); as page) {
           @for (row of page.items; track row.id) {
             @let user = account(row); @let item = subscription(row);
-            <tr [class.selected-row]="selectedAccount() === row.id">
-              <td [attr.data-label]="t('User', 'المستخدم')"><button class="table-link identity" type="button" (click)="selectAccount(row)"><bdi>{{ user.maskedEmail ?? user.id }}</bdi></button><small>{{ country(user.country) }} · {{ t('Joined', 'انضم') }} <bdi>{{ user.joinedAt.slice(0, 10) }}</bdi></small><small class="record-id"><bdi>{{ user.id }}</bdi></small></td>
-              <td [attr.data-label]="t('Access / plan', 'الصلاحية / الباقة')"><strong><bdi>{{ item?.planCode ?? user.planCode }}</bdi></strong>@if (item) { <small><bdi>{{ item.source }}</bdi></small> } @else if (user.accessSource === 'coupon') { <small class="badge">{{ t('Coupon', 'قسيمة') }}</small> }</td>
-              <td [attr.data-label]="t('Status', 'الحالة')"><span class="badge" [class.badge-alert]="user.state === 'blocked' || user.state === 'suspended' || item?.status === 'past_due'"><bdi>{{ item?.status ?? user.state }}</bdi></span></td>
-              <td [attr.data-label]="subscriptions() ? t('Period', 'الفترة') : t('Usage', 'الاستهلاك')">@if (item) { <small>{{ t('Started', 'بدأ') }} <bdi>{{ item.startedAt.slice(0, 10) }}</bdi></small><small>{{ t('Ends', 'ينتهي') }} <bdi>{{ item.periodEnd?.slice(0, 10) ?? '—' }}</bdi></small> } @else if (filters().limitKey) { <span class="badge">{{ t('Reached', 'بلغ') }} {{ filters().threshold }}%</span> } @else { <small>{{ t('On demand', 'عند الطلب') }}</small> }</td>
-              <td [attr.data-label]="t('Actions', 'إجراءات')"><div class="table-actions"><button type="button" class="secondary" (click)="selectAccount(row)">{{ t('View account', 'عرض الحساب') }}</button>@if (!subscriptions()) { <button type="button" class="table-link" (click)="id.set(user.id); apply(); openSubscriptions.emit(user.id)">{{ t('View subscriptions', 'عرض الاشتراكات') }}</button> }</div></td>
+            <tr class="clickable-row" [class.selected-row]="selectedAccount() === row.id" (click)="selectAccount(row)">
+              <td [attr.data-label]="t('User', 'المستخدم')">
+                <button class="table-link identity" type="button" (click)="$event.stopPropagation(); selectAccount(row)"><bdi>{{ user.maskedEmail ?? user.id }}</bdi></button>
+                <small>{{ t('Joined', 'انضم') }} <bdi>{{ user.joinedAt.slice(0, 10) }}</bdi></small>
+              </td>
+              <td [attr.data-label]="t('Access / plan', 'الصلاحية / الباقة')">
+                <strong><bdi>{{ item?.planCode ?? user.planCode }}</bdi></strong>
+                @if (item) { <small><bdi>{{ item.source }}</bdi></small> }
+                @else if (user.accessSource === 'coupon') { <small class="badge">{{ t('Coupon', 'قسيمة') }}</small> }
+              </td>
+              <td [attr.data-label]="t('Status', 'الحالة')">
+                <span class="badge" [class.badge-alert]="user.state === 'blocked' || user.state === 'suspended' || item?.status === 'past_due'"><bdi>{{ item?.status ?? user.state }}</bdi></span>
+              </td>
+              @if (subscriptions()) {
+                <td [attr.data-label]="t('Period', 'الفترة')">
+                  <small>{{ t('Started', 'بدأ') }} <bdi>{{ item!.startedAt.slice(0, 10) }}</bdi></small>
+                  <small>{{ t('Ends', 'ينتهي') }} <bdi>{{ item!.periodEnd?.slice(0, 10) ?? '—' }}</bdi></small>
+                </td>
+              } @else if (filters().limitKey) {
+                <td [attr.data-label]="t('Usage', 'الاستهلاك')">
+                  <span class="badge">{{ t('Reached', 'بلغ') }} {{ filters().threshold }}%</span>
+                </td>
+              } @else {
+                <td [attr.data-label]="t('Country', 'الدولة')">{{ country(user.country) }}</td>
+              }
+              <td [attr.data-label]="t('Actions', 'إجراءات')">
+                <button type="button" class="secondary compact-btn" (click)="$event.stopPropagation(); selectAccount(row)">{{ t('View account', 'ملف القارئ') }}</button>
+              </td>
             </tr>
           } @empty {
             <tr><td colspan="5" class="empty-cell">{{ t('No records match these filters.', 'لا توجد سجلات تطابق التصفية.') }}</td></tr>

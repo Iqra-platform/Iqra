@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, HostListener, effect, inject, input, signal, untracked } from '@angular/core';
 import { AdminPagination } from './pagination';
 import type { Language } from './settings';
 import type { DateRange } from './report-dates';
@@ -89,6 +89,10 @@ export class AdminCoupons {
     this.pause.set(item); this.creating.set(false); this.confirmation.set(false); this.reason.set('');
   }
   cancel() { this.creating.set(false); this.pause.set(null); this.confirmation.set(false); this.code.set(''); }
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.creating() || this.pause()) this.cancel();
+  }
   async save() {
     if (this.busy() || !this.confirmation()) return;
     const item = this.pause();

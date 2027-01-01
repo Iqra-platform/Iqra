@@ -1,39 +1,64 @@
-@if (state() === 'loading') {
+<section class="inline-header-bar between">
+  <div class="sub-pills" role="group" [attr.aria-label]="t('Product and growth views', 'تبويبات المنتج والنمو')">
+    <button type="button" class="pill-btn" [attr.aria-pressed]="activeTab() === 'overview'" (click)="selectSubTab('overview')">{{ t('Overview', 'نظرة عامة') }}</button>
+    <button type="button" class="pill-btn" [attr.aria-pressed]="activeTab() === 'operations'" (click)="selectSubTab('operations')">{{ t('Operations health', 'صحة العمليات') }}</button>
+    <button type="button" class="pill-btn" [attr.aria-pressed]="activeTab() === 'features'" (click)="selectSubTab('features')">{{ t('Feature adoption', 'تبنّي الميزات') }}</button>
+    <button type="button" class="pill-btn" [attr.aria-pressed]="activeTab() === 'countries'" (click)="selectSubTab('countries')">{{ t('Countries', 'الدول') }}</button>
+  </div>
+  <div class="inline-header-meta">
+    @if (state() === 'live' && report(); as meta) {
+      <small>GA4 · <bdi>{{ meta.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC</small>
+      <button type="button" class="secondary compact-btn" [disabled]="refreshing()" (click)="load(true)">
+        ↻ {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
+      </button>
+    }
+    <a class="secondary-link compact-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a>
+  </div>
+</section>
+
+@if (activeTab() === 'countries') {
+  <div class="stack">
+    <ng-content select="[firstPartyCountries]"></ng-content>
+    @if (state() === 'live' && report(); as data) {
+      <section class="report-card">
+        <div class="between compact-heading">
+          <h3>{{ t('Active users by country (GA4 · 28d)', 'المستخدمون النشطون حسب الدولة (GA4 · 28 يومًا)') }}</h3>
+          <span class="source-chip actual">GA4</span>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table compact-table">
+            <thead><tr><th>{{ t('Country', 'الدولة') }}</th><th class="numeric">{{ t('Active users', 'مستخدمون نشطون') }}</th></tr></thead>
+            <tbody>
+              @for (c of data.topCountries; track c.country) {
+                <tr><td><bdi>{{ c.country }}</bdi></td><td class="numeric"><bdi>{{ num(c.activeUsers) }}</bdi></td></tr>
+              } @empty {
+                <tr><td colspan="2" class="empty-cell">{{ t('No country data yet.', 'لا توجد بيانات دول بعد.') }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  </div>
+} @else if (state() === 'loading') {
   <section class="report-card">
     <p role="status">{{ t('Loading GA4 analytics…', 'جارٍ تحميل تحليلات GA4…') }}</p>
   </section>
 } @else if (state() === 'live' && report(); as data) {
-  <section class="report-card" aria-labelledby="ga4-heading">
-    <div class="between compact-heading">
-      <div>
-        <h2 id="ga4-heading">{{ t('GA4 Product Analytics (Last 28 days)', 'تحليلات المنتج من GA4 (آخر 28 يومًا)') }}</h2>
-        <small>
-          {{ t('Property:', 'المعرّف:') }} <bdi>{{ data.propertyId }}</bdi> ·
-          {{ t('Updated:', 'وقت التحديث:') }} <bdi>{{ data.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC
-          @if (signedInSummary(); as us) {
-            · <span class="source-chip measured">{{ t(`Signed-in: ${num(us.signedIn)} · Guest: ${num(us.guest)}`, `مسجّلون: ${num(us.signedIn)} · ضيوف: ${num(us.guest)}`) }}</span>
-          }
-        </small>
-      </div>
-      <div class="actions">
-        <span class="source-chip actual">GA4 Data API</span>
-        <button type="button" class="secondary" [disabled]="refreshing()" (click)="load(true)">
-          {{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh', 'تحديث') }}
-        </button>
-        <a class="secondary-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a>
-      </div>
-    </div>
-
-    <nav class="report-tabs" [attr.aria-label]="t('GA4 analytics views', 'تبويبات تحليلات GA4')">
-      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'overview' ? 'true' : null" (click)="activeTab.set('overview')">{{ t('Overview', 'نظرة عامة') }}</button>
-      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'operations' ? 'true' : null" (click)="activeTab.set('operations')">{{ t('Operations health', 'صحة العمليات') }}</button>
-      <button class="secondary" type="button" [attr.aria-current]="activeTab() === 'features' ? 'true' : null" (click)="activeTab.set('features')">{{ t('Feature adoption', 'تبنّي الميزات') }}</button>
-    </nav>
-  </section>
-
   @if (activeTab() === 'overview') {
     <section class="report-card">
+      @if (signedInSummary(); as us) {
+        <div class="between compact-heading">
+          <small>{{ t('GA4 property:', 'معرّف GA4:') }} <bdi>{{ data.propertyId }}</bdi></small>
+          <span class="source-chip measured">{{ t(`Signed-in: ${num(us.signedIn)} · Guest: ${num(us.guest)}`, `مسجّلون: ${num(us.signedIn)} · ضيوف: ${num(us.guest)}`) }}</span>
+        </div>
+      }
       <div class="metric-strip compact">
+        <div>
+          <span>{{ t('Registered accounts', 'الحسابات المسجّلة') }}</span>
+          <strong><bdi>{{ num(registeredTotal()) }}</bdi></strong>
+          <small>{{ subscribersTotal() !== null ? t(`${num(subscribersTotal())} subscribers`, `${num(subscribersTotal())} مشترك`) : t('Live database count', 'عدد فعلي من القاعدة') }}</small>
+        </div>
         <div>
           <span>{{ t('DAU / WAU / MAU', 'نشط يومي / أسبوعي / شهري') }}</span>
           <strong><bdi class="ratio-ltr">{{ num(data.summary.dau) }} / {{ num(data.summary.wau) }} / {{ num(data.summary.mau) }}</bdi></strong>
@@ -42,12 +67,7 @@
         <div>
           <span>{{ t('New vs returning (28d)', 'الجدد مقابل العائدين (28 يومًا)') }}</span>
           <strong><bdi>{{ num(data.summary.newUsers28d) }}</bdi> · <bdi>{{ num(data.summary.returningUsers28d ?? 0) }}</bdi></strong>
-          <small>{{ t('New · Returning active users', 'مستخدمون جدد · عائدون') }}</small>
-        </div>
-        <div>
-          <span>{{ t('Engagement rate', 'معدل التفاعل') }}</span>
-          <strong><bdi>{{ pct(data.summary.engagementRate) }}</bdi></strong>
-          <small><bdi class="ratio-ltr">{{ num(data.summary.engagedSessions28d) }} / {{ num(data.summary.sessions28d) }}</bdi> {{ t('sessions', 'جلسة') }}</small>
+          <small>{{ t('Engagement:', 'التفاعل:') }} <bdi>{{ pct(data.summary.engagementRate) }}</bdi></small>
         </div>
         <div>
           <span>{{ t('Avg session duration', 'متوسط مدة الجلسة') }}</span>
@@ -161,39 +181,21 @@
       </section>
     </div>
 
-    <div class="overview-grid">
-      <section class="report-card">
-        <h3>{{ t('Top events (28d)', 'أكثر الأحداث (28 يومًا)') }}</h3>
-        <div class="data-table-wrap">
-          <table class="data-table compact-table">
-            <thead><tr><th>{{ t('Event', 'الحدث') }}</th><th class="numeric">{{ t('Count', 'العدد') }}</th></tr></thead>
-            <tbody>
-              @for (ev of data.topEvents; track ev.name) {
-                <tr><td><bdi>{{ ev.name }}</bdi></td><td class="numeric"><bdi>{{ num(ev.count) }}</bdi></td></tr>
-              } @empty {
-                <tr><td colspan="2" class="empty-cell">{{ t('No events recorded.', 'لا توجد أحداث مسجّلة.') }}</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="report-card">
-        <h3>{{ t('Top countries (28d)', 'أكثر الدول (28 يومًا)') }}</h3>
-        <div class="data-table-wrap">
-          <table class="data-table compact-table">
-            <thead><tr><th>{{ t('Country', 'الدولة') }}</th><th class="numeric">{{ t('Active users', 'مستخدمون نشطون') }}</th></tr></thead>
-            <tbody>
-              @for (c of data.topCountries; track c.country) {
-                <tr><td><bdi>{{ c.country }}</bdi></td><td class="numeric"><bdi>{{ num(c.activeUsers) }}</bdi></td></tr>
-              } @empty {
-                <tr><td colspan="2" class="empty-cell">{{ t('No country data yet.', 'لا توجد بيانات دول بعد.') }}</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+    <section class="report-card">
+      <h3>{{ t('Top events (28d)', 'أكثر الأحداث (28 يومًا)') }}</h3>
+      <div class="data-table-wrap">
+        <table class="data-table compact-table">
+          <thead><tr><th>{{ t('Event', 'الحدث') }}</th><th class="numeric">{{ t('Count', 'العدد') }}</th></tr></thead>
+          <tbody>
+            @for (ev of data.topEvents; track ev.name) {
+              <tr><td><bdi>{{ ev.name }}</bdi></td><td class="numeric"><bdi>{{ num(ev.count) }}</bdi></td></tr>
+            } @empty {
+              <tr><td colspan="2" class="empty-cell">{{ t('No events recorded.', 'لا توجد أحداث مسجّلة.') }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
   } @else if (activeTab() === 'operations') {
     <section class="report-card" aria-labelledby="ga4-ops-heading">
       <div class="between compact-heading">
@@ -300,24 +302,16 @@
     </section>
   }
 } @else {
-  <section class="locked-panel" aria-labelledby="ga4-unconnected-heading">
+  @if (activeTab() === 'overview') {
+    <ng-content select="[firstPartyFallback]"></ng-content>
+  }
+  <section class="locked-panel compact-locked" aria-labelledby="ga4-unconnected-heading">
     <span class="source-chip none">{{ state() === 'error' ? t('Connection error', 'خطأ في الاتصال') : t('Not connected', 'غير مرتبط') }}</span>
     <h2 id="ga4-unconnected-heading">{{ t('GA4 Data API is not connected yet', 'تحليلات GA4 غير مرتبطة بعد') }}</h2>
     <p>{{ t('Once connected, DAU/WAU/MAU, activation funnel, reading depth, 14-day trend, operations health, feature adoption, platforms, and versions will appear here.', 'عند الربط ستظهر هنا مباشرةً مؤشرات DAU/WAU/MAU وقمع التفعيل وعمق القراءة واتجاه 14 يومًا وصحة العمليات وتبنّي الميزات والمنصات والإصدارات.') }}</p>
-    <div class="locked-steps">
-      <ol>
-        <li>{{ t('Enable Google Analytics Data API (analyticsdata.googleapis.com) in project iqra-control-plane-dev.', 'فعّل Google Analytics Data API ‏(analyticsdata.googleapis.com) في المشروع iqra-control-plane-dev.') }}</li>
-        <li>{{ t('In GA4 Admin → Property Access Management, add control-plane-dev-runtime@iqra-control-plane-dev.iam.gserviceaccount.com with Viewer role.', 'من GA4 Admin ← إدارة الوصول، أضف الحساب control-plane-dev-runtime@iqra-control-plane-dev.iam.gserviceaccount.com بدور Viewer.') }}</li>
-        <li>{{ t('Set env var GA4_PROPERTY_ID (numeric property ID) on Cloud Run service control-plane-dev.', 'أضف المتغير GA4_PROPERTY_ID (المعرّف الرقمي للممتلك) على خدمة control-plane-dev.') }}</li>
-      </ol>
-      <small class="muted-meta" style="display:block;margin-top:8px;">
-        {{ t('Optional event-scoped Custom Dimensions in GA4 Admin:', 'أبعاد مخصّصة اختيارية بنطاق Event في GA4 Admin:') }}
-        <bdi>operation, outcome, reason, feature, step, user_state, app_surface, iqra_version, delivery_mode</bdi>
-      </small>
-    </div>
     <div class="locked-actions actions">
-      <button type="button" class="secondary" (click)="load(false)">{{ t('Retry connection', 'إعادة المحاولة') }}</button>
-      <a class="secondary-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a>
+      <button type="button" class="secondary compact-btn" (click)="load(false)">{{ t('Retry connection', 'إعادة المحاولة') }}</button>
+      <a class="secondary-link compact-link" href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">{{ t('Open GA4', 'فتح GA4') }} ↗</a>
     </div>
   </section>
 }

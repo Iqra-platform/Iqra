@@ -464,21 +464,16 @@ try {
   await expect(sidebar.getByRole('button', { name: /Usage lab/ })).toBeVisible();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '01-today.png'), fullPage: true });
 
-  // Growth & revenue workspace (pure Growth tab without collections, Countries, Revenue Not Connected, Subscriptions, Coupons).
+  // Growth & revenue workspace (4 consolidated tabs: Product & growth, Subscriptions, Coupons, Revenue).
   await sidebar.getByRole('button', { name: /Growth & revenue/ }).click();
   await page.getByRole('heading', { name: 'Growth & revenue', exact: true }).waitFor();
+  // Reporting period is hidden on Overview (GA4).
+  assert.equal(await page.getByLabel('Reporting period').count(), 0);
+  // Countries sub-tab shows Reporting period & first-party countries.
   await page.getByRole('button', { name: 'Countries', exact: true }).click();
   await page.getByRole('heading', { name: 'Countries', exact: true }).waitFor();
   await page.getByLabel('Reporting period').selectOption('all');
   await page.getByText('All time · available reporting history').waitFor();
-  await page.getByRole('button', { name: 'Growth', exact: true }).click();
-  await page.getByRole('heading', { name: 'Active accounts over time', exact: true }).waitFor();
-  await page.getByRole('heading', { name: 'Top countries', exact: true }).waitFor();
-  await expect(page.locator('.chart-bar')).toHaveCount(2);
-  assert.equal(await page.getByText('Collections before refunds').count(), 0);
-  assert.equal(await page.getByText('Net collections').count(), 0);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '05-growth.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Countries', exact: true }).click();
   await page.getByRole('button', { name: 'Page 2', exact: true }).click();
   await page.getByText('New Zealand', { exact: true }).waitFor();
   await page.getByLabel('Reporting period').selectOption('custom');
@@ -489,24 +484,30 @@ try {
   await page.getByLabel('Through', { exact: true }).fill('2025-02-10');
   await page.getByRole('button', { name: 'Apply dates' }).click();
   await page.getByText('2025-02-10', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await page.getByText('Activation funnel (28d)').waitFor();
+  await page.getByText('Reading depth (28d)').waitFor();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '05-growth.png'), fullPage: true });
   await page.getByRole('button', { name: 'العربية' }).click();
   await page.getByRole('heading', { name: 'النمو والإيرادات', exact: true }).waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   await page.getByRole('button', { name: 'English' }).click();
 
-  // Revenue tab shows honest "Not connected" state plus optional test payment ledger.
+  // Revenue tab shows compact dignified "Not connected" state plus optional test payment ledger.
   await page.getByRole('button', { name: 'Revenue', exact: true }).click();
   await page.getByRole('heading', { name: 'Payment system not connected yet', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Reporting period').count(), 0);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '05b-revenue.png'), fullPage: true });
   await page.getByRole('button', { name: 'Inspect test payment ledger', exact: true }).click();
   const orders = page.locator('iqra-admin-orders');
   await orders.getByRole('button', { name: 'Details', exact: true }).click();
   await orders.getByText('fixture-order', { exact: true }).waitFor();
 
-  // Coupons inside Growth & revenue.
+  // Coupons inside Growth & revenue (Create/Pause opens inside a popup modal).
   await page.getByRole('button', { name: 'Coupons', exact: true }).click();
   const coupons = page.locator('iqra-admin-coupons');
   await coupons.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  await expect(coupons.getByRole('dialog')).toBeVisible();
   await coupons.getByLabel('Code', { exact: true }).fill('V3-18-FIXTURE');
   await coupons.getByLabel('Campaign label').fill('Flexible duration');
   await coupons.getByLabel('Duration (months)').fill('١٨');
@@ -519,13 +520,11 @@ try {
   await coupons.getByText('Flexible duration', { exact: true }).waitFor();
   assert.equal(couponInput.durationMonths,18);
 
-  // GA4 Analytics tab inside Growth & revenue (live fixture).
-  await page.getByRole('button', { name: 'GA4 Analytics', exact: true }).click();
-  await page.getByRole('heading', { name: /GA4 Product Analytics/ }).waitFor();
-
-  // Capacity & cost with live Phase 2 fixture, horizontal tabs, and vendor filter pills.
+  // Capacity & cost with compact inline Refresh bar (no bulky hero banner or Phase 2 subtitle).
   await sidebar.getByRole('button', { name: 'Capacity & cost', exact: true }).click();
-  await page.getByRole('heading', { name: /Durable Objects requests · 74%/ }).waitFor();
+  await page.locator('iqra-admin-capacity').getByRole('button', { name: /Refresh/ }).waitFor();
+  assert.equal(await page.getByText('Waiting for provider snapshots').count(), 0);
+  assert.equal(await page.getByText(/Phase 2 connection plan/).count(), 0);
   await expect(page.getByText('Google Drive API', { exact: true }).first()).toBeVisible();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '06-capacity-live.png'), fullPage: true });
   await page.locator('iqra-admin-capacity').getByRole('button', { name: 'Neon', exact: true }).click();
@@ -534,32 +533,38 @@ try {
   await page.getByRole('button', { name: 'Monthly cost', exact: true }).click();
   await page.getByRole('heading', { name: 'Monthly infrastructure cost', exact: true }).waitFor();
   assert.equal(await page.getByText('Domain', { exact: true }).count(), 0);
+  assert.equal(await page.getByText('Revenue comparison').count(), 0);
 
-  // Protection hub: compact flagged queue (no duplicate full Customers table) + drill-down into Readers.
+  // Protection hub: 2 consolidated tabs (Affected accounts + Limit analysis & fit).
   await sidebar.getByRole('button', { name: /Protection/ }).click();
   await page.getByRole('heading', { name: 'Protection', exact: true }).waitFor();
   await expect(page.getByRole('button', { name: /Suspended accounts/ }).locator('strong')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Restricted accounts queue', exact: true })).toBeVisible();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04-protection.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Where readers hit limits', exact: true }).click();
+  await page.getByRole('button', { name: 'Limit analysis & fit', exact: true }).click();
   assert.equal(usageReportWrites, 0);
-  await page.getByRole('button', { name: 'Run report', exact: true }).click();
-  await page.getByRole('button', { name: 'Book uploads to Drive / day', exact: true }).waitFor();
+  await page.getByRole('button', { name: /Run report/ }).click();
+  await page.getByRole('button', { name: 'Daily upload', exact: true }).waitFor();
   assert.equal(usageReportWrites, 1);
-  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04b-where-limits.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Flagged queue', exact: true }).click();
+  // Clicking a limit name opens the Limit Detail modal.
+  await page.getByRole('button', { name: 'Daily upload', exact: true }).click();
+  await expect(page.locator('iqra-admin-protection').getByRole('dialog')).toBeVisible();
+  await page.locator('iqra-admin-protection').getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04b-limit-analysis.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Affected accounts', exact: true }).click();
   await page.getByRole('button', { name: /Denied in snapshot/ }).click();
   await expect(page.getByRole('heading', { name: 'Readers', exact: true })).toBeVisible();
   await page.locator('main > div > iqra-admin-customers').getByRole('button', { name: 'More filters', exact: true }).waitFor();
   await expect(page.locator('main > div > iqra-admin-customers').getByLabel('Usage limit reached')).toHaveValue('books.up.bytesPerDay');
   await page.locator('main > div > iqra-admin-customers').getByRole('button', { name: 'Clear filter', exact: true }).click();
 
-  // Readers list (clean heading, no Reporting period) and Reader 360 Modal Drawer popup.
+  // Readers list (no dead "On demand" column, clean single action) and Reader 360 Modal Drawer popup.
   await sidebar.getByRole('button', { name: 'Readers', exact: true }).click();
   await page.getByRole('heading', { name: 'Readers', exact: true }).waitFor();
   assert.equal(await page.getByLabel('Reporting period').isVisible(), false);
   const customers = page.locator('main > div > iqra-admin-customers');
   await customers.getByText('o•••@example.com', { exact: true }).waitFor();
+  assert.equal(await customers.getByText('On demand', { exact: true }).count(), 0);
   await expect(customers.getByLabel('Rows per page')).toHaveValue('10');
   const customerPages = customers.getByRole('navigation', { name: 'Page navigation' });
   await customers.getByLabel('Go to page').fill('2');
@@ -582,7 +587,9 @@ try {
   await r360.getByText('Suspension & status', { exact: true }).waitFor();
   await customers.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(customers.getByRole('dialog')).toBeHidden();
-  await customers.getByRole('row').filter({hasText:'o•••@example.com'}).getByRole('button', { name: 'View subscriptions' }).click();
+  // Verify Subscriptions tab inside Growth & revenue renders stored subscription records.
+  await sidebar.getByRole('button', { name: /Growth & revenue/ }).click();
+  await page.getByRole('button', { name: 'Subscriptions', exact: true }).click();
   const subCustomers = page.locator('iqra-admin-reports iqra-admin-customers');
   await subCustomers.getByRole('table').getByText('manual', { exact: true }).waitFor();
 
@@ -596,7 +603,9 @@ try {
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await page.getByText('Smoke profile', { exact: true }).waitFor();
   const smokeCard = page.locator('.profile-card').filter({ hasText: 'Smoke profile' });
-  await expect(smokeCard.getByRole('button', { name: 'Update from current', exact: true })).toBeVisible();
+  await smokeCard.locator('.action-menu summary').click();
+  await expect(smokeCard.getByRole('menuitem', { name: 'Update from current', exact: true })).toBeVisible();
+  await smokeCard.locator('.action-menu summary').click();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07a-settings-profiles.png'), fullPage: true });
   await page.getByRole('button', { name: 'Team & roles', exact: true }).click();
   await page.getByRole('heading', { name: 'Team & roles', exact: true }).waitFor();
@@ -646,7 +655,7 @@ try {
   await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
   await page.getByText('Impact when disabled', { exact: true }).waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07c-settings-switches.png'), fullPage: true });
-  await page.getByLabel('Data sync', { exact: true }).selectOption('false');
+  await page.getByRole('switch', { name: 'Data sync', exact: true }).uncheck({ force: true });
   await page.getByRole('button', { name: 'Review & save', exact: true }).click();
   await page.getByLabel('Reason for changes').fill('Synthetic switch verification');
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
@@ -702,9 +711,10 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '09-ar-mobile.png') });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByLabel('شرح مدة القفل').click();
   await page.getByText(/مهلة حجز العملية قبل إمكان إعادة المحاولة/).waitFor();
   await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Audit log', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Action type', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Plans', exact: true }).click();
   await plus.getByRole('button', { name: 'Rename' }).click();
   await page.getByLabel('English name').fill('Reader Plus');
@@ -753,7 +763,7 @@ try {
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.locator('.ticket-card').filter({ hasText: '#123' }).click();
   await page.locator('.device-strip summary').click();
-  await page.getByText('2.0.0', { exact: true }).waitFor();
+  await page.locator('iqra-admin-support').getByText('2.0.0', { exact: true }).waitFor();
   assert.equal(customerReads, 0);
   await page.getByRole('button', { name: 'Reader info', exact: true }).click();
   await page.locator('iqra-ticket-customer').getByText('ecbe1982-6c92-4262-97b6-87d423140770', { exact: true }).first().waitFor();
@@ -850,9 +860,9 @@ try {
   await page.getByText('Workers daily requests (7d)').waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '11-capacity-health-en.png'), fullPage: true });
 
-  // Verify GA4 Product Health Hub tabs
+  // Verify GA4 Product Health Hub tabs (now default tab in Growth & revenue)
   await sidebar.getByRole('button', { name: /Growth/ }).click();
-  await page.getByRole('button', { name: 'GA4 Analytics', exact: true }).click();
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await page.getByText('Activation funnel (28d)').waitFor();
   await page.getByText('Reading depth (28d)').waitFor();
   await page.getByText('Active users trend (14d)').waitFor();
@@ -882,7 +892,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '17-capacity-health-ar-mobile.png'), fullPage: true });
 
-  console.log('Admin V3 reporting controls, pagination, settings, plans, support, campaigns, service health, and GA4 product health passed against synthetic HTTP fixtures.');
+  console.log('Admin V4 UX/SRE/Business redesign, tabs, modals, toggles, service health, and GA4 product health passed against synthetic HTTP fixtures.');
 } finally {
   await browser?.close();
   server.close();
