@@ -11,12 +11,10 @@ import type { Language } from './settings';
 export type ReportPage = 'growth' | 'customers' | 'coupons' | 'audit';
 
 const growthTabs = [
-  ['Growth', 'النمو'],
-  ['Countries', 'الدول'],
-  ['Revenue', 'الإيرادات'],
-  ['Subscriptions', 'سجلات الاشتراك'],
+  ['Product & growth', 'المنتج والنمو'],
+  ['Subscriptions', 'الاشتراكات'],
   ['Coupons', 'القسائم'],
-  ['GA4 Analytics', 'تحليلات GA4'],
+  ['Revenue', 'الإيرادات'],
 ] as const;
 
 @Component({
@@ -29,6 +27,8 @@ export class AdminReports {
   readonly page = input.required<ReportPage>();
   readonly language = input.required<Language>();
   readonly initialGrowthTab = input<number>(0);
+  readonly initialProductSubTab = input<'overview' | 'operations' | 'features' | 'countries'>('overview');
+  readonly productSubTabVersion = input<number>(0);
   readonly periods = periods;
   readonly period = signal<Period>('month');
   readonly today = cairoToday();
@@ -37,9 +37,21 @@ export class AdminReports {
   readonly applied = signal<DateRange>(presetRange('month', this.today));
   readonly error = signal(false);
   readonly growthTab = signal(0);
+  readonly productSubTab = signal<'overview' | 'operations' | 'features' | 'countries'>('overview');
   readonly showTestLedger = signal(false);
+  readonly registeredTotal = signal<number | null>(null);
+  readonly subscribersTotal = signal<number | null>(null);
 
   readonly activeTabs = computed(() => this.page() === 'growth' ? growthTabs : []);
+  readonly showDateBar = computed(() => {
+    if (this.page() !== 'growth') return true;
+    const tab = this.growthTab();
+    if (tab === 1 || tab === 2) return true; // Subscriptions, Coupons
+    if (tab === 0 && this.productSubTab() === 'countries') return true; // First-party countries
+    if (tab === 3 && this.showTestLedger()) return true; // Revenue test ledger
+    return false;
+  });
+
   readonly labels: Record<Period, readonly [string, string]> = {
     today: ['Today', 'اليوم'], week: ['Last 7 days', 'آخر 7 أيام'],
     month: ['Last 30 days', 'آخر 30 يومًا'], quarter: ['Last 90 days', 'آخر 90 يومًا'],
@@ -51,6 +63,33 @@ export class AdminReports {
       const tab = this.initialGrowthTab();
       untracked(() => this.growthTab.set(tab));
     });
+    effect(() => {
+      const version = this.productSubTabVersion();
+      const sub = this.initialProductSubTab();
+      if (version >= 0) untracked(() => this.productSubTab.set(sub));
+    });
+    void this.loadAccountTotals();
+  }
+
+  async loadAccountTotals() {
+    const fetchCount = async (query: string): Promise<number | null> => {
+      try {
+        const res = await fetch('/admin/customers?' + query + 'limit=1&page=1&includeTotal=true', {
+          credentials: 'same-origin', cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const data = await res.json() as { total?: number | null };
+        return typeof data.total === 'number' ? data.total : null;
+      } catch {
+        return null;
+      }
+    };
+    const [all, subs] = await Promise.all([
+      fetchCount(''),
+      fetchCount('plan=subscriber&'),
+    ]);
+    if (all !== null) this.registeredTotal.set(all);
+    if (subs !== null) this.subscribersTotal.set(subs);
   }
 
   title() {

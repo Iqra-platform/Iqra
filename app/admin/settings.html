@@ -37,13 +37,12 @@
         <div>
           <h1>{{ t(pageInfo().en, pageInfo().ar) }}</h1>
           @switch (panel()) {
-            @case ('today') { <p>{{ t('Review what requires action today using saved snapshots only.', 'راجع ما يتطلب إجراءً اليوم اعتمادًا على الملخصات المحفوظة فقط.') }}</p> }
-            @case ('support') { <p>{{ t('Review reader requests, device details, private replies, campaigns, and reply policy.', 'راجع طلبات القرّاء ومعلومات الأجهزة والردود الخاصة والحملات وسياسة الرد.') }}</p> }
+            @case ('today') { <p>{{ t('Daily operational summary across readers, services, and queues.', 'ملخص تشغيلي يومي لحالة القرّاء والخدمات وقوائم المتابعة.') }}</p> }
+            @case ('support') { <p>{{ t('Review reader requests, private replies, campaigns, and reply policy.', 'راجع طلبات القرّاء والردود الخاصة والحملات وسياسة الرد.') }}</p> }
             @case ('customers') { <p>{{ t('Search reader accounts and inspect Reader 360 operational details.', 'ابحث في حسابات القرّاء وافحص التفاصيل التشغيلية لكل حساب.') }}</p> }
-            @case ('protection') { <p>{{ t('Inspect affected accounts, evaluate limit fit, and review where readers reach configured limits.', 'افحص الحسابات المتأثرة وقيّم ملاءمة الحدود وراجع مواضع بلوغ الحدود.') }}</p> }
-            @case ('capacity') { <p>{{ t('Provider quota boundaries, monthly cost view, and Phase 2 connection plan.', 'حدود حصص المزوّدين والتكلفة الشهرية وخطة الربط في المرحلة الثانية.') }}</p> }
+            @case ('protection') { <p>{{ t('Manage affected accounts and evaluate whether configured limits fit real usage.', 'أدر الحسابات المتأثرة وقيّم ملاءمة الحدود المضبوطة للاستخدام الفعلي.') }}</p> }
             @case ('devLab') { <p>{{ t('Live per-reader telemetry, Drive quota consumption, and monthly cost projections on Dev.', 'قياس فعلي لاستهلاك القارئ ووحدات Google Drive وحساب التكلفة الشهرية على بيئة الاختبار.') }}</p> }
-            @case ('settings') { <p>{{ t('Manage reusable settings profiles, plans, feature switches, advanced limits, team roles, and the audit log.', 'أدر ملفات الإعدادات والباقات ومفاتيح التشغيل والحدود المتقدمة وصلاحيات الفريق وسجل التغييرات.') }}</p> }
+            @case ('settings') { <p>{{ t('Manage profiles, plans, feature switches, limits, team roles, and change history.', 'أدر ملفات الإعدادات والباقات ومفاتيح التشغيل والحدود وصلاحيات الفريق وسجل التغييرات.') }}</p> }
           }
         </div>
       </div>
@@ -89,6 +88,8 @@
         [page]="reportPage() ?? 'growth'"
         [language]="language()"
         [initialGrowthTab]="growthInitialTab()"
+        [initialProductSubTab]="productSubTab()"
+        [productSubTabVersion]="productSubTabVersion()"
         (navigate)="openReportDestination($event)"
         [hidden]="!reportPage()"
       ></iqra-admin-reports>
@@ -134,8 +135,8 @@
               <div>
                 <h2 id="team-roles-heading">{{ t('Team & roles', 'الفريق والصلاحيات') }}</h2>
                 <small>{{ teamState() === 'live'
-                  ? t('Access passes through Cloudflare Access and is verified against admin_users on every request.', 'يمر الدخول عبر Cloudflare Access ثم يتحقق الخادم من admin_users مع كل طلب.')
-                  : t('Server-side enforcement and team invitations are pending the Control Plane migration in iqra-backend. Hiding UI controls is never used as a security boundary.', 'تفعيل التحقق على الخادم ودعوات أعضاء الفريق قيد الإعداد ضمن هجرة قاعدة البيانات في iqra-backend. لا يُعتمد على إخفاء عناصر الواجهة بوصفه وسيلة حماية.') }}</small>
+                  ? t('Access is verified on the server for every request.', 'يتم التحقق من صلاحيات الوصول على الخادم مع كل طلب.')
+                  : t('Server-side team invitations are not active on this environment yet.', 'دعوات أعضاء الفريق غير مفعّلة على هذه البيئة بعد.') }}</small>
               </div>
               @if (teamState() === 'live') {
                 <span class="source-chip actual">{{ t('Connected', 'مرتبط') }}</span>
@@ -199,37 +200,38 @@
               </div>
             }
 
-            <h3>{{ t('Capability matrix', 'مصفوفة الصلاحيات') }}</h3>
-            <div class="data-table-wrap">
-              <table class="data-table role-matrix">
-                <thead>
-                  <tr>
-                    <th>{{ t('Capability', 'الصلاحية') }}</th>
-                    <th class="center">{{ t('Owner', 'المالك') }}</th>
-                    <th class="center">{{ t('Support', 'الدعم') }}</th>
-                    <th class="center">{{ t('Viewer', 'مُطّلع') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of roleMatrix; track row.en) {
+            <details class="device-strip">
+              <summary>{{ t('View role permissions matrix', 'عرض جدول صلاحيات الأدوار') }}</summary>
+              <div class="data-table-wrap">
+                <table class="data-table role-matrix">
+                  <thead>
                     <tr>
-                      <td [attr.data-label]="t('Capability', 'الصلاحية')">{{ t(row.en, row.ar) }}</td>
-                      <td class="center yes" [attr.data-label]="t('Owner', 'المالك')">{{ row.owner }}</td>
-                      <td class="center" [class.yes]="row.support === '✓'" [class.muted-cell]="row.support === '—'" [attr.data-label]="t('Support', 'الدعم')">{{ t(row.support, row.supportAr) }}</td>
-                      <td class="center" [class.yes]="row.viewer === '✓'" [class.muted-cell]="row.viewer === '—'" [attr.data-label]="t('Viewer', 'مُطّلع')">{{ t(row.viewer, row.viewerAr) }}</td>
+                      <th>{{ t('Capability', 'الصلاحية') }}</th>
+                      <th class="center">{{ t('Owner', 'المالك') }}</th>
+                      <th class="center">{{ t('Support', 'الدعم') }}</th>
+                      <th class="center">{{ t('Viewer', 'مُطّلع') }}</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="report-note">{{ t('Access is gated by Cloudflare Access and verified again against admin_users on every Control Plane request.', 'يمر الدخول عبر Cloudflare Access ثم يتحقق الخادم من جدول admin_users مع كل طلب.') }}</p>
+                  </thead>
+                  <tbody>
+                    @for (row of roleMatrix; track row.en) {
+                      <tr>
+                        <td [attr.data-label]="t('Capability', 'الصلاحية')">{{ t(row.en, row.ar) }}</td>
+                        <td class="center yes" [attr.data-label]="t('Owner', 'المالك')">{{ row.owner }}</td>
+                        <td class="center" [class.yes]="row.support === '✓'" [class.muted-cell]="row.support === '—'" [attr.data-label]="t('Support', 'الدعم')">{{ t(row.support, row.supportAr) }}</td>
+                        <td class="center" [class.yes]="row.viewer === '✓'" [class.muted-cell]="row.viewer === '—'" [attr.data-label]="t('Viewer', 'مُطّلع')">{{ t(row.viewer, row.viewerAr) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </section>
         } @else if (settingsTab() === 'profiles') {
           <section class="report-card" aria-labelledby="profiles-heading">
             <div class="between compact-heading">
               <div>
                 <h2 id="profiles-heading">{{ t('Settings profiles', 'ملفات الإعدادات') }}</h2>
-                <small>{{ t('Profiles capture every catalog key — reading sync, usage limits, sessions, governor, analytics, and feature switches — including future plan features as they are added to the catalog.', 'تشمل ملفات الإعدادات جميع مفاتيح الكتالوج: مزامنة القراءة وحدود الاستخدام والجلسات والمنظّم والتحليلات ومفاتيح التشغيل، بما في ذلك مزايا الباقات المستقبلية عند إضافتها.') }}</small>
+                <small>{{ t('Reusable presets for reading sync, usage limits, sessions, governor, and feature switches.', 'قوالب جاهزة لمزامنة القراءة وحدود الاستخدام والجلسات والمنظّم ومفاتيح التشغيل.') }}</small>
               </div>
               <div class="actions">
                 <button type="button" class="secondary" [disabled]="busy()" (click)="load()">{{ t('Refresh settings', 'تحديث الإعدادات') }}</button>
@@ -244,11 +246,11 @@
             </div>
             <p class="report-note">
               <span class="source-chip" [class.actual]="profilesSource() === 'server'" [class.none]="profilesSource() === 'local'">
-                {{ profilesSource() === 'server' ? t('Server storage', 'حفظ على الخادم') : t('Local browser storage', 'حفظ محلي في المتصفح') }}
+                {{ profilesSource() === 'server' ? t('Shared on server', 'محفوظة على الخادم') : t('Local browser storage', 'حفظ محلي') }}
               </span>
               {{ profilesSource() === 'server'
-                ? t('Profiles are stored in the Control Plane database and shared across admins.', 'تُحفظ الملفات في قاعدة بيانات لوحة التحكم وتُشارَك بين المشرفين.')
-                : t('Custom profiles are stored locally in this browser until Control Plane profile storage is enabled. Applying a profile always writes audited changes through the Control Plane.', 'تُحفظ الملفات المخصّصة محليًا في هذا المتصفح إلى حين تفعيل تخزين الملفات على الخادم. تطبيق أي ملف يُسجَّل مباشرة في سجل التغييرات بالخادم.') }}
+                ? t('Shared across all administrators.', 'مشتركة بين جميع المشرفين.')
+                : t('Saved in this browser. Applying a profile always records an audited server update.', 'تُحفظ محليًا في هذا المتصفح، ويُسجَّل تطبيقها دائمًا في سجل التغييرات بالخادم.') }}
             </p>
             @if (profileStatus()) { <p role="status">{{ profileStatus() }}</p> }
 
@@ -306,14 +308,19 @@
                   <small class="profile-meta">
                     {{ counts.limits }} {{ t('limits', 'حدود') }} · {{ counts.switches }} {{ t('switches', 'مفاتيح') }} · {{ counts.plans }} {{ t('plan(s)', 'باقات') }}
                   </small>
-                  <div class="actions">
+                  <div class="actions profile-card-actions">
                     <button type="button" [disabled]="!settings()" (click)="selectProfile(profile.id)">{{ t('Preview & apply', 'معاينة وتطبيق') }}</button>
-                    <button type="button" class="secondary" (click)="duplicateProfile(profile)">{{ t('Duplicate', 'نسخ') }}</button>
-                    <button type="button" class="secondary" (click)="exportProfile(profile)">{{ t('Export', 'تصدير') }}</button>
-                    @if (!profile.builtIn) {
-                      <button type="button" class="secondary" [disabled]="!settings()" (click)="updateProfileFromCurrent(profile)">{{ t('Update from current', 'تحديث من الحالي') }}</button>
-                      <button type="button" class="secondary archive" (click)="removeProfile(profile)">{{ t('Delete', 'حذف') }}</button>
-                    }
+                    <details class="action-menu">
+                      <summary class="secondary compact-btn" [attr.aria-label]="t('More actions for ', 'إجراءات إضافية لـ ') + t(profile.nameEn, profile.nameAr)">⋯</summary>
+                      <div class="action-menu-panel" role="menu">
+                        <button type="button" role="menuitem" (click)="duplicateProfile(profile); $any($event.currentTarget).closest('details')?.removeAttribute('open')">{{ t('Duplicate', 'نسخ') }}</button>
+                        <button type="button" role="menuitem" (click)="exportProfile(profile); $any($event.currentTarget).closest('details')?.removeAttribute('open')">{{ t('Export', 'تصدير') }}</button>
+                        @if (!profile.builtIn) {
+                          <button type="button" role="menuitem" [disabled]="!settings()" (click)="updateProfileFromCurrent(profile); $any($event.currentTarget).closest('details')?.removeAttribute('open')">{{ t('Update from current', 'تحديث من الحالي') }}</button>
+                          <button type="button" role="menuitem" class="danger-item" (click)="removeProfile(profile); $any($event.currentTarget).closest('details')?.removeAttribute('open')">{{ t('Delete', 'حذف') }}</button>
+                        }
+                      </div>
+                    </details>
                   </div>
                 </article>
               }
@@ -402,7 +409,7 @@
                 }
               </div>
             </div>
-            <p class="report-note">{{ t('Future plan entitlements (such as reading circles or advanced statistics) can be added as keys in settings-catalog.json and will appear automatically in Advanced settings and Profiles.', 'يمكن إضافة مزايا الباقات المستقبلية (مثل حلقات القراءة أو الإحصاءات المتقدمة) كمفاتيح في settings-catalog.json لتظهر تلقائيًا في الإعدادات المتقدمة وملفات الإعدادات.') }}</p>
+            <p class="report-note">{{ t('Plan limits and entitlements are managed here and applied consistently across reader apps.', 'تُدار حدود الباقات ومزاياها هنا وتُطبّق تلقائيًا على تطبيقات القرّاء.') }}</p>
             @if (!catalog()) {
               <p>{{ t('Plan management is unavailable. You can still edit the existing settings.', 'إدارة الباقات غير متاحة حاليًا. يمكنك تعديل الإعدادات الحالية.') }}</p>
             } @else {
@@ -547,10 +554,13 @@
                             <small><bdi>{{ key }}</bdi></small>
                           </td>
                           <td [attr.data-label]="t('Status', 'الحالة')">
-                            <select [id]="key" [value]="field('switch', key)" [disabled]="busy()" (change)="edit('switch', key, $any($event.target).value)">
-                              <option value="true">{{ t('On', 'مفعّل') }}</option>
-                              <option value="false">{{ t('Off', 'متوقف') }}</option>
-                            </select>
+                            <label class="toggle-switch" [class.emergency-off]="isEmergencySwitch(key) && field('switch', key) !== 'true'">
+                              <input [id]="key" type="checkbox" role="switch" [attr.aria-label]="label(key)"
+                                [checked]="field('switch', key) === 'true'" [disabled]="busy()"
+                                (change)="edit('switch', key, $any($event.target).checked ? 'true' : 'false')">
+                              <span class="toggle-track" aria-hidden="true"></span>
+                              <span class="toggle-text">{{ field('switch', key) === 'true' ? t('On', 'مفعّل') : t('Off', 'متوقف') }}</span>
+                            </label>
                           </td>
                           <td [attr.data-label]="t('Impact when disabled', 'الأثر عند الإيقاف')" class="wrap-text">{{ switchImpact(key) }}</td>
                         </tr>
@@ -564,7 +574,7 @@
                 <div class="between compact-heading">
                   <div>
                     <h2 id="adv-settings-heading">{{ t('Advanced settings', 'الإعدادات المتقدمة') }}</h2>
-                    <small>{{ t('Side-by-side plan comparison loaded directly from settings-catalog.json.', 'مقارنة الباقات جنبًا إلى جنب، محمّلة مباشرة من settings-catalog.json.') }}</small>
+                    <small>{{ t('Side-by-side plan comparison for limits, sync cadence, and operational budgets.', 'مقارنة الباقات جنبًا إلى جنب للحدود وتكرار المزامنة والميزانيات التشغيلية.') }}</small>
                   </div>
                   @if (customPlans().length) {
                     <label class="filter-inline">
@@ -624,14 +634,9 @@
                           @for (key of group.keys; track key) {
                             <tr>
                               <td [attr.data-label]="t('Setting', 'الإعداد')">
-                                <div class="row-inline">
-                                  <strong>{{ label(key) }}</strong>
-                                  <details class="help">
-                                    <summary [attr.aria-label]="t('Explain ', 'شرح ') + label(key)">!</summary>
-                                    <p>{{ explanation(key) }} <code dir="ltr">{{ key }}</code></p>
-                                  </details>
-                                </div>
-                                <small><bdi>{{ key }}</bdi>@if (definitions[key].unit; as settingUnit) { · {{ unit(settingUnit) }} }</small>
+                                <strong>{{ label(key) }}</strong>
+                                <small class="setting-desc">{{ explanation(key) }}</small>
+                                <small class="setting-key-meta"><bdi>{{ key }}</bdi>@if (definitions[key].unit; as settingUnit) { · {{ unit(settingUnit) }} }</small>
                               </td>
                               @for (planCode of visibleMatrixPlans(); track planCode) {
                                 <td class="numeric" [attr.data-label]="planLabelByCode(planCode)">

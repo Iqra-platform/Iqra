@@ -115,6 +115,11 @@ export class AdminSupport {
     finally{this.busy.set(false);}
   }
   resize(size:number){this.pageSize.set(size);void this.load();}
+  quickStatus(next: string) {
+    if (this.busy() || this.hasDraft()) return;
+    this.status.set(next);
+    void this.load(1, true);
+  }
   country(code:string|null|undefined){return code?new Intl.DisplayNames([this.language()],{type:'region'}).of(code):this.t('Country unknown','الدولة غير معروفة');}
 
   private reset() {

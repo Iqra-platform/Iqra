@@ -1,34 +1,38 @@
 <div class="report-heading between">
   <h1>{{ title() }}</h1>
-  <form class="report-datebar" novalidate (submit)="$event.preventDefault(); applyRange()">
-    <label for="report-period">{{ t('Reporting period', 'فترة التقرير') }}</label>
-    <select id="report-period" [value]="period()" (change)="selectPeriod($any($event.target).value)">
-      @for (option of periods; track option) {
-        <option [value]="option">{{ t(labels[option][0], labels[option][1]) }}</option>
+  @if (showDateBar()) {
+    <form class="report-datebar" novalidate (submit)="$event.preventDefault(); applyRange()">
+      <label for="report-period">{{ t('Reporting period', 'فترة التقرير') }}</label>
+      <select id="report-period" [value]="period()" (change)="selectPeriod($any($event.target).value)">
+        @for (option of periods; track option) {
+          <option [value]="option">{{ t(labels[option][0], labels[option][1]) }}</option>
+        }
+      </select>
+      @if (period() === 'custom') {
+        <label for="report-start">{{ t('From', 'من') }}</label>
+        <input id="report-start" type="date" required [max]="today" [value]="start()"
+          [attr.aria-invalid]="error()" (input)="start.set($any($event.target).value); error.set(false)">
+        <label for="report-end">{{ t('Through', 'حتى') }}</label>
+        <input id="report-end" type="date" required [min]="start()" [max]="today" [value]="end()"
+          [attr.aria-invalid]="error()" (input)="end.set($any($event.target).value); error.set(false)">
+        <button type="submit">{{ t('Apply dates', 'تطبيق التواريخ') }}</button>
       }
-    </select>
-    @if (period() === 'custom') {
-      <label for="report-start">{{ t('From', 'من') }}</label>
-      <input id="report-start" type="date" required [max]="today" [value]="start()"
-        [attr.aria-invalid]="error()" (input)="start.set($any($event.target).value); error.set(false)">
-      <label for="report-end">{{ t('Through', 'حتى') }}</label>
-      <input id="report-end" type="date" required [min]="start()" [max]="today" [value]="end()"
-        [attr.aria-invalid]="error()" (input)="end.set($any($event.target).value); error.set(false)">
-      <button type="submit">{{ t('Apply dates', 'تطبيق التواريخ') }}</button>
-    }
-  </form>
-  @if (error()) {
+    </form>
+  }
+  @if (error() && showDateBar()) {
     <p class="error" role="alert">{{ t('Enter valid dates in order, through today.', 'أدخل تواريخ صحيحة بالترتيب وحتى اليوم.') }}</p>
   }
 </div>
-<p class="report-period" role="status">
-  @if (period() === 'all') {
-    {{ t('All time · available reporting history', 'منذ البداية · سجل التقارير المتاح') }}
-  } @else {
-    <bdi>{{ applied().start }}</bdi> – <bdi>{{ applied().end }}</bdi>
-    <span>{{ t('Cairo time', 'توقيت القاهرة') }}</span>
-  }
-</p>
+@if (showDateBar()) {
+  <p class="report-period" role="status">
+    @if (period() === 'all') {
+      {{ t('All time · available reporting history', 'منذ البداية · سجل التقارير المتاح') }}
+    } @else {
+      <bdi>{{ applied().start }}</bdi> – <bdi>{{ applied().end }}</bdi>
+      <span>{{ t('Cairo time', 'توقيت القاهرة') }}</span>
+    }
+  </p>
+}
 @if (activeTabs().length) {
   <nav class="report-tabs" [attr.aria-label]="t('Growth and revenue views', 'تبويبات النمو والإيرادات')">
     @for (tab of activeTabs(); track tab[0]; let index = $index) {
@@ -41,28 +45,48 @@
 @if (page() === 'growth') {
   @switch (growthTab()) {
     @case (0) {
-      <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()" [allTime]="period() === 'all'"
-        (navigate)="navigate.emit($event)" mode="summary"></iqra-usage-report>
+      <iqra-ga4-panel
+        [language]="language()"
+        [registeredTotal]="registeredTotal()"
+        [subscribersTotal]="subscribersTotal()"
+        [activeSubTab]="productSubTab()"
+        (activeSubTabChange)="productSubTab.set($event)"
+      >
+        <iqra-usage-report
+          firstPartyCountries
+          [language]="language()"
+          [dates]="period() === 'all' ? null : applied()"
+          [allTime]="period() === 'all'"
+          (navigate)="navigate.emit($event)"
+          mode="countries"
+        ></iqra-usage-report>
+        <iqra-usage-report
+          firstPartyFallback
+          [language]="language()"
+          [dates]="period() === 'all' ? null : applied()"
+          [allTime]="period() === 'all'"
+          (navigate)="navigate.emit($event)"
+          mode="summary"
+        ></iqra-usage-report>
+      </iqra-ga4-panel>
     }
     @case (1) {
-      <iqra-usage-report [language]="language()" [dates]="period() === 'all' ? null : applied()" [allTime]="period() === 'all'"
-        (navigate)="navigate.emit($event)" mode="countries"></iqra-usage-report>
+      <p class="report-note">{{ t('Stored subscription records reflect access grants and coupons — they are not proof of live payment.', 'سجلات الاشتراك المحفوظة تعكس منح الصلاحية والقسائم، ولا تُعد إثباتًا للدفع الفعلي.') }}</p>
+      <iqra-admin-customers [language]="language()" [subscriptions]="true"
+        [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all')"></iqra-admin-customers>
     }
     @case (2) {
-      <section class="locked-panel" aria-labelledby="revenue-status-heading">
+      @for (range of [period() === 'all' ? null : applied()]; track range) {
+        <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>
+      }
+    }
+    @case (3) {
+      <section class="locked-panel compact-locked" aria-labelledby="revenue-status-heading">
         <span class="source-chip none">{{ t('Not connected', 'غير مرتبط') }}</span>
         <h2 id="revenue-status-heading">{{ t('Payment system not connected yet', 'نظام المدفوعات غير مرتبط بعد') }}</h2>
-        <p>{{ t('Revenue, MRR, conversions, refunds, and failed payments will appear here once Google Play Billing is connected. No placeholder figures are shown.', 'ستظهر هنا الإيرادات والإيراد الشهري المتكرر (MRR) ومعدلات التحويل والاسترداد والدفعات الفاشلة بعد ربط Google Play Billing. لا تُعرض أي أرقام افتراضية.') }}</p>
-        <div class="locked-metrics">
-          <div><small>{{ t('Monthly recurring revenue (MRR)', 'الإيراد الشهري المتكرر (MRR)') }}</small><strong>—</strong></div>
-          <div><small>{{ t('Active · new · cancelled', 'اشتراكات نشطة · جديدة · ملغاة') }}</small><strong>—</strong></div>
-          <div><small>{{ t('Net after store fee (15%)', 'الصافي بعد عمولة المتجر (15%)') }}</small><strong>—</strong></div>
-          <div><small>{{ t('Free-to-paid conversion', 'التحويل من المجانية إلى المدفوعة') }}</small><strong>—</strong></div>
-          <div><small>{{ t('Failed payments · refunds', 'دفعات فاشلة · مبالغ مستردة') }}</small><strong>—</strong></div>
-          <div><small>{{ t('Cost per paying user', 'التكلفة لكل مشترك') }}</small><strong>—</strong></div>
-        </div>
+        <p>{{ t('MRR, paid conversions, refunds, and failed payments will appear here automatically once Google Play Billing is wired.', 'ستظهر هنا الإيرادات الشهرية المتكررة (MRR) والتحويلات المدفوعة والمبالغ المستردة والدفعات الفاشلة تلقائيًا بعد ربط Google Play Billing.') }}</p>
         <div class="locked-actions">
-          <button type="button" class="secondary" (click)="showTestLedger.set(!showTestLedger())">
+          <button type="button" class="secondary compact-btn" (click)="showTestLedger.set(!showTestLedger())">
             {{ showTestLedger() ? t('Hide test payment ledger', 'إخفاء سجل المدفوعات التجريبي') : t('Inspect test payment ledger', 'عرض سجل المدفوعات التجريبي') }}
           </button>
         </div>
@@ -75,19 +99,6 @@
           }
         </div>
       }
-    }
-    @case (3) {
-      <p class="report-note">{{ t('Stored subscription records reflect access grants and coupons — they are not proof of live payment.', 'سجلات الاشتراك المحفوظة تعكس منح الصلاحية والقسائم، ولا تُعد إثباتًا للدفع الفعلي.') }}</p>
-      <iqra-admin-customers [language]="language()" [subscriptions]="true"
-        [dates]="period() === 'all' ? null : applied()" (openSubscriptions)="selectPeriod('all')"></iqra-admin-customers>
-    }
-    @case (4) {
-      @for (range of [period() === 'all' ? null : applied()]; track range) {
-        <iqra-admin-coupons [language]="language()" [dates]="range"></iqra-admin-coupons>
-      }
-    }
-    @case (5) {
-      <iqra-ga4-panel [language]="language()"></iqra-ga4-panel>
     }
   }
 } @else if (page() === 'customers') {

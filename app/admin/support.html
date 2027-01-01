@@ -8,6 +8,13 @@
       </button>
     </div>
 
+    <div class="quick-pills" role="group" [attr.aria-label]="t('Filter by status', 'تصفية حسب الحالة')">
+      <button type="button" class="pill-btn" [attr.aria-pressed]="status() === ''" [disabled]="busy() || hasDraft()" (click)="quickStatus('')">{{ t('All', 'الكل') }}</button>
+      @for (value of statuses; track value) {
+        <button type="button" class="pill-btn" [attr.aria-pressed]="status() === value" [disabled]="busy() || hasDraft()" (click)="quickStatus(value)">{{ statusLabel(value) }}</button>
+      }
+    </div>
+
     @if (showFilters()) {
       <form class="inbox-filters compact-filter-box" (submit)="$event.preventDefault(); load()">
         <div class="inbox-filter-row">
@@ -60,10 +67,10 @@
       <div class="between compact-heading thread-header">
         <div>
           <h2 id="ticket-detail-heading" dir="auto">{{ ticket.subject }}</h2>
-          <small><bdi>#{{ ticket.reference }}</bdi> · {{ kindLabel(ticket.kind) }} · {{ statusLabel(ticket.status) }}</small>
+          <small><bdi>#{{ ticket.reference }}</bdi> · {{ kindLabel(ticket.kind) }}</small>
         </div>
         <div class="actions">
-          <span class="badge">{{ statusLabel(ticket.status) }}</span>
+          <span class="badge" [class.badge-alert]="ticket.status === 'new'">{{ statusLabel(ticket.status) }}</span>
           <button type="button" class="secondary" (click)="showReaderDrawer.set(!showReaderDrawer())">
             {{ showReaderDrawer() ? t('Hide reader info', 'إخفاء بيانات القارئ') : t('Reader info', 'بيانات القارئ') }}
           </button>
@@ -116,10 +123,12 @@
           <label for="staff-reply">{{ t('Private reply', 'رد خاص') }}</label>
           <textarea id="staff-reply" rows="3" dir="auto" [value]="body()" (input)="body.set($any($event.target).value)"></textarea>
           @if (nextStatus() === 'needs_details' && ticket.status !== 'needs_details') {
-            <small>{{ t('Tell the reader which details you need.', 'وضّح للقارئ ما التفاصيل المطلوبة.') }}</small>
+            <small class="setting-desc">{{ t('Tell the reader which details you need.', 'وضّح للقارئ ما التفاصيل المطلوبة.') }}</small>
           }
-          <label for="staff-reason">{{ t('Reason for reopening', 'سبب إعادة فتح الطلب') }}</label>
-          <textarea id="staff-reason" rows="2" maxlength="500" dir="auto" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+          @if (ticket.status === 'closed' && nextStatus() !== 'closed') {
+            <label for="staff-reason">{{ t('Reason for reopening', 'سبب إعادة فتح الطلب') }}</label>
+            <textarea id="staff-reason" rows="2" maxlength="500" dir="auto" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+          }
           <div class="actions">
             <button type="submit" [disabled]="!canSave()">{{ t('Save ticket update', 'حفظ تحديث الطلب') }}</button>
             <button type="button" class="secondary" [disabled]="!hasDraft()" (click)="discard()">{{ t('Discard reply', 'إلغاء الرد') }}</button>

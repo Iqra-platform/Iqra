@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import type { Language } from './settings';
 
 type Ga4Reason = { reason: string; count: number };
@@ -108,10 +108,27 @@ const ACTIVATION_LABELS: Record<string, [string, string]> = {
 })
 export class AdminGa4Panel {
   readonly language = input.required<Language>();
-  readonly activeTab = signal<'overview' | 'operations' | 'features'>('overview');
+  readonly registeredTotal = input<number | null>(null);
+  readonly subscribersTotal = input<number | null>(null);
+  readonly activeSubTab = input<'overview' | 'operations' | 'features' | 'countries'>('overview');
+  readonly activeSubTabChange = output<'overview' | 'operations' | 'features' | 'countries'>();
+  readonly activeTab = signal<'overview' | 'operations' | 'features' | 'countries'>('overview');
   readonly state = signal<'loading' | 'live' | 'unconnected' | 'error'>('loading');
   readonly refreshing = signal(false);
   readonly report = signal<Ga4Report | null>(null);
+
+  constructor() {
+    effect(() => {
+      const sub = this.activeSubTab();
+      untracked(() => this.activeTab.set(sub));
+    });
+    void this.load(false);
+  }
+
+  selectSubTab(tab: 'overview' | 'operations' | 'features' | 'countries') {
+    this.activeTab.set(tab);
+    this.activeSubTabChange.emit(tab);
+  }
 
   readonly customDimsList = [
     'operation', 'outcome', 'reason', 'feature', 'step',
@@ -166,8 +183,6 @@ export class AdminGa4Panel {
   readonly featureMissingDims = computed(() =>
     (this.report()?.missingCustomDimensions ?? []).includes('feature'),
   );
-
-  constructor() { void this.load(false); }
 
   t(en: string, ar: string) { return this.language() === 'ar' ? ar : en; }
   num(v: number | null | undefined) { return v == null ? '—' : new Intl.NumberFormat(this.language()).format(v); }

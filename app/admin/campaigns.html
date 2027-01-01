@@ -34,38 +34,32 @@
         <div class="filters">
           <div>
             <label for="campaign-plan">{{ t('Audience plan', 'باقة الجمهور') }}</label>
-            <details class="help"><summary [attr.aria-label]="t('Explain audience plan', 'شرح باقة الجمهور')">!</summary>
-              <p>{{ t('The reader’s current plan must match the selected plan.', 'يجب أن تطابق باقة القارئ الحالية الباقة المختارة.') }}</p>
-            </details>
             <select id="campaign-plan" [value]="form().planCode || ''" (change)="edit({ planCode: $any($event.target).value || null })">
               <option value="">{{ t('All plans', 'كل الباقات') }}</option>
               @for (plan of plans(); track plan.code) {
                 <option [value]="plan.code">{{ t(plan.nameEn, plan.nameAr) }}{{ plan.active ? '' : t(' (disabled)', ' (معطّلة)') }}</option>
               }
             </select>
+            <small class="setting-desc">{{ t('Matches the reader’s current plan.', 'يطابق باقة القارئ الحالية.') }}</small>
           </div>
           <div>
             <label for="campaign-age">{{ t('Account age', 'عمر الحساب') }}</label>
-            <details class="help"><summary [attr.aria-label]="t('Explain account age', 'شرح عمر الحساب')">!</summary>
-              <p>{{ t('Time since signup, including days the reader was inactive.', 'المدة منذ التسجيل، وتشمل الأيام التي لم يستخدم فيها القارئ التطبيق.') }}</p>
-            </details>
             <select id="campaign-age" [value]="form().accountAge" (change)="edit({ accountAge: $any($event.target).value })">
               <option value="all">{{ t('Any age', 'كل الحسابات') }}</option>
               <option value="under_7_days">{{ t('Under 7 days', 'أقل من ٧ أيام') }}</option>
               <option value="days_7_to_29">{{ t('7–29 days', 'من ٧ إلى ٢٩ يومًا') }}</option>
               <option value="at_least_30_days">{{ t('30 days or more', '٣٠ يومًا فأكثر') }}</option>
             </select>
+            <small class="setting-desc">{{ t('Calendar time since account signup.', 'المدة الزمنية منذ إنشاء الحساب.') }}</small>
           </div>
           <div>
             <label for="campaign-channel">{{ t('Channel', 'القناة') }}</label>
-            <details class="help"><summary [attr.aria-label]="t('Explain channel', 'شرح القناة')">!</summary>
-              <p>{{ t('The selected channel controls where the message appears. Device delivery is currently unavailable.', 'تحدد القناة موضع ظهور الرسالة. الإرسال عبر تنبيهات الجهاز غير متاح حاليًا.') }}</p>
-            </details>
             <select id="campaign-channel" [value]="form().channel" (change)="edit({ channel: $any($event.target).value })">
               <option value="in_app">{{ t('In the app', 'داخل التطبيق') }}</option>
-              <option value="push">{{ t('Push', 'تنبيه الجهاز') }}</option>
-              <option value="both">{{ t('Both', 'القناتان') }}</option>
+              <option value="push">{{ t('Push (coming soon)', 'تنبيه الجهاز (قريبًا)') }}</option>
+              <option value="both">{{ t('Both (Push coming soon)', 'القناتان (تنبيه الجهاز قريبًا)') }}</option>
             </select>
+            <small class="setting-desc">{{ t('In-app delivery is live; device push notifications are not enabled yet.', 'الإرسال داخل التطبيق فعّال؛ تنبيهات الجهاز غير متاحة بعد.') }}</small>
           </div>
           <div>
             <label for="campaign-destination">{{ t('Destination', 'وجهة الإشعار') }}</label>

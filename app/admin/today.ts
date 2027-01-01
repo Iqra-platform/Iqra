@@ -26,7 +26,14 @@ type CapacityHealthAlert = {
 type CapacitySummary = {
   generatedAt: string;
   nearestLimit?: { labelEn: string; labelAr: string; pct: number };
-  health?: { status?: 'ok' | 'warn' | 'bad' | 'unknown'; alerts?: CapacityHealthAlert[] };
+  totalMonthToDate?: string;
+  totalProjected?: string;
+  health?: {
+    status?: 'ok' | 'warn' | 'bad' | 'unknown';
+    alerts?: CapacityHealthAlert[];
+    cloudRun?: { errors5xx24h?: number };
+    pipeline?: { deadLetters24h?: number };
+  };
 };
 
 export type TodayCounts = { attention: number; openMessages: number; protection: number };
@@ -96,6 +103,40 @@ export class AdminToday {
   readonly openMessagesCount = computed(() =>
     this.snapshot()?.metrics.attention?.openMessages ?? this.liveOpenTickets(),
   );
+
+  readonly openQueueTotal = computed<number | null>(() => {
+    const msgs = this.openMessagesCount();
+    const hasRestricted = this.liveRestricted().loaded;
+    if (msgs === null && !hasRestricted) return null;
+    return (msgs ?? 0) + this.restrictedCount();
+  });
+
+  readonly systemHealthStatus = computed<'ok' | 'warn' | 'bad' | 'unknown'>(() =>
+    this.capacitySummary()?.health?.status ?? 'unknown',
+  );
+
+  readonly systemHealthLabel = computed(() => {
+    const st = this.systemHealthStatus();
+    if (st === 'ok') return this.t('Healthy', 'سليم');
+    if (st === 'warn') return this.t('Needs watch', 'يحتاج متابعة');
+    if (st === 'bad') return this.t('Degraded', 'متأثر');
+    return this.t('Pending', 'بانتظار اللقطة');
+  });
+
+  readonly systemHealthDetail = computed(() => {
+    const h = this.capacitySummary()?.health;
+    if (!h) return this.t('Open Capacity to capture a snapshot', 'افتح السعة والتكلفة لالتقاط لقطة');
+    const parts: string[] = [];
+    const e5 = h.cloudRun?.errors5xx24h;
+    const dl = h.pipeline?.deadLetters24h;
+    if (typeof e5 === 'number') parts.push(`${this.num(e5)} 5xx`);
+    if (typeof dl === 'number') parts.push(`${this.num(dl)} ${this.t('dead letters', 'مهام فاشلة')}`);
+    if (parts.length) return parts.join(' · ');
+    const alerts = h.alerts?.length ?? 0;
+    return alerts > 0
+      ? this.t(`${this.num(alerts)} active alert(s)`, `${this.num(alerts)} تنبيه نشط`)
+      : this.t('All monitored services running normally', 'جميع الخدمات المراقَبة تعمل بشكل طبيعي');
+  });
 
   readonly attentionItems = computed<AttentionItem[]>(() => {
     const items: AttentionItem[] = [];
