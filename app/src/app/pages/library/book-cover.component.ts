@@ -20,7 +20,7 @@ function clothSlot(book: Book): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (showImage(); as src) {
-      <span class="book-frame">
+      <span class="book-frame" [class.compact]="compact()">
         <img class="img" [src]="src" alt="" />
       </span>
     } @else {
@@ -43,13 +43,18 @@ function clothSlot(book: Book): number {
       display: block;
       width: 100%;
       aspect-ratio: var(--book-cover-ratio, 2 / 3);
-      border-radius: 4px 10px 10px 4px;
+      border-radius: 3px 6px 6px 3px;
       overflow: hidden;
-      border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
-      box-shadow: var(--shadow-book, 0 4px 12px color-mix(in srgb, var(--fg) 16%, transparent));
+      border: 1px solid color-mix(in srgb, var(--fg) 11%, transparent);
+      box-shadow: var(--shadow-book, 0 4px 12px color-mix(in srgb, var(--fg) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent));
       transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
     }
-    :host-context([dir='rtl']) .book-frame { border-radius: 10px 4px 4px 10px; }
+    :host-context([dir='rtl']) .book-frame { border-radius: 6px 3px 3px 6px; }
+    .book-frame.compact {
+      border-radius: 2px 4px 4px 2px;
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--fg) 11%, transparent);
+    }
+    :host-context([dir='rtl']) .book-frame.compact { border-radius: 4px 2px 2px 4px; }
 
     /* Tactile spine crease on both real covers and editorial fallbacks. */
     .book-frame::after {
@@ -57,14 +62,14 @@ function clothSlot(book: Book): number {
       position: absolute;
       inset-block: 0;
       inset-inline-start: 0;
-      width: 10px;
+      width: 7px;
       pointer-events: none;
-      background: linear-gradient(to right, rgba(0, 0, 0, .24), rgba(255, 255, 255, .20) 28%, rgba(0, 0, 0, .12) 58%, transparent);
+      background: linear-gradient(to right, rgba(0, 0, 0, .14), rgba(255, 255, 255, .14) 32%, rgba(0, 0, 0, .06) 62%, transparent);
     }
     :host-context([dir='rtl']) .book-frame::after {
-      background: linear-gradient(to left, rgba(0, 0, 0, .24), rgba(255, 255, 255, .20) 28%, rgba(0, 0, 0, .12) 58%, transparent);
+      background: linear-gradient(to left, rgba(0, 0, 0, .14), rgba(255, 255, 255, .14) 32%, rgba(0, 0, 0, .06) 62%, transparent);
     }
-    .compact.book-frame::after { width: 5px; }
+    .compact.book-frame::after { width: 3px; opacity: 0.65; }
 
     .img {
       display: block;

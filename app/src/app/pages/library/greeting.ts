@@ -7,9 +7,27 @@ import { streaks } from '../../stats/streaks';
 import type { WeekStartsOn } from '../../stats/week';
 import { TOP_COPY } from './top-copy';
 
+export const LONG_ABSENCE_MS = 3 * 24 * 60 * 60 * 1000;
+
 /** The first word of a profile name, or '' when there is none. */
 export function firstName(name: string | undefined | null): string {
   return (name ?? '').trim().split(/\s+/)[0] ?? '';
+}
+
+/** Contextual greeting based on absence duration and local time of day. */
+export function greetingText(
+  name: string | undefined | null,
+  now: number,
+  lastVisitAt?: number | null,
+): string {
+  const first = firstName(name) || undefined;
+  if (lastVisitAt != null && Number.isFinite(lastVisitAt) && now - lastVisitAt >= LONG_ABSENCE_MS) {
+    return TOP_COPY.greetingBack(first);
+  }
+  const hour = new Date(now).getHours();
+  if (hour >= 5 && hour < 12) return TOP_COPY.greetingMorning(first);
+  if (hour >= 12 && hour < 17) return TOP_COPY.greetingAfternoon(first);
+  return TOP_COPY.greetingEvening(first);
 }
 
 /**

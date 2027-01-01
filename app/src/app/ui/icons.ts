@@ -106,7 +106,7 @@ const ICON = {
   globe:
     '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".08"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5s1.1-6.1 3.4-8.5z"/>',
   restore: '<path d="M4.2 12a7.8 7.8 0 1 0 2.3-5.6M4.2 4.4v4h4"/><path d="M12 8.2V13h3.8"/>',
-  bell: '<path d="M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.5 2H4.7z" fill="currentColor" fill-opacity=".12"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  bell: '<path d="M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.5 2H4.7z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   calendar:
     '<rect x="4" y="5.2" width="16" height="14.8" rx="2.4" fill="currentColor" fill-opacity=".10"/><path d="M4 10h16M8.5 3.2v3.6M15.5 3.2v3.6"/>',
   sort: '<path d="M7.2 4.5v15M3.8 16.2 7.2 19.6l3.4-3.4"/><path d="M16.8 19.5v-15m-3.4 3.3 3.4-3.4 3.4 3.4"/>',

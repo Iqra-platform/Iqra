@@ -9,6 +9,7 @@ import type { Annotation, Book } from '../core/models';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { FakeDrive } from '../sync/fake-drive';
 import { COPY } from '../ui/copy';
+import { ViewportLayout } from '../core/viewport-layout';
 import { ToastService } from '../ui/toast.service';
 import { NotesPage } from './notes.page';
 
@@ -340,6 +341,16 @@ describe('NotesPage', () => {
     expect(sheetOpen()).toBe(false);
     el.querySelector<HTMLButtonElement>('[data-testid="notes-help"]')!.click();
     await waitFor(sheetOpen);
+  });
+
+  it('hides swipe tips on wide web and does not auto-open them', async () => {
+    const viewport = TestBed.inject(ViewportLayout);
+    Object.defineProperty(viewport, 'wideWeb', { configurable: true, value: () => true });
+    await db.annotations.put(makeAnn({ id: 'h1', bookId: 'b1', type: 'highlight', page: 3, text: anchor('desktop') }));
+    await create();
+    await waitFor(() => cards().length === 1);
+    expect(el.querySelector('[data-testid="notes-help"]')).toBeNull();
+    expect(el.querySelector('[data-testid="notes-help-sheet"]')?.closest('.panel.open')).toBeNull();
   });
 
   it('swiping a card toward the end adds it to Review, and toward the start deletes it', async () => {

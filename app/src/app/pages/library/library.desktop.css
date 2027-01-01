@@ -6,8 +6,19 @@
 :host-context([data-wide-web]) .top-slot { min-height: 52px; }
 
 :host-context([data-wide-web]) .grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(118px, 10vw, 150px), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 22px 18px;
+}
+@media (min-width: 1024px) {
+  :host-context([data-wide-web]) .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1260px) {
+  :host-context([data-wide-web]) .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 24px 20px;
+  }
 }
 
 :host-context([data-wide-web]) .page > .card {

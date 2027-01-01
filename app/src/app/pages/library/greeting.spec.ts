@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentStreak, firstName, statLines, welcomeStats } from './greeting';
+import { LONG_ABSENCE_MS, currentStreak, firstName, greetingText, statLines, welcomeStats } from './greeting';
 import type { ReadingSession } from '../../core/models';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime();
@@ -15,6 +15,21 @@ describe('firstName', () => {
     expect(firstName('محمد علي')).toBe('محمد');
     expect(firstName('')).toBe('');
     expect(firstName(undefined)).toBe('');
+  });
+});
+
+describe('greetingText', () => {
+  it('greets by time of day and switches to welcome back after 3+ days away', () => {
+    expect(greetingText('Ada Lovelace', at(2026, 11, 20, 8))).toBe('Good morning, Ada');
+    expect(greetingText('Ada Lovelace', at(2026, 11, 20, 14))).toBe('Welcome, Ada');
+    expect(greetingText('Ada Lovelace', at(2026, 11, 20, 19))).toBe('Good evening, Ada');
+    expect(greetingText('Ada Lovelace', at(2026, 11, 20, 2))).toBe('Good evening, Ada');
+    expect(greetingText('', at(2026, 11, 20, 8))).toBe('Good morning');
+
+    const now = at(2026, 11, 20, 9);
+    expect(greetingText('Ada', now, now - LONG_ABSENCE_MS)).toBe('Welcome back, Ada');
+    expect(greetingText(null, now, now - LONG_ABSENCE_MS - 1000)).toBe('Welcome back');
+    expect(greetingText('Ada', now, now - LONG_ABSENCE_MS + 1000)).toBe('Good morning, Ada');
   });
 });
 

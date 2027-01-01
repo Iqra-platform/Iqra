@@ -241,11 +241,15 @@ import { canSpeak, speak } from './translation';
       </f-sheet>
       <f-sheet [open]="helpOpen()" [title]="v.helpTitle" (closed)="closeHelp()">
         <ul class="help-list" data-testid="review-help-sheet">
-          <li><f-icon name="history" [size]="20" />{{ v.helpGrades }}</li>
-          <li><f-icon name="snooze" [size]="20" />{{ v.helpSwipeSnooze(snoozeSide()) }}</li>
-          <li><f-icon name="trash" [size]="20" />{{ v.helpSwipe(deleteSide()) }}</li>
-          <li><f-icon name="translate" [size]="20" />{{ v.helpBothWays }}</li>
-          <li><f-icon name="edit" [size]="20" />{{ v.helpQuestion }}</li>
+          <li><f-icon name="history" [size]="18" /><span>{{ v.helpGrades }}</span></li>
+          @if (wide()) {
+            <li><f-icon name="edit" [size]="18" /><span>{{ desktopHelpTip }}</span></li>
+          } @else {
+            <li><f-icon name="snooze" [size]="18" /><span>{{ v.helpSwipeSnooze(snoozeSide()) }}</span></li>
+            <li><f-icon name="trash" [size]="18" /><span>{{ v.helpSwipe(deleteSide()) }}</span></li>
+          }
+          <li><f-icon name="translate" [size]="18" /><span>{{ v.helpBothWays }}</span></li>
+          <li><f-icon name="edit" [size]="18" /><span>{{ v.helpQuestion }}</span></li>
         </ul>
         <button type="button" class="set-btn got-it" sheet-foot (click)="closeHelp()">{{ v.gotIt }}</button>
       </f-sheet>
@@ -351,6 +355,10 @@ export class ReviewPage {
   });
 
   protected readonly wide = inject(ViewportLayout).wideWeb;
+  protected readonly desktopHelpTip = translate(
+    'Hover any row to open, edit, snooze, or delete. Press Space to flip cards during practice.',
+    'قف بالمؤشر على أي صف للفتح أو التعديل أو التأجيل أو الحذف، واضغط المسافة لقلب البطاقة أثناء المراجعة.',
+  );
   protected readonly helpOpen = signal(false);
   protected readonly menuItem = signal<ReviewItem | null>(null);
   protected readonly dueGroups = computed(() => groupByDue(this.rows(), this.reviews.currentTime()));
@@ -417,9 +425,9 @@ export class ReviewPage {
       this.tags();
       untracked(() => this.limit.set(50));
     });
-    // The tips open by themselves once, the first time there are cards.
+    // The tips open by themselves once on touch devices, the first time there are cards.
     effect(() => {
-      if (this.all().length > 0 && !this.practice() && !untracked(() => this.helpOpen()) && !reviewTipSeen()) this.helpOpen.set(true);
+      if (!this.wide() && this.all().length > 0 && !this.practice() && !untracked(() => this.helpOpen()) && !reviewTipSeen()) this.helpOpen.set(true);
     });
   }
 
