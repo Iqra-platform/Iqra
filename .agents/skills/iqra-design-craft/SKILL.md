@@ -13,18 +13,19 @@ Use this skill whenever designing, restyling, critiquing, or implementing UI ins
 - **No decorative wooden bookshelves** or busy skeuomorphic clutter (explicitly rejected by the owner). Reserve tactile craft for book covers, crisp typography, subtle elevation, and thoughtful spacing.
 - **60–30–10 color balance:** ~60% calm canvas (`--bg`), ~30% soft glare-free reading/card surfaces and darker navigation chrome (`--surface`, `--chrome-bg`), ~10% deliberate accent ink (`--accent`, `--accent-2`).
 
-## 2. Three Finalized Palettes & Darker Chrome Rule
+## 2. Three Finalized Palettes & Floating Sidebar Rail Rule
 
 Always reference CSS custom properties from `app/src/app/ui/tokens.css` (never hardcode hex colors inside components):
 
-| Palette Key | English Name | Arabic Name | Character | Light Canvas (`--bg`) | Darker Chrome (`--chrome-bg`) | Card Surface (`--surface`) | Accents (`--accent` / `--accent-2`) |
+| Palette Key | English Name | Arabic Name | Character | Light Canvas (`--bg`) | Floating Rail (`--rail-bg`) | Card Surface (`--surface`) | Accents (`--accent` / `--accent-2`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `linen` *(default)* | Warm Linen | **مخطوطة وورق** | Soft warm parchment & forest green | `#F3EEE5` | `#E5DDD0` | `#FAF7F1` | `#1E5C46` / `#9A5B2C` |
-| `emerald` | Andalusian Emerald | **حِبر وزُمُرُّد** | Deep emerald ink & antique brass | `#EEF3F0` | `#DCE6E0` | `#F9FCFA` | `#135D52` / `#A6792A` |
-| `modern` | Reading Lamp | **مصباح القراءة** | Crisp cool off-white, olive & navy | `#EFF3F7` | `#DFE6EE` | `#FAFBFD` | `#3F5F42` / `#1E3A5F` |
+| `linen` *(default)* | Warm Linen | **مخطوطة وورق** | Ivory paper, olive ink & warm ochre | `#FAF8F4` | `#F1EEE8` | `#FFFFFF` | `#3A5E47` / `#C77B34` |
+| `emerald` | Andalusian Emerald | **حِبر وزُمُرُّد** | Matte petrol-teal rail, pearl paper & brass | `#F8FAFA` | `#13272A` | `#FFFFFF` | `#0F6063` / `#C28A32` |
+| `modern` | Reading Lamp | **مصباح القراءة** | Daylight alabaster, Prussian blue & terracotta | `#F7F8FA` | `#ECF0F5` | `#FFFFFF` | `#254A73` / `#C45B3A` |
 
-- **Darker navigation chrome (figure-ground anchoring):** Across **all 3 palettes** and both **Light** and **Dark** modes, the desktop Header, Sidebar, and mobile Tabbar use `--chrome-bg` / `--dock-bg`, which is noticeably darker than the content canvas `--bg`. This anchors navigation into the background plane so reading content stays effortlessly in the foreground.
-- **Soft off-white glare reduction:** Never use harsh `#FFFFFF` for full-page canvases or large cards in light mode.
+- **Floating rounded sidebar (`قائمة عائمة`):** On wide web, navigation lives in a full-height rounded rail (`border-radius: 20px`) using `--rail-bg`, `--rail-fg`, `--rail-muted`, `--rail-active-bg`, and `--rail-active-fg`, with a toggleable **Today's quote / اقتباس اليوم** card tucked at the bottom (`iqra.device.hideSidebarQuote`).
+- **Unified Reading Desk (`مكتب موحّد`):** Wide Library pairs Continue Reading beside a sleek horizontal rail of tactile mini-covers for Recently Read inside one compact card (`~195–210px` tall) so the Library grid stays visible above the fold.
+- **Zero AI slop:** No neon blues/cyans, no cyber purples, no noisy radial background meshes (`--bg-mesh: none`), no muddy beige, no hospital mint.
 - **Dark mode luminance elevation:** Closer cards/dialogs (`--surface`, `--surface-2`, `--surface-elev`) grow progressively lighter than `--bg`, rather than relying on muddy dark shadows.
 - **Reader toolbar invariant:** Keep `--tool-bg: oklch(0.21 0.014 68)` on default `linen` light mode (verified by PDF/EPUB reader E2E tests).
 

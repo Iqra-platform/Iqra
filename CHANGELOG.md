@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Upgraded Iqra's app-wide **Calm Literary Themes** (**Warm Linen / مخطوطة وورق** default ivory/olive/ochre, **Andalusian Emerald / حِبر وزُمُرُّد** matte deep petrol-teal rail with pearl paper and brass, and **Reading Lamp / مصباح القراءة** daylight alabaster with Prussian blue and terracotta — zero background mesh or AI-slop hues across Light, Dark, and System modes), introduced the wide-web **Floating Sidebar** with a slim borderless header and a toggleable **Today’s quote** card (`hideSidebarQuote` device preference), streamlined the wide-web greeting baseline, and redesigned Continue Reading + Recently Read into a compact **Unified Reading Desk** with horizontal tactile mini-covers while preserving all Library controls, book-card metadata, and account-menu interactions.
+
 - Redesigned **Reading Settings** (typographic `أ ب` / `Aa` paper swatches with corner check marks, vertical icon cards for page turning, primary **Track progress by**, and a unified **Advanced settings** drawer ordered as **One-tap paragraph select**, **Page direction**, and side-by-side **Margin crop** with live mini-page preview) and **Reading Session Summary** (centered open-book medallion header, hairline-bounded `tabular-nums` metrics with centered encouragement quote, full-width **Done** action, and one unified opt-out card with its restore hint nested inside).
 
 - Added **Show due cards counter** under **Settings → Review preferences** (on by default) so readers can show or hide the due count badge on the Review tab.

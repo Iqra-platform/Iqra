@@ -83,9 +83,9 @@ test('deep link /profile/downloads lands on /settings/downloads, and Android Bac
 });
 
 test('Appearance offers three high-contrast palettes and Light, Dark, and System modes', async ({ page }) => {
-  const LINEN_LIGHT_BG = 'rgb(243, 238, 229)';
-  const EMERALD_LIGHT_BG = 'rgb(238, 243, 240)';
-  const MODERN_LIGHT_BG = 'rgb(239, 243, 247)';
+  const LINEN_LIGHT_BG = 'rgb(250, 248, 244)';
+  const EMERALD_LIGHT_BG = 'rgb(248, 250, 250)';
+  const MODERN_LIGHT_BG = 'rgb(247, 248, 250)';
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
   const radio = (name: string) => page.getByRole('radio', { name });

@@ -17,10 +17,6 @@
 <div class="shell">
   @if (wideWeb()) {
     <header class="desktop-header">
-      <a class="desktop-brand" routerLink="/library">
-        <img src="icons/icon-192.png" width="32" height="32" alt="" />
-        <span>Iqra</span>
-      </a>
       <iqra-notification-bell />
       <iqra-account-menu />
     </header>
@@ -31,24 +27,61 @@
   </div>
 
   @if (showTabs()) {
-    <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
-      @for (tab of visibleTabs(); track tab.path) {
-        @if (tab.divider) { <hr class="nav-divider" aria-hidden="true" /> }
-        <a class="tab" [routerLink]="tab.path"
-          [attr.data-tour-target]="tab.path.slice(1)"
-          [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
-          (pointerdown)="preloadTab(tab.path)"
-          (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="wideWeb() && tab.path === '/profile' ? exactProfile : inclusiveRoute"
-          [class.within]="!wideWeb() && tab.path === '/profile' && inSettings()">
-          <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
-          <span>{{ tab.label }}</span>
-          @if (tab.path === '/review' && showDueBadge() && due() > 0) {
-            <span class="badge" data-testid="due-badge" [attr.aria-label]="dueLabel(due())">{{ due() > 99 ? '99+' : due() }}</span>
-          }
+    <aside class="sidebar-shell">
+      @if (wideWeb()) {
+        <a class="desktop-brand" routerLink="/library">
+          <img src="icons/icon-192.png" width="34" height="34" alt="" />
+          <span class="brand-copy">
+            <span class="brand-name">{{ translate('Iqra', 'اقرأ') }}</span>
+            <span class="brand-tag">{{ brandTagline }}</span>
+          </span>
         </a>
       }
-    </nav>
+      <nav class="tabbar" [attr.aria-label]="translate('Main', 'التنقّل الرئيسي')">
+        @for (tab of visibleTabs(); track tab.path) {
+          @if (tab.divider) { <hr class="nav-divider" aria-hidden="true" /> }
+          <a class="tab" [routerLink]="tab.path"
+            [attr.data-tour-target]="tab.path.slice(1)"
+            [attr.aria-busy]="tab.path === loadingTab() ? 'true' : null"
+            (pointerdown)="preloadTab(tab.path)"
+            (focus)="preloadTab(tab.path)" routerLinkActive="active" ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="wideWeb() && tab.path === '/profile' ? exactProfile : inclusiveRoute"
+            [class.within]="!wideWeb() && tab.path === '/profile' && inSettings()">
+            <span class="tab-icon" [innerHTML]="iconMarkup(tab.icon)"></span>
+            <span>{{ tab.label }}</span>
+            @if (tab.path === '/review' && showDueBadge() && due() > 0) {
+              <span class="badge" data-testid="due-badge" [attr.aria-label]="dueLabel(due())">{{ due() > 99 ? '99+' : due() }}</span>
+            }
+          </a>
+        }
+      </nav>
+      @if (wideWeb()) {
+        <div class="sidebar-footer">
+          @if (!sidebarQuoteHidden()) {
+            <section class="sidebar-quote" data-testid="sidebar-quote" [attr.aria-label]="quoteTitle">
+              <div class="sq-head">
+                <span class="sq-title">
+                  <span class="sq-ic" aria-hidden="true" [innerHTML]="iconMarkup('quote', 14)"></span>
+                  <span>{{ quoteTitle }}</span>
+                </span>
+                <button type="button" class="sq-hide" data-testid="sidebar-quote-hide"
+                  [attr.aria-label]="hideQuoteLabel" [title]="hideQuoteLabel"
+                  (click)="toggleSidebarQuote()" [innerHTML]="iconMarkup('eyeOff', 15)"></button>
+              </div>
+              <p class="sq-text" dir="auto">{{ sidebarQuote().text }}</p>
+              @if (sidebarQuote().author) {
+                <p class="sq-author" dir="auto">{{ sidebarQuote().author }}</p>
+              }
+            </section>
+          } @else {
+            <button type="button" class="sq-restore" data-testid="sidebar-quote-show" (click)="toggleSidebarQuote()">
+              <span class="sq-ic" aria-hidden="true" [innerHTML]="iconMarkup('quote', 14)"></span>
+              <span>{{ showQuoteLabel }}</span>
+            </button>
+          }
+        </div>
+      }
+    </aside>
   }
 </div>
 

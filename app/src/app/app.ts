@@ -1,5 +1,5 @@
 import { SheetStack } from './ui/sheet-stack.service';
-import { Component, DOCUMENT, HostListener, afterNextRender, computed, effect, inject } from '@angular/core';
+import { Component, DOCUMENT, HostListener, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -16,6 +16,9 @@ import { ANDROID_RELEASE } from './core/app-version';
 import { AccountMenuComponent } from './profile/account-menu.component';
 import { NotificationBellComponent } from './communication/notification-bell.component';
 import { translate } from './core/app-language';
+import { CLOCK } from './core/clock';
+import { getDevicePref, setDevicePref } from './core/device-prefs';
+import { fullQuoteOfTheDay } from './pages/library/quotes';
 import { UpdateNotice } from './core/update-notice';
 import { SettingsService } from './core/settings.service';
 import { effectivePalette } from './settings/appearance-options';
@@ -65,18 +68,34 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
 export class App {
   protected readonly translate = translate;
   private readonly doc = inject(DOCUMENT);
+  private readonly clock = inject(CLOCK);
   private readonly router = inject(Router);
   private readonly desktopFits = inject(ViewportLayout).wideWeb;
   private readonly history = inject(NavHistory);
   private readonly sheets = inject(SheetStack);
   private readonly sanitizer = inject(DomSanitizer);
-  private readonly tabIcons = new Map<IconName, SafeHtml>();
+  private readonly tabIcons = new Map<string, SafeHtml>();
   private readonly settings = inject(SettingsService);
   /** Items due now, shown as a badge on the Review tab. */
   protected readonly updates = inject(UpdateNotice);
   protected readonly androidRelease = ANDROID_RELEASE;
   protected readonly due = inject(ReviewService).dueCount();
   protected readonly showDueBadge = this.settings.showReviewDueBadge;
+  protected readonly sidebarQuoteHidden = signal(getDevicePref('hideSidebarQuote', false));
+  protected readonly quoteTitle = translate('Today\u2019s quote', 'اقتباس اليوم');
+  protected readonly hideQuoteLabel = translate('Hide today\u2019s quote', 'إخفاء اقتباس اليوم');
+  protected readonly showQuoteLabel = translate('Show today\u2019s quote', 'إظهار اقتباس اليوم');
+  protected readonly brandTagline = translate('Your personal library', 'مكتبتك الشخصية');
+  protected readonly sidebarQuote = computed(() => {
+    const [text, author] = fullQuoteOfTheDay(this.clock.now()).split(/\s+\u2014\s+/);
+    return { text, author: author ?? '' };
+  });
+
+  protected toggleSidebarQuote(): void {
+    const next = !this.sidebarQuoteHidden();
+    this.sidebarQuoteHidden.set(next);
+    setDevicePref('hideSidebarQuote', next);
+  }
   /** Dev builds only: shake, `?debug=1` or seven taps on the version open the debug screen. */
   protected readonly debug = inject(DebugTrigger);
 
@@ -162,11 +181,12 @@ export class App {
   }
 
   /** Icon markup comes from the static ICON table in icons.ts, so it is safe to trust. */
-  protected iconMarkup(name: IconName) {
-    let markup = this.tabIcons.get(name);
+  protected iconMarkup(name: IconName, size = 22) {
+    const key = `${name}:${size}`;
+    let markup = this.tabIcons.get(key);
     if (!markup) {
-      markup = this.sanitizer.bypassSecurityTrustHtml(icon(name, 22));
-      this.tabIcons.set(name, markup);
+      markup = this.sanitizer.bypassSecurityTrustHtml(icon(name, size));
+      this.tabIcons.set(key, markup);
     }
     return markup;
   }

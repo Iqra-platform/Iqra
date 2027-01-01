@@ -5,17 +5,17 @@ export const PALETTES = [
   {
     value: 'linen',
     label: translate('Warm Linen', 'مخطوطة وورق'),
-    description: translate('Soft warm parchment & forest green', 'ورق دافئ ناعم وأخضر هادئ'),
+    description: translate('Ivory paper, olive ink & warm ochre', 'ورق عاجي وزيتوني وعنبر دافئ'),
   },
   {
     value: 'emerald',
     label: translate('Andalusian Emerald', 'حِبر وزُمُرُّد'),
-    description: translate('Deep emerald ink & antique brass', 'حبر زمردي عميق ولمسة نحاسية'),
+    description: translate('Matte petrol-teal rail & antique brass', 'قائمة بترولية داكنة وذهب نحاسي'),
   },
   {
     value: 'modern',
     label: translate('Reading Lamp', 'مصباح القراءة'),
-    description: translate('Soft off-white, olive & deep navy', 'أبيض ناعم وزيتي وكحلي'),
+    description: translate('Daylight alabaster, Prussian blue & terracotta', 'نهاري صافٍ وكحلي كلاسيكي وطيني'),
   },
 ] as const;
 

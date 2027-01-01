@@ -1,9 +1,9 @@
 :host-context([data-wide-web]) .page {
   max-width: var(--desktop-page-width);
-  padding: 22px var(--desktop-page-gutter) 36px;
+  padding: 6px var(--desktop-page-gutter) 36px;
 }
 
-:host-context([data-wide-web]) .top-slot { min-height: 88px; }
+:host-context([data-wide-web]) .top-slot { min-height: 52px; }
 
 :host-context([data-wide-web]) .grid {
   grid-template-columns: repeat(auto-fill, minmax(clamp(118px, 10vw, 150px), 1fr));
