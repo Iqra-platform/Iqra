@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Polished **Library Unified Reading Desk**, **Sync status placement**, **7-column grid**, **default book covers**, and **Welcome PDF**:
+  - **Unified Reading Desk (`resume-hero.component.ts`):** Lifted **Continue reading / last read** to the top header row aligned with **Recently read**, compacted desk height and capped Recently Read mini-covers (`76px`/`72px`) so the Continue Reading hero cover (`104px`) always stays visually dominant, and isolated mixed-direction titles/authors inside `<bdi>` so English names align cleanly with the RTL start edge.
+  - **Sync status moved to Library only:** Removed `<iqra-sync-status>` from the global wide-web header and rendered it quietly beside the Library greeting on wide web (keeping its mobile placement inside the greeting card).
+  - **Wide-web Library grid:** Expanded full desktop breakpoint (`≥ 1320px`) to **7 books per row** (stepping down smoothly across 4 / 5 / 6 columns).
+  - **Default book covers:** Replaced the dark cloth-bound fallback cover with a clean **contemporary literary duo-tone** cover (warm ivory paper top, crisp dark ink title, 6 fresh mineral/jewel lower bands with subtle geometric arc).
+  - **Welcome PDF (AR & EN):** Removed the bottom green tip box on Page 1, corrected the reader toolbar instruction (*tap anywhere on the page or move the mouse toward the bottom edge*), and added clear book navigation guidance (swipe/arrow keys, continuous scroll, Contents/Search, and page jump/history) while staying strictly 3 pages with zero clipping.
+
 - Refined **Track 3.1** (auto-seeded **3-page illustrated Welcome PDF** in Arabic & English, replacing the manual Add-book EPUB option) and **Track 3.3** (simplified Book Actions to a single **Export notes** `.md` button, removing **Copy notes**). Added `/welcome/**` to `ngsw-config.json` for offline PWA caching and updated the roadmap order so **Track 4 Wave B (Reading Circles)** runs before **Track 3.5 (Production Readiness)**.
 
 - Shipped **Track 3 activation pack (3.1–3.4)** and **Library / Cover / Account Menu polish**:

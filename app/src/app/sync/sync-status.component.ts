@@ -36,19 +36,19 @@ import { SyncEngine } from './sync-engine';
     .status {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--sync-gap, 8px);
       margin: 0;
-      padding: 8px 0;
+      padding: var(--sync-padding, 8px 0);
       border: 0;
       background: none;
       color: var(--muted);
       font: inherit;
-      font-size: 13px;
+      font-size: var(--sync-font-size, 13px);
       text-align: start;
     }
     button.status { cursor: pointer; }
     button.status:disabled { cursor: default; opacity: 0.6; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+    .dot { width: var(--sync-dot, 8px); height: var(--sync-dot, 8px); border-radius: 50%; flex: none; background: var(--muted); }
     [data-status='saving'] .dot, [data-status='pending'] .dot, [data-status='connecting'] .dot { background: var(--accent); }
     [data-status='held'] .dot { background: var(--warn); }
     [data-status='synced'] .dot { background: var(--ok); }

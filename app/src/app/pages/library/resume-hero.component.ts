@@ -54,37 +54,38 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     @if (hero(); as h) {
       <div class="resume" [class.solo]="others().length === 0" [attr.data-others]="others().length" data-testid="recent">
         <section class="hero" data-testid="resume-hero" aria-labelledby="hero-label">
-          <div class="hero-cover-wrap">
-            <button type="button" class="hero-cover" tabindex="-1" aria-hidden="true" (click)="open(h.view.book)">
-              <iqra-book-cover [book]="h.view.book" />
-            </button>
-            <button type="button" class="hero-more" aria-haspopup="dialog" [attr.aria-label]="bookActionsFor(h.view.book.title)"
-              (click)="details.open(h.view.book.id)" [innerHTML]="moreIcon"></button>
-          </div>
-          <div class="hero-body">
-            <div class="hero-top">
-              <p id="hero-label" class="eyebrow">{{ copy.continue }}</p>
-              @if (h.facts.lastReadAt; as at) {
-                <span class="top-dot" aria-hidden="true">·</span>
-                <span class="last" data-testid="resume-last">{{ copy.lastRead(ago(at), h.facts.elsewhere) }}</span>
-              }
-            </div>
-            <h2 class="hero-title" dir="auto">{{ h.view.book.title }}</h2>
-            @if (h.view.book.author) { <p class="hero-author" dir="auto">{{ h.view.book.author }}</p> }
-            @if (h.facts.chapter || h.facts.page) {
-              <p class="where-text">
-                @if (h.facts.chapter; as ch) { <bdi class="chapter">{{ ch }}</bdi><span class="dot" aria-hidden="true">·</span> }
-                @if (h.facts.page; as n) { <span data-testid="recent-progress-page">{{ copy.pageOf(n, h.view.book.pageCount) }}</span> }
-              </p>
+          <div class="hero-head">
+            <p id="hero-label" class="eyebrow">{{ copy.continue }}</p>
+            @if (h.facts.lastReadAt; as at) {
+              <span class="last" data-testid="resume-last">{{ copy.lastRead(ago(at), h.facts.elsewhere) }}</span>
             }
-            <div class="progress-row">
-              <span class="bar" aria-hidden="true"><i [style.width.%]="h.percent"></i></span>
-              <span class="pct" data-testid="recent-progress">{{ h.percent }}%</span>
-            </div>
-            <div class="actions">
-              <button type="button" class="resume-btn" data-testid="recent-resume" [attr.aria-label]="openLabel(h.view, h.percent)" (click)="open(h.view.book)">
-                <i class="play" aria-hidden="true"></i>{{ copy.resume }}
+          </div>
+          <div class="hero-main">
+            <div class="hero-cover-wrap">
+              <button type="button" class="hero-cover" tabindex="-1" aria-hidden="true" (click)="open(h.view.book)">
+                <iqra-book-cover [book]="h.view.book" />
               </button>
+              <button type="button" class="hero-more" aria-haspopup="dialog" [attr.aria-label]="bookActionsFor(h.view.book.title)"
+                (click)="details.open(h.view.book.id)" [innerHTML]="moreIcon"></button>
+            </div>
+            <div class="hero-body">
+              <h2 class="hero-title"><bdi>{{ h.view.book.title }}</bdi></h2>
+              @if (h.view.book.author) { <p class="hero-author"><bdi>{{ h.view.book.author }}</bdi></p> }
+              @if (h.facts.chapter || h.facts.page) {
+                <p class="where-text">
+                  @if (h.facts.chapter; as ch) { <bdi class="chapter">{{ ch }}</bdi><span class="dot" aria-hidden="true">·</span> }
+                  @if (h.facts.page; as n) { <span data-testid="recent-progress-page">{{ copy.pageOf(n, h.view.book.pageCount) }}</span> }
+                </p>
+              }
+              <div class="progress-row">
+                <span class="bar" aria-hidden="true"><i [style.width.%]="h.percent"></i></span>
+                <span class="pct" data-testid="recent-progress">{{ h.percent }}%</span>
+              </div>
+              <div class="actions">
+                <button type="button" class="resume-btn" data-testid="recent-resume" [attr.aria-label]="openLabel(h.view, h.percent)" (click)="open(h.view.book)">
+                  <i class="play" aria-hidden="true"></i>{{ copy.resume }}
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -102,9 +103,9 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
                     <button type="button" class="recent-tile single-card" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
                       <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
                       <span class="tile-info">
-                        <span class="tile-title multi" dir="auto">{{ o.view.book.title }}</span>
+                        <span class="tile-title multi"><bdi>{{ o.view.book.title }}</bdi></span>
                         @if (o.view.book.author) {
-                          <span class="tile-author" dir="auto">{{ o.view.book.author }}</span>
+                          <span class="tile-author"><bdi>{{ o.view.book.author }}</bdi></span>
                         }
                         <span class="tile-where">
                           @if (o.facts.page; as n) { <span>{{ copy.pageShort(n) }}</span><span class="dot" aria-hidden="true">·</span> }
@@ -117,7 +118,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
                     <button type="button" class="recent-tile row-card" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
                       <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
                       <span class="tile-info">
-                        <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
+                        <span class="tile-title"><bdi>{{ o.view.book.title }}</bdi></span>
                         <span class="tile-where">
                           @if (o.facts.page; as n) { <span>{{ copy.pageShort(n) }}</span><span class="dot" aria-hidden="true">·</span> }
                           <span class="tile-pct">{{ o.percent }}%</span>
@@ -127,7 +128,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
                   } @else {
                     <button type="button" class="recent-tile" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
                       <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
-                      <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
+                      <span class="tile-title"><bdi>{{ o.view.book.title }}</bdi></span>
                       <span class="tile-pct">{{ o.percent }}%</span>
                     </button>
                   }
@@ -140,11 +141,11 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     }
   `,
   styles: `
-    :host { display: block; margin-bottom: 18px; }
+    :host { display: block; margin-bottom: 16px; }
     .resume {
       display: grid;
-      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-      align-items: center;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 372px);
+      align-items: stretch;
       border: 1px solid var(--line);
       border-radius: 20px;
       background: var(--surface);
@@ -152,14 +153,31 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       overflow: hidden;
     }
     .resume.solo { grid-template-columns: minmax(0, 1fr); }
-    .resume[data-others='1'] { grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.85fr); }
+    .resume[data-others='3'] { grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); }
+    .resume[data-others='2'],
+    .resume[data-others='1'] { grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); }
 
     .hero {
-      display: grid;
-      grid-template-columns: 118px minmax(0, 1fr);
-      gap: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 20px;
+      min-width: 0;
+    }
+    .hero-head {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      padding: 18px 22px;
+      justify-content: space-between;
+      gap: 4px 10px;
+      font-size: 12px;
+    }
+    .hero-main {
+      display: grid;
+      grid-template-columns: 104px minmax(0, 1fr);
+      gap: 16px;
+      align-items: center;
+      min-width: 0;
     }
     .hero-cover-wrap { position: relative; }
     .hero-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -181,24 +199,16 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       :host-context([dir='rtl']) .hero-cover-wrap:hover ::ng-deep .book-frame { transform: perspective(680px) rotateY(-4deg) translateY(-2px); }
     }
 
-    .hero-body { display: grid; gap: 0; min-width: 0; }
-    .hero-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px 8px;
-      font-size: 12px;
-    }
+    .hero-body { display: grid; gap: 0; min-width: 0; text-align: start; }
     .eyebrow {
       margin: 0; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .02em;
     }
-    .top-dot { color: var(--line-strong); }
     .last { min-width: 0; color: var(--muted); font-size: 12px; }
-    .hero-title { margin: 5px 0 0; font: 700 clamp(18px, 1.35vw, 20px)/1.28 var(--book); overflow-wrap: anywhere; }
-    .hero-author { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .hero-title { margin: 0; font: 700 clamp(17px, 1.3vw, 19px)/1.28 var(--book); overflow-wrap: anywhere; text-align: start; }
+    .hero-author { margin: 2px 0 0; color: var(--muted); font-size: 13px; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .where-text {
-      margin: 6px 0 0; font-size: 12.5px; color: var(--muted);
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      margin: 5px 0 0; font-size: 12.5px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start;
     }
     .dot { margin-inline: 5px; opacity: .7; }
     .progress-row {
@@ -206,15 +216,15 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       align-items: center;
       gap: 10px;
       max-width: 340px;
-      margin-top: 10px;
+      margin-top: 8px;
     }
     .bar { display: block; flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
     .bar.thin { height: 4px; margin-top: 6px; }
     .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); }
     .pct { flex: none; color: var(--accent); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
     .resume-btn {
-      display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 36px; padding: 0 20px;
+      display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 34px; padding: 0 18px;
       border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg);
       font: 600 13.5px var(--ui); white-space: nowrap; cursor: pointer;
       box-shadow: var(--shadow-sm);
@@ -224,14 +234,14 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .resume-btn:focus-visible, .recent-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .play { width: 0; height: 0; border-block: 4.5px solid transparent; border-left: 7px solid currentColor; }
 
-    /* Adaptive Recently Read rail/grid so 1, 2, 3, or 4 books fill the card cleanly with zero dead tail */
+    /* Adaptive Recently Read rail/grid so covers stay compact and always smaller than the hero cover */
     .also {
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 10px;
       min-width: 0;
-      padding: 16px 22px;
+      padding: 14px 18px;
       border-inline-start: 1px solid var(--line);
     }
     .also-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -241,16 +251,17 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     }
     .also-list {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(4, minmax(0, 72px));
+      justify-content: space-between;
+      gap: 10px;
       margin: 0;
-      padding: 2px;
+      padding: 2px 0 0;
       list-style: none;
     }
     .also-list[data-others='1'],
-    .also-list[data-others='2'] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    .also-list[data-others='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    .also-list[data-others='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .also-list[data-others='2'] { grid-template-columns: minmax(0, 1fr); gap: 8px; justify-content: stretch; }
+    .also-list[data-others='3'] { grid-template-columns: repeat(3, minmax(0, 76px)); justify-content: space-between; gap: 10px; }
+    .also-list[data-others='4'] { grid-template-columns: repeat(4, minmax(0, 72px)); justify-content: space-between; gap: 10px; }
     .also-list li { min-width: 0; }
     .recent-tile {
       display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 0;
@@ -259,10 +270,10 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     }
     .recent-tile.single-card {
       display: grid;
-      grid-template-columns: 60px minmax(0, 1fr);
+      grid-template-columns: 56px minmax(0, 1fr);
       gap: 12px;
       align-items: center;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border: 1px solid var(--line);
       border-radius: 14px;
       background: var(--surface-2);
@@ -273,7 +284,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       grid-template-columns: 42px minmax(0, 1fr);
       gap: 10px;
       align-items: center;
-      padding: 8px 10px;
+      padding: 7px 10px;
       border: 1px solid var(--line);
       border-radius: 12px;
       background: var(--surface-2);
@@ -283,29 +294,34 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .recent-tile.row-card:hover { border-color: var(--line-strong); background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface-2)); }
     .tile-cover { display: block; width: 100%; transition: transform 180ms var(--ease-out); }
     .recent-tile:hover .tile-cover { transform: translateY(-2px); }
-    .tile-info { display: grid; gap: 2px; min-width: 0; }
+    .tile-info { display: grid; gap: 2px; min-width: 0; text-align: start; }
     .tile-title {
       display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-size: 12px; font-weight: 600; color: var(--fg); line-height: 1.3;
+      font-size: 11.5px; font-weight: 600; color: var(--fg); line-height: 1.3; text-align: start;
     }
     .tile-title.multi {
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal;
-      font-size: 13px; line-height: 1.35;
+      font-size: 12.5px; line-height: 1.35;
     }
     .tile-author {
       display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-size: 11.5px; color: var(--muted);
+      font-size: 11.5px; color: var(--muted); text-align: start;
     }
     .tile-where {
       display: flex; align-items: center; font-size: 11.5px; color: var(--muted);
       font-variant-numeric: tabular-nums; margin-top: 2px;
     }
-    .tile-pct { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .tile-pct { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; }
     .single-card .tile-pct, .row-card .tile-pct { color: var(--accent); font-weight: 700; }
 
     @media (max-width: 1120px) {
-      .resume, .resume[data-others='1'] { grid-template-columns: minmax(0, 1fr); }
+      .resume,
+      .resume[data-others='3'],
+      .resume[data-others='2'],
+      .resume[data-others='1'] { grid-template-columns: minmax(0, 1fr); }
       .also { border-inline-start: 0; border-top: 1px solid var(--line); }
+      .also-list[data-others='3'],
+      .also-list[data-others='4'] { justify-content: start; gap: 14px; }
     }
   `,
 })

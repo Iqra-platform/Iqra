@@ -6,7 +6,7 @@
 **Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
 **Design craft skill:** [`.agents/skills/iqra-design-craft/SKILL.md`](../../../.agents/skills/iqra-design-craft/SKILL.md)
 **Dev Web:** https://develop-iqra.ibrahim0diab.workers.dev
-**Latest Android Dev APK:** `android-dev-2.0.0-build.75` (to be superseded after Welcome PDF + Export notes polish merges)
+**Latest Android Dev APK:** `android-dev-2.0.0-build.76` (to be superseded after Library desk / Sync / Grid / Cover / Welcome PDF polish merges)
 
 ## Locked-in decisions log
 
@@ -51,6 +51,7 @@
 - [x] Stage 12: `403 consent_required` / `reauth_required` Gateway session reset for Web & Android reconnect recovery, adaptive Recently Read layouts for 1–4 books, centered Filter pill icon, theme-adaptive inline SVG sidebar brand mark, cleaned Account menu (removed redundant name/sync header), and wide-web Stats side-by-side Breakdown beside Activity with fluid Bar chart and Donut mini-bars (`PR #249`, `c3abf39`).
 - [x] Stage 13: Unified **Reading activity** + **Breakdown** inside `[data-testid="period-card"]` beneath one shared **Pages / Time** toggle (side-by-side on wide web), plus complete `consent_required` / `reauth_required` sync recovery (`DevGatewaySession.disconnect()` clearing `__Host-iqra_rt`, `401 reauth_required` matching, `SyncEngine` mid-pass `paused` transition, `DevGatewayConsentError` toast, and Android `forceRefreshToken`) (`PR #251`).
 - [x] Stage 14 (with Track 3.1–3.4): Enlarged Continue Reading hero cover (`118px`), removed redundant `Settings` row from desktop Account menu, redesigned offline cloth-bound default book cover (spine band, gilt frame, balanced word wrap), plus standalone interactive HTML mock studios for Stats and 7 artisan Quote Share Cards (branch `feat/track3-activation-pack-and-ui-craft`).
+- [x] Stage 15 (owner review polish): Compact **Unified Reading Desk** (aligned top header, dominant `104px` hero vs `76px`/`72px` Recently Read covers, `<bdi>` RTL alignment for English authors), moved `<iqra-sync-status>` out of global header to beside the Library greeting, **7-column** wide-web Library grid (`≥ 1320px`), **contemporary duo-tone** default book cover (+ 4-direction `iqra-default-covers-mock.html` studio), fixed inline-base64 `iqra-quote-card-studio.html`, and updated 3-page AR/EN **Welcome PDFs** (removed Page 1 green tip, fixed toolbar copy, added navigation guidance).
 
 ### Track 3 — v1.0 Launch & Activation Pack
 

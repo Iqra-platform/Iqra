@@ -34,7 +34,12 @@ import { NotificationBellComponent } from '../../communication/notification-bell
       <iqra-notification-bell />
     </div>
     <header class="hello card">
-      <h1 data-testid="welcome">{{ welcomeText() }}</h1>
+      <div class="welcome-head">
+        <h1 data-testid="welcome">{{ welcomeText() }}</h1>
+        @if (wide()) {
+          <iqra-sync-status class="welcome-sync" />
+        }
+      </div>
       <div class="greeting-row">
         <div class="quote-wrap">
           <button
@@ -97,6 +102,7 @@ import { NotificationBellComponent } from '../../communication/notification-bell
     .wordmark { color: var(--accent); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
     .card { padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm); }
     .hello { margin-bottom: 14px; }
+    .welcome-head { display: block; }
     .greeting-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; }
     .stats {
       display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%;
