@@ -18,7 +18,7 @@ const bridge = registerPlugin<{
 }>('IqraAndroidAccess');
 
 const google = registerPlugin<{
-  authorize(input: { email: string; scopes: string[]; serverClientId: string }): Promise<{ code: string }>;
+  authorize(input: { email: string; scopes: string[]; serverClientId: string; forceRefreshToken?: boolean }): Promise<{ code: string }>;
 }>('IqraGoogleAuthorization');
 
 type Saved = { email: string; access: AccessGrant; refreshToken: string };
@@ -88,6 +88,7 @@ export class AndroidDevGateway implements CommunicationSession {
   private pending?: Promise<void>;
   private connection?: Promise<void>;
   private connectionInteractive = false;
+  private forceRefreshToken = false;
   private generation = 0;
   readonly accountId = computed(() => {
     const session = this.active();
@@ -192,12 +193,18 @@ export class AndroidDevGateway implements CommunicationSession {
       const access = await attempt.complete(callback);
       if (generation !== this.generation || this.email() !== email) return;
       stage = 'google';
-      const { code } = await this.transport.google.authorize({ email, scopes: SCOPES.split(' '), serverClientId: DEV_GATEWAY_CHECK.clientId });
+      const { code } = await this.transport.google.authorize({
+        email,
+        scopes: SCOPES.split(' '),
+        serverClientId: DEV_GATEWAY_CHECK.clientId,
+        ...(this.forceRefreshToken ? { forceRefreshToken: true } : {}),
+      });
       if (generation !== this.generation || this.email() !== email) return;
       stage = 'gateway';
       const response = await this.send(access, '/v1/auth/google', {
         method: 'POST', body: JSON.stringify({ code, platform: 'android', redirectUri: androidAccessCallback, appVersion: APP_VERSION }),
       });
+      if (response.status === 409) this.forceRefreshToken = true;
       stage = response.ok ? 'session' : 'gateway-' + response.status;
       await this.accept(access, email, generation, response);
     } catch (error) {
@@ -223,8 +230,9 @@ export class AndroidDevGateway implements CommunicationSession {
     if (!this.saved || this.accountId() !== accountId) return new Response(null, { status: 401 });
     const generation = this.generation;
     const response = await this.send(this.saved.access, url.pathname + url.search, init, this.active()?.accessToken);
-    if (response.status === 403 && this.accountId() === accountId && await isConsentRequired(response) &&
+    if ((response.status === 403 || response.status === 401) && this.accountId() === accountId && await isConsentRequired(response) &&
       generation === this.generation) {
+      this.forceRefreshToken = true;
       this.clear();
       return response;
     }
@@ -324,6 +332,7 @@ export class AndroidDevGateway implements CommunicationSession {
     this.saved = { access, email, refreshToken: tokens.refreshToken };
     await this.transport.bridge.write({ value: JSON.stringify(this.saved) });
     if (generation !== this.generation || this.email() !== email) return;
+    this.forceRefreshToken = false;
     this.revoked.set(null);
     this.active.set({ accountId: account.id, email, accessToken: tokens.accessToken, until: Date.now() + tokens.expiresIn * 1000, capabilities: gatewayCapabilities(view) });
     diag('gateway', 'Android session connected');

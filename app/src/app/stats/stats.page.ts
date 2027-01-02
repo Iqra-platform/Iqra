@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { appLanguage, translate } from '../core/app-language';
 import { ViewportLayout } from '../core/viewport-layout';
 import { amountText, goalHistory, goalPace, goalSentence, periodEndText } from './goal-insight';
@@ -62,7 +61,7 @@ const LOAD_TIMEOUT_MS = 8000;
  */
 @Component({
   selector: 'iqra-stats-page',
-  imports: [NgTemplateOutlet, BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
+  imports: [BackLinkDirective, ChartComponent, DonutComponent, GoalEditorSheet, HeatmapComponent, StatsFiltersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page" [attr.data-ready]="ready() ? '' : null">
@@ -211,103 +210,103 @@ const LOAD_TIMEOUT_MS = 8000;
             <span class="d">{{ l.booksFinished(periodBookCount().finished) }}</span>
           </div>
         </div>
-        @if (period() === 'all') {
-          @if (periodEmpty()) {
+        @if (periodEmpty()) {
+          @if (period() === 'all') {
             <p class="empty" data-testid="all-empty">{{ emptyText() }}</p>
+          } @else {
+            <div class="period-chart" data-testid="chart-card">
+              <h3>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h3>
+              <p class="empty">{{ emptyText() }}</p>
+            </div>
           }
         } @else {
-        <div class="period-chart" data-testid="chart-card">
-          <h3>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h3>
-          @if (periodEmpty()) {
-            <p class="empty">{{ emptyText() }}</p>
-          } @else {
-            <div class="seg" role="group" [attr.aria-label]="l.dayByDay">
+          <div class="activity-body">
+            <div class="seg measure-seg" role="group" [attr.aria-label]="period() === 'all' ? l.split.measure : l.dayByDay">
               <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ l.pages }}</button>
               <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
             </div>
-            @if (period() === 'week') {
-              <iqra-bar-chart
-                class="week-chart"
-                [bars]="bars()"
-                [unit]="measure()"
-                [label]="l.dayByDay"
-                [interactive]="true"
-                [selected]="selectedBar()"
-                (pick)="pickBar($event)"
-              />
-            } @else {
-              <iqra-heatmap
-                [period]="heatPeriod()"
-                [anchor]="shown()"
-                [weekStartsOn]="weekStartsOn()"
-                [days]="heatDays()"
-                [categories]="categories()"
-                [measure]="measure()"
-                [selected]="selectedDay()"
-                [scrollToEnd]="period() === 'year' && isCurrent()"
-                (pick)="pickDay($event)"
-              />
-            }
-            @if (dayRows(); as rows) {
-                <div class="day-detail" data-testid="day-detail">
-                  <div class="day-head">
-                    <button type="button" class="step" data-testid="day-prev" [attr.aria-label]="l.heat.prevDay" [disabled]="prevDay() === null" (click)="stepDay(-1)" [innerHTML]="prevIcon"></button>
-                    <h3>{{ l.heat.readOn(selectedLabel()) }}</h3>
-                    <button type="button" class="step" data-testid="day-next" [attr.aria-label]="l.heat.nextDay" [disabled]="nextDay() === null" (click)="stepDay(1)" [innerHTML]="nextIcon"></button>
-                  </div>
-                  @if (rows.length === 0) {
-                    <p class="empty">{{ l.heat.noBooksThatDay }}</p>
+            <div class="activity-visuals" [class.has-split]="period() !== 'all' && slices().length > 0">
+              @if (period() !== 'all') {
+                <div class="visual-pane chart-pane" data-testid="chart-card">
+                  <h3>{{ period() === 'week' ? l.dayByDay : l.heatTitle[heatPeriod()] }}</h3>
+                  @if (period() === 'week') {
+                    <iqra-bar-chart
+                      class="week-chart"
+                      [bars]="bars()"
+                      [unit]="measure()"
+                      [label]="l.dayByDay"
+                      [interactive]="true"
+                      [selected]="selectedBar()"
+                      (pick)="pickBar($event)"
+                    />
+                  } @else {
+                    <iqra-heatmap
+                      [period]="heatPeriod()"
+                      [anchor]="shown()"
+                      [weekStartsOn]="weekStartsOn()"
+                      [days]="heatDays()"
+                      [categories]="categories()"
+                      [measure]="measure()"
+                      [selected]="selectedDay()"
+                      [scrollToEnd]="period() === 'year' && isCurrent()"
+                      (pick)="pickDay($event)"
+                    />
                   }
-                  <ul class="plist">
-                    @for (r of rows; track r.id) {
-                      <li>
-                        <button type="button" class="progress-row" (click)="details.open(r.id, 'stats')">
-                          <span class="bt" dir="auto">{{ r.title }}</span>
-                          <span class="bs">{{ r.text }}</span>
-                        </button>
-                      </li>
-                    }
-                  </ul>
+                  @if (dayRows(); as rows) {
+                    <div class="day-detail" data-testid="day-detail">
+                      <div class="day-head">
+                        <button type="button" class="step" data-testid="day-prev" [attr.aria-label]="l.heat.prevDay" [disabled]="prevDay() === null" (click)="stepDay(-1)" [innerHTML]="prevIcon"></button>
+                        <h3>{{ l.heat.readOn(selectedLabel()) }}</h3>
+                        <button type="button" class="step" data-testid="day-next" [attr.aria-label]="l.heat.nextDay" [disabled]="nextDay() === null" (click)="stepDay(1)" [innerHTML]="nextIcon"></button>
+                      </div>
+                      @if (rows.length === 0) {
+                        <p class="empty">{{ l.heat.noBooksThatDay }}</p>
+                      }
+                      <ul class="plist">
+                        @for (r of rows; track r.id) {
+                          <li>
+                            <button type="button" class="progress-row" (click)="details.open(r.id, 'stats')">
+                              <span class="bt" dir="auto">{{ r.title }}</span>
+                              <span class="bs">{{ r.text }}</span>
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
                 </div>
-            }
-          }
-        </div>
-        }
-        @if (!wide()) { <ng-container [ngTemplateOutlet]="breakdownTpl" /> }
-        </section>
-        @if (wide() && !periodEmpty() && slices().length > 0) {
-          <section class="card breakdown-card" data-testid="breakdown-card">
-            <h2>{{ l.breakdownTitle }}</h2>
-            <ng-container [ngTemplateOutlet]="breakdownTpl" />
-          </section>
-        }
-        </div>
-      }
-      <ng-template #breakdownTpl>
-        @if (!periodEmpty() && slices().length > 0) {
-          <div class="period-chart" data-testid="distribution">
-            <h3>
-              <button type="button" class="split" data-testid="split-toggle" [attr.data-split]="splitBy()"
-                [attr.aria-label]="l.split.switchTo(splitLabel(splitBy()), splitLabel(nextSplit()))" (click)="cycleSplit()">
-                {{ splitLabel(splitBy()) }}<span class="swap" aria-hidden="true">⇄</span>
-              </button>
-            </h3>
-            @if (period() === 'all') {
-              <div class="seg" role="group" [attr.aria-label]="l.split.measure">
-                <button type="button" [attr.aria-pressed]="measure() === 'pages'" (click)="measure.set('pages')">{{ l.pages }}</button>
-                <button type="button" [attr.aria-pressed]="measure() === 'time'" (click)="measure.set('time')">{{ l.time }}</button>
-              </div>
-            }
-            <iqra-donut [slices]="slices()" [expanded]="otherOpen()" (expand)="otherOpen.set(true)" (collapse)="otherOpen.set(false)" />
+              }
+              @if (slices().length > 0) {
+                <div class="visual-pane breakdown-pane" data-testid="distribution">
+                  <div class="breakdown-head">
+                    <h3>{{ l.breakdownTitle }}</h3>
+                    <button type="button" class="split" data-testid="split-toggle" [attr.data-split]="splitBy()"
+                      [attr.aria-label]="l.split.switchTo(splitLabel(splitBy()), splitLabel(nextSplit()))" (click)="cycleSplit()">
+                      {{ splitLabel(splitBy()) }}<span class="swap" aria-hidden="true">⇄</span>
+                    </button>
+                  </div>
+                  <iqra-donut [slices]="slices()" [expanded]="otherOpen()" (expand)="otherOpen.set(true)" (collapse)="otherOpen.set(false)" />
+                </div>
+              }
+            </div>
           </div>
         }
-      </ng-template>
+        </section>
+        </div>
+      }
       <iqra-goal-editor-sheet [open]="editorOpen()" [goal]="editing()" [categories]="categories()" [sessions]="sessionsRec() ?? []" [books]="books()" [weekStartsOn]="weekStartsOn()" (closed)="editorOpen.set(false)" />
     </section>
   `,
   styleUrl: './stats.desktop.css',
   styles: `
     .period-chart { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .activity-body { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .activity-visuals { display: grid; gap: 16px; }
+    .visual-pane { min-width: 0; }
+    .visual-pane > h3, .breakdown-head h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .visual-pane > h3 { margin-bottom: 10px; }
+    .breakdown-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .activity-visuals.has-split .breakdown-pane { padding-top: 14px; border-top: 1px solid var(--line); }
     .page { padding: 16px var(--gutter) 24px; max-width: 720px; margin: 0 auto; }
     h1 { margin: 0; font-family: var(--book); font-size: 28px; font-weight: 600; }
     .hdr { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }

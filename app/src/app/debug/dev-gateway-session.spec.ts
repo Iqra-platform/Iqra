@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
-import { DevGatewayAccessError, DevGatewaySession } from './dev-gateway-session';
+import { DevGatewayAccessError, DevGatewayConsentError, DevGatewaySession } from './dev-gateway-session';
 import { matchingDevIdentity } from './dev-reader-session';
 
 const version = '2.0.0-dev';
@@ -111,4 +111,38 @@ it('throws DevGatewayAccessError on Cloudflare Access Managed OAuth 401 challeng
   const session = new DevGatewaySession(settings, fetcher);
   await expect(session.refresh()).rejects.toBeInstanceOf(DevGatewayAccessError);
   await expect(session.refresh()).rejects.toThrow('Cloudflare Access');
+});
+
+it('disconnects by clearing verified state immediately, signing out the cookie, and awaiting sign-out before refresh or sign-in', async () => {
+  const profile = { account: { id: 'test-account-id', email: 'reader@example.test' } };
+  let finishSignOut!: (response: Response) => void;
+  const order: string[] = [];
+  const fetcher = vi.fn<typeof fetch>(async (input) => {
+    const path = new URL(String(input)).pathname;
+    order.push(path);
+    if (path === '/v1/auth/google') return Response.json({ accessToken: 'first-iqra-token' });
+    if (path === '/v1/me') return Response.json(profile);
+    if (path === '/v1/auth/signout') return new Promise<Response>((resolve) => { finishSignOut = resolve; });
+    if (path === '/v1/auth/refresh') return Response.json({ accessToken: 'second-iqra-token' });
+    throw new Error(`Unexpected path: ${path}`);
+  });
+  const session = new DevGatewaySession(settings, fetcher);
+  await session.signIn('synthetic-code');
+  expect(session.verified()?.accessToken).toBe('first-iqra-token');
+
+  session.disconnect();
+  expect(session.verified()).toBeNull();
+  const refreshPromise = session.refresh();
+  expect(order).toEqual(['/v1/auth/google', '/v1/me', '/v1/auth/signout']);
+  expect(new Headers(fetcher.mock.calls[2][1]?.headers).get('Authorization')).toBe('Bearer first-iqra-token');
+
+  finishSignOut(new Response(null, { status: 204 }));
+  await expect(refreshPromise).resolves.toBe(profile.account.email);
+  expect(order).toEqual(['/v1/auth/google', '/v1/me', '/v1/auth/signout', '/v1/auth/refresh', '/v1/me']);
+});
+
+it('throws DevGatewayConsentError when /v1/auth/google returns 409', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: 'consent_required' }, { status: 409 }));
+  const session = new DevGatewaySession(settings, fetcher);
+  await expect(session.signIn('synthetic-code')).rejects.toBeInstanceOf(DevGatewayConsentError);
 });

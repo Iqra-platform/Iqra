@@ -586,6 +586,21 @@ describe('StatsPage', () => {
       expect(toggle().getAttribute('data-split')).toBe('book');
     });
 
+    it('keeps Reading activity and Breakdown together inside period-card under one shared measure toggle', async () => {
+      await seedTwoCategories();
+      await db.sessions.bulkPut([
+        session('s1', at(11, 16), range(6), 10 * 60_000, 'b1'),
+        session('s2', at(11, 17), range(2), 30 * 60_000, 'b2'),
+      ]);
+      await create();
+      const card = el.querySelector('[data-testid="period-card"]')!;
+      expect(el.querySelector('[data-testid="breakdown-card"]')).toBeNull();
+      expect(card.querySelector('[data-testid="chart-card"]')).not.toBeNull();
+      expect(card.querySelector('[data-testid="distribution"]')).not.toBeNull();
+      expect(card.querySelectorAll('.measure-seg')).toHaveLength(1);
+      expect(card.querySelector('.activity-visuals.has-split')).not.toBeNull();
+    });
+
     it('changing period clears the selected day', async () => {
       await db.sessions.put(session('s1', at(11, 3), range(2)));
       await create();

@@ -1081,6 +1081,26 @@ describe('SyncEngine', () => {
     expect(JSON.parse(fixture.shards.get('library.json')!.text).tables.books.map((r: Book) => r.id).sort()).toEqual(['first', 'second']);
   });
 
+  it('transitions to paused when a Gateway session disconnects mid-pass on consent_required', async () => {
+    let account: string | null = 'synthetic-reader';
+    const session: CommunicationSession = {
+      accountId: () => account,
+      request: async (path, init) => {
+        if (path === '/v1/sync/state') return Response.json({ revision: 0, shards: {} });
+        if (path === '/v1/sync/shards/library.json' && init?.method === 'PUT') {
+          account = null;
+          return Response.json({ error: 'consent_required' }, { status: 403 });
+        }
+        throw new Error(`Unexpected request: ${path}`);
+      },
+    };
+    const reader = makeDevice('iqra-cas-consent', 'reader', new GatewayDrive(session), session);
+    await reader.auth.signIn();
+    await reader.repo.put<Book>('books', bookDraft('first'));
+    await reader.engine.syncNow();
+    expect(reader.engine.status()).toBe('paused');
+  });
+
   it('defers automatic book progress but keeps deliberate library edits on their existing timer', async () => {
     const book = await a.repo.put<Book>('books', bookDraft('progress', { pageCount: 100, addedAt: -120_000 }));
     await a.engine.syncNow();

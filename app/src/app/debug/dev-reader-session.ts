@@ -7,7 +7,7 @@ import type { CommunicationSession } from '../communication/communication';
 import { gatewayReaderSession } from '../communication/gateway-session';
 import { DEVICE_ID } from '../core/ids';
 import { DEBUG_TOOLS } from './debug-flag';
-import { DevGatewayAccessError, type DevGatewaySession } from './dev-gateway-session';
+import { DevGatewayAccessError, DevGatewayConsentError, type DevGatewaySession } from './dev-gateway-session';
 import { DEV_GATEWAY_SESSION } from './dev-gateway-session.token';
 import { diag } from './diag-log';
 
@@ -35,7 +35,7 @@ export function devCommunicationSession(): CommunicationSession | null {
   effect(() => {
     const email = auth.state() !== 'signed-out' ? auth.profile()?.email?.trim().toLowerCase() ?? null : null;
     if (!email) {
-      if (attemptedEmail !== null) { generation++; dev.forget(); connecting.set(false); }
+      if (attemptedEmail !== null) { generation++; dev.disconnect(); connecting.set(false); }
       attemptedEmail = null;
       return;
     }
@@ -44,7 +44,7 @@ export function devCommunicationSession(): CommunicationSession | null {
     attemptedEmail = email;
     generation++;
     if (identity()) return;
-    if (switched || dev.verified()) dev.forget();
+    if (switched || dev.verified()) dev.disconnect();
 
     const attempt = generation;
     untracked(() => {
@@ -97,8 +97,9 @@ export function devCommunicationSession(): CommunicationSession | null {
                 } else finish();
               }, (error) => {
                 const access = error instanceof DevGatewayAccessError;
-                diag('gateway', 'Web gateway sign-in failed', { access });
-                finish(access ? error : new Error('Could not sign in.'));
+                const consent = error instanceof DevGatewayConsentError;
+                diag('gateway', 'Web gateway sign-in failed', { access, consent });
+                finish(access || consent ? error : new Error('Could not sign in.'));
               });
             },
             error_callback: () => finish(new Error('Could not open Google sign-in.')),
@@ -111,9 +112,9 @@ export function devCommunicationSession(): CommunicationSession | null {
     async request(path, init) {
       const original = identity();
       const response = await session.request(path, init);
-      if (response.status === 403 && original && identity()?.accountId === original.accountId &&
+      if ((response.status === 403 || response.status === 401) && original && identity()?.accountId === original.accountId &&
         await isConsentRequired(response)) {
-        if (identity()?.accessToken === original.accessToken) dev.forget();
+        if (identity()?.accessToken === original.accessToken) dev.disconnect();
         return response;
       }
       if (response.status !== 401 || !original || identity()?.accountId !== original.accountId) return response;
