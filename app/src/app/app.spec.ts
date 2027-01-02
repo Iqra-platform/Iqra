@@ -211,8 +211,13 @@ describe('App shell', () => {
     await go('/library');
 
     expect(el.querySelectorAll('nav.tabbar a.tab')).toHaveLength(6);
+    expect(el.querySelector('.desktop-header iqra-sync-status')).toBeNull();
     expect(el.querySelector('[data-testid="sidebar-quote"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="sidebar-quote-show"]')).toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('iqra-library-top iqra-sync-status')).not.toBeNull();
+    });
 
     el.querySelector<HTMLButtonElement>('[data-testid="sidebar-quote-hide"]')!.click();
     fixture.detectChanges();

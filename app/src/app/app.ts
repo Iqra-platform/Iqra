@@ -25,7 +25,6 @@ import { effectivePalette } from './settings/appearance-options';
 import { COPY } from './ui/copy';
 import { icon, IconName } from './ui/icons';
 import { ReconnectBannerComponent } from './sync/reconnect-banner.component';
-import { SyncStatusComponent } from './sync/sync-status.component';
 import { ToastComponent } from './ui/toast.component';
 import { NavHistory } from './ui/nav-history.service';
 import { backFallback } from './ui/back-fallback';
@@ -52,7 +51,6 @@ const TABLESS_ROUTE = /^\/(welcome|read)(?:[/?#]|$)/;
     RouterLinkActive,
     ToastComponent,
     ReconnectBannerComponent,
-    SyncStatusComponent,
     OpenBookSheetComponent,
     RemoveBookSheetComponent,
     BookDetailsSheetComponent,
