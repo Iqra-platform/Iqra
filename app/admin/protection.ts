@@ -83,28 +83,40 @@ export class AdminProtection {
   readonly unifiedLimitRows = computed(() => {
     const report = this.snapshot();
     const threshold = this.activeThreshold();
+    const settled = report?.metrics.settledThresholds ?? [];
+    const denials = report?.metrics.observedDenials ?? [];
     const keys = [...new Set([
       ...DEFAULT_LIMIT_KEYS,
-      ...(report?.metrics.settledThresholds ?? []).map(row => row.limitKey),
-      ...(report?.metrics.observedDenials ?? []).map(row => row.limitKey),
+      ...settled.map(row => row.limitKey),
+      ...denials.map(row => row.limitKey),
     ])];
+    const orderIndex = (key: string) => {
+      const idx = DEFAULT_LIMIT_KEYS.indexOf(key);
+      return idx === -1 ? 999 : idx;
+    };
     return keys.map(key => {
-      const sample = (report?.metrics.settledThresholds ?? []).find(row => row.limitKey === key && row.threshold === threshold);
-      const denial = (report?.metrics.observedDenials ?? []).find(row => row.limitKey === key);
+      const sample = settled.find(row => row.limitKey === key && row.threshold === threshold);
+      const fitSample = settled.find(row => row.limitKey === key && row.threshold === 100)
+        ?? settled.find(row => row.limitKey === key && row.threshold === 90);
+      const denial = denials.find(row => row.limitKey === key);
       const observed = sample?.observedAccounts ?? 0;
       const reached = sample?.reachedAccounts ?? 0;
       const denied = denial?.deniedAccounts ?? (report ? 0 : null);
       const reachedPct = observed > 0 ? (reached / observed) * 100 : null;
       const subShare = reached > 0 && sample ? (sample.subscriberReached / reached) * 100 : null;
+      const highPct = fitSample && fitSample.observedAccounts > 0
+        ? (fitSample.reachedAccounts / fitSample.observedAccounts) * 100
+        : null;
+      // Fit always evaluates denials and high-threshold saturation (90-100%) so low threshold inspection never distorts it.
       const status: 'strict' | 'watch' | 'ok' | 'none' = !report
         ? 'none'
-        : (denied ?? 0) > 0 || (reachedPct ?? 0) >= 15
+        : (denied ?? 0) > 0 || (highPct ?? 0) >= 15
           ? 'strict'
-          : (reachedPct ?? 0) >= 5
+          : (highPct ?? 0) >= 5
             ? 'watch'
             : 'ok';
       return { key, threshold, observed: report ? observed : null, reached: report ? reached : null, reachedPct, subShare, denied, status };
-    }).sort((a, b) => (b.denied ?? -1) - (a.denied ?? -1) || (b.reached ?? -1) - (a.reached ?? -1));
+    }).sort((a, b) => (b.denied ?? -1) - (a.denied ?? -1) || orderIndex(a.key) - orderIndex(b.key) || a.key.localeCompare(b.key));
   });
 
   readonly detailRows = computed(() => {

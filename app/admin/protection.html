@@ -21,7 +21,7 @@
       <span class="kpi-go">{{ queueState() === 'blocked' ? t('Filtering · click to clear', 'مُصفّى · انقر للإلغاء') : t('Filter blocked', 'تصفية المحظورين') }}</span>
     </button>
     <button type="button" class="kpi-drill" (click)="openInReaders({ limitKey: topDeniedLimit()?.limitKey ?? 'books.up.bytesPerDay', threshold: 90 })">
-      <small>{{ t('Denied in snapshot', 'حالات رفض في اللقطة') }}</small>
+      <small>{{ t('Recorded denials', 'حالات رفض مسجّلة') }}</small>
       <strong>{{ snapshot() ? num(totalDenials()) : '—' }}</strong>
       <span class="kpi-go">{{ t('Open in Readers →', 'فتح في القرّاء ←') }}</span>
     </button>
@@ -82,7 +82,7 @@
       <div>
         <h2 id="limit-analysis-heading">{{ t('Limit analysis & fit', 'تحليل الحدود وملاءمتها') }}</h2>
         @if (report) {
-          <small>{{ t('Snapshot:', 'اللقطة:') }} <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC · {{ t('Click any limit name to inspect all thresholds.', 'انقر اسم أي حد لاستعراض جميع العتبات.') }}</small>
+          <small>{{ t('Updated:', 'آخر تحديث:') }} <bdi>{{ report.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC · {{ t('Reflects historical peaks over the report period; Reader 360 shows live current-window counters.', 'يعكس أعلى استهلاك تاريخي خلال فترة التقرير، بينما يعرض ملف القارئ العدادات الفورية الحالية.') }}</small>
         } @else {
           <small>{{ t('Run the report to measure where readers reach configured limits.', 'شغّل التقرير لقياس مواضع وصول القرّاء إلى الحدود المضبوطة.') }}</small>
         }

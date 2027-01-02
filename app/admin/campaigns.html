@@ -27,12 +27,12 @@
 </section>
 @if (available()) {
   <div class="communication-grid">
-  <section aria-labelledby="compose-heading">
+  <section class="report-card" aria-labelledby="compose-heading">
     <h2 id="compose-heading">{{ t('Campaign draft', 'مسودة الحملة') }}</h2>
     <form (submit)="$event.preventDefault(); save()">
       <fieldset [disabled]="busy()">
-        <div class="filters">
-          <div>
+        <div class="form-grid campaign-filters">
+          <div class="form-field">
             <label for="campaign-plan">{{ t('Audience plan', 'باقة الجمهور') }}</label>
             <select id="campaign-plan" [value]="form().planCode || ''" (change)="edit({ planCode: $any($event.target).value || null })">
               <option value="">{{ t('All plans', 'كل الباقات') }}</option>
@@ -42,7 +42,7 @@
             </select>
             <small class="setting-desc">{{ t('Matches the reader’s current plan.', 'يطابق باقة القارئ الحالية.') }}</small>
           </div>
-          <div>
+          <div class="form-field">
             <label for="campaign-age">{{ t('Account age', 'عمر الحساب') }}</label>
             <select id="campaign-age" [value]="form().accountAge" (change)="edit({ accountAge: $any($event.target).value })">
               <option value="all">{{ t('Any age', 'كل الحسابات') }}</option>
@@ -52,7 +52,7 @@
             </select>
             <small class="setting-desc">{{ t('Calendar time since account signup.', 'المدة الزمنية منذ إنشاء الحساب.') }}</small>
           </div>
-          <div>
+          <div class="form-field">
             <label for="campaign-channel">{{ t('Channel', 'القناة') }}</label>
             <select id="campaign-channel" [value]="form().channel" (change)="edit({ channel: $any($event.target).value })">
               <option value="in_app">{{ t('In the app', 'داخل التطبيق') }}</option>
@@ -61,7 +61,7 @@
             </select>
             <small class="setting-desc">{{ t('In-app delivery is live; device push notifications are not enabled yet.', 'الإرسال داخل التطبيق فعّال؛ تنبيهات الجهاز غير متاحة بعد.') }}</small>
           </div>
-          <div>
+          <div class="form-field">
             <label for="campaign-destination">{{ t('Destination', 'وجهة الإشعار') }}</label>
             <select id="campaign-destination" [value]="form().destination" (change)="edit({ destination: $any($event.target).value })">
               <option value="library">{{ t('Library', 'المكتبة') }}</option>

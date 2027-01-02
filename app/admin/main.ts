@@ -20,8 +20,9 @@ import {
   type PlanCatalog, type PlanEntry, type PlanOperation,
 } from './plans';
 import {
-  advancedGroups, current, defaultValueFor, definitions, getSettings, helpFor, isModifiedFromDefault, labelFor,
-  parseValue, readWithRetry, saveSettings, switchKeys, unitFor, type Change, type Language, type Settings,
+  advancedGroups, current, defaultValueFor, definitions, formatHumanRange, formatHumanValue, getSettings, helpFor,
+  inputUnitBadge, isByteSetting, isModifiedFromDefault, labelFor, parseInputDisplay, readWithRetry, saveSettings,
+  switchKeys, toInputDisplay, unitFor, type Change, type Language, type Settings, type Value,
 } from './settings';
 
 type PlanEdit = {
@@ -209,7 +210,7 @@ class AdminSettings {
       const scope = sep > -1 ? token.slice(0, sep) : 'switch';
       const key = sep > -1 ? token.slice(sep + 2) : token;
       try {
-        const value = parseValue(key, raw, this.language());
+        const value = parseInputDisplay(key, raw, this.language());
         const before = current(settings, scope === 'switch' ? 'free' : scope, key);
         if (before !== undefined && JSON.stringify(value) !== JSON.stringify(before)) {
           changes.push({ scope, key, value, before });
@@ -394,15 +395,28 @@ class AdminSettings {
     if (panel === 'protection') return b.protection;
     return 0;
   }
-  rangeText(key: string) {
-    const def = definitions[key];
-    if (!def || def.min === undefined || def.max === undefined) return '—';
-    return `${def.min} – ${def.max}`;
+  rangeText(key: string) { return formatHumanRange(key, this.language()); }
+  unitBadge(key: string) { return inputUnitBadge(key, this.language()); }
+  displayValue(key: string, value: Value | undefined) { return formatHumanValue(key, value, this.language()); }
+  humanHint(scope: string, key: string): string {
+    const raw = this.field(scope, key);
+    if (!raw.trim()) return '';
+    try {
+      const parsed = parseInputDisplay(key, raw, this.language());
+      const unit = definitions[key]?.unit;
+      if (typeof parsed !== 'number') return '';
+      if (unit === 'bytes' && parsed >= 1_000_000_000) return `= ${formatHumanValue(key, parsed, this.language())}`;
+      if (unit === 'seconds' && parsed >= 60) return `= ${formatHumanValue(key, parsed, this.language())}`;
+      if (unit === 'ratio' || unit === 'hours') return `= ${formatHumanValue(key, parsed, this.language())}`;
+      if (parsed >= 1000 && unit !== 'bytes') return `= ${formatHumanValue(key, parsed, this.language())}`;
+      return '';
+    } catch { return ''; }
   }
   fieldToken(scope: string, key: string) { return `${scope}::${key}`; }
   field(scope: string, key: string) {
     const token = this.fieldToken(scope, key);
-    return this.edits()[token] ?? String(current(this.settings()!, scope === 'switch' ? 'free' : scope, key) ?? '');
+    if (token in this.edits()) return this.edits()[token];
+    return toInputDisplay(key, current(this.settings()!, scope === 'switch' ? 'free' : scope, key));
   }
   fieldError(scope: string, key: string) { return this.editsInfo().errors[this.fieldToken(scope, key)]; }
   isModified(scope: string, key: string) {
@@ -416,16 +430,16 @@ class AdminSettings {
     const token = this.fieldToken(scope, key);
     this.edits.update(edits => {
       const next = { ...edits };
-      const orig = String(current(this.settings()!, scope === 'switch' ? 'free' : scope, key));
-      if (value === orig) delete next[token];
+      const origDisplay = toInputDisplay(key, current(this.settings()!, scope === 'switch' ? 'free' : scope, key));
+      if (value === origDisplay) delete next[token];
       else next[token] = value;
       return next;
     });
   }
   resetKeyToDefault(scope: string, key: string) {
-    const def = defaultValueFor(scope, key);
-    this.edit(scope, key, Array.isArray(def) ? def.join(',') : String(def));
+    this.edit(scope, key, toInputDisplay(key, defaultValueFor(scope, key)));
   }
+  isBytes(key: string) { return isByteSetting(key); }
 
   openTodayDestination(dest: TodayDestination) {
     if (dest.target === 'support') {

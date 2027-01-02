@@ -149,6 +149,9 @@ const server = createServer(async (request, response) => {
       items: subscriptions ? [subscription] : accounts.slice((Number(url.searchParams.get('page')||1)-1)*10,Number(url.searchParams.get('page')||1)*10), nextCursor:null, total:subscriptions?1:accounts.length,
     }));
   }
+  if (/^\/admin\/customers\/[^/]+\/email$/.test(url.pathname) && request.method === 'POST') {
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ email: 'long.reader.address.fixture@example.com' }));
+  }
   if (url.pathname === '/admin/me') {
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ email: 'owner@example.com', role: 'owner' }));
   }
@@ -215,10 +218,10 @@ const server = createServer(async (request, response) => {
         epubEvents: 155,
       },
       operations: [
-        { operation: 'sync_manual', attempts: 240, failures: 12, successRatePct: 95.0, topReasons: [{ reason: 'timeout', count: 7 }, { reason: 'offline', count: 5 }] },
-        { operation: 'sync_auto', attempts: 0, failures: 4, successRatePct: null, topReasons: [{ reason: 'offline', count: 4 }] },
-        { operation: 'download', attempts: 90, failures: 2, successRatePct: 97.8, topReasons: [{ reason: 'rate_limited', count: 2 }] },
-        { operation: 'book_open', attempts: 410, failures: 0, successRatePct: 100.0, topReasons: [] },
+        { operation: 'sync_manual', attempts: 240, failures: 12, failedUsers: 3, successRatePct: 95.0, topReasons: [{ reason: 'timeout', count: 7, users: 2 }, { reason: 'offline', count: 5, users: 1 }] },
+        { operation: 'sync_auto', attempts: 0, failures: 4, failedUsers: 1, successRatePct: null, topReasons: [{ reason: 'offline', count: 4, users: 1 }] },
+        { operation: 'download', attempts: 90, failures: 2, failedUsers: 1, successRatePct: 97.8, topReasons: [{ reason: 'rate_limited', count: 2, users: 1 }] },
+        { operation: 'book_open', attempts: 410, failures: 0, failedUsers: 0, successRatePct: 100.0, topReasons: [] },
       ],
       features: [
         { feature: 'highlight', users: 64, count: 310 },
@@ -552,7 +555,7 @@ try {
   await page.locator('iqra-admin-protection').getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '04b-limit-analysis.png'), fullPage: true });
   await page.getByRole('button', { name: 'Affected accounts', exact: true }).click();
-  await page.getByRole('button', { name: /Denied in snapshot/ }).click();
+  await page.getByRole('button', { name: /Recorded denials/ }).click();
   await expect(page.getByRole('heading', { name: 'Readers', exact: true })).toBeVisible();
   await page.locator('main > div > iqra-admin-customers').getByRole('button', { name: 'More filters', exact: true }).waitFor();
   await expect(page.locator('main > div > iqra-admin-customers').getByLabel('Usage limit reached')).toHaveValue('books.up.bytesPerDay');
@@ -630,7 +633,7 @@ try {
   await page.getByText('Enter a value from 1 to 300.').waitFor();
   await expect(page.getByRole('button', { name: 'Review & save', exact: true })).toBeDisabled();
   await leaseFree.fill('3');
-  await page.locator('#free-sync\\.shard\\.maxBytes').fill('2097152');
+  await page.locator('#free-sync\\.shard\\.maxBytes').fill('2.097152');
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '07b-settings-advanced.png') });
   await page.getByRole('button', { name: 'Review & save', exact: true }).click();
   assert.equal(await page.getByRole('button', { name: 'Save changes' }).isDisabled(), true);
@@ -650,7 +653,7 @@ try {
   assert.equal(await page.locator('#free-sync\\.live\\.maxSocketsPerReader').inputValue(), '2');
   assert.equal(await page.locator('#subscriber-session\\.maxDevices').inputValue(), '10');
   assert.equal(await page.locator('#free-session\\.maxDevices').inputValue(), '5');
-  assert.equal(await page.locator('#subscriber-books\\.down\\.bytesPerDay').inputValue(), '1500000000');
+  assert.equal(await page.locator('#subscriber-books\\.down\\.bytesPerDay').inputValue(), '1500');
 
   await page.getByRole('button', { name: 'Feature switches', exact: true }).click();
   await page.getByText('Impact when disabled', { exact: true }).waitFor();
@@ -869,17 +872,23 @@ try {
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '12-ga4-overview-en.png'), fullPage: true });
   await page.getByRole('button', { name: 'Operations health', exact: true }).click();
   await page.getByText('Manual sync', { exact: true }).waitFor();
+  await page.getByText('Affected users', { exact: true }).waitFor();
   await page.getByText('Background only', { exact: true }).waitFor();
   await page.getByText('95%').waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '13-ga4-operations-en.png'), fullPage: true });
+  await page.getByRole('button', { name: '7d', exact: true }).click();
+  await page.getByText('Reader operations success & failures (7d)').waitFor();
+  await page.getByRole('button', { name: '28d', exact: true }).click();
+  await page.getByText('Reader operations success & failures (28d)').waitFor();
   await page.getByRole('button', { name: 'Feature adoption', exact: true }).click();
   await page.getByText('Highlights', { exact: true }).waitFor();
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '14-ga4-features-en.png'), fullPage: true });
 
-  // Verify Arabic RTL & 390px mobile zero horizontal overflow on new views
+  // Verify Arabic RTL & 390px mobile zero horizontal overflow on new views & zero "لقطة" wording
   await page.getByRole('button', { name: 'العربية', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText('تبنّي الميزات (28 يومًا)').waitFor();
+  assert.equal(await page.evaluate(() => document.body.innerText.includes('لقطة')), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '15-ga4-ar-mobile.png'), fullPage: true });
 
@@ -887,12 +896,29 @@ try {
   await sidebar.getByRole('button', { name: /السعة والتكلفة/ }).click();
   await page.getByRole('button', { name: /صحة الخدمات/ }).click();
   await page.getByText('ملخص صحة الخدمات').waitFor();
+  assert.equal(await page.evaluate(() => document.body.innerText.includes('لقطة')), false);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '16-capacity-health-ar.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '17-capacity-health-ar-mobile.png'), fullPage: true });
 
-  console.log('Admin V4 UX/SRE/Business redesign, tabs, modals, toggles, service health, and GA4 product health passed against synthetic HTTP fixtures.');
+  // Verify Campaigns 2x2 grid & Reader 360 RTL revealed email zero overflow
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sidebar.getByRole('button', { name: /الرسائل/ }).click();
+  await page.getByRole('button', { name: 'حملات الإشعارات', exact: true }).click();
+  await expect(page.locator('.campaign-filters')).toBeVisible();
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '18-campaigns-ar.png'), fullPage: true });
+
+  await sidebar.getByRole('button', { name: /القرّاء/ }).click();
+  await page.locator('main > div > iqra-admin-customers').getByRole('row').filter({ hasText: 'o•••@example.com' }).getByRole('button', { name: 'ملف القارئ' }).click();
+  await page.getByRole('button', { name: 'إظهار البريد', exact: true }).click();
+  await page.getByRole('button', { name: /تأكيد الإظهار/ }).click();
+  const modalBody = page.locator('main > div > iqra-admin-customers .modal-body');
+  await modalBody.getByRole('button', { name: 'إخفاء', exact: true }).waitFor();
+  assert.equal(await modalBody.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, '19-reader360-email-ar.png') });
+
+  console.log('Admin V4.1 polish, MB editing, GA4 time range, affected users, Campaigns grid, Reader 360 RTL email, and zero-snapshot wording passed.');
 } finally {
   await browser?.close();
   server.close();

@@ -17,10 +17,10 @@
     </div>
     <div class="info-cell">
       <span class="info-label">{{ t('Email & privacy', 'البريد والخصوصية') }}</span>
-      <div class="row-inline">
+      <div class="email-row">
         @if (email(); as address) {
-          <span class="source-chip actual"><bdi>{{ address }}</bdi></span>
-          <button type="button" class="quiet" (click)="email.set(null)">{{ t('Hide', 'إخفاء') }}</button>
+          <span class="source-chip actual email-chip"><bdi>{{ address }}</bdi></span>
+          <button type="button" class="quiet compact-btn" (click)="email.set(null)">{{ t('Hide', 'إخفاء') }}</button>
         } @else {
           <button type="button" class="secondary compact-btn" (click)="showEmailReveal.set(!showEmailReveal())">{{ t('Reveal email', 'إظهار البريد') }}</button>
         }
@@ -88,7 +88,10 @@
   @if (activeTab() === 'usage') {
     <div class="modal-section">
       <div class="between compact-heading">
-        <strong>{{ t('Usage vs plan defaults', 'الاستهلاك مقابل حدود الباقة') }}</strong>
+        <div>
+          <strong>{{ t('Usage vs plan defaults', 'الاستهلاك مقابل حدود الباقة') }}</strong>
+          <small class="setting-desc">{{ t('Live counters for the current UTC window (per-minute and daily limits reset automatically). Check Recent errors for past limit hits.', 'عدادات فورية للفترة الحالية بتوقيت UTC (تُصفَّر حدود الدقيقة واليوم تلقائيًا). راجع تبويب «الأخطاء» لمعرفة حالات بلوغ الحد السابقة.') }}</small>
+        </div>
         <label class="filter-inline">
           <small>{{ t('Window (UTC)', 'الفترة (UTC)') }}</small>
           <select [value]="window()" (change)="window.set($any($event.target).value)">

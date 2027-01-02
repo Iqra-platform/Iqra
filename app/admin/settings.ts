@@ -72,6 +72,102 @@ const arabicUnits: Record<string, string> = {
 };
 export const unitFor = (unit: string, lang: Language) => lang === 'ar' ? arabicUnits[unit] ?? unit : unit;
 
+export const isByteSetting = (key: string) => definitions[key]?.unit === 'bytes';
+
+function trimNumber(n: number, maxDecimals = 3): string {
+  const fixed = n.toFixed(maxDecimals);
+  return fixed.replace(/\.?0+$/, '');
+}
+
+export function formatBytesHuman(bytes: number): string {
+  if (!Number.isFinite(bytes)) return String(bytes);
+  const abs = Math.abs(bytes);
+  if (abs >= 1_000_000_000) return `${trimNumber(bytes / 1_000_000_000, 2)} GB`;
+  if (abs >= 1_000_000) return `${trimNumber(bytes / 1_000_000, 2)} MB`;
+  if (abs >= 1_000) return `${trimNumber(bytes / 1_000, 2)} KB`;
+  return `${bytes} B`;
+}
+
+export function formatSecondsHuman(sec: number, lang: Language): string {
+  if (!Number.isFinite(sec)) return String(sec);
+  if (sec >= 3600 && sec % 60 === 0) {
+    const hrs = trimNumber(sec / 3600, 1);
+    return lang === 'ar' ? `${hrs} ساعة` : `${hrs} hr`;
+  }
+  if (sec >= 60) {
+    const mins = trimNumber(sec / 60, 1);
+    return lang === 'ar' ? `${mins} دقيقة` : `${mins} min`;
+  }
+  return lang === 'ar' ? `${sec} ث` : `${sec}s`;
+}
+
+export function inputUnitBadge(key: string, lang: Language): string {
+  const unit = definitions[key]?.unit;
+  if (!unit) return '';
+  if (unit === 'bytes') return 'MB';
+  if (unit === 'seconds') return lang === 'ar' ? 'ث' : 's';
+  if (unit === 'minutes') return lang === 'ar' ? 'د' : 'm';
+  if (unit === 'hours') return lang === 'ar' ? 'س' : 'h';
+  if (unit === 'percent') return '%';
+  if (unit === 'milliseconds') return 'ms';
+  return '';
+}
+
+export function toInputDisplay(key: string, value: Value | undefined): string {
+  if (value === undefined) return '';
+  if (typeof value === 'number' && isByteSetting(key)) {
+    return trimNumber(value / 1_000_000, 6);
+  }
+  return Array.isArray(value) ? value.join(',') : String(value);
+}
+
+export function formatHumanValue(key: string, value: Value | undefined, lang: Language): string {
+  if (value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? (lang === 'ar' ? 'مفعّل' : 'On') : (lang === 'ar' ? 'متوقف' : 'Off');
+  if (Array.isArray(value)) {
+    const suffix = definitions[key]?.unit === 'percent' ? '%' : '';
+    return value.map(v => `${v}${suffix}`).join(', ');
+  }
+  const unit = definitions[key]?.unit;
+  if (unit === 'bytes') return formatBytesHuman(value);
+  if (unit === 'seconds') return formatSecondsHuman(value, lang);
+  if (unit === 'ratio') return `${trimNumber(value * 100, 1)}%`;
+  if (unit === 'percent') return `${value}%`;
+  if (unit === 'hours') return lang === 'ar' ? `${value} ساعة` : `${value} hr`;
+  if (unit === 'minutes') return lang === 'ar' ? `${value} د` : `${value} min`;
+  if (unit === 'days') return lang === 'ar' ? `${value} يوم` : `${value}d`;
+  if (unit === 'months') return lang === 'ar' ? `${value} شهر` : `${value} mo`;
+  if (value >= 1000) return new Intl.NumberFormat('en-US').format(value);
+  return String(value);
+}
+
+export function formatHumanRange(key: string, lang: Language): string {
+  const def = definitions[key];
+  if (!def || def.min === undefined || def.max === undefined) return '—';
+  if (def.unit === 'bytes') return `${formatBytesHuman(def.min)} – ${formatBytesHuman(def.max)}`;
+  if (def.unit === 'seconds') return `${formatSecondsHuman(def.min, lang)} – ${formatSecondsHuman(def.max, lang)}`;
+  if (def.unit === 'percent') return `${def.min}% – ${def.max}%`;
+  if (def.unit === 'hours') return lang === 'ar' ? `${def.min} – ${def.max} ساعة` : `${def.min} – ${def.max} hr`;
+  if (def.unit === 'days') return lang === 'ar' ? `${def.min} – ${def.max} يوم` : `${def.min} – ${def.max}d`;
+  const fmt = new Intl.NumberFormat('en-US');
+  return `${fmt.format(def.min)} – ${fmt.format(def.max)}`;
+}
+
+export function parseInputDisplay(key: string, raw: string, lang: Language = 'en'): Value {
+  if (!isByteSetting(key)) return parseValue(key, raw, lang);
+  const definition = definitions[key];
+  const mb = raw.trim() ? Number(raw.trim()) : NaN;
+  const bytes = Number.isFinite(mb) ? Math.round(mb * 1_000_000) : NaN;
+  if (!Number.isFinite(bytes) || bytes < definition.min! || bytes > definition.max!) {
+    const minText = formatBytesHuman(definition.min!);
+    const maxText = formatBytesHuman(definition.max!);
+    throw new Error(lang === 'ar'
+      ? `أدخل قيمة من ${minText} إلى ${maxText}.`
+      : `Enter a value from ${minText} to ${maxText}.`);
+  }
+  return bytes;
+}
+
 export function current(settings: Settings, plan: Plan, key: string) {
   const definition = definitions[key];
   const defaultPlan = plan === 'free' || plan === 'subscriber' ? plan : null;

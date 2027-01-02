@@ -73,7 +73,7 @@
     <div class="active-filter-bar" role="status">
       <span class="source-chip measured">
         @if (filters().state) { {{ t('State:', 'الحالة:') }} {{ filters().state }} }
-        @if (filters().limitKey) { {{ t('Limit:', 'الحد:') }} {{ limitLabel(filters().limitKey) }} ({{ filters().threshold }}%+) }
+        @if (filters().limitKey) { {{ t('Historical peak:', 'ذروة سابقة:') }} {{ limitLabel(filters().limitKey) }} ({{ filters().threshold }}%+) }
       </span>
       <button type="button" class="quiet" (click)="reset()">{{ t('Clear filter', 'إزالة التصفية') }}</button>
     </div>
