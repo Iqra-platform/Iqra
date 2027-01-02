@@ -132,6 +132,25 @@ it('pauses a revoked native session and reconnects explicitly without signing ou
   expect(gateway.revokedSession()).toBeNull();
 });
 
+it('clears the native session on 403 consent_required so reconnect triggers fresh OAuth consent', async () => {
+  const baseHttp = http.getMockImplementation()!;
+  http.mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v1/sync/batch') return Response.json({ error: 'consent_required' }, { status: 403 });
+    return baseHttp(input, init);
+  });
+  const gateway = TestBed.inject(AndroidDevGateway);
+  login();
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect((await gateway.request('/v1/sync/batch', { method: 'POST' })).status).toBe(403);
+  expect(gateway.accountId()).toBeNull();
+  expect(gateway.revokedSession()).toBeNull();
+  expect(bridge.write).toHaveBeenLastCalledWith({ value: null });
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+});
+
 it('returns 304 Not Modified and 204 No Content with null body while rejecting 302 redirects', () => {
   const notModified = toNativeResponse({
     data: '',

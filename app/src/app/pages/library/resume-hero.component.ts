@@ -52,7 +52,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (hero(); as h) {
-      <div class="resume" [class.solo]="others().length === 0" data-testid="recent">
+      <div class="resume" [class.solo]="others().length === 0" [attr.data-others]="others().length" data-testid="recent">
         <section class="hero" data-testid="resume-hero" aria-labelledby="hero-label">
           <div class="hero-cover-wrap">
             <button type="button" class="hero-cover" tabindex="-1" aria-hidden="true" (click)="open(h.view.book)">
@@ -95,14 +95,42 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
               <h2 id="also-h" class="eyebrow">{{ copy.alsoReading }}</h2>
               <span class="also-count">{{ copy.openBooksCount(others().length) }}</span>
             </div>
-            <ul class="also-list" tabindex="0" aria-labelledby="also-h">
+            <ul class="also-list" [attr.data-others]="others().length" tabindex="0" aria-labelledby="also-h">
               @for (o of others(); track o.view.book.id) {
                 <li>
-                  <button type="button" class="recent-tile" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
-                    <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
-                    <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
-                    <span class="tile-pct">{{ o.percent }}%</span>
-                  </button>
+                  @if (others().length === 1) {
+                    <button type="button" class="recent-tile single-card" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
+                      <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
+                      <span class="tile-info">
+                        <span class="tile-title multi" dir="auto">{{ o.view.book.title }}</span>
+                        @if (o.view.book.author) {
+                          <span class="tile-author" dir="auto">{{ o.view.book.author }}</span>
+                        }
+                        <span class="tile-where">
+                          @if (o.facts.page; as n) { <span>{{ copy.pageShort(n) }}</span><span class="dot" aria-hidden="true">·</span> }
+                          <span class="tile-pct">{{ o.percent }}%</span>
+                        </span>
+                        <span class="bar thin" aria-hidden="true"><i [style.width.%]="o.percent"></i></span>
+                      </span>
+                    </button>
+                  } @else if (others().length === 2) {
+                    <button type="button" class="recent-tile row-card" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
+                      <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
+                      <span class="tile-info">
+                        <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
+                        <span class="tile-where">
+                          @if (o.facts.page; as n) { <span>{{ copy.pageShort(n) }}</span><span class="dot" aria-hidden="true">·</span> }
+                          <span class="tile-pct">{{ o.percent }}%</span>
+                        </span>
+                      </span>
+                    </button>
+                  } @else {
+                    <button type="button" class="recent-tile" [attr.aria-label]="openLabel(o.view, o.percent)" (click)="open(o.view.book)">
+                      <span class="tile-cover"><iqra-book-cover [book]="o.view.book" [compact]="true" /></span>
+                      <span class="tile-title" dir="auto">{{ o.view.book.title }}</span>
+                      <span class="tile-pct">{{ o.percent }}%</span>
+                    </button>
+                  }
                 </li>
               }
             </ul>
@@ -124,6 +152,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       overflow: hidden;
     }
     .resume.solo { grid-template-columns: minmax(0, 1fr); }
+    .resume[data-others='1'] { grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.85fr); }
 
     .hero {
       display: grid;
@@ -180,6 +209,7 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       margin-top: 10px;
     }
     .bar { display: block; flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+    .bar.thin { height: 4px; margin-top: 6px; }
     .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); }
     .pct { flex: none; color: var(--accent); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
@@ -194,10 +224,11 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
     .resume-btn:focus-visible, .recent-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .play { width: 0; height: 0; border-block: 4.5px solid transparent; border-left: 7px solid currentColor; }
 
-    /* Unified Recently Read horizontal shelf matching the approved Reading Desk mock */
+    /* Adaptive Recently Read rail/grid so 1, 2, 3, or 4 books fill the card cleanly with zero dead tail */
     .also {
       display: flex;
       flex-direction: column;
+      justify-content: center;
       gap: 10px;
       min-width: 0;
       padding: 16px 22px;
@@ -209,31 +240,71 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
       color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
     }
     .also-list {
-      display: flex;
-      gap: 14px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
       margin: 0;
-      padding: 2px 2px 2px;
-      overflow-x: auto;
+      padding: 2px;
       list-style: none;
-      scroll-snap-type: x proximity;
-      scrollbar-width: none;
     }
-    .also-list li { flex: none; width: 80px; scroll-snap-align: start; }
+    .also-list[data-others='1'],
+    .also-list[data-others='2'] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .also-list[data-others='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .also-list[data-others='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .also-list li { min-width: 0; }
     .recent-tile {
       display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 0;
-      border: 0; border-radius: 8px; background: none; color: inherit; font: inherit;
+      border: 0; border-radius: 10px; background: none; color: inherit; font: inherit;
       text-align: start; cursor: pointer;
     }
+    .recent-tile.single-card {
+      display: grid;
+      grid-template-columns: 60px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-2);
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+    .recent-tile.row-card {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface-2);
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+    .recent-tile.single-card:hover,
+    .recent-tile.row-card:hover { border-color: var(--line-strong); background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface-2)); }
     .tile-cover { display: block; width: 100%; transition: transform 180ms var(--ease-out); }
     .recent-tile:hover .tile-cover { transform: translateY(-2px); }
+    .tile-info { display: grid; gap: 2px; min-width: 0; }
     .tile-title {
       display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       font-size: 12px; font-weight: 600; color: var(--fg); line-height: 1.3;
     }
+    .tile-title.multi {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal;
+      font-size: 13px; line-height: 1.35;
+    }
+    .tile-author {
+      display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .tile-where {
+      display: flex; align-items: center; font-size: 11.5px; color: var(--muted);
+      font-variant-numeric: tabular-nums; margin-top: 2px;
+    }
     .tile-pct { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .single-card .tile-pct, .row-card .tile-pct { color: var(--accent); font-weight: 700; }
 
     @media (max-width: 1120px) {
-      .resume { grid-template-columns: minmax(0, 1fr); }
+      .resume, .resume[data-others='1'] { grid-template-columns: minmax(0, 1fr); }
       .also { border-inline-start: 0; border-top: 1px solid var(--line); }
     }
   `,

@@ -17,7 +17,6 @@ import {
   type PaletteChoice,
   type ThemeChoice,
 } from '../settings/appearance-options';
-import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { IconComponent } from '../ui/icon.component';
 import type { IconName } from '../ui/icons';
@@ -98,10 +97,6 @@ export const ACCOUNT_MENU_COPY = {
           }
         }
       } @else {
-        <div class="who" role="presentation">
-          <span class="who-name" dir="auto">{{ name() }}</span>
-          <span class="who-sync" dir="auto">{{ syncText() }}</span>
-        </div>
         @for (item of items; track item.id) {
           <button type="button" role="menuitem" class="item" tabindex="-1"
             [attr.data-testid]="'account-' + item.id" (click)="go(item)">
@@ -137,9 +132,6 @@ export const ACCOUNT_MENU_COPY = {
     .name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .caret { flex: none; color: var(--muted); }
     .menu { position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-end: 0; width: 264px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow); }
-    .who { display: grid; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-    .who-name { font-weight: 600; overflow-wrap: anywhere; }
-    .who-sync { color: var(--muted); font-size: 12.5px; }
     hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
     .item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg); font: 500 14px var(--ui); text-align: start; cursor: pointer; }
     .item:hover, .item:focus { background: var(--surface-2); outline: none; }
@@ -152,7 +144,6 @@ export const ACCOUNT_MENU_COPY = {
 export class AccountMenuComponent {
   protected readonly c = ACCOUNT_MENU_COPY;
   private readonly auth = inject(AuthApi);
-  private readonly sync = inject(SyncEngine);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly settings = inject(SettingsService);
@@ -184,7 +175,6 @@ export class AccountMenuComponent {
   protected readonly firstName = computed(() => this.name().trim().split(/\s+/)[0]);
   protected readonly picture = computed(() => this.auth.profile()?.picture ?? null);
   protected readonly initial = computed(() => this.name().trim().charAt(0).toUpperCase() || '?');
-  protected readonly syncText = computed(() => COPY.sync[this.sync.status()]);
 
   private readonly url = toSignal(
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),

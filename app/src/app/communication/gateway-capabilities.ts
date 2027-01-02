@@ -30,3 +30,13 @@ export async function isRevokedSession(response: Response): Promise<boolean> {
   try { return (await response.clone().json())?.error === 'session_revoked'; }
   catch { return false; }
 }
+
+export async function isConsentRequired(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try {
+    const error = (await response.clone().json())?.error;
+    return error === 'consent_required' || error === 'reauth_required';
+  } catch {
+    return false;
+  }
+}

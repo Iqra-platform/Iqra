@@ -1,4 +1,4 @@
-import { gatewayCapabilities, isRevokedSession, type GatewayCapabilities } from '../communication/gateway-capabilities';
+import { gatewayCapabilities, isConsentRequired, isRevokedSession, type GatewayCapabilities } from '../communication/gateway-capabilities';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
@@ -223,6 +223,11 @@ export class AndroidDevGateway implements CommunicationSession {
     if (!this.saved || this.accountId() !== accountId) return new Response(null, { status: 401 });
     const generation = this.generation;
     const response = await this.send(this.saved.access, url.pathname + url.search, init, this.active()?.accessToken);
+    if (response.status === 403 && this.accountId() === accountId && await isConsentRequired(response) &&
+      generation === this.generation) {
+      this.clear();
+      return response;
+    }
     if (response.status !== 401 || this.accountId() !== accountId) return response;
     if (await isRevokedSession(response) && generation === this.generation) {
       this.clear(true);

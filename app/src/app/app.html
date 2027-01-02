@@ -33,7 +33,12 @@
     <aside class="sidebar-shell">
       @if (wideWeb()) {
         <a class="desktop-brand" routerLink="/library">
-          <img src="icons/icon-192.png" width="34" height="34" alt="" />
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6.8C10.2 5.2 7.8 4.5 3.8 4.5v13.2c4 0 6.4.7 8.2 2.2 1.8-1.5 4.2-2.2 8.2-2.2V4.5c-4 0-6.4.7-8.2 2.3z" fill="currentColor" fill-opacity=".16"/>
+              <path d="M12 6.8v13.1"/>
+            </svg>
+          </span>
           <span class="brand-copy">
             <span class="brand-name">{{ translate('Iqra', 'اقرأ') }}</span>
             <span class="brand-tag">{{ brandTagline }}</span>
