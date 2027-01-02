@@ -38,6 +38,9 @@ import {
 import { UploadQueue } from '../../books/upload-queue';
 import { environment, FAKE_DRIVE } from '../../../environments/environment';
 import { AuthApi, AuthCancelledError } from '../../auth/auth.service';
+import { isGuestMode } from '../../auth/guest-mode';
+import { seedWelcomePdfIfNeeded } from '../../onboarding/welcome-pdf';
+import { SyncEngine } from '../../sync/sync-engine';
 import { drivePickerKey, importManyFromGoogleDrive } from '../../books/import/google-drive-import';
 import { DRIVE_ADAPTER } from '../../sync/drive-adapter';
 import { ViewportLayout } from '../../core/viewport-layout';
@@ -222,9 +225,6 @@ function hasFiles(e: DragEvent): boolean {
           <button type="button" class="add big" (click)="pickFiles()" [disabled]="picking()">
             <span class="add-icon" aria-hidden="true" [innerHTML]="addIcon"></span>{{ copy.addFirst }}
           </button>
-          <button type="button" class="welcome-book-btn" data-testid="try-welcome-book" [disabled]="picking()" (click)="openWelcomeBook()">
-            {{ welcomeBookLabel }}
-          </button>
           <a class="link" routerLink="/library/sources" data-testid="find-books">{{ findBooksLink }}</a>
         </div>
       } @else if (noMatches()) {
@@ -255,10 +255,6 @@ function hasFiles(e: DragEvent): boolean {
             <span class="opt-text"><b>{{ driveLabel }}</b><span>{{ webDriveHint }}</span></span>
           </a>
         }
-        <button type="button" class="opt" data-testid="add-welcome-book" (click)="openWelcomeBook()">
-          <span class="opt-ic" aria-hidden="true" [innerHTML]="bookGuideIcon"></span>
-          <span class="opt-text"><b>{{ welcomeBookLabel }}</b><span>{{ welcomeBookHint }}</span></span>
-        </button>
         <a class="opt find" routerLink="/library/sources" data-testid="add-find-books" (click)="importMenu.set(false)">
           <span class="opt-ic" aria-hidden="true" [innerHTML]="searchIcon"></span>
           <span class="opt-text"><b>{{ findBooksTitle }}</b><span>{{ findBooksHint }}</span></span>
@@ -512,15 +508,7 @@ function hasFiles(e: DragEvent): boolean {
     .first { display: flex; flex-direction: column; align-items: center; padding-top: 32px; }
     .first h2 { margin: 0 0 8px; color: var(--fg); font-family: var(--book); font-size: 22px; font-weight: 600; }
     .first p { max-width: 36ch; }
-    .big { min-height: 48px; padding: 10px 20px; margin: 4px 0 10px; font-size: 15px; }
-    .welcome-book-btn {
-      min-height: 42px; padding: 0 18px; margin: 0 0 10px;
-      border: 1px solid var(--line-strong, var(--line)); border-radius: 999px;
-      background: var(--surface); color: var(--fg); font: 600 13.5px var(--ui); cursor: pointer;
-      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
-    }
-    .welcome-book-btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); color: var(--accent); }
-    .welcome-book-btn:disabled { opacity: 0.6; cursor: default; }
+    .big { min-height: 48px; padding: 10px 20px; margin: 4px 0 14px; font-size: 15px; }
     .import-progress {
       display: grid; gap: 8px; margin-bottom: 12px; padding: 10px 14px;
       border: 1px solid var(--line); border-radius: var(--radius-control);
@@ -569,6 +557,7 @@ export class LibraryPage {
   private readonly catalog = inject(CatalogService);
   protected readonly importer = inject(ImportService);
   private readonly auth = inject(AuthApi);
+  private readonly sync = inject(SyncEngine);
   private readonly drive = inject(DRIVE_ADAPTER);
   private readonly toast = inject(ToastService);
   private readonly uploads = inject(UploadQueue);
@@ -584,8 +573,6 @@ export class LibraryPage {
   protected readonly findBooksTitle = translate('Need books?', 'تبحث عن كتب؟');
   protected readonly findBooksHint = translate('Trusted places for free and paid books', 'أماكن موثوقة لكتب مجانية ومدفوعة');
   protected readonly findBooksLink = translate('No books yet? See where to find some', 'ليس لديك كتب؟ اعرف أين تجدها');
-  protected readonly welcomeBookLabel = translate('Try 3-page interactive guide', 'جرّب كتاب الترحيب التفاعلي (3 صفحات)');
-  protected readonly welcomeBookHint = translate('Practice highlighting, notes, and review offline', 'جرّب التظليل والملاحظات والمراجعة بدون إنترنت');
   protected readonly cancelImportLabel = translate('Cancel', 'إلغاء');
   protected readonly picking = signal(false);
   protected readonly importMenu = signal(false);
@@ -600,7 +587,6 @@ export class LibraryPage {
   protected readonly cloudIcon = this.svg('cloud', 20);
   protected readonly chevIcon = this.svg('chevR', 18);
   protected readonly filterIcon = this.svg('filter', 16);
-  protected readonly bookGuideIcon = this.svg('bookOpen', 20);
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
@@ -730,6 +716,14 @@ export class LibraryPage {
     });
     inject(DestroyRef).onDestroy(() => (this.gone = true));
     void this.checkIntro();
+    effect(() => {
+      if (!this.loaded() || this.books().length > 0) return;
+      const guest = this.auth.state() === 'signed-out' && isGuestMode();
+      const readyToSeed = guest || this.sync.lastSyncedAt() !== null || !navigator.onLine;
+      if (!readyToSeed) return;
+      const suppressed = FAKE_DRIVE && !location.search.includes('sample=1');
+      void seedWelcomePdfIfNeeded(this.db, this.importer, suppressed);
+    });
     effect(() => {
       const host = this.topHost();
       if (host && host.length === 0) void this.mountTop(host);
@@ -861,22 +855,6 @@ export class LibraryPage {
     return p.phase === 'downloading'
       ? translate(`Downloading ${p.current} of ${p.total} ·`, `جارٍ تنزيل ${p.current} من ${p.total} ·`)
       : translate(`Importing ${p.current} of ${p.total} ·`, `جارٍ استيراد ${p.current} من ${p.total} ·`);
-  }
-
-  protected async openWelcomeBook(): Promise<void> {
-    if (this.picking()) return;
-    this.importMenu.set(false);
-    this.picking.set(true);
-    try {
-      const { buildWelcomeBookFile } = await import('../../onboarding/welcome-book');
-      const file = await buildWelcomeBookFile();
-      const id = await this.importer.importForReading(file);
-      if (id) await this.router.navigate(['/read', id]);
-    } catch {
-      this.toast.show(translate('Couldn’t open the guide book. Try again.', 'تعذّر فتح كتاب الترحيب. حاول مرة أخرى.'));
-    } finally {
-      this.picking.set(false);
-    }
   }
 
   protected async pickDriveFile(): Promise<void> {

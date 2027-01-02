@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refined **Track 3.1** (auto-seeded **3-page illustrated Welcome PDF** in Arabic & English, replacing the manual Add-book EPUB option) and **Track 3.3** (simplified Book Actions to a single **Export notes** `.md` button, removing **Copy notes**). Added `/welcome/**` to `ngsw-config.json` for offline PWA caching and updated the roadmap order so **Track 4 Wave B (Reading Circles)** runs before **Track 3.5 (Production Readiness)**.
+
 - Shipped **Track 3 activation pack (3.1–3.4)** and **Library / Cover / Account Menu polish**:
   - **Local-First Guest Mode + 3-page Interactive Welcome Sample Book (3.1):** Readers can now start reading locally without signing in (`Start reading locally` on `/welcome`, staying available offline), try an offline standards-compliant 3-page bilingual EPUB 3 welcome guide from the empty Library or `+ Add book` sheet, and connect Google Drive anytime from the Sync status line, Profile, Account menu, or Settings → Account.
   - **Bulk Book Import polish (3.2):** Enabled `MULTISELECT_ENABLED` in the web Google Drive Picker for multi-file downloads and added a shared non-blocking batch import progress bar with `Cancel` (preserving already-imported books) across Drive and local multi-file imports.
