@@ -156,10 +156,10 @@ export function resumeFacts(book: Book, positions: readonly Position[], deviceId
 
     .hero {
       display: grid;
-      grid-template-columns: 92px minmax(0, 1fr);
-      gap: 18px;
+      grid-template-columns: 118px minmax(0, 1fr);
+      gap: 20px;
       align-items: center;
-      padding: 16px 22px;
+      padding: 18px 22px;
     }
     .hero-cover-wrap { position: relative; }
     .hero-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }

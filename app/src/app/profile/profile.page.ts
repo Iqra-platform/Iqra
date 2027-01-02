@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { DomSanitizer } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
+import { isGuestMode } from '../auth/guest-mode';
 import { SyncEngine } from '../sync/sync-engine';
 import { COPY } from '../ui/copy';
 import { icon } from '../ui/icons';
@@ -139,8 +140,11 @@ export class ProfilePage {
   private readonly auth = inject(AuthApi);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly sync = inject(SyncEngine);
-  protected readonly syncStatus = this.sync.status;
-  protected readonly syncText = computed(() => COPY.sync[this.sync.status()]);
+  protected readonly localGuest = computed(() => this.auth.state() === 'signed-out' && isGuestMode());
+  protected readonly syncStatus = computed(() => this.localGuest() ? 'local' : this.sync.status());
+  protected readonly syncText = computed(() =>
+    this.localGuest() ? translate('Saved on this device only', 'محفوظ على هذا الجهاز فقط') : COPY.sync[this.sync.status()],
+  );
   protected readonly nextUpLabel = translate('Next up', 'القريب');
   protected readonly c = PROFILE_COPY;
   protected readonly slots = [0, 1, 2, 3];
@@ -215,8 +219,10 @@ export class ProfilePage {
   protected readonly forwardIcon = this.sanitizer.bypassSecurityTrustHtml(icon('chevR', 16));
   protected readonly gearIcon = this.sanitizer.bypassSecurityTrustHtml(icon('gear', 22));
   protected readonly slotIcon = this.sanitizer.bypassSecurityTrustHtml(icon('checkCircle', 22));
-  protected readonly name = computed(() => this.auth.profile()?.name ?? COPY.nav.profile);
-  protected readonly email = computed(() => this.auth.profile()?.email ?? '');
-  protected readonly picture = computed(() => this.auth.profile()?.picture ?? null);
-  protected readonly initial = computed(() => (this.auth.profile()?.name ?? '?').trim().charAt(0).toUpperCase() || '?');
+  protected readonly name = computed(() =>
+    this.localGuest() ? translate('Local reader', 'قارئ محلي') : (this.auth.profile()?.name ?? COPY.nav.profile),
+  );
+  protected readonly email = computed(() => this.localGuest() ? '' : (this.auth.profile()?.email ?? ''));
+  protected readonly picture = computed(() => this.localGuest() ? null : (this.auth.profile()?.picture ?? null));
+  protected readonly initial = computed(() => this.name().trim().charAt(0).toUpperCase() || '?');
 }

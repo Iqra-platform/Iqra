@@ -1,7 +1,8 @@
-import { appLanguage } from '../core/app-language';
+import { appLanguage, translate } from '../core/app-language';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthApi } from '../auth/auth.service';
+import { exitGuestMode, isGuestMode } from '../auth/guest-mode';
 import { COMMUNICATION_SESSION } from '../communication/communication';
 import { DB } from '../core/db';
 import { getDevicePref, setDevicePref } from '../core/device-prefs';
@@ -20,6 +21,19 @@ import { SETTINGS_COPY } from './settings-copy';
   imports: [SheetComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (localGuest()) {
+      <h3 class="set-group">{{ guestCopy.group }}</h3>
+      <div class="set-list" data-testid="guest-account-card">
+        <div class="set-row">
+          <span class="set-icon"><f-icon name="device" /></span>
+          <span class="set-text">
+            <span class="set-title">{{ guestCopy.title }}</span>
+            <span class="set-desc">{{ guestCopy.body }}</span>
+          </span>
+          <button type="button" class="set-btn" data-testid="guest-connect-google" (click)="openSignIn()">{{ guestCopy.signIn }}</button>
+        </div>
+      </div>
+    } @else {
     <h3 class="set-group">{{ c.syncGroup }}</h3>
     <div class="set-list">
       <div class="set-row">
@@ -94,6 +108,7 @@ import { SETTINGS_COPY } from './settings-copy';
         <button type="button" class="btn danger solid" data-testid="confirm-sign-out" [disabled]="working()" (click)="confirm()">{{ c.confirm }}</button>
       </div>
     </f-sheet>
+    }
   `,
   styles: `
     :host { display: block; }
@@ -128,6 +143,13 @@ export class AccountSection {
   private readonly fullReload = inject(FULL_RELOAD);
 
   protected readonly c = SETTINGS_COPY.account;
+  protected readonly localGuest = computed(() => this.auth.state() === 'signed-out' && isGuestMode());
+  protected readonly guestCopy = {
+    group: translate('Local mode', 'الوضع المحلي'),
+    title: translate('Reading without an account', 'القراءة بدون حساب'),
+    body: translate('Your books and notes are stored privately on this device. Connect Google Drive anytime to sync across devices.', 'كتبك وملاحظاتك محفوظة محليًا على هذا الجهاز. اربط Google Drive في أي وقت للمزامنة بين أجهزتك.'),
+    signIn: translate('Sign in', 'تسجيل الدخول'),
+  };
   protected readonly mobile = signal(getDevicePref('syncOnMobile', true));
   protected readonly syncing = signal(false);
   protected readonly confirming = signal(false);
@@ -141,6 +163,11 @@ export class AccountSection {
   }
 
   protected readonly statusText = computed(() => COPY.sync[this.sync.status()]);
+
+  protected openSignIn(): void {
+    exitGuestMode();
+    void this.router.navigate(['/welcome']);
+  }
   protected readonly lastSyncedText = computed(() => {
     const at = this.sync.lastSyncedAt();
     if (at === null) return this.c.neverSynced;

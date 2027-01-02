@@ -183,4 +183,25 @@ describe('ImportService', () => {
 
     expect(toast.show).toHaveBeenLastCalledWith(COPY.import.added(2));
   });
+
+  it('reports live batch progress and stops cleanly after cancel while keeping imported books', async () => {
+    const seen: { current: number; total: number; fileName: string }[] = [];
+    inspector.readMeta.mockImplementation(async (blob: Blob) => {
+      const p = service.progress();
+      if (p) seen.push({ current: p.current, total: p.total, fileName: p.fileName });
+      if ((blob as File).name === 'second.pdf') service.cancel();
+      return { pageCount: 3, title: '', author: '', outline: [], language: 'en' };
+    });
+
+    const result = await service.importFiles([pdf('first.pdf', 'a'), pdf('second.pdf', 'b'), pdf('third.pdf', 'c')]);
+
+    expect(seen).toEqual([
+      { current: 1, total: 3, fileName: 'first.pdf' },
+      { current: 2, total: 3, fileName: 'second.pdf' },
+    ]);
+    expect(result.cancelled).toBe(true);
+    expect(result.added).toHaveLength(2);
+    expect(service.progress()).toBeNull();
+    expect(await db.books.count()).toBe(2);
+  });
 });

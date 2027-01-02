@@ -3,6 +3,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { AuthApi } from '../auth/auth.service';
+import { isGuestMode } from '../auth/guest-mode';
 import { languagePreference, saveLanguage, translate, type LanguagePreference } from '../core/app-language';
 import { PAGE_RELOAD } from '../core/chunk-reload';
 import { SettingsService } from '../core/settings.service';
@@ -40,6 +41,8 @@ export const ACCOUNT_MENU_COPY = {
   language: translate('Language', 'اللغة'),
   back: translate('Back to account menu', 'العودة إلى قائمة الحساب'),
   signOut: translate('Sign out', 'تسجيل الخروج'),
+  signIn: translate('Sign in with Google', 'تسجيل الدخول بحساب Google'),
+  guest: translate('Local reader', 'قارئ محلي'),
 } as const;
 
 /**
@@ -114,9 +117,15 @@ export const ACCOUNT_MENU_COPY = {
           <span class="selected-value" dir="auto">{{ languageName() }}</span>
         </button>
         <hr role="separator" />
-        <button type="button" role="menuitem" class="item danger" tabindex="-1" data-testid="account-sign-out" (click)="go(signOut)">
-          <f-icon name="signOut" [size]="18" /><span>{{ c.signOut }}</span>
-        </button>
+        @if (localGuest()) {
+          <button type="button" role="menuitem" class="item" tabindex="-1" data-testid="account-sign-in" (click)="go(signIn)">
+            <f-icon name="user" [size]="18" /><span>{{ c.signIn }}</span>
+          </button>
+        } @else {
+          <button type="button" role="menuitem" class="item danger" tabindex="-1" data-testid="account-sign-out" (click)="go(signOut)">
+            <f-icon name="signOut" [size]="18" /><span>{{ c.signOut }}</span>
+          </button>
+        }
       }
       </div>
     }
@@ -163,15 +172,16 @@ export class AccountMenuComponent {
     return p && m ? `${p} · ${m}` : m ?? p;
   });
   protected readonly languageName = computed(() => this.languages.find(option => option.value === this.language())?.label);
+  protected readonly localGuest = computed(() => this.auth.state() === 'signed-out' && isGuestMode());
   protected readonly signOut: MenuItem = { id: 'sign-out', label: this.c.signOut, icon: 'signOut', path: '/settings', query: { section: 'account', signout: '1' } };
+  protected readonly signIn: MenuItem = { id: 'sign-in', label: this.c.signIn, icon: 'user', path: '/welcome' };
   protected readonly items: readonly MenuItem[] = [
-    { id: 'settings', label: this.c.settings, icon: 'gear', path: '/settings' },
     { id: 'profile', label: this.c.profile, icon: 'user', path: '/profile' },
     { id: 'stats', label: this.c.stats, icon: 'stats', path: '/profile/stats' },
     { id: 'badges', label: this.c.badges, icon: 'checkCircle', path: '/profile/badges' },
   ];
 
-  protected readonly name = computed(() => this.auth.profile()?.name || COPY.nav.profile);
+  protected readonly name = computed(() => this.localGuest() ? this.c.guest : (this.auth.profile()?.name || COPY.nav.profile));
   protected readonly firstName = computed(() => this.name().trim().split(/\s+/)[0]);
   protected readonly picture = computed(() => this.auth.profile()?.picture ?? null);
   protected readonly initial = computed(() => this.name().trim().charAt(0).toUpperCase() || '?');

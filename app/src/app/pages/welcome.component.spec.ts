@@ -2,6 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi, AuthCancelledError } from '../auth/auth.service';
+import { exitGuestMode, isGuestMode } from '../auth/guest-mode';
 import { FakeAuthService } from '../auth/fake-auth.service';
 import { DRIVE_ADAPTER } from '../sync/drive-adapter';
 import { FakeDrive } from '../sync/fake-drive';
@@ -34,6 +35,7 @@ describe('WelcomePage', () => {
   });
 
   afterEach(() => {
+    exitGuestMode();
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
   });
 
@@ -139,5 +141,15 @@ describe('WelcomePage', () => {
     create();
     const logo = el.querySelector<HTMLImageElement>('.brand img.mark')!;
     expect(logo.getAttribute('src')).toBe('favicon.svg');
+  });
+
+  it('keeps local guest mode available offline and navigates to /library', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    create();
+    const guestBtn = el.querySelector<HTMLButtonElement>('[data-testid="continue-guest"]')!;
+    expect(guestBtn.disabled).toBe(false);
+    guestBtn.click();
+    await vi.waitFor(() => expect(router.url).toBe('/library'));
+    expect(isGuestMode()).toBe(true);
   });
 });

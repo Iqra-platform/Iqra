@@ -1,5 +1,6 @@
 import { bookAdded, networkReason, operationFailed, operationSucceeded, type BookSource } from '../../analytics/events';
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { translate } from '../../core/app-language';
 import { CLOCK } from '../../core/clock';
 import { DB } from '../../core/db';
 import { newId } from '../../core/ids';
@@ -30,6 +31,16 @@ export interface ImportResult {
   added: ID[];
   /** File names of files that were not added (duplicates or unreadable). */
   skipped: string[];
+  cancelled?: boolean;
+}
+
+export interface ImportProgress {
+  current: number;
+  total: number;
+  fileName: string;
+  added: number;
+  skipped: number;
+  phase: 'downloading' | 'importing';
 }
 
 @Injectable({ providedIn: 'root' })
@@ -40,6 +51,23 @@ export class ImportService {
   private readonly toast = inject(ToastService);
   private readonly inspector = inject(PDF_INSPECTOR);
   private readonly uploads = inject(UploadQueue);
+  private readonly progressSignal = signal<ImportProgress | null>(null);
+  /** Live batch import progress shown non-blockingly in the Library. */
+  readonly progress = this.progressSignal.asReadonly();
+  private cancelled = false;
+  private externalAbort: AbortController | null = null;
+
+  /** Cancels the running batch import (after the current file finishes) or aborts Drive downloads. */
+  cancel(): void {
+    this.cancelled = true;
+    this.externalAbort?.abort();
+  }
+
+  /** Reports progress for multi-file Drive downloads using the shared progress banner. */
+  setExternalProgress(progress: ImportProgress | null, controller?: AbortController): void {
+    this.externalAbort = progress ? (controller ?? this.externalAbort) : null;
+    this.progressSignal.set(progress);
+  }
 
   /**
    * Imports files in order. A file that fails is skipped and the rest still import. One final toast
@@ -47,8 +75,8 @@ export class ImportService {
    * or a summary naming the failed files. A success count is prefixed when anything was added.
    */
   async importFiles(files: File[], source: BookSource = 'local'): Promise<ImportResult> {
-    const { added, skipped } = await this.importBatch(files, false, source);
-    return { added, skipped };
+    const { added, skipped, cancelled } = await this.importBatch(files, false, source);
+    return { added, skipped, ...(cancelled ? { cancelled: true } : {}) };
   }
 
   /** Opening a file from the OS also restores the local copy of an existing library entry. */
@@ -62,30 +90,54 @@ export class ImportService {
     const existing: ID[] = [];
     const skipped: string[] = [];
     const failures: { name: string; message: string; duplicate?: boolean }[] = [];
+    const showProgress = files.length > 1;
+    this.cancelled = false;
 
-    for (const file of files) {
-      try {
-        const book = await this.importOne(file, openExisting);
-        if (book.added) {
-          added.push(book.id);
-          const format = bookFileFormat(file) ?? 'pdf';
-          operationSucceeded('import');
-          bookAdded(format, source);
-        } else if (openExisting) existing.push(book.id);
-        else {
-          failures.push({ name: file.name, message: COPY.import.duplicate(file.name), duplicate: true });
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (this.cancelled) break;
+        const file = files[i];
+        if (showProgress) {
+          this.progressSignal.set({
+            current: i + 1,
+            total: files.length,
+            fileName: file.name,
+            added: added.length,
+            skipped: skipped.length,
+            phase: 'importing',
+          });
+        }
+        try {
+          const book = await this.importOne(file, openExisting);
+          if (book.added) {
+            added.push(book.id);
+            const format = bookFileFormat(file) ?? 'pdf';
+            operationSucceeded('import');
+            bookAdded(format, source);
+          } else if (openExisting) existing.push(book.id);
+          else {
+            failures.push({ name: file.name, message: COPY.import.duplicate(file.name), duplicate: true });
+            skipped.push(file.name);
+          }
+        } catch (err) {
+          const unsupported = err instanceof EpubError || err instanceof UnreadablePdfError;
+          operationFailed('import', unsupported ? 'unsupported' : networkReason(err));
+          if (!unsupported) console.error('Import failed', err);
+          failures.push({ name: file.name, message: err instanceof EpubError ? COPY.import.rejected(file.name, epubErrorMessage(err)) : COPY.import.unreadable(file.name) });
           skipped.push(file.name);
         }
-      } catch (err) {
-        const unsupported = err instanceof EpubError || err instanceof UnreadablePdfError;
-        operationFailed('import', unsupported ? 'unsupported' : networkReason(err));
-        if (!unsupported) console.error('Import failed', err);
-        failures.push({ name: file.name, message: err instanceof EpubError ? COPY.import.rejected(file.name, epubErrorMessage(err)) : COPY.import.unreadable(file.name) });
-        skipped.push(file.name);
       }
+    } finally {
+      if (showProgress) this.progressSignal.set(null);
     }
 
-    if (failures.length > 0) {
+    const cancelled = this.cancelled;
+    if (cancelled) {
+      const msg = added.length > 0
+        ? translate(`Import cancelled · ${COPY.import.added(added.length)}`, `تم إلغاء الاستيراد · ${COPY.import.added(added.length)}`)
+        : translate('Import cancelled', 'تم إلغاء الاستيراد');
+      this.toast.show(msg);
+    } else if (failures.length > 0) {
       const failure =
         failures.length === 1 ? failures[0].message : COPY.import.importFailedMany(failures.map((f) => f.name));
       const message = added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure;
@@ -96,7 +148,7 @@ export class ImportService {
       this.toast.show(COPY.import.added(added.length));
     }
     if (added.length > 0) void this.uploads.run();
-    return { added, skipped, existing };
+    return { added, skipped, existing, cancelled };
   }
 
   private async importOne(file: File, openExisting: boolean): Promise<{ id: ID; added: boolean }> {

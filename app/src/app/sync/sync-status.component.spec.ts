@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthApi, type AuthState } from '../auth/auth.service';
+import { enterGuestMode, exitGuestMode } from '../auth/guest-mode';
 import { COMMUNICATION_SESSION } from '../communication/communication';
 import { DevGatewayAccessError, DevGatewayConsentError } from '../debug/dev-gateway-session';
 import { ToastService } from '../ui/toast.service';
@@ -162,5 +163,25 @@ describe('SyncStatusComponent', () => {
 
     expect(toastShow).toHaveBeenCalledOnce();
     expect(toastShow.mock.calls[0][0]).toContain('Drive');
+  });
+
+  it('shows a local-only sign-in button when in Guest Mode', () => {
+    enterGuestMode();
+    try {
+      TestBed.configureTestingModule({
+        imports: [SyncStatusComponent],
+        providers: [
+          { provide: AuthApi, useValue: { state: signal<AuthState>('signed-out'), signIn: vi.fn(), reconnect: vi.fn() } },
+          { provide: SyncEngine, useValue: { status: signal<SyncStatus>('paused'), syncNow: vi.fn() } },
+        ],
+      });
+      const fixture = TestBed.createComponent(SyncStatusComponent);
+      fixture.detectChanges();
+      const btn = fixture.nativeElement.querySelector('[data-testid="guest-sign-in"]') as HTMLButtonElement;
+      expect(btn).not.toBeNull();
+      expect(btn.getAttribute('data-status')).toBe('local');
+    } finally {
+      exitGuestMode();
+    }
   });
 });
