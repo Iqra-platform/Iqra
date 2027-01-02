@@ -32,10 +32,12 @@ export async function isRevokedSession(response: Response): Promise<boolean> {
 }
 
 export async function isConsentRequired(response: Response): Promise<boolean> {
-  if (response.status !== 403) return false;
+  if (response.status !== 403 && response.status !== 401) return false;
   try {
     const error = (await response.clone().json())?.error;
-    return error === 'consent_required' || error === 'reauth_required';
+    return response.status === 403
+      ? error === 'consent_required' || error === 'reauth_required'
+      : error === 'reauth_required';
   } catch {
     return false;
   }

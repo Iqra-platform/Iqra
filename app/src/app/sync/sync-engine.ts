@@ -381,8 +381,14 @@ export class SyncEngine implements OnDestroy {
         fail(authStopped ? 'permission' : networkReason(error));
         this.handleFailure(error);
         if (!authStopped) this.armRetry();
+      } else if (id === this.runId && authStopped && !this.hasSyncAuth()) {
+        fail('permission');
+        this.statusSignal.set('paused');
       }
     } finally {
+      if (id === this.runId && !this.hasSyncAuth() && this.statusSignal() === 'saving') {
+        this.statusSignal.set('paused');
+      }
       if (current() && !authStopped) this.runUploads();
     }
   }

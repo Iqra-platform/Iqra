@@ -7,43 +7,56 @@
 :host-context([data-wide-web]) .back { display: none; }
 :host-context([data-wide-web]) h1 { font-size: 34px; }
 
-/* Overview & Goals full-width on top, then Activity beside Breakdown side-by-side. */
+/* Overview & Goals full-width on top, then a unified Reading activity + Breakdown card. */
 :host-context([data-wide-web]) .stats-sections {
   display: grid;
-  grid-template-columns: minmax(0, 1.48fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
   margin-top: 12px;
 }
 :host-context([data-wide-web]) .stats-summary { display: contents; }
 :host-context([data-wide-web]) .stats-sections .card { margin: 0; min-width: 0; padding: 20px 24px 22px; }
-:host-context([data-wide-web]) [data-testid='overview-card'] { grid-column: 1 / -1; order: 1; }
-:host-context([data-wide-web]) [data-testid='goals-card'] { grid-column: 1 / -1; order: 2; }
-:host-context([data-wide-web]) [data-testid='period-card'] { grid-column: 1; order: 3; }
-:host-context([data-wide-web]) [data-testid='period-card']:last-child { grid-column: 1 / -1; }
-:host-context([data-wide-web]) [data-testid='breakdown-card'] { grid-column: 2; order: 4; align-self: stretch; display: flex; flex-direction: column; }
-:host-context([data-wide-web]) [data-testid='breakdown-card'] .period-chart {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  margin-top: 0;
+:host-context([data-wide-web]) [data-testid='overview-card'] { order: 1; }
+:host-context([data-wide-web]) [data-testid='goals-card'] { order: 2; }
+:host-context([data-wide-web]) [data-testid='period-card'] { order: 3; }
+:host-context([data-wide-web]) .measure-seg { max-width: 320px; margin: 0 auto 18px; }
+:host-context([data-wide-web]) .activity-visuals.has-split {
+  grid-template-columns: minmax(0, 1.48fr) minmax(260px, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+:host-context([data-wide-web]) .activity-visuals.has-split .breakdown-pane {
   padding-top: 0;
   border-top: 0;
+  padding-inline-start: 24px;
+  border-inline-start: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
 }
-:host-context([data-wide-web]) [data-testid='breakdown-card'] iqra-donut {
+:host-context([data-wide-web]) .activity-visuals.has-split .breakdown-pane iqra-donut {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
+:host-context([data-wide-web]) .activity-visuals:not(.has-split) .breakdown-pane {
+  max-width: 560px;
+  width: 100%;
+  margin-inline: auto;
+}
 :host-context([data-wide-web]) .stats-sections .card > h2:first-child { margin: 0 0 14px; color: var(--fg); font: 600 20px var(--book); letter-spacing: 0; text-transform: none; }
 :host-context([data-wide-web]) .overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 :host-context([data-wide-web]) .add { margin-top: 14px; }
 
-@media (max-width: 1020px) {
-  :host-context([data-wide-web]) .stats-sections { grid-template-columns: minmax(0, 1fr); }
-  :host-context([data-wide-web]) [data-testid='period-card'],
-  :host-context([data-wide-web]) [data-testid='breakdown-card'] { grid-column: 1 / -1; }
+@media (max-width: 960px) {
+  :host-context([data-wide-web]) .activity-visuals.has-split { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  :host-context([data-wide-web]) .activity-visuals.has-split .breakdown-pane {
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
 }
 
 /* Goal cards: ring, sentence, scope and value, then pace, period end and the last seven periods. */

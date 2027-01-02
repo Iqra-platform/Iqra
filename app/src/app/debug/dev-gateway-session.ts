@@ -14,6 +14,13 @@ export class DevGatewayAccessError extends Error {
   }
 }
 
+export class DevGatewayConsentError extends Error {
+  constructor() {
+    super('Google did not return an offline grant for this account.');
+    this.name = 'DevGatewayConsentError';
+  }
+}
+
 type Settings = {
   apiOrigin: string;
   appOrigin: string;
@@ -25,6 +32,7 @@ type TokenResponse = { accessToken: string };
 type MeResponse = { account: { id?: string; email: string } };
 export class DevGatewaySession {
   private pendingRefresh?: Promise<string>;
+  private pendingSignOut?: Promise<void>;
   private generation = 0;
   private readonly verifiedSession = signal<{ accountId: string | null; email: string; accessToken: string; capabilities: GatewayCapabilities } | null>(null);
   readonly verified = this.verifiedSession.asReadonly();
@@ -39,6 +47,20 @@ export class DevGatewaySession {
     this.generation++;
     this.pendingRefresh = undefined;
     this.verifiedSession.set(null);
+  }
+
+  /** Clears local session immediately and revokes the Gateway HttpOnly refresh cookie. */
+  disconnect(): void {
+    const token = this.accessToken;
+    this.forget();
+    if (!token) return;
+    const pending = this.send('/v1/auth/signout', 'POST', undefined, token)
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.pendingSignOut === pending) this.pendingSignOut = undefined;
+      });
+    this.pendingSignOut = pending;
   }
 
   revoke(): void {
@@ -57,6 +79,10 @@ export class DevGatewaySession {
       code, platform: 'web', redirectUri: this.settings.appOrigin, appVersion: this.settings.appVersion,
     });
     const generation = this.generation;
+    if (this.pendingSignOut) {
+      await this.pendingSignOut;
+      if (generation !== this.generation) throw new Error('The Dev Gateway session changed.');
+    }
     return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/google', 'POST', body)), generation);
   }
 
@@ -71,6 +97,10 @@ export class DevGatewaySession {
 
   private async refreshSession(): Promise<string> {
     const generation = this.generation;
+    if (this.pendingSignOut) {
+      await this.pendingSignOut;
+      if (generation !== this.generation) throw new Error('The Dev Gateway session changed.');
+    }
     return this.accept(await this.json<TokenResponse>(await this.send('/v1/auth/refresh', 'POST')), generation);
   }
 
@@ -141,7 +171,7 @@ export class DevGatewaySession {
         if (this.verified() && await isRevokedSession(response) && generation === this.generation) this.revoke();
         throw new Error('No Iqra session to refresh. Continue with Google.');
       }
-      if (response.status === 409) throw new Error('Google did not return an offline grant for this account.');
+      if (response.status === 409) throw new DevGatewayConsentError();
       if (response.status === 503) throw new Error('Gateway sign-in is currently unavailable on Dev.');
       throw new Error('Gateway request failed (HTTP ' + response.status + ').');
     }

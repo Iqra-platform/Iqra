@@ -132,11 +132,13 @@ it('pauses a revoked native session and reconnects explicitly without signing ou
   expect(gateway.revokedSession()).toBeNull();
 });
 
-it('clears the native session on 403 consent_required so reconnect triggers fresh OAuth consent', async () => {
+it('clears the native session on 403 consent_required or 401 reauth_required and forces a fresh refresh token on reconnect', async () => {
   const baseHttp = http.getMockImplementation()!;
+  let failMode: 'consent' | 'reauth' | null = 'consent';
   http.mockImplementation(async (input, init) => {
     const url = new URL(String(input));
-    if (url.pathname === '/v1/sync/batch') return Response.json({ error: 'consent_required' }, { status: 403 });
+    if (url.pathname === '/v1/sync/batch' && failMode === 'consent') return Response.json({ error: 'consent_required' }, { status: 403 });
+    if (url.pathname === '/v1/sync/batch' && failMode === 'reauth') return Response.json({ error: 'reauth_required' }, { status: 401 });
     return baseHttp(input, init);
   });
   const gateway = TestBed.inject(AndroidDevGateway);
@@ -149,6 +151,23 @@ it('clears the native session on 403 consent_required so reconnect triggers fres
   expect(bridge.write).toHaveBeenLastCalledWith({ value: null });
   await gateway.connect();
   expect(gateway.accountId()).toBe('account-fixture');
+  expect(google.authorize).toHaveBeenLastCalledWith(expect.objectContaining({ forceRefreshToken: true }));
+
+  failMode = 'reauth';
+  expect((await gateway.request('/v1/sync/batch', { method: 'POST' })).status).toBe(401);
+  expect(gateway.accountId()).toBeNull();
+  expect(gateway.revokedSession()).toBeNull();
+  failMode = null;
+  await gateway.connect();
+  expect(gateway.accountId()).toBe('account-fixture');
+  expect(google.authorize).toHaveBeenLastCalledWith(expect.objectContaining({ forceRefreshToken: true }));
+
+  // Reset after a successful sign-in: the next ordinary reconnect does not force re-consent.
+  state.set('signed-out');
+  TestBed.tick();
+  login();
+  await gateway.connect();
+  expect(google.authorize.mock.calls.at(-1)?.[0]).not.toHaveProperty('forceRefreshToken');
 });
 
 it('returns 304 Not Modified and 204 No Content with null body while rejecting 302 redirects', () => {

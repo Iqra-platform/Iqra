@@ -52,7 +52,7 @@ public class IqraGoogleAuthorizationPlugin extends Plugin {
         var builder = AuthorizationRequest.builder()
             .setAccount(new Account(email, "com.google"))
             .setRequestedScopes(scopes);
-        if (serverClient != null) builder.requestOfflineAccess(serverClient);
+        if (serverClient != null) builder.requestOfflineAccess(serverClient, Boolean.TRUE.equals(call.getBoolean("forceRefreshToken", false)));
         var request = builder.build();
         var client = Identity.getAuthorizationClient(getActivity());
         String previousToken = call.getString("previousToken");

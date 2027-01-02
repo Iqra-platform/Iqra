@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
 import { COMMUNICATION_SESSION } from '../communication/communication';
 import { translate } from '../core/app-language';
-import { DevGatewayAccessError } from '../debug/dev-gateway-session';
+import { DevGatewayAccessError, DevGatewayConsentError } from '../debug/dev-gateway-session';
 import { COPY } from '../ui/copy';
 import { ToastService } from '../ui/toast.service';
 import { SyncEngine } from './sync-engine';
@@ -85,6 +85,11 @@ export class SyncStatusComponent {
         this.toast.show(translate(
           'Sign in to Cloudflare Access on the Dev Gateway first, then retry.',
           'سجّل الدخول إلى Cloudflare Access على خادم التطوير أولًا ثم أعد المحاولة.',
+        ));
+      } else if (error instanceof DevGatewayConsentError) {
+        this.toast.show(translate(
+          'Google did not grant Drive sync access. Try again and approve all permissions.',
+          'لم يمنح Google صلاحية مزامنة Drive. حاول مرة أخرى ووافق على جميع الصلاحيات.',
         ));
       }
       // The reconnect popup was closed or failed: stay paused.
