@@ -1,11 +1,12 @@
 import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import type { Language } from './settings';
 
-type Ga4Reason = { reason: string; count: number };
+type Ga4Reason = { reason: string; count: number; users?: number };
 type Ga4Operation = {
   operation: string;
   attempts: number;
   failures: number;
+  failedUsers?: number;
   successRatePct?: number | null;
   topReasons: Ga4Reason[];
 };
@@ -23,6 +24,7 @@ type Ga4Reading = {
 type Ga4Report = {
   generatedAt: string;
   propertyId: string;
+  windowDays?: number;
   summary: {
     dau: number;
     wau: number;
@@ -113,9 +115,16 @@ export class AdminGa4Panel {
   readonly activeSubTab = input<'overview' | 'operations' | 'features' | 'countries'>('overview');
   readonly activeSubTabChange = output<'overview' | 'operations' | 'features' | 'countries'>();
   readonly activeTab = signal<'overview' | 'operations' | 'features' | 'countries'>('overview');
+  readonly windowDays = signal<1 | 7 | 28 | 90>(28);
   readonly state = signal<'loading' | 'live' | 'unconnected' | 'error'>('loading');
   readonly refreshing = signal(false);
   readonly report = signal<Ga4Report | null>(null);
+  readonly windowOptions = [
+    [1, 'Today', 'اليوم'],
+    [7, '7d', '7 أيام'],
+    [28, '28d', '28 يومًا'],
+    [90, '90d', '90 يومًا'],
+  ] as const;
 
   constructor() {
     effect(() => {
@@ -128,6 +137,20 @@ export class AdminGa4Panel {
   selectSubTab(tab: 'overview' | 'operations' | 'features' | 'countries') {
     this.activeTab.set(tab);
     this.activeSubTabChange.emit(tab);
+  }
+
+  setWindow(days: 1 | 7 | 28 | 90) {
+    if (this.windowDays() === days) return;
+    this.windowDays.set(days);
+    void this.load(false);
+  }
+
+  windowLabel() {
+    const d = this.windowDays();
+    if (d === 1) return this.t('Today', 'اليوم');
+    if (d === 7) return this.t('7d', '7 أيام');
+    if (d === 90) return this.t('90d', '90 يومًا');
+    return this.t('28d', '28 يومًا');
   }
 
   readonly customDimsList = [
@@ -195,10 +218,17 @@ export class AdminGa4Panel {
     if (sec == null || sec <= 0) return '—';
     const m = Math.floor(sec / 60);
     const s = Math.round(sec % 60);
+    if (this.language() === 'ar') {
+      return m > 0 ? `${m} د ${s} ث` : `${s} ث`;
+    }
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   }
 
-  opLabel(key: string) { return OPERATION_LABELS[key] ? this.t(...OPERATION_LABELS[key]) : key; }
+  opLabel(key: string) {
+    if (OPERATION_LABELS[key]) return this.t(...OPERATION_LABELS[key]);
+    if (FEATURE_LABELS[key]) return this.t(...FEATURE_LABELS[key]);
+    return key;
+  }
   reasonLabel(key: string) { return REASON_LABELS[key] ? this.t(...REASON_LABELS[key]) : key; }
   featureLabel(key: string) { return FEATURE_LABELS[key] ? this.t(...FEATURE_LABELS[key]) : key; }
   surfaceLabel(key: string) { return SURFACE_LABELS[key] ? this.t(...SURFACE_LABELS[key]) : key; }
@@ -214,7 +244,10 @@ export class AdminGa4Panel {
     if (forceRefresh) this.refreshing.set(true);
     else this.state.set('loading');
     try {
-      const url = forceRefresh ? '/admin/analytics/ga4?refresh=true' : '/admin/analytics/ga4';
+      const days = this.windowDays();
+      const url = forceRefresh
+        ? `/admin/analytics/ga4?days=${days}&refresh=true`
+        : `/admin/analytics/ga4?days=${days}`;
       const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (res.status === 204 || res.status === 404) {
         this.report.set(null);

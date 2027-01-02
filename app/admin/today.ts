@@ -120,12 +120,12 @@ export class AdminToday {
     if (st === 'ok') return this.t('Healthy', 'سليم');
     if (st === 'warn') return this.t('Needs watch', 'يحتاج متابعة');
     if (st === 'bad') return this.t('Degraded', 'متأثر');
-    return this.t('Pending', 'بانتظار اللقطة');
+    return this.t('Pending', 'بانتظار التحديث');
   });
 
   readonly systemHealthDetail = computed(() => {
     const h = this.capacitySummary()?.health;
-    if (!h) return this.t('Open Capacity to capture a snapshot', 'افتح السعة والتكلفة لالتقاط لقطة');
+    if (!h) return this.t('Open Capacity to refresh service data', 'افتح السعة والتكلفة لتحديث البيانات');
     const parts: string[] = [];
     const e5 = h.cloudRun?.errors5xx24h;
     const dl = h.pipeline?.deadLetters24h;
@@ -233,7 +233,7 @@ export class AdminToday {
           title: this.t(`${this.num(denial.deniedAccounts)} account(s) hit ${limitLabel}`, `بلغ ${this.num(denial.deniedAccounts)} حسابًا حدّ «${limitLabel}»`),
           reason: activeBase > 0
             ? this.t(`${pct.toFixed(1)}% of active accounts (alert threshold: ${painThresholdPct}%).`, `${pct.toFixed(1)}% من الحسابات النشطة (عتبة التنبيه: ${painThresholdPct}%).`)
-            : this.t('Denials observed in the saved snapshot.', 'رُصدت حالات رفض في اللقطة المحفوظة.'),
+            : this.t('Denials observed in the latest report.', 'رُصدت حالات رفض في التقرير الأخير.'),
           count: denial.deniedAccounts,
           actionLabel: this.t('Inspect limit', 'فحص الحد'),
           destination: { target: 'customers', limitKey: denial.limitKey },

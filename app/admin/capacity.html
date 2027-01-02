@@ -149,7 +149,13 @@
                   </td>
                   <td [attr.data-label]="t('Errors (24h)', 'الأخطاء (24 ساعة)')"><bdi class="ratio-ltr">{{ svc.errorRateText }}</bdi></td>
                   <td [attr.data-label]="t('Latency / Duration', 'الاستجابة / المدة')"><bdi class="ratio-ltr">{{ svc.latencyText }}</bdi></td>
-                  <td [attr.data-label]="t('Key details', 'التفاصيل المهمة')" class="wrap-text">{{ t(svc.detailEn, svc.detailAr) }}</td>
+                  <td [attr.data-label]="t('Key details', 'التفاصيل المهمة')">
+                    <div class="detail-chips">
+                      @for (part of detailParts(svc); track part) {
+                        <span class="detail-chip"><bdi>{{ part }}</bdi></span>
+                      }
+                    </div>
+                  </td>
                   <td [attr.data-label]="t('Console', 'اللوحة')">
                     @if (svc.consoleUrl) {
                       <a class="secondary-link compact-link" [href]="svc.consoleUrl" target="_blank" rel="noopener noreferrer">{{ t('Open', 'فتح') }} ↗</a>
@@ -266,11 +272,11 @@
       }
     } @else {
       <section class="locked-panel">
-        <span class="source-chip none">{{ t('No health snapshot yet', 'لا توجد لقطة صحة بعد') }}</span>
-        <h2>{{ t('Capture a provider snapshot to inspect service health', 'التقط لقطة للمزوّدين لعرض صحة الخدمات') }}</h2>
+        <span class="source-chip none">{{ t('Awaiting update', 'بانتظار التحديث') }}</span>
+        <h2>{{ t('Refresh provider data to inspect service health', 'حدّث بيانات المزوّدين لعرض صحة الخدمات') }}</h2>
         <p>{{ t('Service health pulls Cloud Run 5xx & latencies, per-Worker breakdown, hidden DO SQLite quotas, Drive errors, and ingest dead letters in one view.', 'يعرض هذا التبويب أخطاء Cloud Run وزمن استجابته، وتفصيل Workers، وحدود DO الخفية، وأخطاء Drive، وطابور المهام الفاشلة في مكان واحد.') }}</p>
         <div class="locked-actions actions">
-          <button type="button" [disabled]="refreshing()" (click)="refresh()">{{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Fetch snapshot', 'جلب لقطة') }}</button>
+          <button type="button" [disabled]="refreshing()" (click)="refresh()">{{ refreshing() ? t('Refreshing…', 'جارٍ التحديث…') : t('Refresh now', 'تحديث الآن') }}</button>
         </div>
       </section>
     }

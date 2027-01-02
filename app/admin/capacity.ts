@@ -304,6 +304,17 @@ export class AdminCapacity {
     return Math.max(6, Math.min(100, Math.round((value / max) * 100)));
   }
 
+  detailParts(svc: ServiceHealthRow): string[] {
+    const raw = this.t(svc.detailEn, svc.detailAr);
+    if (!raw) return [];
+    const normalized = raw.replace(/(\d+(?:\.\d+)?)\s*ms\b/gi, (_, numText: string) => {
+      const val = Number(numText);
+      if (!Number.isFinite(val) || val < 1000) return `${numText}ms`;
+      return `${(val / 1000).toFixed(1)}s`;
+    });
+    return normalized.split(' · ').map(part => part.trim()).filter(Boolean);
+  }
+
   async load() {
     this.state.set('loading');
     this.statusMessage.set('');
@@ -351,26 +362,26 @@ export class AdminCapacity {
         return;
       }
       if (res.status === 403) {
-        this.statusMessage.set(this.t('Only the owner can refresh provider snapshots.', 'تحديث لقطات المزوّدين متاح للمالك فقط.'));
+        this.statusMessage.set(this.t('Only the owner can refresh provider data.', 'تحديث بيانات المزوّدين متاح للمالك فقط.'));
         return;
       }
       if (res.status === 404) {
-        this.statusMessage.set(this.t('Provider snapshot refresh is not enabled on this server yet.', 'تحديث لقطات المزوّدين غير مفعّل على الخادم الحالي بعد.'));
+        this.statusMessage.set(this.t('Provider data refresh is not enabled on this server yet.', 'تحديث بيانات المزوّدين غير مفعّل على الخادم الحالي بعد.'));
         return;
       }
       if (res.status === 429) {
-        this.statusMessage.set(this.t('Snapshot refresh is temporarily rate-limited. Try again later.', 'تحديث اللقطة مقيّد مؤقتًا. حاول لاحقًا.'));
+        this.statusMessage.set(this.t('Provider refresh is temporarily rate-limited. Try again later.', 'التحديث مقيّد مؤقتًا. حاول لاحقًا.'));
         return;
       }
       if (!res.ok) {
-        this.statusMessage.set(this.t('Could not refresh provider snapshots.', 'تعذّر تحديث لقطات المزوّدين.'));
+        this.statusMessage.set(this.t('Could not refresh provider data.', 'تعذّر تحديث بيانات المزوّدين.'));
         return;
       }
       this.snapshot.set(await res.json() as CapacitySnapshot);
       this.state.set('live');
-      this.statusMessage.set(this.t('Provider snapshot refreshed.', 'تم تحديث لقطة المزوّدين.'));
+      this.statusMessage.set(this.t('Provider data refreshed.', 'تم تحديث بيانات المزوّدين.'));
     } catch {
-      this.statusMessage.set(this.t('Could not refresh provider snapshots.', 'تعذّر تحديث لقطات المزوّدين.'));
+      this.statusMessage.set(this.t('Could not refresh provider data.', 'تعذّر تحديث بيانات المزوّدين.'));
     } finally {
       this.refreshing.set(false);
     }

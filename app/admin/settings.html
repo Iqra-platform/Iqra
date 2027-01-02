@@ -367,8 +367,8 @@
                               <tr>
                                 <td>{{ t('Global switch', 'مفتاح عام') }}</td>
                                 <td><strong>{{ label(change.key) }}</strong><small><bdi>{{ change.key }}</bdi></small></td>
-                                <td><bdi>{{ change.before }}</bdi></td>
-                                <td><strong><bdi>{{ change.value }}</bdi></strong></td>
+                                <td><bdi>{{ displayValue(change.key, change.before) }}</bdi></td>
+                                <td><strong><bdi>{{ displayValue(change.key, change.value) }}</bdi></strong></td>
                               </tr>
                             }
                             @for (planCode of diffPlanCodes(); track planCode) {
@@ -376,8 +376,8 @@
                                 <tr>
                                   <td><code dir="ltr">{{ planCode }}</code></td>
                                   <td><strong>{{ label(change.key) }}</strong><small><bdi>{{ change.key }}</bdi></small></td>
-                                  <td><bdi>{{ change.before }}</bdi></td>
-                                  <td><strong><bdi>{{ change.value }}</bdi></strong></td>
+                                  <td><bdi>{{ displayValue(change.key, change.before) }}</bdi></td>
+                                  <td><strong><bdi>{{ displayValue(change.key, change.value) }}</bdi></strong></td>
                                 </tr>
                               }
                             }
@@ -636,16 +636,24 @@
                               <td [attr.data-label]="t('Setting', 'الإعداد')">
                                 <strong>{{ label(key) }}</strong>
                                 <small class="setting-desc">{{ explanation(key) }}</small>
-                                <small class="setting-key-meta"><bdi>{{ key }}</bdi>@if (definitions[key].unit; as settingUnit) { · {{ unit(settingUnit) }} }</small>
+                                <small class="setting-key-meta"><bdi>{{ key }}</bdi>@if (isBytes(key)) { · MB } @else if (definitions[key].unit; as settingUnit) { · {{ unit(settingUnit) }} }</small>
                               </td>
                               @for (planCode of visibleMatrixPlans(); track planCode) {
                                 <td class="numeric" [attr.data-label]="planLabelByCode(planCode)">
                                   <div class="matrix-input-cell">
-                                    <input [id]="planCode + '-' + key" [attr.aria-label]="label(key) + ' (' + planLabelByCode(planCode) + ')'"
-                                      dir="ltr" [class.edited]="isEdited(planCode, key)"
-                                      [value]="field(planCode, key)" [disabled]="busy()"
-                                      [attr.aria-invalid]="!!fieldError(planCode, key)"
-                                      (input)="edit(planCode, key, $any($event.target).value)">
+                                    <div class="input-with-unit" [class.has-badge]="!!unitBadge(key)">
+                                      <input [id]="planCode + '-' + key" [attr.aria-label]="label(key) + ' (' + planLabelByCode(planCode) + ')'"
+                                        dir="ltr" [class.edited]="isEdited(planCode, key)"
+                                        [value]="field(planCode, key)" [disabled]="busy()"
+                                        [attr.aria-invalid]="!!fieldError(planCode, key)"
+                                        (input)="edit(planCode, key, $any($event.target).value)">
+                                      @if (unitBadge(key); as badge) {
+                                        <span class="unit-badge" aria-hidden="true">{{ badge }}</span>
+                                      }
+                                    </div>
+                                    @if (humanHint(planCode, key); as hint) {
+                                      <small class="human-hint"><bdi>{{ hint }}</bdi></small>
+                                    }
                                     @if (isModified(planCode, key)) {
                                       <button type="button" class="quiet reset-key-btn" [disabled]="busy()" (click)="resetKeyToDefault(planCode, key)">{{ t('Default', 'الافتراضي') }}</button>
                                     }
@@ -675,7 +683,7 @@
                     <strong>{{ editsInfo().changes.length }} {{ t('pending change(s)', 'تغييرات بانتظار الحفظ') }}</strong>
                     <div class="pending-diffs">
                       @for (change of editsInfo().changes.slice(0, 4); track change.scope + '::' + change.key) {
-                        <span class="diff-pill">{{ label(change.key) }} ({{ planLabelByCode(change.scope) }}): <bdi><del>{{ change.before }}</del></bdi> → <bdi><ins>{{ change.value }}</ins></bdi></span>
+                        <span class="diff-pill">{{ label(change.key) }} ({{ planLabelByCode(change.scope) }}): <bdi><del>{{ displayValue(change.key, change.before) }}</del></bdi> → <bdi><ins>{{ displayValue(change.key, change.value) }}</ins></bdi></span>
                       }
                       @if (editsInfo().changes.length > 4) {
                         <small>+{{ editsInfo().changes.length - 4 }} {{ t('more', 'أخرى') }}</small>
@@ -697,7 +705,7 @@
               </div>
               <ul class="change-list">
                 @for (change of editsInfo().changes; track change.scope + '::' + change.key) {
-                  <li>{{ label(change.key) }} ({{ planLabelByCode(change.scope) }}) <span><del><bdi>{{ change.before }}</bdi></del> <strong><bdi>{{ change.value }}</bdi></strong></span></li>
+                  <li>{{ label(change.key) }} ({{ planLabelByCode(change.scope) }}) <span><del><bdi>{{ displayValue(change.key, change.before) }}</bdi></del> <strong><bdi>{{ displayValue(change.key, change.value) }}</bdi></strong></span></li>
                 }
               </ul>
               @if (reviewDialog.open && status()) { <p role="status" class="error">{{ status() }}</p> }

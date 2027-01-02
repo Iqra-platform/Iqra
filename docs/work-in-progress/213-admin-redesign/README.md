@@ -69,6 +69,14 @@ Turn the admin console from a list of reports and settings into a daily tool tha
   - **Growth & Revenue**: consolidated 6 tabs → 4 (`Product & growth` default unifying live DB Registered Accounts + GA4 Overview/Operations/Features/Countries + first-party fallback; `Subscriptions`; `Coupons` with Create/Pause popup modal; `Revenue` compact dignified `Not connected` card + test ledger toggle); scoped `Reporting period` date bar strictly to date-filtered views.
   - **Settings & Audit**: stripped internal jargon (`settings-catalog.json`, `admin_users`); Profile cards with 1 primary CTA + `⋯` overflow menu; accessible toggle switches in Feature switches (emergency `OFF` confirmation preserved); inline muted descriptions in Advanced settings; collapsible role permissions matrix in Team & roles; `Action type` dropdown in Audit log.
   - `app/admin/dev-usage-lab.*` and its edge routes remain completely untouched.
+- [x] Admin v4.1 Polish (`feat/admin-v4-1-polish` + `iqra-backend` PR `#92`):
+  - **Campaigns**: 2×2 balanced `.form-grid` inside a matching white `.report-card`.
+  - **Wording**: removed all Arabic occurrences of `لقطة` / `اللقطة` / `لقطات` across `app/admin/` in favor of clearer operational wording (`بانتظار التحديث` / `آخر تحديث` / `بيانات المزوّدين`).
+  - **Protection & Reader 360**: stable canonical row ordering across thresholds, Fit badge anchored strictly to denials and high-threshold (`>= 90%`) saturation, and explicit distinction between historical report peaks vs live current-window counters.
+  - **GA4 Product Health**: dynamic period switcher (`Today / 7d / 28d / 90d`) wired to `/admin/analytics/ga4?days=…` while preserving true `DAU/WAU/MAU`; 4 crisp executive KPI cards; `Affected users` column + per-reason user counts in Operations health; zero-failure UI feature clicks filtered out on backend.
+  - **Capacity Service Health**: structured `.detail-chip` badges in `Key details`, with durations `>= 1000ms` formatted cleanly in seconds (`58.3s`).
+  - **Advanced Settings**: byte limits edited and displayed in `MB` with inline unit badges, human-readable hints (`= 1.5 GB`, `= 1 ساعة`), human-formatted ranges, and human diff summaries in Pending bar / Review dialog / Profile preview.
+  - **Reader 360 RTL Email Reveal**: switched `.info-grid` to a balanced 2×2 layout with wrapping `.email-chip` — zero clipping and zero horizontal scrollbar.
 
 ## Verification and release
 

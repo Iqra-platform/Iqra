@@ -6,6 +6,11 @@
     <button type="button" class="pill-btn" [attr.aria-pressed]="activeTab() === 'countries'" (click)="selectSubTab('countries')">{{ t('Countries', 'الدول') }}</button>
   </div>
   <div class="inline-header-meta">
+    <div class="segmented ga4-window-toggle" role="group" [attr.aria-label]="t('Analytics time range', 'الفترة الزمنية للتحليلات')">
+      @for (opt of windowOptions; track opt[0]) {
+        <button type="button" class="secondary" [attr.aria-pressed]="windowDays() === opt[0]" (click)="setWindow(opt[0])">{{ t(opt[1], opt[2]) }}</button>
+      }
+    </div>
     @if (state() === 'live' && report(); as meta) {
       <small>GA4 · <bdi>{{ meta.generatedAt.slice(0, 16).replace('T', ' ') }}</bdi> UTC</small>
       <button type="button" class="secondary compact-btn" [disabled]="refreshing()" (click)="load(true)">
@@ -22,7 +27,7 @@
     @if (state() === 'live' && report(); as data) {
       <section class="report-card">
         <div class="between compact-heading">
-          <h3>{{ t('Active users by country (GA4 · 28d)', 'المستخدمون النشطون حسب الدولة (GA4 · 28 يومًا)') }}</h3>
+          <h3>{{ t(`Active users by country (GA4 · ${windowLabel()})`, `المستخدمون النشطون حسب الدولة (GA4 · ${windowLabel()})`) }}</h3>
           <span class="source-chip actual">GA4</span>
         </div>
         <div class="data-table-wrap">
@@ -46,45 +51,45 @@
   </section>
 } @else if (state() === 'live' && report(); as data) {
   @if (activeTab() === 'overview') {
-    <section class="report-card">
+    <div class="ga4-overview-top">
       @if (signedInSummary(); as us) {
-        <div class="between compact-heading">
-          <small>{{ t('GA4 property:', 'معرّف GA4:') }} <bdi>{{ data.propertyId }}</bdi></small>
+        <div class="between compact-heading ga4-meta-row">
+          <small>{{ t('GA4 property:', 'معرّف GA4:') }} <bdi>{{ data.propertyId }}</bdi> · {{ t(`Period: ${windowLabel()}`, `الفترة: ${windowLabel()}`) }}</small>
           <span class="source-chip measured">{{ t(`Signed-in: ${num(us.signedIn)} · Guest: ${num(us.guest)}`, `مسجّلون: ${num(us.signedIn)} · ضيوف: ${num(us.guest)}`) }}</span>
         </div>
       }
-      <div class="metric-strip compact">
-        <div>
-          <span>{{ t('Registered accounts', 'الحسابات المسجّلة') }}</span>
-          <strong><bdi>{{ num(registeredTotal()) }}</bdi></strong>
+      <div class="ga4-kpis" [attr.aria-label]="t('Product health KPIs', 'مؤشرات صحة المنتج')">
+        <article class="kpi-tile">
+          <span class="tile-q">{{ t('Registered accounts', 'الحسابات المسجّلة') }}</span>
+          <strong class="big-number"><bdi>{{ num(registeredTotal()) }}</bdi></strong>
           <small>{{ subscribersTotal() !== null ? t(`${num(subscribersTotal())} subscribers`, `${num(subscribersTotal())} مشترك`) : t('Live database count', 'عدد فعلي من القاعدة') }}</small>
-        </div>
-        <div>
-          <span>{{ t('DAU / WAU / MAU', 'نشط يومي / أسبوعي / شهري') }}</span>
-          <strong><bdi class="ratio-ltr">{{ num(data.summary.dau) }} / {{ num(data.summary.wau) }} / {{ num(data.summary.mau) }}</bdi></strong>
-          <small>{{ t('Stickiness (DAU/MAU):', 'معدل العودة اليومية:') }} <strong><bdi>{{ stickinessPct() }}%</bdi></strong></small>
-        </div>
-        <div>
-          <span>{{ t('New vs returning (28d)', 'الجدد مقابل العائدين (28 يومًا)') }}</span>
-          <strong><bdi>{{ num(data.summary.newUsers28d) }}</bdi> · <bdi>{{ num(data.summary.returningUsers28d ?? 0) }}</bdi></strong>
-          <small>{{ t('Engagement:', 'التفاعل:') }} <bdi>{{ pct(data.summary.engagementRate) }}</bdi></small>
-        </div>
-        <div>
-          <span>{{ t('Avg session duration', 'متوسط مدة الجلسة') }}</span>
-          <strong><bdi>{{ duration(data.summary.avgSessionSec) }}</bdi></strong>
+        </article>
+        <article class="kpi-tile">
+          <span class="tile-q">{{ t('DAU / WAU / MAU', 'نشط يومي / أسبوعي / شهري') }}</span>
+          <strong class="big-number"><bdi class="ratio-ltr">{{ num(data.summary.dau) }} / {{ num(data.summary.wau) }} / {{ num(data.summary.mau) }}</bdi></strong>
+          <small>{{ t('Stickiness (DAU/MAU):', 'العودة اليومية:') }} <bdi>{{ stickinessPct() }}%</bdi></small>
+        </article>
+        <article class="kpi-tile">
+          <span class="tile-q">{{ t(`New vs returning (${windowLabel()})`, `الجدد والعائدون (${windowLabel()})`) }}</span>
+          <strong class="big-number"><bdi class="ratio-ltr">{{ num(data.summary.newUsers28d) }} · {{ num(data.summary.returningUsers28d ?? 0) }}</bdi></strong>
+          <small>{{ t('Engagement rate:', 'معدل التفاعل:') }} <bdi>{{ pct(data.summary.engagementRate) }}</bdi></small>
+        </article>
+        <article class="kpi-tile">
+          <span class="tile-q">{{ t('Avg session duration', 'متوسط مدة الجلسة') }}</span>
+          <strong class="big-number"><bdi>{{ duration(data.summary.avgSessionSec) }}</bdi></strong>
           <small>
             {{ num(data.summary.pageViews28d) }} {{ t('views', 'مشاهدة') }}
-            @if (offlineReplayPct() !== null) { · {{ t('Offline replay:', 'إعادة إرسال دون اتصال:') }} <bdi>{{ offlineReplayPct() }}%</bdi> }
+            @if (offlineReplayPct() !== null) { · {{ t('Offline:', 'دون اتصال:') }} <bdi>{{ offlineReplayPct() }}%</bdi> }
           </small>
-        </div>
+        </article>
       </div>
-    </section>
+    </div>
 
     @if (data.activationFunnel?.length) {
       <section class="report-card" aria-labelledby="ga4-activation-heading">
         <div class="between compact-heading">
           <div>
-            <h3 id="ga4-activation-heading">{{ t('Activation funnel (28d)', 'قمع التفعيل (28 يومًا)') }}</h3>
+            <h3 id="ga4-activation-heading">{{ t(`Activation funnel (${windowLabel()})`, `قمع التفعيل (${windowLabel()})`) }}</h3>
             <small>{{ t('Tracks each reader once per step from sign-in to first annotation.', 'يقيس وصول كل قارئ مرة واحدة لكل خطوة من تسجيل الدخول حتى أول تظليل أو ملاحظة.') }}</small>
           </div>
           <span class="source-chip actual">iqra_activation</span>
@@ -104,7 +109,7 @@
     @if (data.reading; as r) {
       <section class="report-card">
         <div class="between compact-heading">
-          <h3>{{ t('Reading depth (28d)', 'عمق القراءة (28 يومًا)') }}</h3>
+          <h3>{{ t(`Reading depth (${windowLabel()})`, `عمق القراءة (${windowLabel()})`) }}</h3>
           <span class="source-chip actual">iqra_reading</span>
         </div>
         <div class="metric-strip compact">
@@ -136,7 +141,7 @@
     <div class="overview-grid">
       <section class="report-card">
         <div class="between compact-heading">
-          <h3>{{ t('Platforms (28d)', 'المنصات (28 يومًا)') }}</h3>
+          <h3>{{ t(`Platforms (${windowLabel()})`, `المنصات (${windowLabel()})`) }}</h3>
           <span class="source-chip actual">{{ data.surfaces?.length ? 'app_surface' : 'OS' }}</span>
         </div>
         <div class="data-table-wrap">
@@ -161,7 +166,7 @@
 
       <section class="report-card">
         <div class="between compact-heading">
-          <h3>{{ t('App versions (28d)', 'إصدارات التطبيق (28 يومًا)') }}</h3>
+          <h3>{{ t(`App versions (${windowLabel()})`, `إصدارات التطبيق (${windowLabel()})`) }}</h3>
           <span class="source-chip actual">iqra_version</span>
         </div>
         @if (data.versions?.length) {
@@ -182,7 +187,7 @@
     </div>
 
     <section class="report-card">
-      <h3>{{ t('Top events (28d)', 'أكثر الأحداث (28 يومًا)') }}</h3>
+      <h3>{{ t(`Top events (${windowLabel()})`, `أكثر الأحداث (${windowLabel()})`) }}</h3>
       <div class="data-table-wrap">
         <table class="data-table compact-table">
           <thead><tr><th>{{ t('Event', 'الحدث') }}</th><th class="numeric">{{ t('Count', 'العدد') }}</th></tr></thead>
@@ -200,7 +205,7 @@
     <section class="report-card" aria-labelledby="ga4-ops-heading">
       <div class="between compact-heading">
         <div>
-          <h3 id="ga4-ops-heading">{{ t('Reader operations success & failures (28d)', 'معدل نجاح وفشل العمليات لدى القرّاء (28 يومًا)') }}</h3>
+          <h3 id="ga4-ops-heading">{{ t(`Reader operations success & failures (${windowLabel()})`, `معدل نجاح وفشل العمليات لدى القرّاء (${windowLabel()})`) }}</h3>
           <small>{{ t('Combines iqra_operation (v2) with legacy attempts/failures. Background auto-sync logs failures only.', 'يدمج أحداث iqra_operation الجديدة مع الأحداث السابقة. المزامنة التلقائية تسجّل الإخفاقات فقط لتفادي الضوضاء.') }}</small>
         </div>
       </div>
@@ -223,6 +228,7 @@
                 <th>{{ t('Operation', 'العملية') }}</th>
                 <th class="numeric">{{ t('Attempts', 'المحاولات') }}</th>
                 <th class="numeric">{{ t('Failures', 'الإخفاقات') }}</th>
+                <th class="numeric">{{ t('Affected users', 'المستخدمون المتأثرون') }}</th>
                 <th>{{ t('Success rate', 'نسبة النجاح') }}</th>
                 <th>{{ t('Top failure reasons', 'أبرز أسباب الفشل') }}</th>
               </tr>
@@ -240,6 +246,13 @@
                     }
                   </td>
                   <td class="numeric" [attr.data-label]="t('Failures', 'الإخفاقات')"><bdi>{{ num(op.failures) }}</bdi></td>
+                  <td class="numeric" [attr.data-label]="t('Affected users', 'المستخدمون المتأثرون')">
+                    @if (op.failures > 0 && op.failedUsers != null && op.failedUsers > 0) {
+                      <span class="badge">{{ num(op.failedUsers) }}</span>
+                    } @else {
+                      <small>—</small>
+                    }
+                  </td>
                   <td [attr.data-label]="t('Success rate', 'نسبة النجاح')">
                     @if (op.successRatePct != null) {
                       <div class="inline-meter">
@@ -256,7 +269,7 @@
                     @if (op.topReasons.length) {
                       <div class="reason-chips">
                         @for (r of op.topReasons; track r.reason) {
-                          <span class="kind-chip rate">{{ reasonLabel(r.reason) }} · <bdi>{{ num(r.count) }}</bdi></span>
+                          <span class="kind-chip rate">{{ reasonLabel(r.reason) }} · <bdi>{{ num(r.count) }}</bdi>@if (r.users) { <small class="reason-users">({{ num(r.users) }} {{ t('u', 'م') }})</small> }</span>
                         }
                       </div>
                     } @else {
@@ -265,7 +278,7 @@
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="5" class="empty-cell">{{ t('No operation events recorded in the last 28 days.', 'لم تُسجَّل أحداث عمليات خلال آخر 28 يومًا.') }}</td></tr>
+                <tr><td colspan="6" class="empty-cell">{{ t('No operation events recorded in this period.', 'لم تُسجَّل أحداث عمليات خلال هذه الفترة.') }}</td></tr>
               }
             </tbody>
           </table>
@@ -276,7 +289,7 @@
     <section class="report-card" aria-labelledby="ga4-features-heading">
       <div class="between compact-heading">
         <div>
-          <h3 id="ga4-features-heading">{{ t('Feature adoption (28d)', 'تبنّي الميزات (28 يومًا)') }}</h3>
+          <h3 id="ga4-features-heading">{{ t(`Feature adoption (${windowLabel()})`, `تبنّي الميزات (${windowLabel()})`) }}</h3>
           <small>{{ t('Ranked by active users firing iqra_feature events.', 'مرتّبة حسب المستخدمين النشطين لكل ميزة في أحداث iqra_feature.') }}</small>
         </div>
       </div>

@@ -2,7 +2,7 @@
 <div class="report-context between">
   <div>
     @if (report) { <small>{{ t('Saved summary', 'ملخص محفوظ') }} · <bdi>{{ report.generatedAt.slice(0,16).replace('T',' ') }}</bdi> UTC · {{ num(report.coverage.daysWithSamples) }} / {{ num(report.coverage.requestedDays) }} {{ t('observed days', 'أيام مرصودة') }}</small> }
-    @else { <small>{{ t('No saved snapshot for this period', 'لا توجد لقطة محفوظة لهذه الفترة') }}</small> }
+    @else { <small>{{ t('No report run for this period yet', 'لم يُشغَّل تقرير لهذه الفترة بعد') }}</small> }
     @if (state() === 'loading') { <small role="status">{{ t('Loading report…', 'جارٍ تحميل التقرير…') }}</small> }
     @if (state() === 'denied') { <small role="alert">{{ t('Owner permission required to run reports.', 'يلزم إذن المالك لتشغيل التقارير.') }}</small> }
     @if (state() === 'limited') { <small role="status">{{ t('Refresh temporarily limited. Try again later.', 'التحديث مقيّد مؤقتًا. حاول لاحقًا.') }}</small> }
