@@ -26,6 +26,12 @@
       "resources": { "files": ["/badges/**"] }
     },
     {
+      "name": "welcome",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": { "files": ["/welcome/**"] }
+    },
+    {
       "name": "pdfjs-decoders",
       "installMode": "lazy",
       "updateMode": "prefetch",

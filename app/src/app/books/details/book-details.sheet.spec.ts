@@ -247,29 +247,21 @@ describe('BookDetailsSheetComponent', () => {
     await waitFor(() => el.querySelector('iqra-book-stats') !== null);
   });
 
-  it('copies and downloads per-book Markdown from the action menu', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  it('exports per-book Markdown with a single Export notes button (no Copy notes)', async () => {
     await db.annotations.put({
       id: 'a1', bookId: 'book-1', deviceId: 'dev', page: 4, type: 'highlight',
       text: { page: 4, start: { item: 0, offset: 0 }, end: { item: 0, offset: 30 }, quote: 'A calm sentence worth keeping.', rects: [] }, body: 'My reflection', tags: ['focus'],
       createdAt: 1000, updatedAt: 1000,
     });
     details.open('book-1');
-    await waitFor(() => el.querySelector('[data-testid="book-copy-markdown"]') !== null);
-
-    click(el.querySelector<HTMLButtonElement>('[data-testid="book-copy-markdown"]')!);
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
-    const md = writeText.mock.calls[0][0] as string;
-    expect(md).toContain('# Kitab');
-    expect(md).toContain('> A calm sentence worth keeping.');
-    expect(md).toContain('My reflection');
+    await waitFor(() => el.querySelector('[data-testid="book-export-markdown"]') !== null);
+    expect(el.querySelector('[data-testid="book-copy-markdown"]')).toBeNull();
 
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-md');
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const clickAnchor = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     try {
-      click(el.querySelector<HTMLButtonElement>('[data-testid="book-download-markdown"]')!);
+      click(el.querySelector<HTMLButtonElement>('[data-testid="book-export-markdown"]')!);
       await vi.waitFor(() => expect(createUrl).toHaveBeenCalledOnce());
       expect(clickAnchor).toHaveBeenCalledOnce();
     } finally {

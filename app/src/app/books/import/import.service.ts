@@ -74,18 +74,18 @@ export class ImportService {
    * reports the outcome, so a success toast cannot hide a failure: the message for a single failure,
    * or a summary naming the failed files. A success count is prefixed when anything was added.
    */
-  async importFiles(files: File[], source: BookSource = 'local'): Promise<ImportResult> {
-    const { added, skipped, cancelled } = await this.importBatch(files, false, source);
+  async importFiles(files: File[], source: BookSource = 'local', opts?: { silent?: boolean }): Promise<ImportResult> {
+    const { added, skipped, cancelled } = await this.importBatch(files, false, source, opts?.silent === true);
     return { added, skipped, ...(cancelled ? { cancelled: true } : {}) };
   }
 
   /** Opening a file from the OS also restores the local copy of an existing library entry. */
   async importForReading(file: File): Promise<ID | undefined> {
-    const result = await this.importBatch([file], true, 'local');
+    const result = await this.importBatch([file], true, 'local', false);
     return result.added[0] ?? result.existing[0];
   }
 
-  private async importBatch(files: File[], openExisting: boolean, source: BookSource): Promise<ImportResult & { existing: ID[] }> {
+  private async importBatch(files: File[], openExisting: boolean, source: BookSource, silent = false): Promise<ImportResult & { existing: ID[] }> {
     const added: ID[] = [];
     const existing: ID[] = [];
     const skipped: string[] = [];
@@ -132,20 +132,22 @@ export class ImportService {
     }
 
     const cancelled = this.cancelled;
-    if (cancelled) {
-      const msg = added.length > 0
-        ? translate(`Import cancelled · ${COPY.import.added(added.length)}`, `تم إلغاء الاستيراد · ${COPY.import.added(added.length)}`)
-        : translate('Import cancelled', 'تم إلغاء الاستيراد');
-      this.toast.show(msg);
-    } else if (failures.length > 0) {
-      const failure =
-        failures.length === 1 ? failures[0].message : COPY.import.importFailedMany(failures.map((f) => f.name));
-      const message = added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure;
-      // A book already in the library is news, not a problem; anything else needs reading.
-      if (failures.every((f) => f.duplicate)) this.toast.show(message);
-      else this.toast.show(message, { tone: 'error' });
-    } else if (added.length > 0) {
-      this.toast.show(COPY.import.added(added.length));
+    if (!silent) {
+      if (cancelled) {
+        const msg = added.length > 0
+          ? translate(`Import cancelled · ${COPY.import.added(added.length)}`, `تم إلغاء الاستيراد · ${COPY.import.added(added.length)}`)
+          : translate('Import cancelled', 'تم إلغاء الاستيراد');
+        this.toast.show(msg);
+      } else if (failures.length > 0) {
+        const failure =
+          failures.length === 1 ? failures[0].message : COPY.import.importFailedMany(failures.map((f) => f.name));
+        const message = added.length > 0 ? `${COPY.import.added(added.length)}. ${failure}` : failure;
+        // A book already in the library is news, not a problem; anything else needs reading.
+        if (failures.every((f) => f.duplicate)) this.toast.show(message);
+        else this.toast.show(message, { tone: 'error' });
+      } else if (added.length > 0) {
+        this.toast.show(COPY.import.added(added.length));
+      }
     }
     if (added.length > 0) void this.uploads.run();
     return { added, skipped, existing, cancelled };

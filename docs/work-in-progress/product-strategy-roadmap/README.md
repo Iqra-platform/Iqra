@@ -1,12 +1,12 @@
 # Product strategy roadmap — execution progress
 
-**Status:** Active — Track 3.1–3.4 complete; Track 3.5 (Production Readiness) next · **Last updated:** 2027-01-02
+**Status:** Active — Track 3.1–3.4 complete; **Track 4 Wave B (Reading Circles)** next before Track 3.5 · **Last updated:** 2027-01-02
 **Strategy source:** [`docs/system/product-strategy.md`](../../system/product-strategy.md)
 **Figma exploration:** [Iqra — Visual Direction & Themes Exploration](https://www.figma.com/design/OmwgdQIs8cBtCl34PDuTyP)
 **Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
 **Design craft skill:** [`.agents/skills/iqra-design-craft/SKILL.md`](../../../.agents/skills/iqra-design-craft/SKILL.md)
 **Dev Web:** https://develop-iqra.ibrahim0diab.workers.dev
-**Latest Android Dev APK:** `android-dev-2.0.0-build.74` (to be superseded after Track 3.1–3.4 merges)
+**Latest Android Dev APK:** `android-dev-2.0.0-build.75` (to be superseded after Welcome PDF + Export notes polish merges)
 
 ## Locked-in decisions log
 
@@ -54,17 +54,23 @@
 
 ### Track 3 — v1.0 Launch & Activation Pack
 
-- [x] 3.1 Local-First Guest Mode + optional 3-page interactive Welcome sample book (bilingual EPUB 3 generated offline).
+- [x] 3.1 Local-First Guest Mode + auto-seeded 3-page illustrated Welcome PDF (Arabic & English with selectable text, bundled under `app/public/welcome/` and cached offline).
 - [x] 3.2 Bulk Book Import polish (web Google Drive Picker `MULTISELECT_ENABLED` + non-blocking batch progress bar with cancel).
-- [x] 3.3 Per-book 1-tap Markdown export/copy (reusing `app/src/app/data/export-markdown.ts`).
+- [x] 3.3 Per-book 1-tap **Export notes** button (downloads `.md` via `app/src/app/data/export-markdown.ts`).
 - [x] 3.4 Desktop PWA `manifest.webmanifest` polish (`file_handlers`, `launch_handler`, `display_override`, shortcuts).
+
+### Track 4 — Wave B (Next up — prioritized BEFORE Track 3.5)
+
+- [ ] **Wave B: Reading Circles MVP (full scope)** — hybrid `CIRCLE_ROOM` Durable Object + Neon PostgreSQL, Private & Official Public Circles, BYOB + curated open catalog, edition matching & annotation panel, chapter discussions, spoiler protection, admin pinning/moderation, and toggleable Community layer inside the reader. *(Start only after owner approves the Stats & Photorealistic Quote Card mocks.)*
+
+### Track 3.5 — Production Readiness (after Track 4 Wave B)
+
 - [ ] 3.5 Production readiness (Drive Gateway cutover, `app.`/`api.` domains, Google Play Billing — owner approval gated).
 
-### Track 4 — Post-Launch Growth & Moat Waves (validation-gated)
+### Track 4 — Other Post-Launch Growth & Moat Waves
 
-- [x] Branded Social Sharing Cards (shipped early in Track 2 Stage 4, `quote-share.sheet.ts`).
+- [x] Branded Social Sharing Cards (shipped early in Track 2 Stage 4, `quote-share.sheet.ts`; photorealistic paper/photo themes pending owner pick).
 - [ ] Wave A: On-demand Area OCR (50 scanned Arabic PDFs validation gate first) + Android Home Screen Widgets (`Resume Book`, `Daily Rhythm`).
-- [ ] Wave B: Reading Circles MVP (hybrid `CIRCLE_ROOM` DO + Neon, BYOB + curated open catalog).
 - [ ] Wave C: Capacitor iOS/iPadOS, Offline Arabic-Arabic Lexicon (`المعجم`), Full-book OCR sidecar, Synced TOC editor.
 
 ## Resume instructions for future threads

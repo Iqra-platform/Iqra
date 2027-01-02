@@ -96,16 +96,10 @@ function draftOf(b: Book): Draft {
               <span class="act-ico" [innerHTML]="actionIcons.heart"></span>
               <span class="act-txt">{{ b.favorite ? copy.removeFavorite : copy.addFavorite }}</span>
             </button>
-            <div class="action-split">
-              <button type="button" data-testid="book-copy-markdown" [disabled]="exporting()" (click)="copyMarkdown(b)">
-                <span class="act-ico" [innerHTML]="actionIcons.copy"></span>
-                <span class="act-txt">{{ copyMdLabel }}</span>
-              </button>
-              <button type="button" class="split-end" data-testid="book-download-markdown" [disabled]="exporting()" (click)="downloadMarkdown(b)">
-                <span class="act-ico" [innerHTML]="actionIcons.download"></span>
-                <span class="act-txt">{{ downloadMdLabel }}</span>
-              </button>
-            </div>
+            <button type="button" data-testid="book-export-markdown" [disabled]="exporting()" (click)="downloadMarkdown(b)">
+              <span class="act-ico" [innerHTML]="actionIcons.download"></span>
+              <span class="act-txt">{{ exportMdLabel }}</span>
+            </button>
           </div>
           <div class="actions danger-group">
             <button type="button" class="danger" [disabled]="saving()" (click)="removeBook()">
@@ -257,8 +251,6 @@ function draftOf(b: Book): Draft {
     .actions .danger { color: var(--danger); }
     .actions .danger .act-ico { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
     .actions button:disabled { opacity: .55; cursor: default; }
-    .action-split { display: grid; grid-template-columns: 1.3fr 1fr; border-block-start: 1px solid var(--line); }
-    .action-split button + button { border-block-start: 0; border-inline-start: 1px solid var(--line); }
     .cover-toggle {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); cursor: pointer;
@@ -397,8 +389,7 @@ export class BookDetailsSheetComponent {
 
   protected readonly copy = COPY.details;
   protected readonly clearRating = translate('Clear rating', 'مسح التقييم');
-  protected readonly copyMdLabel = translate('Copy notes (MD)', 'نسخ الملاحظات (MD)');
-  protected readonly downloadMdLabel = translate('Save .md', 'تنزيل .md');
+  protected readonly exportMdLabel = translate('Export notes', 'تصدير الملاحظات');
   protected readonly exporting = signal(false);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly plusIcon = this.safeIcon('plus');
@@ -407,7 +398,6 @@ export class BookDetailsSheetComponent {
     note: this.safeIcon('note'),
     stats: this.safeIcon('stats'),
     heart: this.safeIcon('heart'),
-    copy: this.safeIcon('copy'),
     download: this.safeIcon('download'),
     trash: this.safeIcon('trash'),
   };
@@ -594,21 +584,6 @@ export class BookDetailsSheetComponent {
       return null;
     }
     return bookMarkdown(book, anns);
-  }
-
-  protected async copyMarkdown(book: Book): Promise<void> {
-    if (this.exporting()) return;
-    this.exporting.set(true);
-    try {
-      const md = await this.buildMarkdown(book);
-      if (!md) return;
-      await navigator.clipboard.writeText(md);
-      this.toast.show(translate('Notes copied as Markdown.', 'تم نسخ الملاحظات بصيغة Markdown.'));
-    } catch {
-      this.toast.show(translate('Couldn’t copy notes. Try again.', 'تعذّر نسخ الملاحظات. حاول مرة أخرى.'));
-    } finally {
-      this.exporting.set(false);
-    }
   }
 
   protected async downloadMarkdown(book: Book): Promise<void> {
