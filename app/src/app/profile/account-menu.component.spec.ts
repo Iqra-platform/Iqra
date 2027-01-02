@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../auth/auth.service';
 import { FakeAuthService } from '../auth/fake-auth.service';
 import { SettingsService } from '../core/settings.service';
-import { SyncEngine } from '../sync/sync-engine';
 import { AccountMenuComponent } from './account-menu.component';
 
 describe('AccountMenuComponent', () => {
@@ -21,7 +20,6 @@ describe('AccountMenuComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AuthApi, useClass: FakeAuthService },
-        { provide: SyncEngine, useValue: { status: signal('synced') } },
         { provide: SettingsService, useValue: { settings, update: updateTheme } },
       ],
     });
@@ -38,7 +36,7 @@ describe('AccountMenuComponent', () => {
   const trigger = () => el.querySelector<HTMLButtonElement>('[data-testid="account-menu"]')!;
   const items = () => Array.from(el.querySelectorAll<HTMLElement>('[role=menuitem]'));
 
-  it('opens a menu with the account places and the sync state', async () => {
+  it('opens a menu with the account places', async () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     trigger().click();
     await vi.waitFor(() => expect(items().length).toBe(7));
@@ -46,7 +44,7 @@ describe('AccountMenuComponent', () => {
       'account-settings', 'account-profile', 'account-stats', 'account-badges', 'account-theme', 'account-language', 'account-sign-out',
     ]);
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
-    expect(el.querySelector('.who-sync')?.textContent).toContain('Synced');
+    expect(el.querySelector('.who')).toBeNull();
   });
 
   it('goes to the chosen place and closes', async () => {

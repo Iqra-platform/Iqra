@@ -1,12 +1,12 @@
 # Product strategy roadmap — execution progress
 
-**Status:** Active — Track 2 Stage 11 closing; Stats web layout selection + Track 3 next · **Last updated:** 2027-01-01
+**Status:** Active — Track 2 Stage 12 closing; Track 3 next · **Last updated:** 2027-01-02
 **Strategy source:** [`docs/system/product-strategy.md`](../../system/product-strategy.md)
 **Figma exploration:** [Iqra — Visual Direction & Themes Exploration](https://www.figma.com/design/OmwgdQIs8cBtCl34PDuTyP)
 **Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
 **Design craft skill:** [`.agents/skills/iqra-design-craft/SKILL.md`](../../../.agents/skills/iqra-design-craft/SKILL.md)
 **Dev Web:** https://develop-iqra.ibrahim0diab.workers.dev
-**Latest Android Dev APK:** `android-dev-2.0.0-build.71` (to be superseded after Track 2 Stage 11 merges)
+**Latest Android Dev APK:** `android-dev-2.0.0-build.72` (to be superseded after Track 2 Stage 12 merges)
 
 ## Locked-in decisions log
 
@@ -47,7 +47,8 @@
 - [x] Stage 8: Luminous calm literary palettes app-wide (`linen` ivory/olive/ochre, `emerald` matte deep petrol-teal rail, `modern` daylight Prussian blue/terracotta), wide-web **Floating Sidebar** with toggleable **Today’s quote** card, streamlined greeting, and compact **Unified Reading Desk** (`PR #244`, `05a72ae`).
 - [x] Stage 9: Mock-fidelity polish, fixed `.masked-rail` & medallion clipping, crisp bordered controls & header pills, header Sync Status, manual click-to-cycle stat pill, hover-only PDF cover page count badge, and cross-screen card/segment border & shadow consistency (`PR #245`, `0b829ae`).
 - [x] Stage 10: Removed greeting shadow box, aligned desktop header with page column, centered search icon, anchored wide-web Filter & Sort dropdown popovers, crisp category row spacing, right-click-only category management (removed hover `•••` pop-out), pill inline category `+` input, and compact Book Details / Review dialogs (`PR #247`, `a7c99ae`).
-- [x] Stage 11: Compact book-cover borders across Library/Recently Read/Notes, uniform 2-line title alignment, 4/5/6-col wide-web Library grid, mock-matched Unified Reading Desk (4 recent covers), contextual time/absence greetings, switch-arrows stats icon, clean outline bell, restyled Notifications inbox without `Open secure sign-in` or misleading offline copy, desktop-aware Notes/Review help sheets, real Light/Dark theme color previews & swatches, and modern daily review limit stepper/presets (branch `feat/library-hero-covers-notifications-and-settings-polish`).
+- [x] Stage 11: Compact book-cover borders across Library/Recently Read/Notes, uniform 2-line title alignment, 4/5/6-col wide-web Library grid, mock-matched Unified Reading Desk (4 recent covers), contextual time/absence greetings, switch-arrows stats icon, clean outline bell, restyled Notifications inbox without `Open secure sign-in` or misleading offline copy, desktop-aware Notes/Review help sheets, real Light/Dark theme color previews & swatches, and modern daily review limit stepper/presets (`PR #248`, `846cc32`).
+- [x] Stage 12: `403 consent_required` / `reauth_required` Gateway session reset for Web & Android reconnect recovery, adaptive Recently Read layouts for 1–4 books, centered Filter pill icon, theme-adaptive inline SVG sidebar brand mark, cleaned Account menu (removed redundant name/sync header), and wide-web Stats side-by-side Breakdown beside Activity with fluid Bar chart and Donut mini-bars (branch `feat/consent-recovery-stats-side-by-side-and-ui-polish`).
 
 ### Track 3 — v1.0 Launch & Activation Pack (next up)
 

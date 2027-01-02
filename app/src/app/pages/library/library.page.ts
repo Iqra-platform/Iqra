@@ -443,6 +443,12 @@ function hasFiles(e: DragEvent): boolean {
       cursor: pointer;
       transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
     }
+    .pill > span:first-child {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      line-height: 0;
+    }
     .pill:hover { background: var(--surface-2); border-color: var(--line-strong); }
     .pill[aria-expanded='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

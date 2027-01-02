@@ -64,8 +64,15 @@
   color: var(--rail-fg, var(--fg));
   text-decoration: none;
 }
-:host([data-wide-web]) .desktop-brand img {
-  border-radius: 10px;
+:host([data-wide-web]) .brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--accent-fg);
   box-shadow: var(--shadow-sm);
 }
 .brand-copy {

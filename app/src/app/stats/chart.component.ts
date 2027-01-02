@@ -3,10 +3,10 @@ import type { DayStat } from './aggregate';
 import { STATS_COPY } from './stats-copy';
 import { dayKey, weekStart, type WeekStartsOn } from './week';
 
-const SLOT = 40; // px per bar: also the tap target width
-const BAR = 24;
-const HEIGHT = 120;
-const LABEL_ROOM = 20;
+const SLOT = 58; // px per bar: wider spacing so short charts fill wide web cleanly
+const BAR = 28;
+const HEIGHT = 152;
+const LABEL_ROOM = 24;
 
 export interface ChartBar {
   label: string;
@@ -32,14 +32,24 @@ export function groupWeekly(days: DayStat[], weekStartsOn: WeekStartsOn = 6, thr
   return [...weeks.values()];
 }
 
-/** A plain SVG bar chart. Bars scale to the largest value; scrolls sideways when there are many. */
+/** A plain SVG bar chart. Fluidly fills wide screens when <= 14 bars; scrolls sideways when there are many. */
 @Component({
   selector: 'iqra-bar-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (shape(); as s) {
       <div class="scroll scroll-rail">
-        <svg [attr.role]="interactive() ? 'group' : 'img'" [attr.aria-label]="label()" [attr.width]="s.width" [attr.height]="s.height" [attr.viewBox]="'0 0 ' + s.width + ' ' + s.height">
+        <svg
+          [class.fluid]="s.fluid"
+          [attr.role]="interactive() ? 'group' : 'img'"
+          [attr.aria-label]="label()"
+          [attr.width]="s.width"
+          [attr.height]="s.height"
+          [attr.viewBox]="'0 0 ' + s.width + ' ' + s.height"
+        >
+          <line class="guide" x1="0" [attr.x2]="s.width" [attr.y1]="s.plot * 0.25" [attr.y2]="s.plot * 0.25" />
+          <line class="guide" x1="0" [attr.x2]="s.width" [attr.y1]="s.plot * 0.625" [attr.y2]="s.plot * 0.625" />
+          <line class="base" x1="0" [attr.x2]="s.width" [attr.y1]="s.plot" [attr.y2]="s.plot" />
           @for (b of s.bars; track $index) {
             <g [class.sel]="selected() === $index" [class.dim]="selected() !== null && selected() !== $index">
               @if (interactive()) {
@@ -57,11 +67,11 @@ export function groupWeekly(days: DayStat[], weekStartsOn: WeekStartsOn = 6, thr
               } @else {
                 <rect class="slot" [attr.x]="b.x" y="0" [attr.width]="slot" [attr.height]="s.height" fill="transparent" />
               }
-              <rect class="bar" [attr.x]="b.x + (slot - bar) / 2" [attr.y]="b.y" [attr.width]="bar" [attr.height]="b.h" rx="4">
+              <rect class="bar" [attr.x]="b.x + (slot - bar) / 2" [attr.y]="b.y" [attr.width]="bar" [attr.height]="b.h" rx="6">
                 <title>{{ b.tooltip }}</title>
               </rect>
               @if (b.showLabel) {
-                <text class="lbl" [attr.x]="b.x + slot / 2" [attr.y]="s.height - 5" text-anchor="middle">{{ b.label }}</text>
+                <text class="lbl" [attr.x]="b.x + slot / 2" [attr.y]="s.height - 6" text-anchor="middle">{{ b.label }}</text>
               }
             </g>
           }
@@ -75,13 +85,16 @@ export function groupWeekly(days: DayStat[], weekStartsOn: WeekStartsOn = 6, thr
     :host { display: block; }
     .scroll { overflow-x: auto; }
     svg { display: block; }
-    .bar { fill: var(--accent); pointer-events: none; }
-    .lbl { pointer-events: none; }
+    :host-context([data-wide-web]) svg.fluid { width: 100%; height: auto; max-height: 210px; }
+    .guide { stroke: var(--line); stroke-dasharray: 3 4; stroke-width: 1; pointer-events: none; }
+    .base { stroke: var(--line-strong, var(--line)); stroke-width: 1; pointer-events: none; }
+    .bar { fill: var(--accent); pointer-events: none; transition: opacity 140ms var(--ease-out), filter 140ms var(--ease-out); }
+    .hit:hover ~ .bar { filter: brightness(1.08); }
+    .lbl { pointer-events: none; fill: var(--muted); font: 600 11.5px var(--ui); }
     .hit { cursor: pointer; outline: none; }
     .hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
-    .dim .bar { opacity: .4; }
+    .dim .bar { opacity: .38; }
     .sel .lbl { fill: var(--fg); font-weight: 700; }
-    .lbl { fill: var(--muted); font: 11px var(--ui); }
     .empty { margin: 8px 0; color: var(--muted); font-size: 14px; }
   `,
 })
@@ -110,8 +123,10 @@ export class ChartComponent {
     return {
       width: bars.length * SLOT,
       height: HEIGHT,
+      plot,
+      fluid: bars.length <= 14,
       bars: bars.map((b, i) => {
-        const h = values[i] === 0 ? 0 : Math.max(2, Math.round((values[i] / max) * plot));
+        const h = values[i] === 0 ? 0 : Math.max(2, Math.round((values[i] / max) * (plot - 6)));
         return { x: i * SLOT, y: plot - h, h, label: b.label, tooltip: b.tooltip, showLabel: i % every === 0 };
       }),
     };

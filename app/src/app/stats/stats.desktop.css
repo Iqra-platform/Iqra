@@ -1,5 +1,5 @@
 :host-context([data-wide-web]) .page {
-  max-width: min(var(--desktop-page-width), 1120px);
+  max-width: min(var(--desktop-page-width), 1240px);
   padding: 22px var(--desktop-page-gutter) 36px;
 }
 
@@ -7,17 +7,44 @@
 :host-context([data-wide-web]) .back { display: none; }
 :host-context([data-wide-web]) h1 { font-size: 34px; }
 
-/* One column, in the phone's reading order: Overview, Goals, Activity, Breakdown. */
-:host-context([data-wide-web]) .stats-sections { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
+/* Overview & Goals full-width on top, then Activity beside Breakdown side-by-side. */
+:host-context([data-wide-web]) .stats-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+}
 :host-context([data-wide-web]) .stats-summary { display: contents; }
 :host-context([data-wide-web]) .stats-sections .card { margin: 0; min-width: 0; padding: 20px 24px 22px; }
-:host-context([data-wide-web]) [data-testid='overview-card'] { order: 1; }
-:host-context([data-wide-web]) [data-testid='goals-card'] { order: 2; }
-:host-context([data-wide-web]) [data-testid='period-card'] { order: 3; }
-:host-context([data-wide-web]) [data-testid='breakdown-card'] { order: 4; }
+:host-context([data-wide-web]) [data-testid='overview-card'] { grid-column: 1 / -1; order: 1; }
+:host-context([data-wide-web]) [data-testid='goals-card'] { grid-column: 1 / -1; order: 2; }
+:host-context([data-wide-web]) [data-testid='period-card'] { grid-column: 1; order: 3; }
+:host-context([data-wide-web]) [data-testid='period-card']:last-child { grid-column: 1 / -1; }
+:host-context([data-wide-web]) [data-testid='breakdown-card'] { grid-column: 2; order: 4; align-self: stretch; display: flex; flex-direction: column; }
+:host-context([data-wide-web]) [data-testid='breakdown-card'] .period-chart {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+:host-context([data-wide-web]) [data-testid='breakdown-card'] iqra-donut {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 :host-context([data-wide-web]) .stats-sections .card > h2:first-child { margin: 0 0 14px; color: var(--fg); font: 600 20px var(--book); letter-spacing: 0; text-transform: none; }
 :host-context([data-wide-web]) .overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 :host-context([data-wide-web]) .add { margin-top: 14px; }
+
+@media (max-width: 1020px) {
+  :host-context([data-wide-web]) .stats-sections { grid-template-columns: minmax(0, 1fr); }
+  :host-context([data-wide-web]) [data-testid='period-card'],
+  :host-context([data-wide-web]) [data-testid='breakdown-card'] { grid-column: 1 / -1; }
+}
 
 /* Goal cards: ring, sentence, scope and value, then pace, period end and the last seven periods. */
 .goal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }

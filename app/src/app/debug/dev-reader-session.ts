@@ -1,4 +1,4 @@
-import { isRevokedSession } from '../communication/gateway-capabilities';
+import { isConsentRequired, isRevokedSession } from '../communication/gateway-capabilities';
 import { AndroidDevGateway } from './android-dev-gateway';
 import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { canOpenGatewayCheck, DEV_GATEWAY_CHECK } from '../../environments/dev-gateway';
@@ -111,6 +111,11 @@ export function devCommunicationSession(): CommunicationSession | null {
     async request(path, init) {
       const original = identity();
       const response = await session.request(path, init);
+      if (response.status === 403 && original && identity()?.accountId === original.accountId &&
+        await isConsentRequired(response)) {
+        if (identity()?.accessToken === original.accessToken) dev.forget();
+        return response;
+      }
       if (response.status !== 401 || !original || identity()?.accountId !== original.accountId) return response;
       if (identity()?.accessToken === original.accessToken && await isRevokedSession(response)) {
         if (identity()?.accessToken === original.accessToken) dev.revoke();
