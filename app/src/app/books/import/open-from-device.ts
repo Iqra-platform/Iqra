@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthApi } from '../../auth/auth.service';
+import { isGuestMode } from '../../auth/guest-mode';
 import { isNativeApp } from '../../core/platform';
 import { translate } from '../../core/app-language';
 import { ToastService } from '../../ui/toast.service';
@@ -22,7 +23,7 @@ export class OpenFromDevice {
   constructor() {
     effect(() => {
       const route = this.router.lastSuccessfulNavigation()?.finalUrl?.toString();
-      if (!route || route.startsWith('/welcome') || this.auth.state() === 'signed-out') return;
+      if (!route || route.startsWith('/welcome') || (this.auth.state() === 'signed-out' && !isGuestMode())) return;
       if (this.pending().length) untracked(() => void this.openPending());
     });
 
@@ -56,7 +57,7 @@ export class OpenFromDevice {
     if (this.opening) return;
     this.opening = true;
     try {
-      while (this.auth.state() !== 'signed-out') {
+      while (this.auth.state() !== 'signed-out' || isGuestMode()) {
         const [open, ...remaining] = this.pending();
         if (!open) break;
         this.pending.set(remaining);
@@ -74,9 +75,9 @@ export class OpenFromDevice {
   private async openFile(read: () => Promise<File>): Promise<void> {
     try {
       const file = await read();
-      if (this.auth.state() === 'signed-out') return;
+      if (this.auth.state() === 'signed-out' && !isGuestMode()) return;
       const id = await this.importer.importForReading(file);
-      if (id && this.auth.state() !== 'signed-out') await this.router.navigate(['/read', id]);
+      if (id && (this.auth.state() !== 'signed-out' || isGuestMode())) await this.router.navigate(['/read', id]);
     } catch {
       this.reportFailure();
     }

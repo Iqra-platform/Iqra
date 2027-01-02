@@ -25,13 +25,18 @@ function clothSlot(book: Book): number {
       </span>
     } @else {
       <span class="book-frame placeholder" [class.compact]="compact()" [attr.data-cloth]="cloth()">
+        <span class="spine-band" aria-hidden="true"></span>
         @if (!compact()) {
           <span class="inner-border" aria-hidden="true"></span>
-          <span class="ornament" aria-hidden="true">✦</span>
+          <span class="crest" aria-hidden="true"><i class="crest-line"></i><i class="crest-gem"></i><i class="crest-line"></i></span>
         }
         <span class="ed-title" dir="auto">{{ book().title }}</span>
-        @if (!compact() && book().author) {
-          <span class="ed-author" dir="auto">{{ book().author }}</span>
+        @if (!compact()) {
+          @if (book().author) {
+            <span class="ed-author" dir="auto">{{ book().author }}</span>
+          } @else {
+            <span class="ed-meta" dir="ltr">{{ formatBadge() }}</span>
+          }
         }
       </span>
     }
@@ -79,68 +84,96 @@ function clothSlot(book: Book): number {
       background: var(--surface-2);
     }
 
-    /* v1 Editorial Default Cover (offline cloth-bound book look). */
+    /* Refined archival cloth-bound default cover (100% offline CSS/HTML). */
     .placeholder {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 13px 12px 12px 14px;
-      color: oklch(0.97 0.012 85);
-      background: var(--cloth-bg, linear-gradient(148deg, oklch(0.38 0.075 156), oklch(0.26 0.055 162)));
+      padding: 12% 11% 11% 18%;
+      color: oklch(0.96 0.014 86);
+      background:
+        radial-gradient(ellipse at 72% 18%, oklch(1 0 0 / 0.11), transparent 62%),
+        var(--cloth-bg, linear-gradient(158deg, oklch(0.35 0.068 156), oklch(0.22 0.048 164)));
     }
-    :host-context([dir='rtl']) .placeholder { padding: 13px 14px 12px 12px; }
-    .placeholder.compact { padding: 4px 5px; justify-content: flex-start; }
+    :host-context([dir='rtl']) .placeholder { padding: 12% 18% 11% 11%; }
+    .placeholder.compact { padding: 9% 9% 9% 16%; justify-content: center; }
+    :host-context([dir='rtl']) .placeholder.compact { padding: 9% 16% 9% 9%; }
 
-    .placeholder[data-cloth='1'] { --cloth-bg: linear-gradient(150deg, oklch(0.39 0.078 156), oklch(0.25 0.058 164)); }
-    .placeholder[data-cloth='2'] { --cloth-bg: linear-gradient(150deg, oklch(0.37 0.076 184), oklch(0.24 0.055 192)); }
-    .placeholder[data-cloth='3'] { --cloth-bg: linear-gradient(150deg, oklch(0.45 0.11 42), oklch(0.30 0.08 34)); }
-    .placeholder[data-cloth='4'] { --cloth-bg: linear-gradient(150deg, oklch(0.38 0.09 18), oklch(0.25 0.065 14)); }
-    .placeholder[data-cloth='5'] { --cloth-bg: linear-gradient(150deg, oklch(0.36 0.065 248), oklch(0.24 0.05 256)); }
-    .placeholder[data-cloth='6'] { --cloth-bg: linear-gradient(150deg, oklch(0.47 0.095 72), oklch(0.33 0.07 64)); }
+    .placeholder[data-cloth='1'] { --cloth-bg: linear-gradient(158deg, oklch(0.35 0.064 156), oklch(0.21 0.045 164)); --cloth-foil: oklch(0.84 0.088 82); }
+    .placeholder[data-cloth='2'] { --cloth-bg: linear-gradient(158deg, oklch(0.33 0.066 190), oklch(0.20 0.046 198)); --cloth-foil: oklch(0.85 0.075 84); }
+    .placeholder[data-cloth='3'] { --cloth-bg: linear-gradient(158deg, oklch(0.42 0.095 40), oklch(0.26 0.070 32)); --cloth-foil: oklch(0.90 0.065 80); }
+    .placeholder[data-cloth='4'] { --cloth-bg: linear-gradient(158deg, oklch(0.34 0.082 18), oklch(0.21 0.056 14)); --cloth-foil: oklch(0.86 0.080 78); }
+    .placeholder[data-cloth='5'] { --cloth-bg: linear-gradient(158deg, oklch(0.33 0.058 250), oklch(0.19 0.044 258)); --cloth-foil: oklch(0.85 0.072 82); }
+    .placeholder[data-cloth='6'] { --cloth-bg: linear-gradient(158deg, oklch(0.43 0.080 74), oklch(0.28 0.060 66)); --cloth-foil: oklch(0.94 0.042 86); }
+
+    .spine-band {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 11%;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.14) 72%, rgba(255, 255, 255, 0.12) 100%);
+      border-inline-end: 1px solid color-mix(in srgb, var(--cloth-foil, #d9c292) 38%, transparent);
+      pointer-events: none;
+    }
+    :host-context([dir='rtl']) .spine-band {
+      background: linear-gradient(270deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.14) 72%, rgba(255, 255, 255, 0.12) 100%);
+    }
 
     .inner-border {
       position: absolute;
-      inset: 6px;
-      inset-inline-start: 10px;
-      border: 1px solid oklch(0.97 0.015 85 / 0.28);
-      border-radius: 5px;
+      inset: 7px 7px 7px 14%;
+      border: 1px solid color-mix(in srgb, var(--cloth-foil, #d9c292) 34%, transparent);
+      border-radius: 3px;
       pointer-events: none;
     }
-    .ornament {
+    :host-context([dir='rtl']) .inner-border { inset: 7px 14% 7px 7px; }
+    .crest {
       position: relative;
-      align-self: flex-end;
-      font-size: 10px;
-      line-height: 1;
-      opacity: .72;
-      color: oklch(0.88 0.09 82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 2px;
+      opacity: 0.85;
     }
+    .crest-line { flex: 1; max-width: 24px; height: 1px; background: color-mix(in srgb, var(--cloth-foil, #d9c292) 55%, transparent); }
+    .crest-gem { width: 5px; height: 5px; transform: rotate(45deg); background: var(--cloth-foil, #d9c292); border-radius: 0.5px; }
+
     .ed-title {
       position: relative;
       margin-block: auto;
       font-family: var(--book);
-      font-size: clamp(11px, 1.3vw, 14px);
+      font-size: clamp(11px, 1.15vw, 13.5px);
       font-weight: 700;
-      line-height: 1.28;
+      line-height: 1.32;
+      text-align: center;
+      text-wrap: balance;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 4;
       overflow: hidden;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: normal;
+      hyphens: auto;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
     }
-    .ed-title:dir(rtl) { font-family: var(--ar); font-size: clamp(12px, 1.4vw, 15px); }
-    .compact .ed-title { font-size: 8px; -webkit-line-clamp: 3; }
+    .ed-title:dir(rtl) { font-family: var(--ar); font-size: clamp(11.5px, 1.25vw, 14.5px); line-height: 1.38; }
+    .compact .ed-title { font-size: 8px; line-height: 1.25; -webkit-line-clamp: 3; }
 
-    .ed-author {
+    .ed-author, .ed-meta {
       position: relative;
-      padding-top: 5px;
-      border-top: 1px solid oklch(0.97 0.015 85 / 0.24);
-      font-size: 10px;
+      padding-top: 6px;
+      border-top: 1px solid color-mix(in srgb, var(--cloth-foil, #d9c292) 28%, transparent);
+      font-size: 9.5px;
       font-weight: 500;
-      opacity: .84;
+      text-align: center;
+      letter-spacing: 0.02em;
+      color: color-mix(in srgb, var(--cloth-foil, #d9c292) 60%, oklch(0.97 0.01 86));
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .ed-meta { letter-spacing: 0.14em; font-size: 8.5px; font-weight: 600; opacity: 0.78; }
   `,
 })
 export class BookCoverComponent {
@@ -150,4 +183,5 @@ export class BookCoverComponent {
   protected readonly url = computed(() => this.covers.get(this.book())());
   protected readonly showImage = computed(() => (this.book().useDefaultCover ? null : this.url()));
   protected readonly cloth = computed(() => clothSlot(this.book()));
+  protected readonly formatBadge = computed(() => (this.book().format === 'epub' ? 'EPUB' : 'PDF'));
 }

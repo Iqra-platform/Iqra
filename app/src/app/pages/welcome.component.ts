@@ -3,6 +3,8 @@ import { Component, HostListener, inject, signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AuthApi, AuthCancelledError } from '../auth/auth.service';
+import { enterGuestMode, exitGuestMode } from '../auth/guest-mode';
+import { translate } from '../core/app-language';
 import { ANDROID_DOWNLOAD } from '../core/app-version';
 import { isNativeApp } from '../core/platform';
 import { SyncScheduler } from '../sync/sync-scheduler';
@@ -46,6 +48,16 @@ import { icon, type IconName } from '../ui/icons';
               </span>
               {{ copy.cta }}
             }
+          </button>
+
+          <button
+            type="button"
+            class="guest-cta"
+            data-testid="continue-guest"
+            [disabled]="busy()"
+            (click)="continueLocally()"
+          >
+            {{ guestLabel }}
           </button>
 
           <p class="trust"><span [innerHTML]="lockIcon"></span>{{ copy.trust }}</p>
@@ -140,6 +152,16 @@ import { icon, type IconName } from '../ui/icons';
     .spin { flex: none; width: 18px; height: 18px; border: 2px solid color-mix(in srgb, var(--bg) 35%, transparent); border-top-color: var(--bg); border-radius: 50%; animation: spin 800ms linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (min-width: 600px) { .cta { align-self: flex-start; min-width: 280px; } }
+    .guest-cta {
+      display: inline-flex; align-items: center; justify-content: center; align-self: stretch;
+      height: 46px; margin-top: 10px; padding: 0 20px; border: 1px solid var(--line-strong, var(--line));
+      border-radius: var(--radius-control); background: var(--surface); color: var(--fg);
+      font: 600 14.5px var(--ui); cursor: pointer; transition: background-color 150ms, border-color 150ms;
+    }
+    .guest-cta:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); color: var(--accent); }
+    .guest-cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .guest-cta:disabled { opacity: 0.5; cursor: default; }
+    @media (min-width: 600px) { .guest-cta { align-self: flex-start; min-width: 280px; } }
 
     .trust { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; max-width: 46ch; color: var(--muted); font-size: 13px; line-height: 1.45; }
     .trust span { margin-top: 1px; display: inline-flex; }
@@ -202,6 +224,7 @@ export class WelcomePage {
 
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly copy = COPY.welcome;
+  protected readonly guestLabel = translate('Start reading locally (no account)', 'ابدأ القراءة محليًا (بدون حساب)');
   protected readonly native = isNativeApp();
   protected readonly androidDownload = ANDROID_DOWNLOAD;
   protected readonly downloadIcon = this.svg('download', 20);
@@ -242,6 +265,7 @@ export class WelcomePage {
       this.failed.set(true);
       return;
     }
+    exitGuestMode();
     this.scheduler.start();
     // Uploads retry folder creation independently. Storage persistence is also best-effort.
     void this.drive.ensureBooksFolder().catch(() => undefined);
@@ -251,6 +275,12 @@ export class WelcomePage {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected async continueLocally(): Promise<void> {
+    enterGuestMode();
+    void navigator.storage?.persist?.().catch(() => undefined);
+    await this.router.navigateByUrl('/library');
   }
 
   private svg(name: IconName, size: number): SafeHtml {

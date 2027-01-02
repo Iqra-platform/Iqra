@@ -17,6 +17,7 @@ interface DocsView {
 }
 interface PickerBuilder {
   addView(view: DocsView): PickerBuilder;
+  enableFeature?(feature: string): PickerBuilder;
   setAppId(projectNumber: string): PickerBuilder;
   setDeveloperKey(key: string): PickerBuilder;
   setLocale(locale: string): PickerBuilder;
@@ -28,6 +29,7 @@ interface PickerBuilder {
 type PickerApi = {
   DocsView: new () => DocsView;
   DocsViewMode: { LIST: string };
+  Feature?: { MULTISELECT_ENABLED: string };
   PickerBuilder: new () => PickerBuilder;
 };
 type GoogleWindow = Window & {
@@ -74,26 +76,43 @@ export async function drivePickerKey(): Promise<string> {
   }
 }
 
-export async function importFromGoogleDrive(
-  apiKey: string, projectNumber: string, auth: AuthApi, drive: DriveAdapter,
-): Promise<File | undefined> {
+export interface DriveMultiImportResult {
+  files: File[];
+  failed: string[];
+  cancelled: boolean;
+}
+
+export async function importManyFromGoogleDrive(
+  apiKey: string,
+  projectNumber: string,
+  auth: AuthApi,
+  drive: DriveAdapter,
+  opts: {
+    signal?: AbortSignal;
+    onProgress?: (info: { current: number; total: number; fileName: string }) => void;
+  } = {},
+): Promise<DriveMultiImportResult> {
   // Reconnect starts from the import button's user gesture when a new token is needed.
   if (!auth.token()) await auth.reconnect();
   const token = auth.token();
   if (!token) throw new Error('Google Drive is disconnected');
   const picker = await loadPicker();
-  const selected = await new Promise<PickerDocument | undefined>((resolve, reject) => {
-    const dialog = new picker.PickerBuilder()
+  const picked = await new Promise<PickerDocument[]>((resolve, reject) => {
+    const builder = new picker.PickerBuilder()
       .addView(new picker.DocsView().setMode(picker.DocsViewMode.LIST).setIncludeFolders(true).setMimeTypes(BOOK_MIME_TYPES))
       .setAppId(projectNumber)
       .setDeveloperKey(apiKey)
       .setLocale(appLanguage)
       .setSelectableMimeTypes(BOOK_MIME_TYPES)
-      .setOAuthToken(token)
+      .setOAuthToken(token);
+    if (picker.Feature?.MULTISELECT_ENABLED && builder.enableFeature) {
+      builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+    }
+    const dialog = builder
       .setCallback(({ action, docs }) => {
         if (action === 'loaded') return;
-        if (action === 'picked') resolve(docs?.[0]);
-        else if (action === 'cancel') resolve(undefined);
+        if (action === 'picked') resolve(docs ?? []);
+        else if (action === 'cancel') resolve([]);
         else if (action === 'error') reject(new Error('Google Picker failed'));
         else return;
         dialog.dispose();
@@ -101,7 +120,35 @@ export async function importFromGoogleDrive(
       .build();
     dialog.setVisible(true);
   });
-  if (!selected) return undefined;
-  const blob = await drive.downloadBlob(selected.id, undefined, undefined, selected.sizeBytes, selected.resourceKey);
-  return new File([blob], selected.name, { type: selected.mimeType ?? blob.type });
+  if (picked.length === 0) return { files: [], failed: [], cancelled: false };
+
+  const files: File[] = [];
+  const failed: string[] = [];
+  let cancelled = false;
+  for (let i = 0; i < picked.length; i++) {
+    if (opts.signal?.aborted) {
+      cancelled = true;
+      break;
+    }
+    const doc = picked[i];
+    opts.onProgress?.({ current: i + 1, total: picked.length, fileName: doc.name });
+    try {
+      const blob = await drive.downloadBlob(doc.id, undefined, opts.signal, doc.sizeBytes, doc.resourceKey);
+      files.push(new File([blob], doc.name, { type: doc.mimeType ?? blob.type }));
+    } catch (error) {
+      if (opts.signal?.aborted || (error as { name?: string })?.name === 'AbortError') {
+        cancelled = true;
+        break;
+      }
+      failed.push(doc.name);
+    }
+  }
+  return { files, failed, cancelled };
+}
+
+export async function importFromGoogleDrive(
+  apiKey: string, projectNumber: string, auth: AuthApi, drive: DriveAdapter,
+): Promise<File | undefined> {
+  const result = await importManyFromGoogleDrive(apiKey, projectNumber, auth, drive);
+  return result.files[0];
 }

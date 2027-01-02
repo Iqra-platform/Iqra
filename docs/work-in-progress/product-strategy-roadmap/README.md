@@ -1,12 +1,12 @@
 # Product strategy roadmap — execution progress
 
-**Status:** Active — Track 2 Stage 13 closing; Track 3 next · **Last updated:** 2027-01-02
+**Status:** Active — Track 3.1–3.4 complete; Track 3.5 (Production Readiness) next · **Last updated:** 2027-01-02
 **Strategy source:** [`docs/system/product-strategy.md`](../../system/product-strategy.md)
 **Figma exploration:** [Iqra — Visual Direction & Themes Exploration](https://www.figma.com/design/OmwgdQIs8cBtCl34PDuTyP)
 **Stitch exploration:** [Iqra — Reading Settings & Session Summary](https://stitch.google.com/projects/5593477869123441085)
 **Design craft skill:** [`.agents/skills/iqra-design-craft/SKILL.md`](../../../.agents/skills/iqra-design-craft/SKILL.md)
 **Dev Web:** https://develop-iqra.ibrahim0diab.workers.dev
-**Latest Android Dev APK:** `android-dev-2.0.0-build.72` (to be superseded after Track 2 Stage 12 merges)
+**Latest Android Dev APK:** `android-dev-2.0.0-build.74` (to be superseded after Track 3.1–3.4 merges)
 
 ## Locked-in decisions log
 
@@ -49,14 +49,15 @@
 - [x] Stage 10: Removed greeting shadow box, aligned desktop header with page column, centered search icon, anchored wide-web Filter & Sort dropdown popovers, crisp category row spacing, right-click-only category management (removed hover `•••` pop-out), pill inline category `+` input, and compact Book Details / Review dialogs (`PR #247`, `a7c99ae`).
 - [x] Stage 11: Compact book-cover borders across Library/Recently Read/Notes, uniform 2-line title alignment, 4/5/6-col wide-web Library grid, mock-matched Unified Reading Desk (4 recent covers), contextual time/absence greetings, switch-arrows stats icon, clean outline bell, restyled Notifications inbox without `Open secure sign-in` or misleading offline copy, desktop-aware Notes/Review help sheets, real Light/Dark theme color previews & swatches, and modern daily review limit stepper/presets (`PR #248`, `846cc32`).
 - [x] Stage 12: `403 consent_required` / `reauth_required` Gateway session reset for Web & Android reconnect recovery, adaptive Recently Read layouts for 1–4 books, centered Filter pill icon, theme-adaptive inline SVG sidebar brand mark, cleaned Account menu (removed redundant name/sync header), and wide-web Stats side-by-side Breakdown beside Activity with fluid Bar chart and Donut mini-bars (`PR #249`, `c3abf39`).
-- [x] Stage 13: Unified **Reading activity** + **Breakdown** inside `[data-testid="period-card"]` beneath one shared **Pages / Time** toggle (side-by-side on wide web), plus complete `consent_required` / `reauth_required` sync recovery (`DevGatewaySession.disconnect()` clearing `__Host-iqra_rt`, `401 reauth_required` matching, `SyncEngine` mid-pass `paused` transition, `DevGatewayConsentError` toast, and Android `forceRefreshToken`) (branch `feat/stats-unified-activity-breakdown-and-consent-fix`).
+- [x] Stage 13: Unified **Reading activity** + **Breakdown** inside `[data-testid="period-card"]` beneath one shared **Pages / Time** toggle (side-by-side on wide web), plus complete `consent_required` / `reauth_required` sync recovery (`DevGatewaySession.disconnect()` clearing `__Host-iqra_rt`, `401 reauth_required` matching, `SyncEngine` mid-pass `paused` transition, `DevGatewayConsentError` toast, and Android `forceRefreshToken`) (`PR #251`).
+- [x] Stage 14 (with Track 3.1–3.4): Enlarged Continue Reading hero cover (`118px`), removed redundant `Settings` row from desktop Account menu, redesigned offline cloth-bound default book cover (spine band, gilt frame, balanced word wrap), plus standalone interactive HTML mock studios for Stats and 7 artisan Quote Share Cards (branch `feat/track3-activation-pack-and-ui-craft`).
 
-### Track 3 — v1.0 Launch & Activation Pack (next up)
+### Track 3 — v1.0 Launch & Activation Pack
 
-- [ ] 3.1 Local-First Guest Mode + optional 3-page interactive Welcome sample book.
-- [ ] 3.2 Bulk Book Import polish (web Google Drive Picker `MULTISELECT_ENABLED` + non-blocking batch progress bar with cancel).
-- [ ] 3.3 Per-book 1-tap Markdown export/copy (reusing `app/src/app/data/export-markdown.ts`).
-- [ ] 3.4 Desktop PWA `manifest.webmanifest` polish (`file_handlers`, shortcuts).
+- [x] 3.1 Local-First Guest Mode + optional 3-page interactive Welcome sample book (bilingual EPUB 3 generated offline).
+- [x] 3.2 Bulk Book Import polish (web Google Drive Picker `MULTISELECT_ENABLED` + non-blocking batch progress bar with cancel).
+- [x] 3.3 Per-book 1-tap Markdown export/copy (reusing `app/src/app/data/export-markdown.ts`).
+- [x] 3.4 Desktop PWA `manifest.webmanifest` polish (`file_handlers`, `launch_handler`, `display_override`, shortcuts).
 - [ ] 3.5 Production readiness (Drive Gateway cutover, `app.`/`api.` domains, Google Play Billing — owner approval gated).
 
 ### Track 4 — Post-Launch Growth & Moat Waves (validation-gated)

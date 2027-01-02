@@ -1,15 +1,48 @@
 {
+  "id": "./",
   "name": "Iqra",
   "short_name": "Iqra",
+  "description": "Calm personal reading library for PDF and EPUB books with highlights, notes, and spaced review.",
   "display": "standalone",
-  "theme_color": "#1E6B64",
-  "background_color": "#FBFCFB",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "categories": ["books", "education", "productivity"],
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
+  "theme_color": "#3A5E47",
+  "background_color": "#FAF8F4",
   "start_url": "./",
   "scope": "./",
   "file_handlers": [
     {
       "action": "./",
       "accept": { "application/pdf": [".pdf"], "application/epub+zip": [".epub"] }
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Library",
+      "short_name": "Library",
+      "url": "./library",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Notes",
+      "short_name": "Notes",
+      "url": "./notes",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Review",
+      "short_name": "Review",
+      "url": "./review",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Reading stats",
+      "short_name": "Stats",
+      "url": "./profile/stats",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [

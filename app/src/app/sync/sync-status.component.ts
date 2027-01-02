@@ -1,8 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, Injector, computed, inject, signal } from '@angular/core';
 import { AuthApi } from '../auth/auth.service';
+import { exitGuestMode, isGuestMode } from '../auth/guest-mode';
 import { COMMUNICATION_SESSION } from '../communication/communication';
 import { translate } from '../core/app-language';
 import { DevGatewayAccessError, DevGatewayConsentError } from '../debug/dev-gateway-session';
+import { DRIVE_ADAPTER } from './drive-adapter';
+import { SyncScheduler } from './sync-scheduler';
 import { COPY } from '../ui/copy';
 import { ToastService } from '../ui/toast.service';
 import { SyncEngine } from './sync-engine';
@@ -11,7 +14,12 @@ import { SyncEngine } from './sync-engine';
 @Component({
   selector: 'iqra-sync-status',
   template: `
-    @if (actionable()) {
+    @if (localGuest()) {
+      <button type="button" class="status" data-status="local" data-testid="guest-sign-in" [disabled]="busy()" (click)="signInGuest()">
+        <span class="dot" aria-hidden="true"></span>
+        <span>{{ guestText }}</span>
+      </button>
+    } @else if (actionable()) {
       <button type="button" class="status" [attr.data-status]="sync.status()" [disabled]="busy()" (click)="act()">
         <span class="dot" aria-hidden="true"></span>
         <span>{{ text() }}</span>
@@ -45,8 +53,9 @@ import { SyncEngine } from './sync-engine';
     [data-status='held'] .dot { background: var(--warn); }
     [data-status='synced'] .dot { background: var(--ok); }
     [data-status='paused'] .dot { background: var(--warn); }
+    [data-status='local'] .dot { background: var(--accent-2, var(--accent)); }
     [data-status='error'] .dot { background: var(--danger); }
-    [data-status='paused'], [data-status='error'] { color: var(--fg); }
+    [data-status='paused'], [data-status='local'], [data-status='error'] { color: var(--fg); }
   `,
 })
 export class SyncStatusComponent {
@@ -54,7 +63,10 @@ export class SyncStatusComponent {
   private readonly auth = inject(AuthApi);
   private readonly gatewaySession = inject(COMMUNICATION_SESSION, { optional: true });
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
 
+  protected readonly guestText = translate('Local only · Sign in to sync', 'حفظ محلي فقط · سجّل الدخول للمزامنة');
+  protected readonly localGuest = computed(() => this.auth.state() === 'signed-out' && isGuestMode());
   protected readonly busy = signal(false);
   protected readonly connecting = computed(() =>
     this.sync.status() === 'paused' && !!this.gatewaySession?.connecting?.() && !this.gatewaySession.accountId(),
@@ -66,6 +78,23 @@ export class SyncStatusComponent {
     const status = this.sync.status();
     return status === 'paused' || status === 'error';
   });
+
+  protected async signInGuest(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.auth.signIn();
+      if (this.auth.state() !== 'signed-out') {
+        exitGuestMode();
+        this.injector.get(SyncScheduler, null)?.start();
+        void this.injector.get(DRIVE_ADAPTER, null)?.ensureBooksFolder().catch(() => undefined);
+        await this.sync.syncNow();
+      }
+    } catch {
+      // Popup closed or failed: stay in local guest mode.
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   /** Paused: reconnect, then sync. Error: sync again. */
   protected async act(): Promise<void> {
